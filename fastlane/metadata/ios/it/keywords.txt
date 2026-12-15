@@ -1,1 +1,1 @@
-zigbee,dashboard,mqtt,casa,smart,domotica,presa,sensore,interruttore,remoto,broker,hub,lampada
+presa,interruttore,sensore,lampadina,tapparella,casa,smart,domotica,termostato,riscaldamento,lampada

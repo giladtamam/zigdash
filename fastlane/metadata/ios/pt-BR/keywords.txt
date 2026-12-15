@@ -1,1 +1,1 @@
-zigbee,painel,mqtt,casa,inteligente,automação,tomada,sensor,interruptor,remoto,broker,hub,lâmpada
+tomada,interruptor,lâmpada,casa,inteligente,automação,residencial,cortina,termostato,controle,remoto

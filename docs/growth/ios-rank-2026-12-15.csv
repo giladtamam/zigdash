@@ -1,0 +1,575 @@
+date,store,term,place,results
+2026-12-15,us,zigbee,100,185
+2026-12-15,gb,zigbee,9,194
+2026-12-15,de,zigbee,32,137
+2026-12-15,il,zigbee,17,176
+2026-12-15,fr,zigbee,34,138
+2026-12-15,nl,zigbee,59,123
+2026-12-15,it,zigbee,58,123
+2026-12-15,es,zigbee,51,126
+2026-12-15,pl,zigbee,42,135
+2026-12-15,se,zigbee,31,137
+2026-12-15,no,zigbee,37,177
+2026-12-15,cz,zigbee,14,143
+2026-12-15,br,zigbee,26,120
+2026-12-15,ca,zigbee,21,186
+2026-12-15,au,zigbee,-,195
+2026-12-15,us,zigbee2mqtt,1,183
+2026-12-15,gb,zigbee2mqtt,1,187
+2026-12-15,de,zigbee2mqtt,3,190
+2026-12-15,il,zigbee2mqtt,3,168
+2026-12-15,fr,zigbee2mqtt,5,187
+2026-12-15,nl,zigbee2mqtt,18,184
+2026-12-15,it,zigbee2mqtt,12,175
+2026-12-15,es,zigbee2mqtt,10,179
+2026-12-15,pl,zigbee2mqtt,10,184
+2026-12-15,se,zigbee2mqtt,3,182
+2026-12-15,no,zigbee2mqtt,11,175
+2026-12-15,cz,zigbee2mqtt,3,179
+2026-12-15,br,zigbee2mqtt,12,167
+2026-12-15,ca,zigbee2mqtt,4,183
+2026-12-15,au,zigbee2mqtt,5,187
+2026-12-15,us,mqtt,31,178
+2026-12-15,gb,mqtt,31,182
+2026-12-15,de,mqtt,27,175
+2026-12-15,il,mqtt,16,190
+2026-12-15,fr,mqtt,19,168
+2026-12-15,nl,mqtt,67,164
+2026-12-15,it,mqtt,57,162
+2026-12-15,es,mqtt,47,163
+2026-12-15,pl,mqtt,61,164
+2026-12-15,se,mqtt,24,165
+2026-12-15,no,mqtt,29,188
+2026-12-15,cz,mqtt,20,170
+2026-12-15,br,mqtt,23,174
+2026-12-15,ca,mqtt,34,181
+2026-12-15,au,mqtt,60,177
+2026-12-15,us,z2m,-,99
+2026-12-15,gb,z2m,-,91
+2026-12-15,de,z2m,-,2
+2026-12-15,il,z2m,-,2
+2026-12-15,fr,z2m,-,2
+2026-12-15,nl,z2m,-,2
+2026-12-15,it,z2m,-,2
+2026-12-15,es,z2m,-,2
+2026-12-15,pl,z2m,-,2
+2026-12-15,se,z2m,-,2
+2026-12-15,no,z2m,-,2
+2026-12-15,cz,z2m,-,2
+2026-12-15,br,z2m,-,2
+2026-12-15,ca,z2m,-,94
+2026-12-15,au,z2m,-,89
+2026-12-15,us,mqtt dashboard,65,181
+2026-12-15,gb,mqtt dashboard,11,184
+2026-12-15,de,mqtt dashboard,15,34
+2026-12-15,il,mqtt dashboard,6,35
+2026-12-15,fr,mqtt dashboard,11,170
+2026-12-15,nl,mqtt dashboard,22,32
+2026-12-15,it,mqtt dashboard,26,34
+2026-12-15,es,mqtt dashboard,14,34
+2026-12-15,pl,mqtt dashboard,22,32
+2026-12-15,se,mqtt dashboard,5,32
+2026-12-15,no,mqtt dashboard,17,35
+2026-12-15,cz,mqtt dashboard,11,32
+2026-12-15,br,mqtt dashboard,19,41
+2026-12-15,ca,mqtt dashboard,14,187
+2026-12-15,au,mqtt dashboard,-,184
+2026-12-15,us,zigbee dashboard,19,187
+2026-12-15,gb,zigbee dashboard,1,188
+2026-12-15,de,zigbee dashboard,2,9
+2026-12-15,il,zigbee dashboard,1,9
+2026-12-15,fr,zigbee dashboard,2,9
+2026-12-15,nl,zigbee dashboard,9,9
+2026-12-15,it,zigbee dashboard,7,9
+2026-12-15,es,zigbee dashboard,3,9
+2026-12-15,pl,zigbee dashboard,8,9
+2026-12-15,se,zigbee dashboard,1,9
+2026-12-15,no,zigbee dashboard,5,9
+2026-12-15,cz,zigbee dashboard,2,9
+2026-12-15,br,zigbee dashboard,2,9
+2026-12-15,ca,zigbee dashboard,1,185
+2026-12-15,au,zigbee dashboard,-,188
+2026-12-15,us,zigbee hub,2,187
+2026-12-15,gb,zigbee hub,3,184
+2026-12-15,de,zigbee hub,5,21
+2026-12-15,il,zigbee hub,4,19
+2026-12-15,fr,zigbee hub,2,19
+2026-12-15,nl,zigbee hub,7,41
+2026-12-15,it,zigbee hub,10,20
+2026-12-15,es,zigbee hub,9,21
+2026-12-15,pl,zigbee hub,7,18
+2026-12-15,se,zigbee hub,3,19
+2026-12-15,no,zigbee hub,8,21
+2026-12-15,cz,zigbee hub,4,18
+2026-12-15,br,zigbee hub,4,19
+2026-12-15,ca,zigbee hub,2,186
+2026-12-15,au,zigbee hub,6,178
+2026-12-15,us,zigbee app,80,189
+2026-12-15,gb,zigbee app,10,190
+2026-12-15,de,zigbee app,48,147
+2026-12-15,il,zigbee app,18,176
+2026-12-15,fr,zigbee app,45,147
+2026-12-15,nl,zigbee app,124,125
+2026-12-15,it,zigbee app,122,123
+2026-12-15,es,zigbee app,48,128
+2026-12-15,pl,zigbee app,107,138
+2026-12-15,se,zigbee app,30,138
+2026-12-15,no,zigbee app,74,177
+2026-12-15,cz,zigbee app,27,143
+2026-12-15,br,zigbee app,20,122
+2026-12-15,ca,zigbee app,13,182
+2026-12-15,au,zigbee app,-,189
+2026-12-15,us,zigbee gateway,85,183
+2026-12-15,gb,zigbee gateway,-,187
+2026-12-15,de,zigbee gateway,-,12
+2026-12-15,il,zigbee gateway,-,11
+2026-12-15,fr,zigbee gateway,-,13
+2026-12-15,nl,zigbee gateway,-,10
+2026-12-15,it,zigbee gateway,-,12
+2026-12-15,es,zigbee gateway,-,10
+2026-12-15,pl,zigbee gateway,-,10
+2026-12-15,se,zigbee gateway,-,10
+2026-12-15,no,zigbee gateway,82,176
+2026-12-15,cz,zigbee gateway,-,10
+2026-12-15,br,zigbee gateway,-,11
+2026-12-15,ca,zigbee gateway,21,180
+2026-12-15,au,zigbee gateway,-,183
+2026-12-15,us,zigbee controller,144,183
+2026-12-15,gb,zigbee controller,10,180
+2026-12-15,de,zigbee controller,-,57
+2026-12-15,il,zigbee controller,-,54
+2026-12-15,fr,zigbee controller,-,56
+2026-12-15,nl,zigbee controller,-,53
+2026-12-15,it,zigbee controller,-,54
+2026-12-15,es,zigbee controller,-,55
+2026-12-15,pl,zigbee controller,-,53
+2026-12-15,se,zigbee controller,-,54
+2026-12-15,no,zigbee controller,-,58
+2026-12-15,cz,zigbee controller,-,53
+2026-12-15,br,zigbee controller,-,52
+2026-12-15,ca,zigbee controller,43,179
+2026-12-15,au,zigbee controller,-,183
+2026-12-15,us,smart home dashboard,-,194
+2026-12-15,gb,smart home dashboard,172,189
+2026-12-15,de,smart home dashboard,85,144
+2026-12-15,il,smart home dashboard,21,150
+2026-12-15,fr,smart home dashboard,71,133
+2026-12-15,nl,smart home dashboard,129,140
+2026-12-15,it,smart home dashboard,125,138
+2026-12-15,es,smart home dashboard,70,137
+2026-12-15,pl,smart home dashboard,124,137
+2026-12-15,se,smart home dashboard,54,137
+2026-12-15,no,smart home dashboard,131,154
+2026-12-15,cz,smart home dashboard,49,137
+2026-12-15,br,smart home dashboard,54,151
+2026-12-15,ca,smart home dashboard,-,187
+2026-12-15,au,smart home dashboard,-,193
+2026-12-15,us,mqtt client,54,187
+2026-12-15,gb,mqtt client,22,185
+2026-12-15,de,mqtt client,35,174
+2026-12-15,il,mqtt client,17,190
+2026-12-15,fr,mqtt client,28,171
+2026-12-15,nl,mqtt client,120,169
+2026-12-15,it,mqtt client,132,168
+2026-12-15,es,mqtt client,33,169
+2026-12-15,pl,mqtt client,120,168
+2026-12-15,se,mqtt client,28,169
+2026-12-15,no,mqtt client,62,187
+2026-12-15,cz,mqtt client,23,172
+2026-12-15,br,mqtt client,27,178
+2026-12-15,ca,mqtt client,37,186
+2026-12-15,au,mqtt client,-,186
+2026-12-15,us,mqtt panel,90,178
+2026-12-15,gb,mqtt panel,24,182
+2026-12-15,de,mqtt panel,-,5
+2026-12-15,il,mqtt panel,-,5
+2026-12-15,fr,mqtt panel,-,5
+2026-12-15,nl,mqtt panel,-,5
+2026-12-15,it,mqtt panel,-,5
+2026-12-15,es,mqtt panel,4,8
+2026-12-15,pl,mqtt panel,5,6
+2026-12-15,se,mqtt panel,-,5
+2026-12-15,no,mqtt panel,-,6
+2026-12-15,cz,mqtt panel,4,6
+2026-12-15,br,mqtt panel,-,5
+2026-12-15,ca,mqtt panel,41,180
+2026-12-15,au,mqtt panel,-,180
+2026-12-15,us,zigbee smart home,-,191
+2026-12-15,gb,zigbee smart home,27,196
+2026-12-15,de,zigbee smart home,64,123
+2026-12-15,il,zigbee smart home,15,122
+2026-12-15,fr,zigbee smart home,20,120
+2026-12-15,nl,zigbee smart home,94,120
+2026-12-15,it,zigbee smart home,92,119
+2026-12-15,es,zigbee smart home,57,114
+2026-12-15,pl,zigbee smart home,78,110
+2026-12-15,se,zigbee smart home,19,121
+2026-12-15,no,zigbee smart home,98,127
+2026-12-15,cz,zigbee smart home,23,118
+2026-12-15,br,zigbee smart home,16,121
+2026-12-15,ca,zigbee smart home,21,192
+2026-12-15,au,zigbee smart home,-,194
+2026-12-15,de,zigbee 2 mqtt,1,34
+2026-12-15,us,zigbee 2 mqtt,1,189
+2026-12-15,gb,zigbee 2 mqtt,1,189
+2026-12-15,us,zigbee mqtt,1,185
+2026-12-15,gb,zigbee mqtt,1,183
+2026-12-15,de,zigbee mqtt,1,14
+2026-12-15,us,zigbee to mqtt,90,185
+2026-12-15,us,zha,-,172
+2026-12-15,gb,zha,-,178
+2026-12-15,de,zha,-,161
+2026-12-15,us,zigbee light,27,191
+2026-12-15,gb,zigbee light,1,182
+2026-12-15,us,zigbee switch,40,183
+2026-12-15,gb,zigbee switch,1,183
+2026-12-15,us,zigbee sensor,6,179
+2026-12-15,gb,zigbee sensor,1,174
+2026-12-15,us,zigbee control,174,187
+2026-12-15,gb,zigbee control,22,181
+2026-12-15,us,zigbee bulb,-,186
+2026-12-15,gb,zigbee bulb,13,174
+2026-12-15,us,zigbee thermostat,162,178
+2026-12-15,gb,zigbee thermostat,15,174
+2026-12-15,us,zigbee home,101,190
+2026-12-15,gb,zigbee home,10,186
+2026-12-15,us,zigbee gate,-,185
+2026-12-15,gb,zigbee gate,8,188
+2026-12-15,il,zigbee שער,-,0
+2026-12-15,mx,enchufe persianas,2,4
+2026-12-15,mx,zigbee,69,130
+2026-12-15,mx,zigbee2mqtt,10,181
+2026-12-15,dk,zigbee,19,171
+2026-12-15,dk,zigbee2mqtt,4,173
+2026-12-15,dk,mqtt,14,177
+2026-12-15,ru,zigbee,23,127
+2026-12-15,ru,zigbee2mqtt,12,167
+2026-12-15,de,zigbee control,-,55
+2026-12-15,il,zigbee control,-,54
+2026-12-15,de,zigbee bulb,-,9
+2026-12-15,il,zigbee bulb,-,8
+2026-12-15,gb,zigbee lamp,1,185
+2026-12-15,de,zigbee lamp,4,8
+2026-12-15,il,zigbee lamp,3,7
+2026-12-15,us,zigbee lamp,85,193
+2026-12-15,gb,zigbee dimmer,13,185
+2026-12-15,de,zigbee dimmer,-,3
+2026-12-15,il,zigbee dimmer,-,3
+2026-12-15,us,zigbee dimmer,-,191
+2026-12-15,gb,zigbee socket,4,182
+2026-12-15,de,zigbee socket,-,3
+2026-12-15,il,zigbee socket,-,3
+2026-12-15,us,zigbee socket,110,177
+2026-12-15,gb,zigbee outlet,5,186
+2026-12-15,de,zigbee outlet,-,3
+2026-12-15,il,zigbee outlet,-,3
+2026-12-15,us,zigbee outlet,162,183
+2026-12-15,gb,zigbee button,3,185
+2026-12-15,de,zigbee button,-,2
+2026-12-15,il,zigbee button,-,2
+2026-12-15,us,zigbee button,130,180
+2026-12-15,gb,zigbee motion,4,185
+2026-12-15,de,zigbee motion,-,3
+2026-12-15,il,zigbee motion,-,3
+2026-12-15,us,zigbee motion,132,183
+2026-12-15,gb,zigbee temperature,10,171
+2026-12-15,de,zigbee temperature,-,5
+2026-12-15,il,zigbee temperature,-,5
+2026-12-15,us,zigbee temperature,138,174
+2026-12-15,de,zigbee thermostat,-,16
+2026-12-15,il,zigbee thermostat,-,19
+2026-12-15,gb,zigbee remote,4,180
+2026-12-15,de,zigbee remote,5,28
+2026-12-15,il,zigbee remote,4,27
+2026-12-15,us,zigbee remote,175,184
+2026-12-15,gb,zigbee led,21,189
+2026-12-15,de,zigbee led,-,12
+2026-12-15,il,zigbee led,-,9
+2026-12-15,us,zigbee led,-,193
+2026-12-15,gb,zigbee panel,4,191
+2026-12-15,de,zigbee panel,-,1
+2026-12-15,il,zigbee panel,-,1
+2026-12-15,us,zigbee panel,152,188
+2026-12-15,gb,zigbee client,5,187
+2026-12-15,de,zigbee client,-,2
+2026-12-15,il,zigbee client,-,2
+2026-12-15,us,zigbee client,123,181
+2026-12-15,gb,zigbee bridge,14,179
+2026-12-15,de,zigbee bridge,-,7
+2026-12-15,il,zigbee bridge,-,6
+2026-12-15,us,zigbee bridge,149,176
+2026-12-15,gb,zigbee garage,4,181
+2026-12-15,de,zigbee garage,-,1
+2026-12-15,il,zigbee garage,-,1
+2026-12-15,us,zigbee garage,145,176
+2026-12-15,de,zigbee steckdose,2,3
+2026-12-15,de,zigbee lampe,4,8
+2026-12-15,de,zigbee schalter,1,4
+2026-12-15,de,zigbee heizung,-,5
+2026-12-15,de,zigbee steuerung,1,9
+2026-12-15,de,zigbee rollladen,-,2
+2026-12-15,fr,zigbee domotique,4,10
+2026-12-15,fr,zigbee prise,3,4
+2026-12-15,fr,zigbee ampoule,-,2
+2026-12-15,fr,zigbee chauffage,-,2
+2026-12-15,es,zigbee enchufe,2,3
+2026-12-15,es,zigbee domótica,2,7
+2026-12-15,es,zigbee bombilla,-,4
+2026-12-15,es,zigbee termostato,-,2
+2026-12-15,it,zigbee presa,2,2
+2026-12-15,it,zigbee domotica,8,9
+2026-12-15,it,zigbee lampadina,-,2
+2026-12-15,it,zigbee termostato,-,2
+2026-12-15,nl,zigbee stekker,1,1
+2026-12-15,nl,zigbee domotica,6,6
+2026-12-15,nl,zigbee stopcontact,-,0
+2026-12-15,nl,zigbee thermostaat,-,16
+2026-12-15,pl,zigbee gniazdko,1,1
+2026-12-15,pl,zigbee żarówka,-,1
+2026-12-15,pl,zigbee termostat,-,16
+2026-12-15,se,zigbee uttag,1,1
+2026-12-15,se,zigbee belysning,-,3
+2026-12-15,no,zigbee stikkontakt,1,1
+2026-12-15,no,zigbee termostat,-,20
+2026-12-15,cz,zigbee zásuvka,1,1
+2026-12-15,cz,zigbee žárovka,-,0
+2026-12-15,br,zigbee tomada,4,5
+2026-12-15,br,zigbee termostato,-,1
+2026-12-15,br,zigbee automação residencial,-,0
+2026-12-15,ru,zigbee розетка,1,2
+2026-12-15,ru,zigbee выключатель,-,1
+2026-12-15,il,zigbee שקע,1,1
+2026-12-15,il,zigbee נורה,-,0
+2026-12-15,il,zigbee שלט,-,0
+2026-12-15,us,mqtt iot,55,173
+2026-12-15,us,mqtt broker wall,71,173
+2026-12-15,us,mqtt tablet wall,52,160
+2026-12-15,gb,mqtt iot,13,177
+2026-12-15,gb,mqtt broker wall,13,178
+2026-12-15,gb,mqtt tablet wall,3,166
+2026-12-15,de,mqtt iot,27,115
+2026-12-15,de,mqtt steckdose,2,2
+2026-12-15,de,mqtt broker wall,1,1
+2026-12-15,il,mqtt iot,14,124
+2026-12-15,il,mqtt שקע,1,1
+2026-12-15,il,mqtt broker wall,1,1
+2026-12-15,de,zigbee rollos,1,1
+2026-12-15,de,mqtt fernsteuerung,1,1
+2026-12-15,de,mqtt wall,1,1
+2026-12-15,de,mqtt tablet,1,1
+2026-12-15,de,mqtt plug,2,5
+2026-12-15,de,mqtt blinds,1,1
+2026-12-15,de,mqtt lights,1,7
+2026-12-15,de,mqtt tailscale,-,1
+2026-12-15,de,mqtt raspberry,-,6
+2026-12-15,de,mqtt smlight,-,0
+2026-12-15,de,mqtt schlüsselbund,-,0
+2026-12-15,de,mqtt rauch,-,1
+2026-12-15,de,mqtt domotique,-,0
+2026-12-15,de,mqtt volets,-,0
+2026-12-15,de,mqtt enchufe,-,0
+2026-12-15,de,mqtt tapparelle,-,0
+2026-12-15,gb,mqtt blinds,2,168
+2026-12-15,gb,mqtt steckdose,-,55
+2026-12-15,gb,mqtt domotique,18,151
+2026-12-15,gb,mqtt tailscale,20,155
+2026-12-15,gb,mqtt smlight,34,186
+2026-12-15,gb,mqtt raspberry,31,165
+2026-12-15,fr,mqtt wall,1,1
+2026-12-15,fr,mqtt blinds,1,1
+2026-12-15,fr,mqtt volets,1,1
+2026-12-15,fr,mqtt broker,10,28
+2026-12-15,fr,mqtt steckdose,-,1
+2026-12-15,fr,mqtt tailscale,-,1
+2026-12-15,us,mqtt domotique,47,162
+2026-12-15,us,mqtt volets,19,103
+2026-12-15,us,mqtt tomada,51,162
+2026-12-15,us,mqtt persianas,93,169
+2026-12-15,us,mqtt розетка,1,1
+2026-12-15,us,mqtt steckdose,-,55
+2026-12-15,us,mqtt rollos,-,109
+2026-12-15,us,mqtt enchufe,59,165
+2026-12-15,us,mqtt tailscale,58,165
+2026-12-15,us,mqtt smlight,-,192
+2026-12-15,il,mqtt תריסים,1,1
+2026-12-15,il,mqtt blinds,1,1
+2026-12-15,il,mqtt wall,1,1
+2026-12-15,il,mqtt steckdose,-,1
+2026-12-15,il,mqtt tailscale,-,1
+2026-12-15,de,fernsteuerung wall,-,0
+2026-12-15,de,rollos tablet,-,1
+2026-12-15,de,steckdose iot,-,4
+2026-12-15,de,rollos blinds,-,1
+2026-12-15,de,zigbee fernsteuerung,1,2
+2026-12-15,de,zigbee wall,2,4
+2026-12-15,fr,volets wall,-,0
+2026-12-15,fr,domotique iot,-,30
+2026-12-15,fr,prise tablet,-,19
+2026-12-15,fr,zigbee volets,1,3
+2026-12-15,il,תריסים wall,-,0
+2026-12-15,il,שקע iot,-,1
+2026-12-15,il,תאורה tablet,-,0
+2026-12-15,il,zigbee תריסים,1,1
+2026-12-15,de,smart home steuerung,143,162
+2026-12-15,de,smart home licht,83,144
+2026-12-15,de,smart home steckdose,23,27
+2026-12-15,de,smart home zigbee,34,125
+2026-12-15,fr,maison connectée,-,177
+2026-12-15,fr,domotique,-,165
+2026-12-15,es,casa inteligente,160,167
+2026-12-15,es,domótica,-,170
+2026-12-15,it,casa smart,-,187
+2026-12-15,it,domotica,-,177
+2026-12-15,nl,slim huis,81,84
+2026-12-15,nl,domotica,-,161
+2026-12-15,pl,inteligentny dom,116,123
+2026-12-15,se,smart hem,121,172
+2026-12-15,no,smart hjem,115,117
+2026-12-15,cz,chytrá domácnost,32,47
+2026-12-15,br,casa inteligente,104,179
+2026-12-15,ru,умный дом,-,187
+2026-12-15,gb,smart home,-,189
+2026-12-15,gb,home automation,-,182
+2026-12-15,gb,smart plug,-,184
+2026-12-15,gb,light switch,-,170
+2026-12-15,gb,mqtt broker,25,173
+2026-12-15,de,licht sensoren,19,40
+2026-12-15,de,licht steckdose,5,12
+2026-12-15,de,mqtt light,1,7
+2026-12-15,de,mqtt switches,1,8
+2026-12-15,de,mqtt automations,5,43
+2026-12-15,de,mqtt lamps,1,1
+2026-12-15,il,mqtt utilities,10,175
+2026-12-15,il,mqtt lifestyle,1,31
+2026-12-15,us,wall panel smart home,-,189
+2026-12-15,gb,wall panel smart home,-,189
+2026-12-15,us,smart home control panel,-,194
+2026-12-15,gb,smart home control panel,-,186
+2026-12-15,us,home dashboard,-,188
+2026-12-15,gb,home dashboard,123,185
+2026-12-15,us,smart home kiosk,-,193
+2026-12-15,gb,smart home kiosk,-,190
+2026-12-15,il,שער,-,175
+2026-12-15,il,פתיחת שער,-,179
+2026-12-15,il,בית חכם,-,196
+2026-12-15,us,gate opener,-,174
+2026-12-15,gb,gate opener,-,175
+2026-12-15,us,enchufe persianas,-,167
+2026-12-15,us,luces enchufe,55,146
+2026-12-15,us,tomada persianas,-,171
+2026-12-15,us,prise volets,5,18
+2026-12-15,us,steckdose rollos,-,0
+2026-12-15,us,presa tapparelle,-,2
+2026-12-15,us,zigbee enchufe,140,183
+2026-12-15,de,wall dashboard,33,53
+2026-12-15,de,tablet dashboard,15,24
+2026-12-15,de,zigbee home automation,13,68
+2026-12-15,us,wall dashboard,-,179
+2026-12-15,us,tablet dashboard,-,171
+2026-12-15,us,zigbee home automation,-,188
+2026-12-15,us,zigbee automation,44,183
+2026-12-15,gb,wall dashboard,69,169
+2026-12-15,gb,tablet dashboard,89,163
+2026-12-15,gb,zigbee home automation,25,184
+2026-12-15,il,wall dashboard,11,54
+2026-12-15,il,zigbee automation,4,72
+2026-12-15,pl,zigbee światło,-,1
+2026-12-15,pl,zigbee roleta,-,0
+2026-12-15,cz,zigbee světlo,-,0
+2026-12-15,nl,zigbee rolluik,3,3
+2026-12-15,it,zigbee luce,7,9
+2026-12-15,it,zigbee tapparella,-,1
+2026-12-15,es,zigbee luz,-,10
+2026-12-15,es,zigbee persiana,1,3
+2026-12-15,br,zigbee luz,3,5
+2026-12-15,br,zigbee persiana,1,2
+2026-12-15,fr,zigbee lumière,1,8
+2026-12-15,fr,zigbee volet,1,3
+2026-12-15,de,zigbee rollo,-,0
+2026-12-15,se,zigbee persienn,-,0
+2026-12-15,no,zigbee persienne,1,1
+2026-12-15,il,zigbee תריס,-,0
+2026-12-15,ru,zigbee датчик,1,6
+2026-12-15,it,zigbee sensor,11,23
+2026-12-15,fr,zigbee sensor,2,23
+2026-12-15,pl,zigbee sensor,6,22
+2026-12-15,cz,zigbee sensor,2,22
+2026-12-15,de,zigbee steckdosen,-,0
+2026-12-15,es,zigbee enchufes,1,2
+2026-12-15,fr,zigbee prises,1,2
+2026-12-15,es,zigbee domotica,2,7
+2026-12-15,cz,zigbee zasuvka,1,1
+2026-12-15,fr,zigbee telecommande,3,5
+2026-12-15,br,zigbee lampada,4,4
+2026-12-15,au,zigbee sensor,174,178
+2026-12-15,au,zigbee light,-,186
+2026-12-15,nz,zigbee,62,169
+2026-12-15,nz,zigbee dashboard,138,173
+2026-12-15,ie,zigbee,61,172
+2026-12-15,ie,zigbee dashboard,143,168
+2026-12-15,in,zigbee,82,123
+2026-12-15,in,zigbee dashboard,7,9
+2026-12-15,za,zigbee,87,173
+2026-12-15,us,zigbee map,107,148
+2026-12-15,gb,zigbee map,8,109
+2026-12-15,de,zigbee map,-,5
+2026-12-15,us,zigbee mesh,191,191
+2026-12-15,de,zigbee mesh,-,7
+2026-12-15,us,zigbee network,-,190
+2026-12-15,de,zigbee network,-,6
+2026-12-15,us,zigbee blinds,11,181
+2026-12-15,se,zigbee lampa,1,4
+2026-12-15,de,zigbee fernbedienung,-,2
+2026-12-15,il,zigbee מפסק,-,0
+2026-12-15,pl,zigbee pilot,-,2
+2026-12-15,mx,zigbee foco,-,3
+2026-12-15,it,zigbee lampada,6,6
+2026-12-15,dk,zigbee dashboard,2,9
+2026-12-15,dk,zigbee hub,4,19
+2026-12-15,dk,zigbee switch,4,17
+2026-12-15,dk,zigbee sensor,2,23
+2026-12-15,dk,zigbee controller,-,53
+2026-12-15,dk,zigbee control,-,53
+2026-12-15,dk,zigbee gateway,-,10
+2026-12-15,dk,zigbee lamp,3,7
+2026-12-15,dk,zigbee remote,3,26
+2026-12-15,dk,zigbee thermostat,-,16
+2026-12-15,dk,zigbee bulb,-,9
+2026-12-15,dk,z2m,-,2
+2026-12-15,dk,mqtt dashboard,10,32
+2026-12-15,dk,mqtt panel,-,5
+2026-12-15,ca,zigbee light,1,185
+2026-12-15,ca,zigbee switch,4,181
+2026-12-15,ca,zigbee sensor,1,176
+2026-12-15,ca,zigbee plug,6,182
+2026-12-15,ca,zigbee lamp,7,191
+2026-12-15,ca,zigbee remote,15,186
+2026-12-15,ca,zigbee bulb,55,176
+2026-12-15,ca,zigbee thermostat,70,177
+2026-12-15,ca,zigbee control,53,184
+2026-12-15,us,zigbee plug,42,186
+2026-12-15,gb,zigbee plug,2,186
+2026-12-15,gb,zigbee mesh,13,188
+2026-12-15,gb,zigbee blinds,1,182
+2026-12-15,il,zigbee plug,5,23
+2026-12-15,il,zigbee switch,5,18
+2026-12-15,il,zigbee mesh,-,6
+2026-12-15,il,zigbee map,-,5
+2026-12-15,de,zigbee plug,6,25
+2026-12-15,de,zigbee switch,5,19
+2026-12-15,gb,zigbee automation,3,181
+2026-12-15,de,zigbee automation,5,72
+2026-12-15,dk,zigbee automation,3,71
+2026-12-15,dk,zigbee led,-,9
+2026-12-15,dk,zigbee map,-,5
+2026-12-15,dk,zigbee smart home,21,119
+2026-12-15,dk,zigbee plug,6,24
+2026-12-15,nl,zigbee slim huis,3,3
+2026-12-15,nl,zigbee slimme stekker,-,0
+2026-12-15,nl,zigbee lamp,6,8
+2026-12-15,se,zigbee smart hem,4,8
+2026-12-15,se,zigbee smarta hem,-,2
+2026-12-15,il,zigbee מנורה,-,0
+2026-12-15,ru,zigbee реле,-,0
+2026-12-15,ru,zigbee хаб,6,20
+2026-12-15,il,zigbee חשמל,-,0
