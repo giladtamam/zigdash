@@ -1,0 +1,1 @@
+Security update: please install it. ZigDash now blocks a kind of fake security certificate that someone could use to pose as a server it connects to. The fix comes from Flutter, the toolkit ZigDash is built with. Nothing else in the app changes.
