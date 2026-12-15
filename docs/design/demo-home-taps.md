@@ -58,6 +58,12 @@ Without a pretend hub `takesCommands` is `isConnected`, and `publishRaw` and `re
 today. The behaviour hangs on the hub being there, not on "never connected". Only `mqttManagerProvider` passes one,
 only for the demo's address. Editing that address makes the app build a new manager, without one.
 
+**One manager per home**, found in the review of the build. `mqttManagerProvider` reads the home in three steps and
+then makes its manager. When the home was changed in between, Riverpod started over, but the older build went on and
+made one too: it stayed registered, and connected, beside the new one. That was so for every home before this change,
+but it takes a change within the few milliseconds of that reading. For the demo it would have meant a registry that
+still says "pretends" after its address was edited. The older build now stops before it makes a manager.
+
 **The answers stay off `messages` and `commandsSent`.** The demo sends nothing on either today, and these listeners
 rely on it: the last-known store (would save demo values), the rating request (would count the demo as two days of
 working use and ask for a Play rating), the battery watch (writes to the device registry), the usage count of
@@ -141,7 +147,8 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
    - Close all shutters, a scene tile, an own toggle tile, and the scene form (a real value in place of "Reading
      current state…");
    - a tile made before 2.0 (`desk_lamp`);
-   - the demo's address edited to a real one: no pretend hub.
+   - the demo's address edited to a real one: no pretend hub, and a scene tile closes; edited while the home was still
+     being read: one manager, the new one.
 4. The tile gate: open in the demo, closed in a real home that is offline. These go through the real
    `mqttManagerProvider`: a manager given by an override isn't in the registry. Settings: "Demo" for the demo, address
    and state for a real home.
@@ -152,13 +159,15 @@ The rules for a new state. A device takes only what its kind can do; a sensor ta
 
 **Done 2026-12-15:**
 
-- 1–4 are 42 tests; the whole suite passes (3,933). Eleven deliberate breaks, such as answers that reach the counted
-  streams, a wrong generation, a pretend hub for every home and tiles that don't hear of the home, each made at least
-  one of them fail.
+- 1–4 are 44 tests; the whole suite passes (3,935). Seventeen deliberate breaks, such as answers that reach the
+  counted streams, a wrong generation, a pretend hub for every home and tiles that don't hear of the home, each made at
+  least one of them fail.
 - 5 was walked on an Android 16 emulator, with a build of this branch installed over 3.16.2: all of it as described, no
   error message in the demo, and no tile says it isn't responding. Also there: a scene tile after the app was closed and
   started again, and a real address typed over the demo's (the tiles wait for a first report, and a tap says "Not
   connected — change not sent"). A real home with its broker stopped says that too.
+- "One manager per home" came after that walk. Its tests count the connections at a small local broker: 2 without it, 1
+  with it. Still to be seen on the emulator, with the release build.
 - The iPhone has the same code and wasn't tried.
 
 ## Left out
@@ -184,7 +193,8 @@ setups.
 ## Risk
 
 The change touches the path of every tap in the app. What limits it: the new code runs only when a pretend hub is
-there, and only the demo home gets one. Going back means taking it away from the provider, one line.
+there, and only the demo home gets one. Going back means taking it away from the provider, one line. "One manager per
+home" is the one part that runs for every home, and it acts only when a home changes while it is being read.
 
 ## What changed in rev 2
 
