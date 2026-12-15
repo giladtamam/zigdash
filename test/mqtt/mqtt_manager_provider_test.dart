@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:zigdash/data/last_known/last_known_store.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
+import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
 /// A password store that lets its first reader wait for [answer].
@@ -46,9 +48,34 @@ class _Registry extends MqttManagerRegistry {
   }
 }
 
+/// A broker that takes anyone; [connects] counts the CONNECTs it answered.
+class _Broker {
+  _Broker._(this._server) {
+    _server.listen(
+      (s) => s.listen((bytes) {
+        if (bytes.first != 0x10) return;
+        connects++;
+        s.add([0x20, 0x02, 0x00, 0x00]);
+      }, onError: (_) {}),
+    );
+  }
+
+  static Future<_Broker> start() async =>
+      _Broker._(await ServerSocket.bind(InternetAddress.loopbackIPv4, 0));
+
+  final ServerSocket _server;
+  int get port => _server.port;
+  int connects = 0;
+  Future<void> close() => _server.close();
+}
+
 void main() {
-  test('a home whose address changes while it is being read gets one manager, '
-      'the new one', () async {
+  late _Broker broker;
+  late _SlowStore passwords;
+  late _Registry registry;
+  late ProviderContainer c;
+
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -56,9 +83,11 @@ void main() {
     addTearDown(db.close);
     final lastKnown = LastKnownDb.test(NativeDatabase.memory());
     addTearDown(lastKnown.close);
-    final passwords = _SlowStore();
-    final registry = _Registry();
-    final c = ProviderContainer(
+    broker = await _Broker.start();
+    addTearDown(broker.close);
+    passwords = _SlowStore();
+    registry = _Registry();
+    c = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         appDatabaseProvider.overrideWithValue(db),
@@ -70,31 +99,52 @@ void main() {
       ],
     );
     addTearDown(c.dispose);
+  });
+
+  /// Changes a home at [host] into one at [broker] while the app still reads
+  /// it, and returns its manager once that is connected.
+  Future<MqttManager> changedWhileRead({required String host}) async {
     final homes = c.read(connectionRepoProvider);
     final home = await homes.create(
       name: 'Cabin',
-      host: 'demo.local',
-      port: 1883,
+      host: host,
+      port: broker.port,
       protocol: MqttProtocol.tcp,
     );
-
     c.listen(mqttManagerProvider(home), (_, _) {});
+    final waiting = c.read(mqttManagerProvider(home).future);
     await passwords.asked.future;
-    // Nothing answers on port 1.
     await homes.update(
       id: home,
       name: 'Cabin',
       host: '127.0.0.1',
-      port: 1,
+      port: broker.port,
       protocol: MqttProtocol.tcp,
+      username: 'new',
     );
     c.invalidate(mqttManagerProvider(home));
     final manager = await c.read(mqttManagerProvider(home).future);
     passwords.answer.complete(null);
+    expect(await waiting, same(manager), reason: 'asked for before the change');
+    await manager.status$.firstWhere((s) => s == MqttStatus.connected);
     await pumpEventQueue();
+    return manager;
+  }
 
-    expect(registry.live.map((m) => m.config.host), ['127.0.0.1']);
-    expect(registry.live.single, same(manager));
-    expect(registry.hasPretendHub(home), isFalse);
+  test(
+    'a home changed while it is being read connects once, as changed',
+    () async {
+      final manager = await changedWhileRead(host: '127.0.0.1');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(broker.connects, 1);
+      expect(registry.live, [same(manager)]);
+      expect(manager.config.username, 'new');
+    },
+  );
+
+  test('the demo changed into a real home then stops pretending', () async {
+    final manager = await changedWhileRead(host: 'demo.local');
+    expect(registry.live, [same(manager)]);
+    expect(registry.hasPretendHub(manager.config.id), isFalse);
   });
 }
