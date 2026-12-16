@@ -64,14 +64,16 @@ umask 077
 mkdir -p "$state"
 
 # Sends $1 to the owner; succeeds only when Telegram answers ok. The token goes
-# to curl on stdin (-K -), so it never shows in the process list.
+# to curl on stdin (-K -), so it never shows in the process list. Here and in
+# fail, printf prints the text, not echo: dash's echo would break the line at a
+# \n in it and stop at a \c.
 send() {
   answer=$(printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_BOT_TOKEN" |
     timeout 20 curl -sS --max-time 15 -K - --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
       --data-urlencode "text=$1")
   case "$answer" in
-    *'"ok":true'*) echo "sent: $1 (message_id $(printf '%s' "$answer" | grep -o '"message_id":[0-9]*' | cut -d: -f2))" ;;
-    *) echo "not sent: $1"; return 1 ;;
+    *'"ok":true'*) printf 'sent: %s (message_id %s)\n' "$1" "$(printf '%s' "$answer" | grep -o '"message_id":[0-9]*' | cut -d: -f2)" ;;
+    *) printf 'not sent: %s\n' "$1"; return 1 ;;
   esac
 }
 
@@ -89,7 +91,7 @@ send() {
 count() { cat "$state/$1" 2>/dev/null || echo 0; }
 fail() { # fail NAME MESSAGE
   failed=1
-  echo "failing: $1: $2"
+  printf 'failing: %s: %s\n' "$1" "$2"
   rm -f "$state/$1.passes"
   touch "$state/$1.failing"
   fails=$(( $(count "$1.fails") + 1 ))
@@ -248,9 +250,9 @@ EOF
   fi
   if [ "$boff_n" -eq 1 ]; then
     e=${boff% }
-    msg="the gate with no hub $(first6 "${e%%:*}") has been offline for $((${e#*:} / 60)) minutes: its power, its 4G stick or the network."
+    msg="the gate with no hub $(first6 "${e%%:*}") has been offline for $((${e#*:} / 60)) minutes: its power, its Wi-Fi or its internet."
   else
-    msg="$boff_n gates with no hub have been offline for over $((presence_offline / 60)) minutes (their power, their 4G sticks or the network): $(first10 "$boff")."
+    msg="$boff_n gates with no hub have been offline for over $((presence_offline / 60)) minutes (their power, their Wi-Fi or their internet): $(first10 "$boff")."
   fi
   if [ "$boff_n" -gt 0 ] && send "ZigDash relay: $msg"; then
     for e in $boff; do date +%s > "$state/presence-home.${e%%:*}"; done
@@ -406,7 +408,7 @@ def clean(s):
     return re.sub(" +", " ", s).strip()
 states = os.environ["BOX_STATES"].split()
 for (box, kind), xs in sorted(groups.items()):
-    a = min(xs, key=lambda x: (x["began"], x["id"]))
+    a = min(xs, key=lambda x: x["id"])   # not by `began`: the server may have set its clock back since
     when = "It began %s ago" % ago(a["began"])
     if kind in states:
         when += ", and is not over yet" if a["ended"] is None else ", and was over %s ago" % ago(a["ended"])

@@ -246,7 +246,7 @@ answer true 600 $H1 offline 4000 $X1 box:offline 1860
 run
 ok "a box and a hub offline: two messages" is "$(sent)" 2
 ok "the hub's words as before" is "$(head -n 1 "$stub/sent")" "ZigDash relay: the hub of installed Home 012345 has been offline for 66 minutes."
-ok "the box's own words" is "$(last)" "ZigDash relay: the gate with no hub 0a1b2c has been offline for 31 minutes: its power, its 4G stick or the network."
+ok "the box's own words" is "$(last)" "ZigDash relay: the gate with no hub 0a1b2c has been offline for 31 minutes: its power, its Wi-Fi or its internet."
 ok "both marked" is "$(files)" "presence-home.$H1 presence-home.$X1"
 run
 ok "once per outage" is "$(sent)" 2
@@ -297,16 +297,33 @@ ok "hub back: told" is "$(sent)/$(files)" "9/"
 answer true 600 $X1 box:offline 4000 $X2 box:offline 4000 $H2 online 5
 run
 ok "two boxes: one message" is "$(sent)" 10
-ok "it names both" is "$(last)" "ZigDash relay: 2 gates with no hub have been offline for over 30 minutes (their power, their 4G sticks or the network): 0a1b2c (66 minutes), 0b0000 (66 minutes)."
+ok "it names both" is "$(last)" "ZigDash relay: 2 gates with no hub have been offline for over 30 minutes (their power, their Wi-Fi or their internet): 0a1b2c (66 minutes), 0b0000 (66 minutes)."
 answer true 600 $X1 box:online 5 $X2 box:online 5
 run
 ok "both back: one message" is "$(last)" "ZigDash relay: 2 gates with no hub are back: 0a1b2c, 0b0000."
 ok "no state left" is "$(files)" ""
 
-# 18. A row of a kind it doesn't know: not the expected answer, nothing happens.
-printf '{"connected":true,"connected_since":1,"now":2000000,"homes":[{"home":"%s","state":"offline","changed_at":1,"kind":"car"}]}' "$X1" > "$stub/json"
+# 18. A row of a kind it doesn't know: not the expected answer, nothing happens, for the hub beside it either.
+printf '{"connected":true,"connected_since":1,"now":2000000,"homes":[{"home":"%s","state":"offline","changed_at":1,"kind":"car"},{"home":"%s","state":"offline","changed_at":1}]}' "$X1" "$H1" > "$stub/json"
 run
 ok "unknown kind: no message, no state" is "$(sent)/$(files)" "11/"
+
+# 19. Telegram refuses a box's messages: nothing is marked or closed, so the next run tells it.
+touch "$stub/curl.fail"
+answer true 600 $X1 box:offline 4000
+run
+ok "a box offline, send failed: no state file" is "$(sent)/$(files)" "11/"
+rm -f "$stub/curl.fail"
+run
+ok "the next run sends it" is "$(sent)/$(files)" "12/presence-home.$X1"
+touch "$stub/curl.fail"
+answer true 600 $X1 box:online 5
+run
+ok "a box back, send failed: its file kept" is "$(sent)/$(files)" "12/presence-home.$X1"
+rm -f "$stub/curl.fail"
+run
+ok "the next run says it is back" is "$(sent)/$(last)" "13/ZigDash relay: the gate with no hub 0a1b2c is back."
+ok "no state left" is "$(files)" ""
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed; the runs' output:"

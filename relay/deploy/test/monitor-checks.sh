@@ -39,7 +39,7 @@ cat > "$tmp/bin/curl" <<'EOF'
 cat > /dev/null
 [ -f "$STUB/curl.fail" ] && { echo '{"ok":false}'; exit 0; }
 for a in "$@"; do
-  case "$a" in text=*) echo "${a#text=}" >> "$STUB/sent" ;; esac
+  case "$a" in text=*) printf '%s\n' "${a#text=}" >> "$STUB/sent" ;; esac
 done
 echo '{"ok":true,"result":{"message_id":7}}'
 EOF
@@ -347,12 +347,16 @@ for bad in 'usage: node cli.mjs passes new --count N' \
   "{\"now\":$NOW,\"alerts\":[{\"id\":\"7\",\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
   "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"../../etc/x\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
   "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"heat-1\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
-  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"Heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}"; do
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"Heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":-7,\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1.5,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"closing\",\"text\":\"x\",\"began\":1,\"ended\":\"x\"}]}" \
+  "{\"now\":$NOW,\"alerts\":{}}" '{"now":"1","alerts":[]}'; do
   printf '%s\n' "$bad" > "$stub/boxes.json"
   aged boxes 86401
   run boxes
   n=$((n + 1))
-  ok "not the JSON ($(printf '%.40s' "$bad")): boxes failed" is "$(sent)/$(last | cut -c1-36)" "$n/ZigDash relay: boxes failed. The ope"
+  ok "not the JSON ($bad): boxes failed" is "$(sent)/$(last | cut -c1-36)" "$n/ZigDash relay: boxes failed. The ope"
 done
 ok "no box's check begun or ended by it" is "$(boxfiles)" "$files_before"
 
@@ -372,6 +376,33 @@ before=$(sent)
 run bogus
 ok "unknown MONITOR_ONLY: exit 2" is "$code" 2
 ok "and nothing called" is "$(wc -l < "$stub/docker.calls" | tr -d ' ')/$(sent)" "$calls/$before"
+
+# 24. A backslash in the text: told as it came, and one line in the output for each of the two that name it.
+alerts "$(alert 700 $B1 settings 3 '' 'one\\ntwo \\c three')"
+before=$(sent)
+out=$(wc -l < "$tmp/out" | tr -d ' ')
+run boxes
+ok "a backslash in the text: one message" is "$(sent)" $((before + 1))
+ok "it is as it came" has "$(last)" ': settings, "one\ntwo \c three". It began 3 minutes ago'
+ok "and so are the output's two lines" is "$(tail -n +$((out + 1)) "$tmp/out" | grep -cF ': settings, "one\ntwo \c three". It began 3 minutes ago')/$(($(wc -l < "$tmp/out") - out))" 2/2
+alerts
+run boxes
+
+# 25. The server's clock set back between two closings: the one told first stays the oldest, so the hour stays.
+alerts "$(alert 800 $B1 closing 5)"
+run boxes
+before=$(sent)
+alerts "$(alert 800 $B1 closing 5)" "$(alert 801 $B1 closing 65)"
+run boxes
+ok "a later closing with an earlier time: no message" is "$(sent)" "$before"
+aged box-012345-closing-800
+run boxes
+ok "an hour later: told again, by the first one's name" has "$(last)" "box-012345-closing-800 failed."
+ok "with its time, and that two are open" has "$(last)" "It began 5 minutes ago. 2 of this kind open"
+
+# 26. The whole watch, which no test runs, is read instead: each check that can run alone is in it, once.
+whole=$(sed '1,/^esac$/d' "$monitor" | grep -E '^(logs_check|presence_check|verifier_run|boxes_check|alive_check)$' | tr '\n' ' ')
+ok "the whole watch runs each check once" is "$whole" "logs_check presence_check verifier_run boxes_check alive_check "
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed; the runs' output:"

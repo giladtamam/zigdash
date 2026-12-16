@@ -299,7 +299,7 @@ message and its files go, so the next alert of that kind is a new check and is
 told at once, whatever was told earlier that day. A message Telegram didn't
 take is sent in the next run. A box offline for over 30 minutes is told once,
 and once when it is back, as an installed Home's hub is, but in words of its
-own (its power, its 4G stick or the network); unknown changes nothing for a
+own (its power, its Wi-Fi or its internet); unknown changes nothing for a
 box: the server can't tell just now.
 
 What the server can read for such a gate, and can't for a hub's gate: the
