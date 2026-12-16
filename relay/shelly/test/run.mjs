@@ -303,7 +303,7 @@ ok('guard: a link that hangs right after its first start ever: restarted at 10 m
 const rule = (c) => {
   const d = device({ STEP: c.gate === 'step', with: c.sensor === 'none' ? { sensor: null } : {} });
   let presses = 0, packets = 0;
-  // A button's press is told nowhere: if it didn't close the contact, the program is asked why, as it was when it heard it.
+  // A button's press is told nowhere: if it didn't close the contact, the program is asked why, as button.js asked it (its 3000).
   const why = () => d.run("blocked('button', time(), 3000) || (contactOn() ? 'switch' : 'not_pressed')");
   const press = (by) => {
     if (by === 'button') { packets++; return d.hear(single(packets % 256, packets)) === 1 ? 'ok' : why(); }

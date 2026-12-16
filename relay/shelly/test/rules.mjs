@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 
 const TABLE = new URL('./rules.json', import.meta.url);
-const S = 1000, M = 60 * S, H = 60 * M;
+const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
 const WHO = ['hub', 'server', 'shelly'];
 const ANSWERS = ['ok', 'limit', 'busy', 'may_be_open', 'not_people'];
 const KINDS = ['app', 'button'];
@@ -18,21 +18,22 @@ function check(c, i) {
   if (typeof c.name !== 'string' || !c.name) throw new Error(`${what}: no name`);
   if (!KINDS.includes(c.by) || !['pulse', 'step'].includes(c.gate) || !['none', 'closed', 'open', 'unknown'].includes(c.sensor)) throw new Error(`${what}: by, gate or sensor`);
   if (c.note !== undefined && typeof c.note !== 'string') throw new Error(`${what}: note`);
-  const said = WHO.filter((w) => c[w] !== undefined);
-  if (!said.length || said.some((w) => !ANSWERS.includes(c[w]))) throw new Error(`${what}: an answer that isn't one`);
+  const decide = c.by === 'button' ? ['hub', 'shelly'] : WHO;
   if (c.by === 'button' && c.server !== undefined) throw new Error(`${what}: the server never decides about the button`);
+  if (decide.some((w) => !ANSWERS.includes(c[w]))) throw new Error(`${what}: an answer is missing, or isn't one`);
+  if (new Set(decide.map((w) => c[w])).size > 1 && !c.note) throw new Error(`${what}: the answers differ, and no note says why`);
   const p = c.presses ?? {};
   only(p, KINDS, what);
-  for (const k of Object.keys(p)) { only(p[k], ['hour', 'day'], what); if (!whole(p[k].hour) || !whole(p[k].day) || p[k].hour > p[k].day) throw new Error(`${what}: presses of the ${k}`); }
+  for (const k of Object.keys(p)) { only(p[k], ['hour', 'day', 'before'], what); if (!whole(p[k].hour) || !whole(p[k].day) || p[k].hour > p[k].day || !whole(p[k].before ?? 0)) throw new Error(`${what}: presses of the ${k}`); }
   if (c.last !== undefined) {
     only(c.last, ['by', 'ago'], what);
-    if (!KINDS.includes(c.last.by) || !whole(c.last.ago) || c.last.ago >= 2 * M) throw new Error(`${what}: last`);
+    if (!KINDS.includes(c.last.by) || !whole(c.last.ago) || c.last.ago > M) throw new Error(`${what}: last (at most a minute ago, the longest wait)`);
     if (!(p[c.last.by]?.hour >= 1)) throw new Error(`${what}: the last closing is one of the presses of the hour`);
   }
 }
 
-/** [n] times, evenly from [from] ms ago to [to] ms ago. */
-const spread = (n, from, to) => Array.from({ length: n }, (_, i) => (n === 1 ? from : from - Math.round((i * (from - to)) / (n - 1))));
+/** [n] times, evenly from [from] ms ago to [to] ms ago; a single one is at [to]. */
+const spread = (n, from, to) => Array.from({ length: n }, (_, i) => (n === 1 ? to : from - Math.round((i * (from - to)) / (n - 1))));
 /** The kinds taken in turn, so that neither comes in a row. */
 function turns(counts) {
   const out = [];
@@ -41,16 +42,19 @@ function turns(counts) {
 }
 
 /**
- * The past of a case: its presses, the oldest first, each {by, ago}. Those of the day before the hour lie from 23 h to 1 h 1 s ago,
- * those of the hour from 59 min to 2 min ago, each kind in turn and at least 80 s apart, and the last closing at its own time.
+ * The past of a case: its presses, the oldest first, each {by, ago}, the kinds in turn and a minute apart at least (the longest wait),
+ * the last closing at its own time. They lie at the edges, so that an hour or a day of another length is noticed: the last one before
+ * the day is exactly a day old and the last one before the hour exactly an hour, which both count no more; with none there, the first
+ * of the day or of the hour is a millisecond younger and still counts.
  */
 export function past(c) {
   const p = c.presses ?? {}, n = (k, w) => p[k]?.[w] ?? 0;
+  const before = turns(Object.fromEntries(KINDS.map((k) => [k, n(k, 'before')])));
   const day = turns(Object.fromEntries(KINDS.map((k) => [k, n(k, 'day') - n(k, 'hour')])));
   const hour = turns(Object.fromEntries(KINDS.map((k) => [k, n(k, 'hour') - (c.last?.by === k ? 1 : 0)])));
   const at = (kinds, from, to) => spread(kinds.length, from, to).map((ago, i) => ({ by: kinds[i], ago }));
-  const out = [...at(day, 23 * H, H + 61 * S), ...at(hour, 59 * M, 2 * M), ...(c.last ? [c.last] : [])];
-  for (let i = 1; i < out.length; i++) if (out[i - 1].ago - out[i].ago < (i === out.length - 1 && c.last ? 0 : 80 * S)) throw new Error(`rules.json, ${c.name}: too many presses to lie apart`);
+  const out = [...at(before, D + H, D), ...at(day, D - (before.length ? 2 * M : 1), H), ...at(hour, H - (day.length ? 2 * M : 1), 2 * M), ...(c.last ? [c.last] : [])];
+  for (let i = 1; i < out.length; i++) if (out[i - 1].ago - out[i].ago < M) throw new Error(`rules.json, ${c.name}: too many presses to lie apart`);
   return out;
 }
 
