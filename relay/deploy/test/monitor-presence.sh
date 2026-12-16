@@ -243,7 +243,7 @@ X2=0b0000000000000f
 : > "$stub/sent"
 
 # 13. A box and a hub offline in the same run, then back in the same run: each in its own words.
-answer true 600 $H1 offline 4000 $X1 box:offline 1860
+answer true 600 $H1 offline 4000 $X1 box:offline 1919
 run
 ok "a box and a hub offline: two messages" is "$(sent)" 2
 ok "the hub's words as before" is "$(head -n 1 "$stub/sent")" "ZigDash relay: the hub of installed Home 012345 has been offline for 66 minutes."

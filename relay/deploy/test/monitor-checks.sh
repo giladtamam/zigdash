@@ -55,6 +55,7 @@ fi
 # The "alive" message's hour is this one, or $hour.
 hour=""
 run() {
+  [ "$1" != alive ] || [ "$(date +%M%S)" -lt 5955 ] || sleep 6   # the script reads the clock again: not while the hour turns
   STUB="$stub" PATH="$tmp/bin:$PATH" STATE_DIR="$tmp/state" MONITOR_ONLY=$1 RETRY_SECONDS=0 \
     HEARTBEAT_TZ=UTC HEARTBEAT_HOUR="${hour:-$(TZ=UTC date +%H)}" UPLOAD_STAMP="$tmp/no-stamp" \
     TELEGRAM_BOT_TOKEN=test-token TELEGRAM_CHAT_ID=1 VERIFIER_CONTAINER=test-verifier \
@@ -211,6 +212,8 @@ alert() {
 alerts() { rows=""; for r in "$@"; do rows="$rows${rows:+,}$r"; done; printf '{"now":%s,"alerts":[%s]}\n' "$NOW" "$rows" > "$stub/boxes.json"; }
 # The boxes' own state files: box-*.
 boxfiles() { (cd "$tmp/state" && ls | grep '^box-' | tr '\n' ' ' | sed 's/ $//'); }
+# And the checks they belong to.
+boxchecks() { boxfiles | tr ' ' '\n' | sed 's/\..*//' | sort -u | tr '\n' ' ' | sed 's/ $//'; }
 : > "$stub/sent"
 
 # 12. None open: no message, no state file; the container is asked.
@@ -305,11 +308,11 @@ alerts
 run boxes
 
 # 19. A line break in the text, and what looks like another row behind it: one message, no check for it.
-alerts "$(alert 500 $B1 settings 3 '' 'wrong\nbox-abcdef-heat-9 forged\u2028x\ty')"
+alerts "$(alert 500 $B1 settings 3 '' 'wrong\nbox-abcdef-heat-9 forged\u2028x\ty\u2029z')"
 run boxes
 ok "a line break in the text: one message" is "$(sent)" 25
-ok "it is one line, the breaks spaces" has "$(last)" "settings, \"wrong box-abcdef-heat-9 forged x y\"."
-ok "no check begun for the forged row" is "$(boxfiles | tr ' ' '\n' | sed 's/\..*//' | sort -u | tr '\n' ' ')" "box-012345-settings-500 "
+ok "it is one line, the breaks spaces" has "$(last)" "settings, \"wrong box-abcdef-heat-9 forged x y z\"."
+ok "no check begun for the forged row" is "$(boxchecks)" box-012345-settings-500
 alerts
 run boxes
 
@@ -317,9 +320,13 @@ run boxes
 alerts "$(alert 501 $B1 settings 3 '' '  a \ud800 half\u202e one,  \"0 of this kind open\"  ')"
 run boxes
 ok "half a character and a hidden mark: spaces; quotes: single ones" has "$(last)" "settings, \"a half one, '0 of this kind open'\". It began 3 minutes ago"
-alerts "$(alert 502 $B1 settings 3 '' "$(printf '%05000d' 0 | tr 0 Q)")"
+alerts "$(alert 502 $B1 settings 3 '' "$(printf '%290s' '')$(printf '%05000d' 0 | tr 0 Q)")"
 run boxes
-ok "a text of 5,000 characters: 300 of them" is "$(last | tr -cd Q | wc -c | tr -d ' ')" 300
+ok "a text of 5,000 characters after 290 spaces: 300 of them" is "$(last | tr -cd Q | wc -c | tr -d ' ')" 300
+signs='$HOME `id` $(id) ${x} %s %d%% * ? ~ ; | & < > ( ) { } [ ] ! # EOF -K @/etc/passwd'
+alerts "$(alert 504 $B1 settings 3 '' "$signs")"
+run boxes
+ok "signs that mean something to a shell, to printf or to curl: as they came" has "$(last)" "settings, \"$signs\". It began 3 minutes ago"
 alerts "$(alert 503 $B1 settings 3 '' 'gâte')"
 (export LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0; run boxes)
 ok "another script, where the locale doesn't know it: as it is" has "$(last)" 'settings, "gâte".'
@@ -342,21 +349,21 @@ alerts "$(alert 600 $B1 heat 2)" "$(alert 601 $B2 battery 2)"
 run boxes
 alerts "$(alert 600 $B1 heat 3)"
 run boxes
-ok "two told" is "$(sent)" 36
+ok "two told" is "$(sent)" 37
 rm -f "$tmp/state/heartbeat.day"
 hour=$((($(TZ=UTC date +%-H) + 2) % 24))
 run alive
-ok "alive: not in another hour" is "$(sent)" 36
+ok "alive: not in another hour" is "$(sent)" 37
 hour=""
 calls=$(grep -c . "$stub/docker.calls")
 run alive
-ok "alive: one message" is "$(sent)" 37
+ok "alive: one message" is "$(sent)" 38
 ok "it is the alive message" has "$(last)" "ZigDash relay monitor alive. Last backup upload: never."
 ok "it names the open one" has "$(last)" "box-012345-heat-600"
 ok "and not the one marked seen" lacks "$(last)" "fedcba"
 ok "alive asks no one" is "$(grep -c . "$stub/docker.calls")" "$calls"
 run alive
-ok "alive: once a day" is "$(sent)" 37
+ok "alive: once a day" is "$(sent)" 38
 
 # 21. The question fails (both tries), or the answer isn't the JSON: boxes failed once a day; no box's check begun or ended.
 files_before=$(boxfiles)
@@ -365,13 +372,13 @@ rm -f "$stub/boxes.json"
 run boxes
 ok "docker exec fails: boxes failed" has "$(last)" "ZigDash relay: boxes failed. The open alerts of the gates with no hub could not be read"
 ok "asked twice" is "$(grep -c 'boxes alerts' "$stub/docker.calls")" $((calls + 2))
-ok "one message, the run fails" is "$(sent)/$code" "38/1"
+ok "one message, the run fails" is "$(sent)/$code" "39/1"
 run boxes
-ok "the next run: quiet" is "$(sent)" 38
+ok "the next run: quiet" is "$(sent)" 39
 aged boxes
 run boxes
-ok "an hour later: quiet (once a day)" is "$(sent)" 38
-n=38
+ok "an hour later: quiet (once a day)" is "$(sent)" 39
+n=39
 for bad in 'usage: node cli.mjs passes new --count N' \
   "{\"now\":$NOW,\"alerts\":[{\"id\":\"7\",\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
   "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"../../etc/x\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
@@ -441,7 +448,28 @@ run boxes
 ok "an hour later: told again, by the first one's name" has "$(last)" "box-012345-closing-800 failed."
 ok "with its time, and that two are open" has "$(last)" "It began 5 minutes ago. 2 of this kind open"
 
-# 26. The whole watch, which no test runs, is read instead: each check that can run alone is in it, once.
+# 26. The same kind open at two gates: a check and a message each. A check that is over goes, also when the name of an open one begins
+# with its name.
+alerts "$(alert 20 $B1 closing 5)" "$(alert 21 $B2 closing 5)"
+before=$(sent)
+run boxes
+ok "the same kind at two gates: one message each" is "$(sent)/$(boxchecks)" "$((before + 2))/box-012345-closing-20 box-fedcba-closing-21"
+alerts "$(alert 200 $B1 closing 1)" "$(alert 21 $B2 closing 6)"
+run boxes
+ok "alert 20 marked seen, 200 open: told, and no file of 20 is left" is "$(sent)/$(boxchecks)" "$((before + 3))/box-012345-closing-200 box-fedcba-closing-21"
+
+# 27. The daily message names what fails now, also an alert that couldn't be sent yet.
+alerts "$(alert 900 $B1 heat 1)"
+touch "$stub/curl.fail"
+run boxes
+rm -f "$stub/curl.fail" "$tmp/state/heartbeat.day"
+run alive
+ok "alive: an alert that wasn't sent yet is in it" has "$(last)" "Failing now: box-012345-heat-900"
+alerts
+run boxes
+ok "the failed questions left nothing of python's or docker's in the output" is "$(grep -c 'Traceback\|No such container' "$tmp/out")" 0
+
+# 28. The whole watch, which no test runs, is read instead: each check that can run alone is in it, once.
 whole=$(sed '1,/^esac$/d' "$monitor" | grep -E '^(logs_check|presence_check|verifier_run|boxes_check|alive_check)$' | tr '\n' ' ')
 ok "the whole watch runs each check once" is "$whole" "logs_check presence_check verifier_run boxes_check alive_check "
 
