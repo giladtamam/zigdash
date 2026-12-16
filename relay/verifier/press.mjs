@@ -48,7 +48,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     create index if not exists people_presses_person_at on people_presses (person, at);
     create index if not exists people_presses_at on people_presses (at);
   `);
-  for (const col of ['method text', 'client_id text']) {
+  for (const col of ['method text', 'client_id text', 'phone_off integer']) {
     try { db.exec(`alter table people_presses add column ${col}`); } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
   }
   db.exec('drop index if exists people_presses_client');
