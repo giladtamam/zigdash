@@ -1,0 +1,41 @@
+# The trial on the desk of a gate with no hub: a broker of its own, so that the one which customers' hubs use is never touched, and the
+# trial program with the freezing link in front of it. A project of its own, with a directory, a network and a port of its own.
+# README.md says how to start it, and how to take it away again.
+name: zigdash-trial
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "5m", max-file: "3" }
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.1.2-alpine
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 64m
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./broker-data:/mosquitto/data
+      - ${CERTS:?the directory with relay.zigdash.app.crt and .key}:/certs:ro
+    networks: [trial]
+
+  trial:
+    build: { context: .., dockerfile: trial/Dockerfile }
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 192m
+    environment:
+      DB: /data/trial.db
+      MQTT_URL: mqtt://mosquitto:1883
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      LINK_TO: mosquitto:8883
+      LINK_PORT: "8884"
+    ports:
+      - "${PORT:-8884}:8884"   # the Shelly: MQTT over TLS, through the freezing link
+    volumes:
+      - ./trial-data:/data
+    depends_on: [mosquitto]
+    networks: [trial]
+
+networks:
+  trial: {}

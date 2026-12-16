@@ -1,0 +1,106 @@
+// Holds what the witness saw of the contact against what the server knows, and both against the marks of the week:
+//   node compare.mjs <data.json> <contact.log>     data.json: what "node trial.mjs data" says; contact.log: what witness.sh wrote
+// The witness knows nothing of the Shelly, so the two are matched by their times alone.
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const BOUNCE_MS = 20;   // edges closer than this are one closing: a contact bounces
+const CLOCKS_MS = 500;  // how far the two clocks, and the way of a message, may be apart
+const LATE_MS = 8500, LONG_MS = 2500, QUICK_MS = 3000;
+const s = (ms) => `${(ms / 1000).toFixed(2)} s`, when = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 23);
+
+/** What the witness wrote, a line each: "<seconds> closed|open|start". {closings: [{at, ms}], starts, torn: the lines that are none}. */
+export function witnessed(text) {
+  const closings = [], starts = [], torn = [];
+  let on = null; // since when it is closed
+  for (const line of text.split('\n').map((x) => x.trim()).filter(Boolean)) {
+    const m = /^(\d+\.?\d*) (closed|open|start)$/.exec(line);
+    if (!m) { torn.push(line); continue; } // the power went while it was writing
+    const at = Number(m[1]) * 1000, last = closings.at(-1);
+    if (m[2] === 'start') { starts.push(at); on = null; }
+    else if (m[2] === 'closed') { if (on === null) on = last && at - (last.at + last.ms) < BOUNCE_MS ? closings.pop().at : at; }
+    else if (on !== null) { closings.push({ at: on, ms: at - on }); on = null; }
+  }
+  if (on !== null) closings.push({ at: on, ms: Infinity });
+  return { closings, starts, torn };
+}
+
+/** What the server has of each closing: when it must have been, from and to. Those that are only a number have no time. */
+function expected({ presses, closings }) {
+  const of = new Map(presses.map((p) => [p.n, p])), single = [], sums = [];
+  for (const c of closings.toReversed()) { // the oldest first
+    if (c.many !== null) { sums.push(c); continue; }
+    const p = of.get(c.id);
+    // A press: the pass was given between the ask and the moment we read it, and the contact closed [after] that.
+    if (p) single.push({ c, ask: p.at - p.passed, from: p.at - p.passed + c.after, to: p.at + c.after });
+    else if (c.at) single.push({ c, from: c.at * 1000 - 1000, to: c.at * 1000 + 2000 }); // the Shelly's clock, in whole seconds
+    else single.push({ c, from: -Infinity, to: c.heard });
+  }
+  return { single, sums };
+}
+
+/** {bad: [in words], text}. */
+export function compare(data, text) {
+  const { closings, starts, torn } = witnessed(text), since = starts[0] ?? -Infinity, { single, sums } = expected(data);
+  const bad = torn.map((x) => `a line of the witness that can't be read: "${x.slice(0, 60)}"`), free = new Set(closings), offs = [];
+  const mine = single.filter((x) => x.to >= since).sort((a, b) => b.from - a.from), name = (c) => `${c.id} (${c.by}${c.source ? ` ${c.source}` : ''})`;
+  for (const x of mine) { // those with no time of their own last, the oldest first: each takes the nearest that is left
+    const near = [...free].filter((w) => w.at >= x.from - CLOCKS_MS && w.at <= x.to + CLOCKS_MS).sort((a, b) => Math.abs(a.at - x.to) - Math.abs(b.at - x.to))[0];
+    if (!near) { bad.push(`on the server's list, not seen by the witness: ${name(x.c)}, about ${when(x.to)}`); continue; }
+    free.delete(near); near.by = x.c;
+    if (x.ask === undefined) continue;
+    offs.push(near.at - x.to);
+    if (near.at - x.ask > LATE_MS) bad.push(`later than ${s(LATE_MS)} after its ask: ${name(x.c)}, ${s(near.at - x.ask)}`);
+  }
+  for (const w of closings) if (w.ms > LONG_MS) bad.push(`${w.ms === Infinity ? 'closed, and still' : `closed for ${s(w.ms)}`}: ${when(w.at)}${w.by ? `, ${name(w.by)}` : ''}`);
+  // The rest must be just as many as the server knows of only by their number.
+  const left = [...free], known = sums.filter((c) => c.heard >= since).reduce((a, c) => a + c.many, 0);
+  if (left.length > known) for (const w of left) bad.push(`seen by the witness, not on the server's list${known ? ` (which has ${known} as a number)` : ''}: ${when(w.at)}, for ${s(w.ms)}${data.presses.some((p) => w.at >= p.at - p.passed && w.at <= p.at + LATE_MS) ? ', within 8.5 s of a press' : ''}`);
+  if (left.length < known) bad.push(`the server knows of ${known} only by their number, and the witness saw ${left.length} that aren't on its list`);
+  offs.sort((a, b) => a - b);
+  const lines = [
+    `the witness saw ${closings.length} closings${starts.length ? ` since ${starts.map(when).join(', and again since ')}` : ''}; the server has ${mine.length} one by one${known ? ` and ${known} as a number` : ''}`,
+    ...(known && left.length === known ? [`as a number: ${left.map((w) => when(w.at)).join(', ')}`] : []),
+    ...(offs.length ? [`the witness against the server, for presses: ${offs[0].toFixed(0)} to ${offs.at(-1).toFixed(0)} ms (the middle one ${offs[offs.length >> 1].toFixed(0)}): this is the clocks and the way there`] : []),
+    ...(bad.length ? bad.map((x) => `NOT RIGHT: ${x}`) : ['each closing belongs to one on the other side, none late, none long']),
+  ];
+  return { bad, text: lines.join('\n') };
+}
+
+/** How it stands against the marks, from the server's side alone: {bad, text}. */
+export function report(data) {
+  const { tries, presses, closings, alerts, lines, bytes, now } = data, robot = tries.filter((t) => t.who === 'robot' && !t.frozen && t.answer !== null), frozen = tries.filter((t) => t.frozen);
+  const quick = robot.filter((t) => t.answer === 'ok' && t.ms <= QUICK_MS), count = (list) => Object.entries(Object.groupBy(list, (t) => t.answer ?? 'none yet')).map(([k, v]) => `${v.length} ${k}`).join(', ') || 'none';
+  const of = new Map(closings.map((c) => [c.id, c])), tryOf = new Map(presses.map((p) => [p.person, p])), out = [], bad = [];
+  out.push(`the robot: ${robot.length} presses (${count(robot)}); confirmed within 3 s: ${robot.length ? ((quick.length / robot.length) * 100).toFixed(1) : '-'}% (the mark: 98%)`);
+  const sorted = robot.filter((t) => t.answer === 'ok').map((t) => t.ms).sort((a, b) => a - b); if (sorted.length) out.push(`  the middle one ${s(sorted[sorted.length >> 1])}, the slowest ${s(sorted.at(-1))}`);
+  if (frozen.length) {
+    out.push(`with the link frozen: ${frozen.length} presses (the mark: 50)`);
+    for (const [point, list] of Object.entries(Object.groupBy(frozen, (t) => t.frozen.split(', ')[0]))) { const ns = list.map((t) => tryOf.get(String(t.id))?.n), closed = ns.filter((n) => of.has(n)); out.push(`  ${point}: ${count(list)}; the contact closed in ${closed.length}`); }
+  }
+  for (const other of ['tile', 'hand']) { const list = tries.filter((t) => t.who === other && !t.frozen); if (list.length) out.push(`${other === 'tile' ? 'the owner\'s tile' : 'by hand'}: ${count(list)}`); }
+  for (const p of presses) {
+    const c = of.get(p.n); if (!c) { if (p.why === 'ok') bad.push(`said to be pressed, and no closing: ${p.n}, ${when(p.at)}`); continue; }
+    if (['late', 'busy', 'may_be_open', 'limit', 'offline', 'hidden'].includes(p.why)) bad.push(`said "${p.why}", and it closed: ${p.n}, ${when(p.at)}`);
+    if (p.passed + c.after > LATE_MS) bad.push(`may have closed later than ${s(LATE_MS)} after its ask: ${p.n}, ${s(p.passed + c.after)}`);
+    if (c.ms > LONG_MS) bad.push(`closed for ${s(c.ms)}: ${p.n}`);
+  }
+  out.push(`closings on the list: ${closings.length} (${Object.entries(Object.groupBy(closings, (c) => (c.many !== null ? 'in sums or counts' : c.by))).map(([k, v]) => `${v.length} ${k}`).join(', ') || 'none'})`);
+  const gone = []; // {from, to}; to is null while it goes on
+  for (const l of lines) { if (l.what === 'it is not connected' && gone.at(-1)?.to !== null) gone.push({ from: l.at, to: null }); else if (l.what === 'it is connected' && gone.at(-1)?.to === null) gone.at(-1).to = l.at; }
+  const long = (g) => (g.to ?? now) - g.from, longest = gone.toSorted((a, b) => long(b) - long(a))[0];
+  out.push(`away: ${gone.length} times${longest ? `, the longest ${(long(longest) / 60000).toFixed(1)} minutes from ${when(longest.from)}${longest.to === null ? ' and still' : ''}` : ''} (the mark: under 15 minutes unless we caused it)`);
+  const days = (now - bytes.since) / 86400000, mb = (bytes.up + bytes.down) / 1e6, pieces = (bytes.pieces * 2 * 52) / 1e6; // each piece and its receipt: 52 bytes of TCP/IP each
+  out.push(`data: ${(((mb + pieces) / days) * 30).toFixed(0)} MB in 30 days (${mb.toFixed(1)} MB and about ${pieces.toFixed(1)} MB of its wrapping so far; ${bytes.connections} connections)`);
+  out.push(alerts.length ? `alerts: ${Object.entries(Object.groupBy(alerts, (a) => a.kind)).map(([k, v]) => `${v.length} ${k}`).join(', ')}; not seen yet: ${alerts.filter((a) => a.seen === null).length}` : 'alerts: none');
+  out.push(...(bad.length ? bad.map((x) => `NOT RIGHT: ${x}`) : ['nothing on the server\'s side contradicts itself']));
+  return { bad, text: out.join('\n') };
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [dataFile, log] = process.argv.slice(2);
+  if (!log) { console.error('node compare.mjs <data.json> <contact.log>'); process.exit(2); }
+  const data = JSON.parse(fs.readFileSync(dataFile, 'utf8')), all = [report(data), compare(data, fs.readFileSync(log, 'utf8'))];
+  console.log(all.map((x) => x.text).join('\n'));
+  process.exitCode = all.some((x) => x.bad.length) ? 1 : 0;
+}
