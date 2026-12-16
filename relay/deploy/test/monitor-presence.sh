@@ -1,8 +1,9 @@
 #!/bin/sh
 # monitor.sh's installed Homes check (docs/design/installer-support.md, 4.3),
-# with the gates with no hub beside them (kind 'box'), run alone (MONITOR_ONLY=presence) with a stub `docker` (the verifier's
-# `homes status --json`) and a stub `curl` (Telegram) on a temporary state
-# folder. Nothing real is called. Needs sh and python3, as monitor.sh does:
+# with the gates with no hub beside them (kind 'box'), run alone
+# (MONITOR_ONLY=presence) with a stub `docker` (the verifier's `homes status
+# --json`) and a stub `curl` (Telegram) on a temporary state folder. Nothing
+# real is called. Needs sh and python3, as monitor.sh does:
 #   sh relay/deploy/test/monitor-presence.sh
 # Prints one line per case; exits 1 when any failed.
 set -u

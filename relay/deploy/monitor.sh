@@ -162,7 +162,8 @@ first10() {
 # back, as a hub; but for a box unknown only says that the server can't tell
 # just now (its own line to the broker is down, or came up less than a minute
 # ago), so it changes nothing, where a hub's outage told earlier is closed
-# quietly. Defined here, run after (f).
+# quietly. Like a hub, a box is judged only while the presence client is
+# connected. Defined here, run after (f).
 presence_check() {
   # A failing call, or an answer that isn't the expected JSON (an older verifier
   # prints its usage): nothing to do; a dead verifier is check (a).
@@ -198,7 +199,7 @@ print("\n".join(out))
     case $since in ''|*[!0-9]*) since=$t; echo "$t" > "$state/presence.down_since" ;; esac
     away=$(( t - since ))
     if [ "$away" -ge "$presence_down" ]; then
-      fail presence "The verifier's presence client has not been connected to the broker for $((away / 60)) minutes: an installed Home's hub going offline is not told until it is (docker logs $verifier, lines with 'verifier presence')."
+      fail presence "The verifier's presence client has not been connected to the broker for $((away / 60)) minutes: an installed Home's hub or a gate with no hub going offline is not told until it is (docker logs $verifier, lines with 'verifier presence')."
     fi
     return 0
   fi
@@ -401,7 +402,7 @@ def ago(t):
         return "%d hours" % (m // 60)
     return "%d days" % (m // 1440)
 def clean(s):
-    s = "".join(" " if unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") else c for c in s)
+    s = "".join(" " if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") else c for c in s)
     return re.sub(" +", " ", s).strip()
 states = os.environ["BOX_STATES"].split()
 for (box, kind), xs in sorted(groups.items()):
@@ -409,7 +410,7 @@ for (box, kind), xs in sorted(groups.items()):
     when = "It began %s ago" % ago(a["began"])
     if kind in states:
         when += ", and is not over yet" if a["ended"] is None else ", and was over %s ago" % ago(a["ended"])
-    print("box-%s-%s-%d The gate with no hub %s: %s, \"%s\". %s. Open of this kind: %d (boxes show, then boxes seen)." % (
+    print("box-%s-%s-%d The gate with no hub %s: %s, \"%s\". %s. %d of this kind open (boxes show, then boxes seen)." % (
         box[:6], kind, a["id"], box[:6], kind, clean(a["text"]), when, len(xs)))
 ' 2>/dev/null)
 }

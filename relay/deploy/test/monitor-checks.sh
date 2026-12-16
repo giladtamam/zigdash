@@ -3,9 +3,9 @@
 # checks (email, email-cap, notice-cap; docs/design/people-polish.md, change 6),
 # the gates with no hub's alerts (boxes, box-*) and the daily "alive" message,
 # each run alone (MONITOR_ONLY=verifier, logs, boxes, alive) with a stub
-# `docker` (the health check's JSON, the verifier's log, the boxes' alerts) and
-# a stub `curl` (Telegram) on a temporary state folder. Nothing real is called. Needs sh and
-# python3, as monitor.sh does:
+# `docker` (the health check's JSON, the verifier's log, the boxes' alerts)
+# and a stub `curl` (Telegram) on a temporary state folder. Nothing real is
+# called. Needs sh and python3, as monitor.sh does:
 #   sh relay/deploy/test/monitor-checks.sh
 # Prints one line per case; exits 1 when any failed.
 set -u
@@ -228,7 +228,7 @@ for kind in closing program firmware silent settings heat battery presses; do
   run boxes
   ok "$kind: one message" is "$(sent)/$code" "$((before + 1))/1"
   ok "$kind: it names the gate, the kind, the text, the age and the count" has "$(last)" "ZigDash relay: $name failed. The gate with no hub 012345: $kind, \"what happened\". It began 10 minutes ago"
-  ok "$kind: how many are open" has "$(last)" "Open of this kind: 1"
+  ok "$kind: how many are open" has "$(last)" "1 of this kind open"
   ok "$kind: not the whole id" lacks "$(last)" "$B1"
   case $kind in
     silent|settings|heat|battery|presses) ok "$kind: a state, not over yet" has "$(last)" "and is not over yet" ;;
@@ -266,7 +266,7 @@ ok "and no check of its own" lacks "$(boxfiles)" "closing-203"
 aged box-012345-closing-200
 run boxes
 ok "an hour later: told again" is "$(sent)" 20
-ok "it says that two are open, the oldest's text and age" has "$(last)" "box-012345-closing-200 failed. The gate with no hub 012345: closing, \"what happened\". It began 6 minutes ago. Open of this kind: 2"
+ok "it says that two are open, the oldest's text and age" has "$(last)" "box-012345-closing-200 failed. The gate with no hub 012345: closing, \"what happened\". It began 6 minutes ago. 2 of this kind open"
 
 # 16. Marked seen: no "recovered", no state file; another closing five minutes later is told at once.
 alerts
