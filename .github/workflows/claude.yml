@@ -58,9 +58,10 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           branch_prefix: claude/
           # Labelled issues build on their integration branch, merged to main only
-          # after their gate: "shelly" after the Shelly bench test, "people" after
-          # the legal items and a real-gate test (docs/design/ziggate-features.md).
-          base_branch: ${{ contains(github.event.issue.labels.*.name, 'shelly') && 'feat/shelly' || contains(github.event.issue.labels.*.name, 'people') && 'feat/people' || '' }}
+          # after their gate: "shelly" after the Shelly bench test, "wifi-gate"
+          # (a gate with no hub) after its desk trial, "people" after the legal
+          # items and a real-gate test (docs/design/ziggate-features.md).
+          base_branch: ${{ contains(github.event.issue.labels.*.name, 'shelly') && 'feat/shelly' || contains(github.event.issue.labels.*.name, 'wifi-gate') && 'feat/wifi-gate' || contains(github.event.issue.labels.*.name, 'people') && 'feat/people' || '' }}
           # Other people's comments on the owner's issues stay out of Claude's context.
           include_comments_by_actor: "${{ github.repository_owner }},claude[bot],github-actions[bot]"
           additional_permissions: "actions: read"
