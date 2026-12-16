@@ -24,7 +24,8 @@
 // (people_homes.name), and `at` in the hub's own clock from the last pong,
 // which its late check reads. Every press is logged (people_presses) and
 // kept 12 months. A one-time link presses through the same path (pressAs,
-// links.mjs), as person `l_<link id>`, method 'link'.
+// links.mjs), as person `l_<link id>`, method 'link'. A hub's own answer is
+// never a 401 or 403 (OURS): the app signs out at a 401 revoked.
 //
 // A gate with no hub ("a box", boxhomes.mjs's svc.isBox, box.mjs) has no
 // Engine to check, so it is done here. A tap may have been held up on its
@@ -56,12 +57,15 @@ const HOME_RE = /^[0-9a-f]{16}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** [off] ms between our clock and the phone's time: too far for a box. */
 const astray = (off) => off > LATE_MS || off < -AHEAD_MS;
+/** What the log keeps for our own answers. A repeated tap gets them back, and the app signs out at a 401: never taken from a hub. */
+const OURS = new Set(['ok', 'pending', 'unknown', 'revoked', 'not a member', 'not a gate for people']);
 
 /**
  * The press route on [people] (createPeople's) and [svc] (createSvc's).
  * [now] is the clock svc's lastPong is kept in. [svc] may also have isBox(home) (boxhomes.mjs's).
  */
 export function createPress(db, people, svc, { now = Date.now, log = console.error } = {}) {
+  const isBox = (home) => svc.isBox?.(home) === true;
   db.exec(`
     create table if not exists people_presses (id text primary key, home text, gate text, person text, phone text,
       at integer, why text, method text);
@@ -109,6 +113,7 @@ export function createPress(db, people, svc, { now = Date.now, log = console.err
    * phone's time in ms, looked at again right before the press goes.
    */
   async function press(home, gate, person, name, logId, allowed, phoneAt) {
+    const box = isBox(home); // as it is now: the Home may go during a wait
     const last = await pong(home);
     if (!last) return { why: 'offline' };
     const g = last.gates.find((x) => x && x.key === gate);
@@ -132,9 +137,9 @@ export function createPress(db, people, svc, { now = Date.now, log = console.err
       return { why: e && e.code === 'timeout' ? 'not_pressed' : 'offline' };
     }
     if (!b || b.id !== engineId) return { why: 'offline' };
-    // A box: no longer allowed once the Shelly had answered, so nothing was sent.
-    if (Object.hasOwn(b, 'gone')) return b.gone === 'revoked' ? { status: 401, why: 'revoked' } : { status: 403, why: 'not a member' };
-    return b.ok === true ? { ok: true } : { why: typeof b.why === 'string' ? b.why : 'refused' };
+    // A box: no longer allowed once the Shelly had answered, so nothing was sent. box.mjs says so, which is ours; a hub can't.
+    if (box && Object.hasOwn(b, 'gone')) return b.gone === 'revoked' ? { status: 401, why: 'revoked' } : { status: 403, why: 'not a member' };
+    return b.ok === true ? { ok: true } : { why: typeof b.why === 'string' && !OURS.has(b.why) ? b.why : 'refused' };
   }
 
   /**
@@ -200,7 +205,7 @@ export function createPress(db, people, svc, { now = Date.now, log = console.err
       }
 
       // A box: a tap that was held up, or a phone clock that is off. Kept nowhere, so the next tap is a new one.
-      const phoneAt = svc.isBox?.(home) === true ? Number(req.headers['x-zd-time']) * 1000 : null;
+      const phoneAt = isBox(home) ? Number(req.headers['x-zd-time']) * 1000 : null;
       const phoneOff = phoneAt == null ? null : now() - phoneAt;
       if (phoneOff != null && astray(phoneOff)) {
         log(`press: a box's tap ${phoneOff > 0 ? `${phoneOff} ms behind` : `${-phoneOff} ms ahead of`} our clock: late`);

@@ -157,6 +157,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   const owner2 = signUp({ phoneNumber: '+972500000031' });
   const stranger = signUp({ phoneNumber: '+972500000039' });
   let one, two, three, four, c1, c2, c3, member, hubHome;
+  let hubSays = { ok: true }; // the Engine's answer to a press
 
   await t.test('cli.mjs: boxes add as it is sent', () => {
     assert.deepEqual(commandOf(['boxes', 'add', 'a@example.com', 'f'.repeat(16), '--name', 'Gate', '--step', '--sensor', 'wired', '--button']),
@@ -308,7 +309,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     hub.on('message', (_, payload) => { // as hub/src/people.js answers
       const msg = openMsg(servicePub, payload);
       const answer = msg?.t === 'ping' ? ['pong', { re: msg.n, hub: Date.now(), gates: [{ key: 'g1', name: 'Front gate', people: true }] }]
-        : msg?.t === 'press' ? (presses.push(msg.b), ['result', { re: msg.n, id: msg.b.id, ok: true, hub: Date.now() }]) : null;
+        : msg?.t === 'press' ? (presses.push(msg.b), ['result', { re: msg.n, id: msg.b.id, hub: Date.now(), ...hubSays }]) : null;
       if (answer) hub.publish(`homes/${home}/svc/s`, signMsg(engine.privateKey, { v: 1, t: answer[0], at: Date.now(), n: b64(crypto.randomBytes(16)), b: answer[1] }), { qos: 1 });
     });
     await hub.subscribeAsync(`homes/${home}/svc/c`, { qos: 1 });
@@ -429,6 +430,20 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(await press(owner, hubHome, 'g1', undefined, behindBy(50000)), { status: 200, body: { ok: true } });
     const row = rowsOf(hubHome)[0];
     assert.deepEqual([row.why, row.phone_off], ['ok', null]);
+  });
+
+  await t.test('a hub can\'t answer in the server\'s own words: nobody is signed out by one, nor by the same tap after a restart', async () => {
+    for (const [i, says] of [{ gone: 'revoked' }, { gone: false }, { why: 'revoked' }, { why: 'not a member' }, { why: 'ok' }].entries()) {
+      advance(4000);
+      await fresh();
+      hubSays = says;
+      for (let k = 0; k < 2; k++) {
+        assert.deepEqual(await press(owner, hubHome, 'g1', `says-${i}`), { status: 200, body: { why: 'refused' } }, `${JSON.stringify(says)}, time ${k + 1}`);
+        v.press._forgetCache();
+      }
+      assert.equal(rowsOf(hubHome)[0].why, 'refused');
+    }
+    hubSays = { ok: true };
   });
 
   await t.test('the clock moves again from where it stood', () => {
@@ -588,6 +603,6 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     await v.svc.ready();
     await until('the boxes\' line', () => v.boxLink.isUp());
     await status([{ id: 'b-1', by: 'button', at, ms: 400 }, { id: 'b-2', by: 'button', at: at + 2, ms: 300 }]);
-    assert.deepEqual(buttons().map((x) => x.at).sort(), [at * 1000, (at + 2) * 1000], 'after a restart: only the new one');
+    assert.deepEqual(buttons().map((x) => x.at).sort((a, b) => a - b), [at * 1000, (at + 2) * 1000], 'after a restart: only the new one');
   });
 });
