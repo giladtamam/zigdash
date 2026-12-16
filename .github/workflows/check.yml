@@ -75,7 +75,7 @@ jobs:
       # A gate on a Shelly with no hub (relay/shelly/README.md): its two programs, the installer, and the whole way of a press. And
       # what judges its trial (relay/trial/README.md).
       - name: Shelly programs (relay/shelly/, relay/trial/)
-        run: for t in shelly/test/{run,more,install,chain,fuzz} trial/compare.test; do node relay/$t.mjs || exit 1; done
+        run: for t in shelly/test/{run,more,install,chain,fuzz} trial/{compare,probe}.test; do node relay/$t.mjs || exit 1; done
 
   # The assistant Worker (limiter, request path) and the support Worker,
   # plain Node with fakes (help-chat-fixes.md K8).

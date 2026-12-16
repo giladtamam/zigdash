@@ -57,10 +57,10 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
   function press(who, how = null) {
     const b = one(); if (!b) return Promise.resolve({ why: 'no box yet' });
     const id = Number(db.prepare('insert into tries (at, who, frozen) values (?, ?, ?)').run(Date.now(), who, how && `${how.point}, ${how.side}, ${how.ms / 1000} s`).lastInsertRowid), t = performance.now();
-    freeze = how; if (how?.point === POINTS[0]) { link.freeze(how.side, how.ms); freeze = null; }
+    if (how?.point === POINTS[0]) link.freeze(how.side, how.ms); else if (how) freeze = how;
     return new Promise((ok) => {
       boxes.press(b.id, { person: String(id), name: who }, (a) => {
-        freeze = null;
+        if (freeze === how) freeze = null; // it came to nothing before its point
         const ms = Math.round(performance.now() - t), answer = a.ok ? 'ok' : a.why;
         db.prepare('update tries set answer = ?, ms = ? where id = ?').run(answer, ms, id);
         log(new Date().toISOString(), `${who}: ${answer}, ${(ms / 1000).toFixed(2)} s${how ? ` (frozen ${how.point}, ${how.side}, ${how.ms / 1000} s)` : ''}`);

@@ -12,6 +12,7 @@ really did. What it is all about is in `../shelly/README.md`.
 | `witness.sh` | on a small computer with pins: writes down each time the contact closes and opens |
 | `compare.mjs` | holds the witness against the server's list, and both against the marks |
 | `docker-compose.yml`, `mosquitto.conf`, `Dockerfile` | a broker of its own beside the live one: same version, same settings, another port, other logins |
+| `probe.mjs` | the questions of the first hour, asked of the Shelly by small programs of their own |
 | `rehearse.mjs` | all of it on this computer with a simulated Shelly, in real time: `node relay/trial/rehearse.mjs 2` (about ten minutes; needs mosquitto and openssl) |
 
 ## On the server
@@ -21,13 +22,16 @@ the live relay's directory for this, and never `--remove-orphans`: the live brok
 holds every hub. First look which ports are taken and what the firewall lets through.
 
 ```sh
-rsync -a --relative ./verifier/package.json ./verifier/box.mjs ./verifier/boxlink.mjs ./trial <host>:/opt/zigdash-trial/   # from relay/
-# there, in /opt/zigdash-trial/trial:
-#   .env (mode 600): ADMIN_PASSWORD=…, CERTS=<the live relay's certificate directory, only read>, PORT=8884
-#   mkdir -p broker-data trial-data, then the broker's admin (dynsec init) into broker-data/dynsec.json
-#   broker-data for the broker's user (uid 1883), trial-data for node (uid 1000)
+# here, from relay/
+rsync -rlt --relative ./verifier/package.json ./verifier/box.mjs ./verifier/boxlink.mjs ./trial <host>:/opt/zigdash-trial/
+# there. CERTS: the live relay's certificate directory, which is only read
+cd /opt/zigdash-trial/trial && mkdir -p broker-data trial-data
+(umask 077; printf 'ADMIN_PASSWORD=%s\nCERTS=/opt/zigdash-relay/deploy/certs\nPORT=8884\n' "$(openssl rand -hex 24)" > .env)
+docker run --rm --env-file .env -v "$PWD/broker-data:/mosquitto/data" eclipse-mosquitto:2.1.2-alpine \
+  sh -c 'mosquitto_ctrl dynsec init /mosquitto/data/dynsec.json admin "$ADMIN_PASSWORD"'
+chown -R 1883:1883 broker-data && chown 1000:1000 trial-data && chmod 700 broker-data trial-data
 docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml up -d --build
-docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml exec trial node trial.mjs          # which commands there are
+docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml exec trial node trial.mjs help    # which commands there are
 ```
 
 Taken away again: the same with `down`, then the directory, then the firewall's rule.
@@ -52,52 +56,80 @@ node relay/trial/compare.mjs data.json contact.log    # data.json: what the comm
 ## The first hour with the Shelly
 
 Nothing is wired but the witness. On the newest firmware that isn't a beta, the one
-for Matter. What its documentation doesn't say is found out here. The programs hold
-either way unless it says otherwise:
+for Matter. The box's file says `"sensor": "wired", "locked": false`, so that the input
+is tried too. What its documentation doesn't say is found out here, mostly by
+`probe.mjs`, which puts a small program of its own on the Shelly for each question and
+takes it away again. **Our programs hold either way unless it says otherwise.**
 
-1. **The sensor's input, first:** `detached`, with nothing wired, the wire touched
-   quickly four times and more. Shelly's own "learning mode" may take that and close
-   the contact unasked. If it does: no wired sensor on any gate, and the input stays
-   off and locked.
-2. `install.mjs`, then `check`: does it take every setting; which of the parts does
-   this model have; the two programs' memory (at rest and at most; they need about 14
-   to 17 KB, and up to 20.5 KB for a moment, of about 25 KB).
-3. Do programs still get MQTT with `enable_rpc` off. If not: stop, and think again.
-4. `online`: is it `zg/<id>/online`, is it kept, does the will come; how often the
-   Shelly lets the broker know that it's there (its keep-alive); does it start a clean
-   session; does a refused subscription cut the connection; does a second subscription
-   to the same topic add, replace or fail; does one outlive a new connection.
-5. The certificate: does its own list accept our server, also right after a power cut,
-   before the Shelly has the time.
-6. How soon after its command the contact reads closed (it must be well within half a
-   second); does `toggle_after` take 1 s; does `auto_off` open it whatever closed it.
-7. What is told of a change first: the change or the command's answer.
-8. Stored values: a number stored and sent ten times a second, the power cut, five
-   times: how many of the last ones are lost. The same with a restart.
-9. Its own count of closings: is there one, does it go up at once, does it last through
-   a power cut.
-10. A program that crashes it (functions nested too deep): is it switched off each time,
-    which one when the guard started it; after how many comes the Safe Mode.
-11. `Math.random` after two starts: other numbers?
-12. How long after its own start the programs start (the server takes 20 s or less as
-    normal).
-13. Is there a switch for updating itself, and where.
+1. `install.mjs`, then `check`: does it take every setting; the two programs' memory (they
+   need about 14 to 17 KB, and up to 20.5 KB for a moment, of about 25 KB).
+2. `probe.mjs … all`: which parts this model has, a count of its own, and the switch for
+   updating itself.
+3. `probe.mjs … input`, **before anything else is tried with a wired sensor:** the wire
+   touched quickly four times and more. Shelly's own "learning mode" may take that and
+   close the contact unasked. Again with `"locked": true`, and within a minute after a
+   start. If the contact moves in any of them: no wired sensor on any gate. And with the
+   lock on, does the input still report.
+4. `probe.mjs … contact`: how soon after its command the contact reads closed (**it must
+   be well within half a second**); what is told first, the change or the answer; does
+   `toggle_after` take 1 s; does `auto_off` open it whatever closed it.
+5. `probe.mjs … power`, the power cut five times: how many of the last stored values are
+   lost (**more than a second's worth: no Bluetooth button**); does its own count go on;
+   does `Math.random` begin with another number each time (if not, a closing's name needs
+   one from the server); how long after its own start the programs start (the server takes
+   20 s or less as normal).
+6. On the trial's broker, `press`: do programs still get MQTT with `enable_rpc` off. **If
+   not: stop, and think again.** In its log (`… logs mosquitto`) how the Shelly connects:
+   its keep-alive (`k`) and whether it begins anew (`c1`); is `online` kept, and does the
+   will come. Does a refused subscription cut the connection.
+7. The certificate: does the Shelly's own list accept our server, also right after a power
+   cut, before it has the time. If not: `"ca": "user_ca.pem"` with the issuer's roots.
+8. With the link held, the contact closed ten times by hand: does a status with a full
+   list get through. After a quarter of an hour: it hasn't restarted itself, so the guard
+   hears the first program. The first program stopped: started again.
+9. A program that crashes it (functions nested too deep): is it switched off each time,
+   and which one when the guard started it. **If the guard is switched off too: stop, and
+   think again.**
 
-With a button or a Bluetooth sensor: is a button event's value the number 1; what
-`BTHome.parseData` gives for a changed packet and for another key; can the key be read
-without Shelly's cloud; does the number go on after a new battery.
+With a button, or a Bluetooth sensor: `probe.mjs … button`: is a button event's value the
+number 1 (object 58); is there nothing when the same packet is read with another key; can
+the key be read without Shelly's cloud; does the number go on after a new battery.
 
 ## The week
 
-**The marks, all of them:** 98% of the robot's presses confirmed within 3 s. Each
-closing that the witness saw is on the server's list and the other way round, and no
-press closed the contact twice. None later than 8.5 s after its ask, also in the 50
-with the link frozen. None longer than 2.5 s. 10 power cuts of the Shelly and its
-router, 5 of them within two minutes: no closing, and both come back by themselves.
-Every outage that we didn't cause ends by itself within 15 minutes. After a night with
-the router off it is back within the hour.
+On the firmware that goes to the gate. The robot runs, the witness writes, and once a
+day the two are held against each other.
 
-By hand, at the Shelly's own web page: the contact closed while the link is held, and
-the power cut soon after it, five times: all five are on the list once the link is back.
-Each of the two programs stopped: running again by itself, within a minute once the
-Shelly has run for ten, and the server tells of it.
+**The marks, all of them:**
+
+- 98% of the robot's presses confirmed within 3 s.
+- Each closing that the witness saw is on the server's list, and the other way round.
+  Each belongs to a press, to the button or to one of our own tries by hand, and no
+  press closed the contact twice. The Shelly's own count, if it has one, went up by as
+  many, through the power cuts too.
+- None later than 8.5 s after its ask, also in the 50 with the link frozen for 5 to 60
+  s. None longer than 2.5 s.
+- 10 power cuts of the Shelly and its router, 5 of them within two minutes: the witness
+  sees no closing, and both come back by themselves.
+- The link held, the contact closed at the Shelly's own web page, and the power cut soon
+  after it, five times: all five are on the list once the link is back.
+- Every outage that we didn't cause ends by itself, within 15 minutes.
+- After a night with the router off it is back within the hour, both programs run, and
+  the guard has restarted the Shelly about ten times.
+- Each of the two programs stopped by hand: running again by itself, within a minute
+  once the Shelly has run for ten, and the server tells of it.
+- The first program made to crash the Shelly at each start, and started again by hand
+  at once until the Safe Mode comes, or 30 times without it: how many it took is written
+  down, the server tells of it, and a power cut ends it. Then left to the guard for two
+  hours: no Safe Mode, and with the fault taken out it runs within the hour.
+
+*With a button,* all of: 49 of 50 presses from 10 m close the contact within 2 s, in
+three sittings; it opens with the router off; a new battery in it opens nothing; a
+packet played into the program again (`Script.Eval`), one it had missed, a changed one
+and one without encryption never close the contact, also after a restart and after a
+power cut a second after the press. *With a Bluetooth sensor:* 20 changes, each told
+within a minute.
+
+And two numbers for later: the data in a month (`report`), and how much warmer the
+Shelly says it is than a thermometer beside it: where that one would show 40 °C, the
+heat alert belongs (`HEAT` in `box.mjs`).
