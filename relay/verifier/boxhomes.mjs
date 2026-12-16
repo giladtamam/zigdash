@@ -121,7 +121,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
       try { made = await boxLink.renew(b.id); } catch (e) { throw new Error(`the broker can't be reached (${e.message}): run it again`); }
       // Its owner's account may have gone meanwhile (not under this lock): its login goes again.
       const still = boxLink.boxes.list().find((x) => x.id === b.id);
-      if (!still || still.ended !== null) {
+      if (!still || still.ended !== null || !isBox(b.id)) { // its Home goes before the box is ended
         end(b.id);
         throw new Error('its Home was deleted meanwhile: nothing to set up');
       }
