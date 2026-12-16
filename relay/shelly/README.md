@@ -17,7 +17,7 @@ good for 5 seconds by its own running time, and closes only for that.
 | `install.mjs` | writes the settings and the programs to a Shelly over its web address, reads all of it back, and says what isn't right |
 | `fake/` | a stand-in for a Shelly after its documentation, for the tests; `live.mjs` runs it in real time, as a simulated Shelly |
 | `test/` | below |
-| `../verifier/box.mjs`, `boxlink.mjs` | the server's part, and its way to the broker. Nothing in the live server uses them yet |
+| `../verifier/box.mjs`, `boxlink.mjs` | the server's part, and its way to the broker; `../verifier/boxhomes.mjs` makes each box a Home of the live server (`../README.md`, "Gates with no hub") |
 | `../trial/` | the trial on the desk |
 
 ## The messages

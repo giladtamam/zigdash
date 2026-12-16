@@ -102,7 +102,10 @@
 // `homes install`, whether the hub is connected and since when, read from the hubs'
 // retained homes/<id>/hub with the zigdash-presence login (which can do nothing else).
 // Gates with no hub (boxlink.mjs, box.mjs; relay/shelly), always on: one login of their own (zigdash-box), whether
-// there are boxes or not, started after presence's and never holding up the start.
+// there are boxes or not, started after presence's and never holding up the start. Each box is a Home of kind 'box'
+// (boxhomes.mjs, the admin's `boxes add`): no purchase, no hub or phone logins and no Chat, so the /v1/homes/<id>
+// routes and the internal ones refuse it; its gate is reached through gates.mjs and press.mjs as a hub's is.
+// `homes delete` and its owner's deletion end it.
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
