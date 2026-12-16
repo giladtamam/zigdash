@@ -1,9 +1,10 @@
 # A gate on a Shelly, with no hub
 
 A Shelly 1 Gen4 closes its dry contact for a second, and the gate's controller
-takes that as a press. The Shelly is on any Wi-Fi with a way out (a 4G stick, for
-example) and connects to our broker by itself; nothing connects to it. Two small
-programs run on it, and `../verifier/box.mjs` is their other side on the server.
+takes that as a press. The Shelly is on any Wi-Fi with a way out (the house's, or
+a 4G stick's) and connects to our broker by itself; nothing connects to it. Two
+small programs run on it, and `../verifier/box.mjs` is their other side on the
+server.
 
 The danger of a mobile link is a press that arrives late: someone taps, the link
 freezes, they drive off, and the gate opens a minute later. A command over MQTT

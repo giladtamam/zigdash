@@ -1,8 +1,9 @@
 #!/bin/sh
 # monitor.sh's installed Homes check (docs/design/installer-support.md, 4.3),
-# run alone (MONITOR_ONLY=presence) with a stub `docker` (the verifier's
-# `homes status --json`) and a stub `curl` (Telegram) on a temporary state
-# folder. Nothing real is called. Needs sh and python3, as monitor.sh does:
+# with the gates with no hub beside them (kind 'box'), run alone
+# (MONITOR_ONLY=presence) with a stub `docker` (the verifier's `homes status
+# --json`) and a stub `curl` (Telegram) on a temporary state folder. Nothing
+# real is called. Needs sh and python3, as monitor.sh does:
 #   sh relay/deploy/test/monitor-presence.sh
 # Prints one line per case; exits 1 when any failed.
 set -u
@@ -46,13 +47,15 @@ H1=0123456789abcdef
 H2=fedcba9876543210
 
 # answer CONNECTED SECONDS_CONNECTED [HOME STATE SECONDS_IN_STATE]...: the verifier's JSON.
+# STATE box:online, box:offline or box:unknown is a gate with no hub's row (kind 'box').
 answer() {
   connected=$1 since=$2
   shift 2
   rows=""
   while [ $# -ge 3 ]; do
-    if [ "$2" = unknown ]; then row="{\"home\":\"$1\",\"state\":null,\"changed_at\":null}"
-    else row="{\"home\":\"$1\",\"state\":\"$2\",\"changed_at\":$((NOW - $3 * 1000))}"; fi
+    case $2 in box:*) st=${2#box:} kind=',"kind":"box"' ;; *) st=$2 kind="" ;; esac
+    if [ "$st" = unknown ]; then row="{\"home\":\"$1\",\"state\":null,\"changed_at\":null$kind}"
+    else row="{\"home\":\"$1\",\"state\":\"$st\",\"changed_at\":$((NOW - $3 * 1000))$kind}"; fi
     rows="$rows${rows:+,}$row"
     shift 3
   done
@@ -116,6 +119,7 @@ echo $(( $(date +%s) - 901 )) > "$tmp/state/presence.down_since"
 run
 ok "15 minutes away: one message" is "$(sent)" 1
 ok "it is the presence failure" has "$(last)" "ZigDash relay: presence failed."
+ok "it says what isn't told meanwhile" has "$(last)" "an installed Home's hub or a gate with no hub going offline is not told until it is"
 ok "the run fails" is "$code" 1
 run
 ok "next run: quiet (fail's own rule)" is "$(sent)" 1
@@ -232,6 +236,95 @@ run
 ok "12 back: one message" is "$(sent)" 11
 ok "it lists 10, then how many more" has "$(last)" "the hubs of 12 installed Homes are back: a00000, a01000, a02000, a03000, a04000, a05000, a06000, a07000, a08000, a09000, and 2 more."
 ok "every file removed" is "$(files)" ""
+
+# ---------- gates with no hub (kind 'box') ----------
+X1=0a1b2c3d4e5f6071
+X2=0b0000000000000f
+: > "$stub/sent"
+
+# 13. A box and a hub offline in the same run, then back in the same run: each in its own words.
+answer true 600 $H1 offline 4000 $X1 box:offline 1919
+run
+ok "a box and a hub offline: two messages" is "$(sent)" 2
+ok "the hub's words as before" is "$(head -n 1 "$stub/sent")" "ZigDash relay: the hub of installed Home 012345 has been offline for 66 minutes."
+ok "the box's own words" is "$(last)" "ZigDash relay: the gate with no hub 0a1b2c has been offline for 31 minutes: its power, its Wi-Fi or its internet."
+ok "both marked" is "$(files)" "presence-home.$H1 presence-home.$X1"
+run
+ok "once per outage" is "$(sent)" 2
+answer true 600 $H1 online 60 $X1 box:online 60
+run
+ok "both back: two messages" is "$(sent)" 4
+ok "the hub's back as before" has "$(cat "$stub/sent")" "ZigDash relay: the hub of installed Home 012345 is back."
+ok "the box's back" is "$(last)" "ZigDash relay: the gate with no hub 0a1b2c is back."
+ok "no state left" is "$(files)" ""
+
+# 14. A box told as offline, then unknown, then offline again: not told again; then back: told once.
+answer true 600 $X1 box:offline 4000
+run
+ok "box offline: told" is "$(sent)" 5
+answer true 600 $X1 box:unknown 0
+run
+run
+ok "box unknown: no message, its outage kept" is "$(sent)/$(files)" "5/presence-home.$X1"
+answer true 600 $X1 box:offline 60
+run
+ok "offline again: not told again" is "$(sent)" 5
+answer true 600 $X1 box:online 5
+run
+ok "then back: told" is "$(sent)" 6
+ok "it says the box is back" is "$(last)" "ZigDash relay: the gate with no hub 0a1b2c is back."
+run
+ok "back only once" is "$(sent)/$(files)" "6/"
+
+# 15. A box unknown from the start, or offline for 30 minutes or less: never told.
+answer true 600 $X1 box:unknown 0 $X2 box:offline 1800
+run
+ok "box unknown or not over 30 minutes: nothing" is "$(sent)/$(files)" "6/"
+
+# 16. A hub in the same three states: as today (unknown closes its outage quietly, so offline again is told again).
+answer true 600 $H1 offline 4000
+run
+answer true 600 $H1 unknown 0
+run
+ok "hub told, then unknown: closed quietly" is "$(sent)/$(files)" "7/"
+answer true 600 $H1 offline 4000
+run
+ok "hub offline again: told again" is "$(sent)" 8
+answer true 600 $H1 online 5
+run
+ok "hub back: told" is "$(sent)/$(files)" "9/"
+
+# 17. Two boxes in one run: one message for both, in the boxes' words.
+answer true 600 $X1 box:offline 4000 $X2 box:offline 4000 $H2 online 5
+run
+ok "two boxes: one message" is "$(sent)" 10
+ok "it names both" is "$(last)" "ZigDash relay: 2 gates with no hub have been offline for over 30 minutes (their power, their Wi-Fi or their internet): 0a1b2c (66 minutes), 0b0000 (66 minutes)."
+answer true 600 $X1 box:online 5 $X2 box:online 5
+run
+ok "both back: one message" is "$(last)" "ZigDash relay: 2 gates with no hub are back: 0a1b2c, 0b0000."
+ok "no state left" is "$(files)" ""
+
+# 18. A row of a kind it doesn't know: not the expected answer, nothing happens, for the hub beside it either.
+printf '{"connected":true,"connected_since":1,"now":2000000,"homes":[{"home":"%s","state":"offline","changed_at":1,"kind":"car"},{"home":"%s","state":"offline","changed_at":1}]}' "$X1" "$H1" > "$stub/json"
+run
+ok "unknown kind: no message, no state" is "$(sent)/$(files)" "11/"
+
+# 19. Telegram refuses a box's messages: nothing is marked or closed, so the next run tells it.
+touch "$stub/curl.fail"
+answer true 600 $X1 box:offline 4000
+run
+ok "a box offline, send failed: no state file" is "$(sent)/$(files)" "11/"
+rm -f "$stub/curl.fail"
+run
+ok "the next run sends it" is "$(sent)/$(files)" "12/presence-home.$X1"
+touch "$stub/curl.fail"
+answer true 600 $X1 box:online 5
+run
+ok "a box back, send failed: its file kept" is "$(sent)/$(files)" "12/presence-home.$X1"
+rm -f "$stub/curl.fail"
+run
+ok "the next run says it is back" is "$(sent)/$(last)" "13/ZigDash relay: the gate with no hub 0a1b2c is back."
+ok "no state left" is "$(files)" ""
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failed; the runs' output:"

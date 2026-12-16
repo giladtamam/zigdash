@@ -77,22 +77,35 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    People key; a client away for less than 30 s still counts as connected),
    email sending errors in the verifier's log, sign-in and invite emails at
    their cap (`email-cap`), push notices dropped at a phone's 30 a day
-   (`notice-cap`), whether the verifier started with its email key, and the
-   upload stamp's age (< 26 h). It messages the owner through @zigdash_bot: one
-   alert per check an hour for `health`, `mqtt` and `verifier`, a day for the
-   others (after a "recovered", 3 failing runs in a row of those three alert
-   again at once), "recovered" after two passes (never for the log checks:
-   `email`, `email-cap`, `notice-cap`), and a daily "alive" message at
+   (`notice-cap`), whether the verifier started with its email key, the
+   upload stamp's age (< 26 h), the installed Homes' hubs and the gates with no
+   hub offline for 30 minutes, and the open alerts of the gates with no hub
+   (`boxes`, then a check `box-…` for each box and kind: see "Gates with no
+   hub"). It messages the owner through @zigdash_bot: one
+   alert per check an hour for `health`, `mqtt`, `verifier` and a box's
+   `closing`, a day for the others (after a "recovered", 3 failing runs in a
+   row of `health`, `mqtt` and `verifier` alert again at once), "recovered"
+   after two passes (never for the log checks: `email`, `email-cap`,
+   `notice-cap`, nor for a box's alert); a hub or a gate with no hub that is
+   offline once, and once when it is back; and a daily "alive" message at
    09:00 Israel time. Its output, with an hourly "all checks ok", is in syslog
    (`journalctl -t zigdash-monitor`). The health check by hand:
    `docker compose exec verifier node cli.mjs health check` (not kept in the
    audit log). The `verifier` check needs a verifier that has that command, so
    deploy the verifier before this `monitor.sh`, and to roll back, put back the
    old `monitor.sh` before the old verifier image (under this `monitor.sh`, a
-   verifier without the command fails `verifier` every hour). `email-cap` reads
+   verifier without the command fails `verifier` every hour; one without
+   `boxes alerts` fails `boxes` once a day). On rolling back, also
+   `rm -f /var/lib/zigdash-monitor/boxes.* /var/lib/zigdash-monitor/box-*`
+   (a left `.failing` would stay in the daily message); an older `monitor.sh`
+   tells a gate with no hub that is offline in a hub's words. `email-cap` reads
    the email cap's line only: SMS sign-in is off (`PEOPLE_CONTACTS` email), and
-   its cap would need its own check. Tests, which call nothing real:
+   its cap would need its own check. `MONITOR_ONLY` (`presence`, `verifier`,
+   `logs`, `boxes` or `alive`, the daily message) runs one check alone. Tests,
+   which call nothing real and run in `dash`:
    `sh deploy/test/monitor-presence.sh` and `sh deploy/test/monitor-checks.sh`.
+   No test runs the whole watch: it opens real connections to the relay from
+   python, which no stub catches.
    From outside, the Cloudflare Worker
    `zigdash-uptime` (`tool/uptime-worker/`, cron every 5 minutes, KV
    `zigdash-uptime`, secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`) checks
@@ -272,6 +285,23 @@ goes on stays quiet until it has ended and begun again:
 | `heat` | over 80 °C inside the Shelly; it ends below 75 | its housing: out of the sun, with air around it |
 | `battery` | the battery of its button or Bluetooth sensor is below 20 %; it ends above 30 % | a new battery |
 | `presses` | three presses in a row came to nothing though the gate was on | the gate itself: its power and the contact's wiring; `boxes show`'s presses |
+
+The monitor (`deploy/monitor.sh`) tells the owner of them; nothing else does.
+Its check `boxes` asks `boxes alerts --json` every 5 minutes: if it can't
+(tried twice) or the answer isn't that JSON, `boxes failed`, once a day, and
+nothing about a box is begun or ended by it. Each box and kind with something
+open is a check of its own, named after its oldest open alert, `box-<first 6 of
+the box's id>-<kind>-<id of that alert>`: told every hour for `closing`, once a
+day for the others, with the gate (its first 6), the kind, that alert's text (a
+line break or any other control character in it a space; 300 characters at
+most), how long ago it began, for a state whether it is over, and how many of
+that kind are open. Once `boxes seen` has marked them, the check ends without a
+message and its files go, so the next alert of that kind is a new check and is
+told at once, whatever was told earlier that day. A message Telegram didn't
+take is sent in the next run. A box offline for over 30 minutes is told once,
+and once when it is back, as an installed Home's hub is, but in words of its
+own (its power, its Wi-Fi or its internet); unknown changes nothing for a box:
+the server can't tell just now.
 
 What the server can read for such a gate, and can't for a hub's gate: the
 gate's name, who pressed it and when, its own button's presses, the sensor,
