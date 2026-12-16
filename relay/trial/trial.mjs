@@ -99,17 +99,18 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
     for (const a of boxes.alerts()) if (!told.has(a.id)) { told.add(a.id); note(`ALERT ${a.kind}: ${a.text}`); }
   }, 1000), saving = setInterval(() => keep('bytes', bytes), 60000);
 
-  // ---- the owner's tile: a login of its own, which may only press and see the answer
+  // ---- the owner's tile: a login of its own, which may only press and see the answer. ZigDash keeps a home only where it finds a device:
+  // it asks for all that is under the home's base topic, trial/#, and takes `last` for one. So there is an answer from the start.
   const tile = { pass: crypto.randomBytes(18).toString('base64url'), client: null };
   let stopped = false;
   const role = async () => {
     const acl = (topic, ...types) => types.map((acltype) => ({ command: 'addRoleACL', acltype, topic, priority: 1, allow: true }));
-    for (const [rolename, acls] of [['trial-server', [...acl('trial/press', 'subscribePattern', 'publishClientReceive'), ...acl('trial/last', 'publishClientSend')]], ['trial-owner', [...acl('trial/press', 'publishClientSend'), ...acl('trial/last', 'subscribePattern', 'publishClientReceive', 'unsubscribePattern')]]]) {
+    for (const [rolename, acls] of [['trial-server', [...acl('trial/press', 'subscribePattern', 'publishClientReceive'), ...acl('trial/last', 'publishClientSend')]], ['trial-owner', [...acl('trial/press', 'publishClientSend'), ...acl('trial/#', 'subscribeLiteral'), ...acl('trial/last', 'subscribePattern', 'publishClientReceive', 'unsubscribePattern')]]]) {
       await settle([{ command: 'createRole', rolename }]); await settle([...acls, { command: 'addRoleACL', acltype: 'publishClientReceive', topic: '#', priority: 0, allow: false }].map((a) => ({ ...a, rolename })));
     }
     await settle([{ command: 'deleteClient', username: 'trial-server' }]); await settle([{ command: 'createClient', username: 'trial-server', password: tile.pass, roles: [{ rolename: 'trial-server' }] }]);
     tile.client = mqtt.connect(mqttUrl, { username: 'trial-server', password: tile.pass, clientId: 'trial-server', protocolVersion: 5, queueQoSZero: false });
-    tile.client.on('error', (e) => log(`tile: ${e.message}`)); tile.client.on('connect', () => tile.client.subscribe('trial/press'));
+    tile.client.on('error', (e) => log(`tile: ${e.message}`)); tile.client.on('connect', () => tile.client.subscribe('trial/press')); tile.client.once('connect', () => tile.client.publish('trial/last', 'no press yet', { retain: true }));
     tile.client.on('message', async (_, p, { retain }) => { if (retain) return; const a = await press('tile'); tile.client.publish('trial/last', `${a.answer ?? a.why} ${((a.ms ?? 0) / 1000).toFixed(1)} s`, { retain: true }); });
   };
   const ready = (async () => { for (;;) { try { await role(); return; } catch (e) { if (stopped) return; log(`trial: ${e.message}`); await new Promise((r) => setTimeout(r, 2000)); } } })();

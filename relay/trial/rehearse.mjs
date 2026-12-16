@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { trial } from './trial.mjs';
 import { compare, report, witnessed } from './compare.mjs';
 import { ADDR, KEY } from '../shelly/fake/bthome.mjs';
 
+const mqtt = createRequire(new URL('../verifier/package.json', import.meta.url))('mqtt');
 const here = path.dirname(fileURLToPath(import.meta.url)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zg-trial-')), rounds = Number(process.argv[2] ?? 1);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), port = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
 const until = async (what, f, ms = 30000) => { for (const end = performance.now() + ms; performance.now() < end; await sleep(50)) if (await f()) return; throw new Error(`waited ${ms / 1000} s for: ${what}`); };
@@ -46,6 +48,12 @@ try {
   const pressed = async (...a) => { const x = await t.command(a); await sleep(3200); return x.answer; };
   /** Notes that it was us, from [at] until now. */
   const ours = (at, what) => t.command(['hand', new Date(at).toISOString(), String((Date.now() - at) / 60000), ...what.split(' ')]);
+  // The owner's login, as ZigDash comes with it: it may ask for all that is under trial/, and nothing but the answer comes.
+  const login = await t.command(['owner']), phone = mqtt.connect(`mqtt://127.0.0.1:${plain}`, { username: login.user, password: login.password, protocolVersion: 4 }), came = []; children.push({ kill: () => phone.end(true) });
+  phone.on('message', (topic, p) => came.push(`${topic} ${p}`)); await until('the owner\'s phone', () => phone.connected); const may = (topic) => phone.subscribeAsync(topic).then(([g]) => g.qos < 3, () => false);
+  assert.deepEqual([await may('trial/#'), await may('trial/last'), await may('trial/press'), await may('zg/#'), await may('#')], [true, true, false, false, false]);
+  await until('the first answer', () => came.length); assert.deepEqual([...new Set(came)], ['trial/last no press yet']); came.length = 0;
+  phone.publish('trial/press', 'PRESS'); await until('the answer', () => came.length); await sleep(3200); assert.ok(came.every((x) => /^trial\/last ok \d/.test(x)), came.join()); phone.end(true);
   for (let round = 0; round < rounds; round++) {
     for (let i = 0; i < 3; i++) assert.equal(await pressed('press'), 'ok');
     // Each point, each side, and what comes of it: what was frozen for long can't have pressed and say so, or the other way round.

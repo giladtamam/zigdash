@@ -19,7 +19,9 @@ really did. What it is all about is in `../shelly/README.md`.
 
 Its own directory, project, network and port. **Never** a `docker compose` command in
 the live relay's directory for this, and never `--remove-orphans`: the live broker
-holds every hub. First look which ports are taken and what the firewall lets through.
+holds every hub. First look which ports are taken. Docker publishes a port past the
+firewall (`ufw`): it is open to everybody as soon as it runs, and only `trial stop`
+closes it.
 
 ```sh
 # here, from relay/
@@ -31,13 +33,14 @@ docker run --rm --env-file .env -v "$PWD/broker-data:/mosquitto/data" eclipse-mo
   sh -c 'mosquitto_ctrl dynsec init /mosquitto/data/dynsec.json admin "$ADMIN_PASSWORD"'
 chown -R 1883:1883 broker-data && chown 1000:1000 trial-data && chmod 700 broker-data trial-data
 alias trial='docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml'
-trial config --no-interpolate    # look first: one published port, the certificates read-only, no network of another project
+trial config | sed -E 's/(ADMIN_PASSWORD:).*/\1 (hidden)/'    # look first: one published port, the certificates read-only, no network of another project
 trial build                      # at a quiet hour: the limits on memory and processor hold only once it runs
 trial up -d
 trial exec trial node trial.mjs help    # which commands there are
 ```
 
-Taken away again: `trial down`, then the directory, then the firewall's rule.
+Between two trials: `trial stop`, and `trial start` brings it back with all it has noted.
+Taken away for good: `trial down`, then the directory.
 
 The live relay renews its certificate every two months, and tells only its own broker.
 After that: `trial kill -s HUP mosquitto`, as the live one is told.
@@ -48,6 +51,25 @@ press every 10 minutes, and 50 a week more with the link frozen; `press`, `freez
 `frozen` by hand; `hand` notes what else we do ourselves (below); `report` says how it
 stands, `report <time>` from then on; `data` is everything, for `compare.mjs`; `alerts`
 and `seen`; `drop` takes the box away, with all that was noted of it.
+
+## The owner's tile
+
+In ZigDash as it is (tried with 3.16.2 on Android), a home of its own. The base topic
+matters: ZigDash keeps a home only where it finds a device, and under `trial` it finds
+one, `last`, which is the answer.
+
+1. Settings, "Add a home", "Enter broker details (advanced)": TCP + SSL/TLS,
+   `relay.zigdash.app`, port 8884, base topic `trial`, user and password as `owner` gave
+   them. "Test & connect" says "Found 1 device"; then "Continue to dashboard".
+2. "Add dashboard": a name is enough.
+3. "Add tile", "Custom MQTT tile", "Button": command topic `trial/press`; under
+   "Advanced" QoS 0, and Retain stays off.
+4. "Add tile", "Custom MQTT tile", "Text Log": state topic `trial/last`. It shows
+   `ok 0.2 s`, or why not: `offline`, `late`, `not_pressed`, `limit` (12 an hour). A
+   "Reading" doesn't: it only takes numbers.
+
+The tile goes through the link too: while that is held, its press waits, and comes when
+the link is free.
 
 ## The witness
 
