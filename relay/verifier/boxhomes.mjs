@@ -86,7 +86,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
       const boxes = live(), open = openOf(new Set(boxes.map((b) => b.id)));
       return { now: now(), line: boxLink.isUp(), boxes: boxes.sort((x, y) => (x.id < y.id ? -1 : 1)).map((b) => row(b, open)) };
     },
-    /** One box: its row, its last status, its open alerts, every press and closing that is kept, the newest first, and the counts of the last 14 days. */
+    /** One box: its row (with the number of its open alerts), its last status, those alerts (open_alerts), every press and closing that is kept, the newest first, and the counts of the last 14 days. */
     show({ home } = {}) {
       const b = liveBox(home), t = now(), open = openOf(new Set([b.id]));
       const peoplePresses = db.prepare('select at, method, why, phone_off, person from people_presses where home = ? order by at desc, rowid desc').all(b.id)
@@ -101,7 +101,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
       for (const p of peoplePresses) if (p.by === 'app' && p.at > t - COUNT_MS) taps[p.why] = (taps[p.why] ?? 0) + 1;
       for (const p of boxPresses) if (p.why === 'ok' && p.at > t - COUNT_MS) confirmed[p.took !== null && p.took <= CONFIRMED_MS ? 'within' : 'later']++;
       return {
-        now: t, line: boxLink.isUp(), ...row(b, open), status: statusOf(b), alerts: open,
+        now: t, line: boxLink.isUp(), ...row(b, open), status: statusOf(b), open_alerts: open,
         people_presses: peoplePresses, box_presses: boxPresses, closings, counts: { days: COUNT_MS / 86400000, taps, confirmed },
       };
     },
@@ -118,7 +118,8 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
       let made;
       try { made = await boxLink.renew(b.id); } catch (e) { throw new Error(`the broker can't be reached (${e.message}): run it again`); }
       // Its owner's account may have gone meanwhile (not under this lock): its login goes again.
-      if (boxLink.boxes.list().find((x) => x.id === b.id)?.ended !== null) {
+      const still = boxLink.boxes.list().find((x) => x.id === b.id);
+      if (!still || still.ended !== null) {
         end(b.id);
         throw new Error('its Home was deleted meanwhile: nothing to set up');
       }

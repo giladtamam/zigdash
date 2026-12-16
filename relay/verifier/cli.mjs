@@ -231,7 +231,7 @@ export function format(op, r) {
     if (!r.homes.length) return `${client}\nno installed Homes`;
     if (!r.homes.some((h) => h.kind === 'box')) return `${client}\n${table(['home', 'state', 'since'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at)]))}`;
     // Beside them the gates with no hub: unknown while their own line is down, or just back.
-    return `${client}\n${table(['home', 'state', 'since', 'kind'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at), h.kind === 'box' ? 'box (no hub)' : 'hub']))}`;
+    return `${client}\n${table(['home', 'state', 'since', 'kind'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at), h.kind === 'box' ? 'box (no hub)' : '']))}`;
   }
   if (op === 'health check') {
     return [
@@ -282,7 +282,7 @@ function formatBox(op, r) {
       `connected: ${yes(r.connected)} since ${day(r.since)} UTC${r.line ? '' : ' (our line to the broker is down)'}; its program last heard ${day(r.heard_at)} UTC.`,
       s ? `last status: signal ${shown(s.signal)}, temperature ${shown(s.temperature)}, batteries ${shown(s.batteries)}, program ${shown(s.program)}, firmware ${shown(s.firmware)}, ` +
         `wrong settings ${Array.isArray(s.wrong) && !s.wrong.length ? 'none' : shown(s.wrong)}, sensor ${shown(s.sensor)}, error ${shown(s.error)}` : 'no status heard yet',
-      '', r.alerts.length ? `open alerts:\n${alertsTable(r.alerts)}` : 'open alerts: none',
+      '', r.open_alerts.length ? `open alerts:\n${alertsTable(r.open_alerts)}` : 'open alerts: none',
       '', last10('taps and button presses we answered', ['at', 'by', 'answer', 'phone\'s clock off (ms)', 'person'], r.people_presses,
         (p) => [day(p.at), p.by ?? '-', p.why ?? '-', p.phone_off === null ? '-' : String(p.phone_off), p.person ?? '-']),
       '', last10('presses that reached the Shelly', ['at', 'answer', 'took (ms)'], r.box_presses, (p) => [day(p.at), p.why ?? 'no answer yet', p.took === null ? '-' : String(p.took)]),

@@ -43,8 +43,9 @@
 // its warning went (sent_at): one left unsent by a restart is void at the next
 // sweep. A gate with no hub (boxhomes.mjs) has no hub to tell: its moves need
 // no ping and no --no-notice, and no notice is sent or tried, not when they start
-// and not when they end (`notice: null` in the answer). One pending move per Home. A move still pending once its warning (and its
-// notice, when required) went is a move_pending notice to phones (notices.mjs).
+// and not when they end (`notice: null` in the answer). One pending move per
+// Home. A move still pending once its warning (and its notice, when required)
+// went is a move_pending notice to phones (notices.mjs).
 // A finished move forgets the new contact (to_contact null, a contact key); a
 // deleted person's contacts, id and phones leave the moves and the audit rows
 // that named them (a move-owner row names its contact's person once the move

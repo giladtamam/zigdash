@@ -33,7 +33,7 @@ test('cli.mjs: the boxes commands as they are sent; a word too many or an unknow
 test('cli.mjs: boxes alerts runs without anyone named (the monitor sets nobody); the others ask who runs them', () => {
   const run = (...argv) => spawnSync(process.execPath, ['cli.mjs', ...argv], { cwd: new URL('..', import.meta.url).pathname, env: { PATH: process.env.PATH, ADMIN_SOCKET: '/nonexistent/zd.sock' }, encoding: 'utf8' });
   assert.match(run('boxes', 'alerts', '--json').stderr, /could not reach the verifier/);
-  for (const argv of [['boxes', 'list'], ['boxes', 'show', ID], ['boxes', 'seen', ID, 'heat']]) assert.match(run(...argv).stderr, /who is running this\?/, argv.join(' '));
+  for (const argv of [['boxes', 'list'], ['boxes', 'show', ID], ['boxes', 'button', ID, 'off'], ['boxes', 'renew', ID], ['boxes', 'seen', ID, 'heat']]) assert.match(run(...argv).stderr, /who is running this\?/, argv.join(' '));
 });
 
 test('looking after a gate with no hub: homes status, a move with no hub to tell, the boxes commands', { skip }, async (t) => {
@@ -87,7 +87,7 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     const text = format('homes status', await ok('homes status'));
     assert.match(text, new RegExp(`\\n${one.home}\\s+online\\s+\\S+ \\S+\\s+box \\(no hub\\)`));
     assert.match(text, new RegExp(`\\n${never.home}\\s+unknown\\s+-\\s+box \\(no hub\\)`));
-    assert.match(text, new RegExp(`\\n${hubHome}\\s+online\\s+\\S+ \\S+\\s+hub`));
+    assert.match(text, new RegExp(`\\n${hubHome}\\s+online\\s+\\S+ \\S+\\n`), 'an installed Home\'s row as today');
     assert.equal(audits('homes status').length, 0);
   });
 
@@ -206,7 +206,7 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.equal(people.filter((p) => p.by === 'button').length, 12);
     assert.deepEqual(people.filter((p) => p.by === 'app').slice(0, 3).map((p) => [p.why, p.person]), [['offline', heir.person.id], ['ok', heir.person.id], ['ok', heir.person.id]]);
     assert.ok(people.every((p) => Object.keys(p).join() === 'at,by,why,phone_off,person'), 'no name, no contact');
-    assert.ok(!JSON.stringify(r).includes('Gilad') && !JSON.stringify(r).includes('+97250') && !JSON.stringify(r).includes('@example'));
+    assert.ok(heir.person.name && !JSON.stringify(r).includes(heir.person.name) && !JSON.stringify(r).includes('+97250') && !JSON.stringify(r).includes('@example'));
     assert.equal(r.box_presses.length, 4, 'every press that reached the Shelly');
     assert.ok(r.box_presses[0].took > 3000 && r.box_presses[1].took <= 3000, JSON.stringify(r.box_presses));
     assert.equal(r.closings.length, 12);
@@ -221,7 +221,8 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.match(text, /without the taps that were late when they arrived \(they are kept nowhere\): taps by their answer: offline 1, ok 4; presses confirmed within 3 s of the ask: 3, later: 1\./);
     assert.match(text, new RegExp(`\\n\\S+ \\S+\\s+app\\s+offline\\s+\\d+\\s+${heir.person.id}\\n`));
     // The firmware's alert is clean too.
-    assert.ok(r.alerts.some((a) => a.kind === 'firmware' && !CONTROL.test(a.text)), JSON.stringify(r.alerts));
+    assert.equal(r.alerts, r.open_alerts.length, 'the count, as in boxes list');
+    assert.ok(r.open_alerts.some((a) => a.kind === 'firmware' && !CONTROL.test(a.text)), JSON.stringify(r.open_alerts));
     assert.equal(audits('boxes show').length, 1);
   });
 
