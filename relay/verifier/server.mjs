@@ -376,6 +376,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   people.onDelete((person) => {
     press.forgetPerson(person.id);
+    boxLink.boxes.forgetPerson(person.id);
     links.forgetPerson(person.id);
   });
   // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.

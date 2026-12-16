@@ -172,10 +172,22 @@ test('box: all of a status or nothing: if it can\'t be written, nothing is named
 
 test('box: entries of the wrong shape are not written and not named, the others are, and that is told', () => {
   const right = { id: 'a-1', by: 'button', ms: 1000 };
-  for (const junk of [null, 7, 'x', [], {}, { id: 7, by: 'app' }, { id: 'x'.repeat(41), by: 'app', ms: 5 }, { id: 'a b', by: 'app', ms: 5 }, { id: 'b', by: 'me', ms: 5 }, { id: 'b', by: 'app', ms: 'long' }, { id: 'b', by: 'app', ms: 1.5 }, { id: 'b', by: 'app', ms: -1 }, { id: 'b', by: 'app', ms: 1, at: 'x' }, { id: 'b', by: 'app', ms: 1, after: -5 }, { id: 'b', many: 1e20, odd: 0 }, { id: 'b', many: 2, odd: -5 }, { id: 'b', many: 2 }, right]) {
+  for (const junk of [null, 7, 'x', [], {}, { id: 7, by: 'app' }, { id: 'x'.repeat(41), by: 'app', ms: 5 }, { id: 'a b', by: 'app', ms: 5 }, { id: 'b', by: 'me', ms: 5 }, { id: 'b', by: 'app', ms: 'long' }, { id: 'b', by: 'app', ms: 1.5 }, { id: 'b', by: 'app', ms: -1 }, { id: 'b', by: 'app', ms: 1, at: 'x' }, { id: 'b', by: 'app', ms: 1, after: -5 }, { id: 'b', many: 1e20, odd: 0 }, { id: 'b', many: 2, odd: -5 }, { id: 'b', many: 2 }, { id: 'b', many: 2, odd: 0, ms: '\x1b[2J' }, { id: 'b', many: 2, odd: 0, after: 1 }, { id: 'b', many: 2, odd: 0, at: null }, { id: 'b', by: 'button', many: 2, odd: 0 }, right]) {
     const g = gate(); assert.deepEqual(g.alive({ list: [right, junk] }).got, ['a-1'], JSON.stringify(junk)); assert.equal(g.boxes.closings(ID).length, 1); assert.deepEqual(g.boxes.alerts().map((a) => [a.kind, a.text, a.ended]), [['settings', 'an entry of its list has the wrong shape', null]]); quiet(g);
   }
   for (const list of [undefined, null, 7, 'x', {}]) { const g = gate(); assert.deepEqual(g.alive({ list }).got, []); assert.deepEqual(g.kinds(), ['settings']); } const g = gate(); g.alive({ list: Array.from({ length: 30 }, (_, i) => ({ id: `b-${i}`, by: 'button', ms: 1 })) }); assert.equal(g.boxes.closings(ID).length, 20); assert.deepEqual(g.kinds(), ['settings']);
+});
+
+test('box: a press of its button is told with the Shelly\'s own time, unless that can\'t be: later than now, or longer ago than we keep a closing', () => {
+  const g = gate(), now = g.clock.now(), s = now / S, d = DAY / S; let n = 0;
+  for (const [at, told] of [[s - 60, now - M], [s - 30 * d + 1, now - 30 * DAY + S], [s - 30 * d, now], [5, now], [0, now], [null, now], [undefined, now], [s, now], [s + 1, now], [s + 400 * d, now], [Number.MAX_SAFE_INTEGER, now]]) {
+    g.alive({ list: [{ id: `b-${++n}`, by: 'button', at, ms: 300 }] }); assert.deepEqual(g.buttons.at(-1), { box: ID, id: `b-${n}`, at: told }, String(at));
+  } quiet(g);
+});
+
+test('box: a deleted person\'s presses stay, without the person and their name', () => {
+  const g = gate(); assert.equal(g.why(), 'ok'); g.pass(3 * S); g.boxes.press(ID, { person: 'q', name: 'Q' }, () => {}); g.up('pass', { n: g.sent.at(-1)[2].n, pass: '5-1', sensor: 'closed' });
+  const rows = () => g.boxes.presses(ID).map((p) => [p.person, p.name]); assert.deepEqual(rows(), [['q', 'Q'], ['p', 'N']]); g.boxes.forgetPerson('x'); assert.deepEqual(rows(), [['q', 'Q'], ['p', 'N']]); g.boxes.forgetPerson('p'); assert.deepEqual(rows(), [['q', 'Q'], [null, null]]); quiet(g);
 });
 
 test('box: 100 new closings an hour at most, and 100 alerts of the other kinds', () => {

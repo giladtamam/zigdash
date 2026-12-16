@@ -93,9 +93,9 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
       const peoplePresses = db.prepare('select at, method, why, phone_off, person from people_presses where home = ? order by at desc, rowid desc').all(b.id)
         .map((p) => ({ at: p.at, by: p.method, why: p.why, phone_off: p.phone_off, person: p.person }));
       const boxPresses = boxLink.boxes.presses(b.id).map((p) => ({ at: p.at, why: p.why, took: p.took, person: p.person }));
-      const closings = boxLink.boxes.closings(b.id).map((c) => ({
-        id: plain(c.id, 40), since: c.since, heard: c.heard, at: c.at === null ? null : c.at * 1000, after: c.after, by: c.by === null ? null : plain(c.by, 20),
-        source: c.source === null ? null : plain(c.source, 20), ms: c.ms, going: !!c.going, many: c.many, odd: c.odd,
+      const closings = boxLink.boxes.closings(b.id).map((c) => clean({
+        id: c.id, since: c.since, heard: c.heard, at: c.at === null ? null : c.at * 1000, after: c.after, by: c.by, source: c.source, ms: c.ms, going: !!c.going,
+        many: c.many, odd: c.odd,
       }));
       // A tap that was late when it arrived is kept nowhere (press.mjs): not counted.
       const taps = {}, confirmed = { within: 0, later: 0 };
@@ -118,7 +118,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     async renew({ home } = {}) {
       const b = liveBox(home);
       let made;
-      try { made = await boxLink.renew(b.id); } catch (e) { throw new Error(`the broker can't be reached (${e.message}): run it again`); }
+      try { made = await boxLink.renew(b.id); } catch (e) { throw new Error(`the broker can't be reached (${e.message}): run it again (the old password may have stopped working)`); }
       // Its owner's account may have gone meanwhile (not under this lock): its login goes again.
       const still = boxLink.boxes.list().find((x) => x.id === b.id);
       if (!still || still.ended !== null || !isBox(b.id)) { // its Home goes before the box is ended

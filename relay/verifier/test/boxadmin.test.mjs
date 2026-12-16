@@ -189,6 +189,8 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
   });
 
   await t.test('boxes show: its last status clean, its presses and closings, 10 lines each and all in --json, the counts of 14 days', async () => {
+    // Who presses has a name in this Home, which goes to the gate's own log.
+    v().db.prepare("update people_homes set name = 'Dana, flat 4' where person = ? and home = ?").run(heir.person.id, one.home);
     // Taps: one that reaches the gate within 3 s, one confirmed later, one to a gate that is off.
     advance(4000);
     await fresh();
@@ -219,7 +221,8 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.equal(people.filter((p) => p.by === 'button').length, 12);
     assert.deepEqual(people.filter((p) => p.by === 'app').slice(0, 3).map((p) => [p.why, p.person]), [['offline', heir.person.id], ['ok', heir.person.id], ['ok', heir.person.id]]);
     assert.ok(people.every((p) => Object.keys(p).join() === 'at,by,why,phone_off,person'), 'no name, no contact');
-    assert.ok(heir.person.name && !JSON.stringify(r).includes(heir.person.name) && !JSON.stringify(r).includes('+97250') && !JSON.stringify(r).includes('@example'));
+    assert.equal(v().boxLink.boxes.presses(one.home)[0].name, 'Dana, flat 4');
+    assert.ok(heir.person.name && !JSON.stringify(r).includes(heir.person.name) && !JSON.stringify(r).includes('Dana') && !JSON.stringify(r).includes('+97250') && !JSON.stringify(r).includes('@example'));
     assert.equal(r.box_presses.length, 4, 'every press that reached the Shelly');
     assert.ok(r.box_presses[0].took > 3000 && r.box_presses[1].took <= 3000, JSON.stringify(r.box_presses));
     assert.equal(r.closings.length, 12);
@@ -239,6 +242,28 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.equal(audits('boxes show').length, 1);
   });
 
+  await t.test('boxes show: whatever stands in its list of closings is printed clean, and a Shelly whose clock is wrong can\'t spoil it', async () => {
+    const add1 = v().db.prepare("insert into box_closings (box, id, since, heard, by, source, at, after, ms, going, many, odd) values (?, ?, 1, 1, ?, ?, ?, ?, ?, 0, ?, ?)");
+    add1.run(one.home, 'z-1', 'b\x1by', 's\x1b[2J', 'at\x1b', 'af\x9bter', 'ms\x1b]0;x\x07', null, null);
+    add1.run(one.home, 'z-2', null, null, null, null, null, 'ma\x1bny', 'o\x9bdd');
+    v().db.prepare("insert into box_alerts (box, kind, text, began) values (?, 'settings', 'setting\x1b[2J', 1)").run(one.home);
+    await c1.alive({ list: [{ id: 'b-ahead', by: 'button', at: Number.MAX_SAFE_INTEGER, ms: 300 }] });
+    await until('its press', () => v().boxLink.boxes.closings(one.home).some((c) => c.id === 'b-ahead'));
+    const r = await show(one.home);
+    const alerts = await ok('boxes alerts'), both = JSON.stringify([r, alerts]);
+    assert.ok(!CONTROL.test(both) && !/\\u00[0-9a-f]{2}/.test(both), 'nothing unprintable in the answers');
+    assert.ok(alerts.alerts.some((a) => a.text === 'setting_[2J'));
+    const { since, heard, ...z1 } = r.closings.find((c) => c.id === 'z-1');
+    assert.deepEqual(z1, { id: 'z-1', at: null, after: 'af_ter', by: 'b_y', source: 's_[2J', ms: 'ms_]0;x_', going: false, many: null, odd: null });
+    assert.equal(r.people_presses[0].by, 'button');
+    assert.ok(r.people_presses[0].at <= clock(), 'not later than now');
+    const text = format('boxes show', r);
+    assert.ok(printable(text), text);
+    assert.ok(printable(format('boxes alerts', alerts)));
+    v().db.prepare("delete from box_closings where id in ('z-1', 'z-2')").run();
+    v().db.prepare('delete from box_alerts where began = 1').run();
+  });
+
   await t.test('boxes button: the gate hears the new setting with the answer to its next status; one with none is an error', async () => {
     const okOf = () => c1.got.filter(([topic]) => topic.endsWith('/down/ok')).map(([, m]) => JSON.parse(m));
     const r = await ok('boxes button', { home: one.home, on: false });
@@ -255,8 +280,13 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.deepEqual(audits('boxes button').map((a) => a.outcome), ['ok', 'ok', 'error: that gate has no button of its own']);
   });
 
-  await t.test('boxes renew: printed once as add prints it; the broker refuses the old password and takes the new one', async () => {
+  await t.test('boxes renew: printed once as add prints it; the broker cuts off the old password and refuses it, and takes the new one', async () => {
+    const old = await shelly(two.install);
+    await until('connected', () => boxOf(two.home).connected === true);
     const r = await ok('boxes renew', { home: two.home });
+    await until('cut off', () => !old.connected);
+    await until('said so', () => boxOf(two.home).connected === false);
+    assert.equal((await status()).find((h) => h.home === two.home).state, 'offline', 'until it is set up with the new one');
     const { pass } = r.install.server;
     assert.deepEqual(r, { home: two.home, name: 'Garage', install: { id: two.home, step: false, server: { host: 'relay.example:8883', user: `box-${two.home}`, pass } } });
     assert.notEqual(pass, two.install.server.pass);
@@ -271,6 +301,31 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     }
     assert.ok(!logged.join('\n').includes(pass));
     assert.deepEqual(audits('boxes renew').map((a) => [a.args, a.outcome]), [[JSON.stringify({ home: two.home }), 'ok']]);
+  });
+
+  const loginOf = async (home) => !(await b.control([{ command: 'getClient', username: `box-${home}` }]))[0].error;
+  /** While the broker is asked to make [home]'s login for `boxes renew`, [f] happens. */
+  const during = (home, f) => { x.trap = async (commands) => { if (commands.some((c) => c.command === 'createClient' && c.username === `box-${home}`)) { x.trap = null; await f(); } }; };
+
+  await t.test('boxes renew, and its owner\'s account is deleted meanwhile: no password, and no login is left', async () => {
+    const leaver = signUp({ email: 'leaver@example.com' });
+    const four = await ok('boxes add', { who: leaver.person.id, phone: leaver.phone.id, name: 'Yard' });
+    assert.equal(await loginOf(four.home), true);
+    during(four.home, () => assert.equal(v().people.deletePerson(leaver.person.id), 'deleted'));
+    assert.equal(await refused('boxes renew', { home: four.home }), 'its Home was deleted meanwhile: nothing to set up');
+    await until('its rows gone', () => !boxOf(four.home));
+    assert.equal(await loginOf(four.home), false);
+  });
+
+  await t.test('boxes renew, and homes delete meanwhile: it waits, and no login is left', async () => {
+    const five = await add({ name: 'Shed' });
+    let deleting, still;
+    during(five.home, async () => { deleting = ok('homes delete', { home: five.home }); await sleep(100); still = x.boxHomes().includes(five.home); });
+    assert.ok((await ok('boxes renew', { home: five.home })).install.server.pass);
+    assert.equal(still, true, 'the Home stays until the new password is made');
+    assert.equal((await deleting).outcome, 'deleted');
+    await until('its rows gone', () => !boxOf(five.home));
+    assert.equal(await loginOf(five.home), false);
   });
 
   let ended;
@@ -376,5 +431,27 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.equal(row.state, 'online', 'what the broker kept of it');
     assert.equal(row.changed_at, boxOf(one.home).since);
     assert.ok(!(await status()).some((h) => h.home === two.home), 'the deleted one isn\'t listed');
+  });
+
+  await t.test('boxes show: presses of 14 days are counted, older ones are kept and not counted', async () => {
+    const before = await show(one.home);
+    advance(13 * 24 * 3600000);
+    assert.deepEqual((await show(one.home)).counts, { days: 14, taps: { ok: 2, offline: 1 }, confirmed: { within: 1, later: 1 } }, 'without those of the days before');
+    advance(2 * 24 * 3600000);
+    const r = await show(one.home);
+    assert.deepEqual(r.counts, { days: 14, taps: {}, confirmed: { within: 0, later: 0 } });
+    assert.deepEqual([r.people_presses.length, r.box_presses.length], [before.people_presses.length, before.box_presses.length]);
+  });
+
+  await t.test('a member whose account is deleted: their presses stay in both logs, without them', async () => {
+    await fresh();
+    assert.deepEqual(await press(owner, one.home), { status: 200, body: { ok: true } });
+    const own = async () => { const r = await show(one.home); return [r.people_presses[0].person, r.box_presses[0].person]; };
+    const kept = (await show(one.home)).box_presses.length;
+    assert.deepEqual(await own(), [owner.person.id, owner.person.id]);
+    assert.equal((await ok('people delete', { who: owner.person.id })).outcome, 'deleted');
+    assert.deepEqual(await own(), [null, null]);
+    assert.equal((await show(one.home)).box_presses.length, kept);
+    assert.ok(!JSON.stringify(v().db.prepare('select * from box_presses').all()).includes(owner.person.id));
   });
 });

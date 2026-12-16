@@ -102,8 +102,12 @@ export function createBoxLink(db, { mqttUrl, control, settle, log = console.erro
       boxes.add({ ...box, id });
       try { return { id, user: `box-${id}`, pass: await login(`box-${id}`, boxAcls(id)) }; } catch (e) { boxes.end(id); throw e; } // the next round drops it
     },
-    /** A new password for it, for a Shelly that is set up again: the old one stops working. */
-    renew: async (id) => ({ id, user: `box-${id}`, pass: await login(`box-${id}`, boxAcls(id)) }),
+    /** A new password for it, for a Shelly that is set up again. The old one stops working: the broker cuts off who is connected with it, and sends no will then, so we say for the box that it's gone. */
+    async renew(id) {
+      const made = { id, user: `box-${id}`, pass: await login(`box-${id}`, boxAcls(id)) };
+      if (up && boxes.list().some((x) => x.id === id && x.connected)) client.publish(`zg/${id}/online`, 'false', { qos: 0, retain: true });
+      return made;
+    },
     /** Nothing more goes to it or comes from it, at once. Its login, role and kept message go, then its rows; if the broker can't be reached, this throws and is tried again each hour. */
     async drop(id) {
       boxes.end(id);

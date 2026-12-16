@@ -49,10 +49,12 @@ const whole = (x) => Number.isSafeInteger(x) && x >= 0;
 /** Text of the Shelly's, as it may stand in an alert (and as the admin's commands print it, boxhomes.mjs). */
 export const plain = (s, most = 80) => String(s).replace(/[^\x20-\x7e]/g, '_').slice(0, most);
 
-/** An entry of the Shelly's list, as its program makes them. */
+/** An entry of the Shelly's list, as its program makes them. One that stands for many is only numbers, and where they come from. */
 const shape = (c) => !!c && typeof c.id === 'string' && NAME_RE.test(c.id) && (c.many !== undefined
-  ? whole(c.many) && whole(c.odd)
+  ? whole(c.many) && whole(c.odd) && [undefined, 'other', 'store'].includes(c.by) && [c.at, c.after, c.ms].every((x) => x === undefined)
   : ['app', 'button', 'other'].includes(c.by) && (c.ms === undefined || c.ms === null || whole(c.ms)) && (c.after === undefined || whole(c.after)) && (c.at === undefined || c.at === null || whole(c.at)));
+/** When [c] was, in ms: by the Shelly's clock, but not later than now; now itself if that clock isn't set, or says longer ago than we keep a closing. */
+const whenOf = (c, now) => { const at = (c.at ?? 0) * 1000; return at > now - KEEP_MS ? Math.min(at, now) : now; };
 
 /**
  * The gates with no hub, on [db]. [send](id, what, body) sends one message to a box and says whether it could go out; [clock] is
@@ -81,6 +83,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     press: 'insert into box_presses (n, box, at, person, name, why, counts, passed) values (?, ?, ?, ?, ?, ?, 1, ?)',
     pressOf: 'select * from box_presses where n = ? and box = ?',
     answered: 'update box_presses set why = ?, counts = ?, took = ? where n = ?',
+    nobody: 'update box_presses set person = null, name = null where person = ?',
     counted: 'select count(*) as day, sum(at > ?) as hour from box_presses where box = ? and counts = 1 and at > ?',
     pressed: "select max(at) as at from box_presses where box = ? and counts = 1 and why is not 'hidden'",
     closed: "select max(heard) as at from box_closings where box = ? and by in ('button', 'other')",
@@ -262,7 +265,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       if (!had && q.news.get(r.id, t - HOUR_MS).n >= NEW_PER_HOUR) { wrong.add('more than 100 closings in an hour'); continue; }
       q.write.run(r.id, c.id, r.heard_at, t, c.by ?? null, c.from === undefined ? null : plain(c.from, 20), c.at ?? null, c.after ?? null, c.ms ?? null, going ? 1 : 0, c.many ?? null, c.odd ?? null);
       if (odd(r, c)) notRight(r, c.id, words(r, c));
-      if (!had && c.by === 'button') onButton({ box: r.id, id: c.id, at: c.at ? c.at * 1000 : t });
+      if (!had && c.by === 'button') onButton({ box: r.id, id: c.id, at: whenOf(c, t) });
       if (!going) got.push(c.id);
     }
     if (m.closed > LONG_MS && list.length) notRight(r, list.at(-1).id, `${words(r, list.at(-1))}, for ${Math.round(m.closed / 1000)} s already`);
@@ -362,6 +365,8 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       all(() => { for (const [t, c] of [['boxes', 'id'], ['box_presses', 'box'], ['box_closings', 'box'], ['box_alerts', 'box']]) db.prepare(`delete from ${t} where ${c} = ?`).run(id); });
       for (const m of [boxes, failed, unread, buckets]) m.delete(id);
     },
+    /** A deleted person's presses stay, without the person and their name. */
+    forgetPerson: (person) => { q.nobody.run(person); },
     /** Switches the gate's own button on or off: it hears of it with our next answer. False: it has none. */
     button(id, on) {
       const r = live(id); if (!r || r.button === null) return false;
