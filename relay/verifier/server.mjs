@@ -185,6 +185,7 @@ import { createNotices } from './notices.mjs';
 import { readVapid } from './webpush.mjs';
 import { wall } from './box.mjs';
 import { createBoxLink } from './boxlink.mjs';
+import { createBoxHomes } from './boxhomes.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -328,8 +329,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     create table if not exists tombstones (home text primary key, deleted_at integer, notified_at integer);
   `);
   // Homes from before the founders' pass lack these three; added in place, every row kept.
-  // kind: null for a purchase, 'founder' for a pass; expires_at: a pass's end; disabled_at: when its
-  // logins and Chat access were switched off on the broker.
+  // kind: null for a purchase, 'founder' for a pass, 'box' for a gate with no hub (boxhomes.mjs: no purchase, token_hash
+  // null); expires_at: a pass's end; disabled_at: when its logins and Chat access were switched off on the broker.
   const columns = new Set(db.prepare('pragma table_info(homes)').all().map((c) => c.name));
   for (const [name, type] of [['kind', 'text'], ['expires_at', 'integer'], ['disabled_at', 'integer']]) {
     if (!columns.has(name)) db.exec(`alter table homes add column ${name} ${type}`);
@@ -360,9 +361,11 @@ export function createVerifier(env = process.env, hooks = {}) {
     mqttUrl: cfg.mqttUrl, log, clock: { ...wall, now }, retryMs: hooks.boxRetryMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => clientWatch.set('boxes', up),
   });
-  const gates = createGates(people, svc, { now });
+  // A box's Home (boxhomes.mjs): gates.mjs and press.mjs reach its gate through box.mjs, every other Home's through its hub.
+  const boxHomes = createBoxHomes(db, { boxLink, svc });
+  const gates = createGates(people, boxHomes.svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
-  const press = createPress(db, people, svc, { now });
+  const press = createPress(db, people, boxHomes.svc, { now });
   const links = createLinks(db, people, svc, press, { now, notices });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   people.onDelete((person) => {
@@ -396,8 +399,8 @@ export function createVerifier(env = process.env, hooks = {}) {
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
   const chatRows = (id) => db.prepare('select request_topic, answer_topic from chat_acls where home = ?').all(id);
-  /** Purchase Homes as before; a founder Home until its pass ends (revoking ends it at once). */
-  const entitled = (home) => !!home && (home.kind !== 'founder' || (home.expires_at != null && now() < home.expires_at));
+  /** Purchase Homes as before; a founder Home until its pass ends (revoking ends it at once); a box's never (it has no purchase). */
+  const entitled = (home) => !!home && home.kind !== 'box' && (home.kind !== 'founder' || (home.expires_at != null && now() < home.expires_at));
   const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
   const secret = () => crypto.randomBytes(24).toString('base64url');
   const hashPw = (pw) => {
@@ -1326,6 +1329,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
       return withLock(id, async () => {
         if (!homeRow(id)) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+        if (homeRow(id).kind === 'box') throw new Error('that Home is a gate with no hub: there is no hub to watch');
         return { home: id, outcome: (await presence.install(id)) ? 'installed' : 'already installed' };
       });
     },
@@ -1438,7 +1442,8 @@ export function createVerifier(env = process.env, hooks = {}) {
         fs.chmodSync(cfg.adminSocket, 0o600);
       }
       // In the background: retried until the broker takes it, never holding up the routes.
-      svc.start(db.prepare('select id from homes').all().map((h) => h.id));
+      // A box's Home has no role home-<id> to fix.
+      svc.start(db.prepare("select id from homes where kind is not 'box'").all().map((h) => h.id));
       presence.start();
       boxLink.start();
       // The first sweep once serving (a deletion's clearing can take minutes).
