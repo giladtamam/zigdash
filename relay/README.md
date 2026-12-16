@@ -86,7 +86,8 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    `closing`, a day for the others (after a "recovered", 3 failing runs in a
    row of `health`, `mqtt` and `verifier` alert again at once), "recovered"
    after two passes (never for the log checks: `email`, `email-cap`,
-   `notice-cap`, nor for a box's alert), and a daily "alive" message at
+   `notice-cap`, nor for a box's alert); a hub or a gate with no hub that is
+   offline once, and once when it is back; and a daily "alive" message at
    09:00 Israel time. Its output, with an hourly "all checks ok", is in syslog
    (`journalctl -t zigdash-monitor`). The health check by hand:
    `docker compose exec verifier node cli.mjs health check` (not kept in the
@@ -286,21 +287,21 @@ goes on stays quiet until it has ended and begun again:
 | `presses` | three presses in a row came to nothing though the gate was on | the gate itself: its power and the contact's wiring; `boxes show`'s presses |
 
 The monitor (`deploy/monitor.sh`) tells the owner of them; nothing else does.
-Its check `boxes` asks `boxes alerts --json` every 5 minutes: if it can't (tried
-twice) or the answer isn't that JSON, `boxes failed`, once a day, and nothing
-about a box is begun or ended by it. Each box and kind with something open is
-a check of its own, named after its oldest open alert,
-`box-<first 6 of the box's id>-<kind>-<id of that alert>`: told every hour
-for `closing`, once a day for the others, with the gate (its first 6), the
-kind, that alert's text (a line break or any other control character in it a
-space), how long ago it began, for a state whether it is over, and how many of
+Its check `boxes` asks `boxes alerts --json` every 5 minutes: if it can't
+(tried twice) or the answer isn't that JSON, `boxes failed`, once a day, and
+nothing about a box is begun or ended by it. Each box and kind with something
+open is a check of its own, named after its oldest open alert, `box-<first 6 of
+the box's id>-<kind>-<id of that alert>`: told every hour for `closing`, once a
+day for the others, with the gate (its first 6), the kind, that alert's text (a
+line break or any other control character in it a space; 300 characters at
+most), how long ago it began, for a state whether it is over, and how many of
 that kind are open. Once `boxes seen` has marked them, the check ends without a
 message and its files go, so the next alert of that kind is a new check and is
 told at once, whatever was told earlier that day. A message Telegram didn't
 take is sent in the next run. A box offline for over 30 minutes is told once,
 and once when it is back, as an installed Home's hub is, but in words of its
-own (its power, its Wi-Fi or its internet); unknown changes nothing for a
-box: the server can't tell just now.
+own (its power, its Wi-Fi or its internet); unknown changes nothing for a box:
+the server can't tell just now.
 
 What the server can read for such a gate, and can't for a hub's gate: the
 gate's name, who pressed it and when, its own button's presses, the sensor,

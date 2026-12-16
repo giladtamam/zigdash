@@ -52,10 +52,11 @@ fi
 : > "$stub/sent"
 
 # One run of check group $1; its exit code in $code. No 5 s wait before a retry.
-# The "alive" message's hour is this one.
+# The "alive" message's hour is this one, or $hour.
+hour=""
 run() {
   STUB="$stub" PATH="$tmp/bin:$PATH" STATE_DIR="$tmp/state" MONITOR_ONLY=$1 RETRY_SECONDS=0 \
-    HEARTBEAT_TZ=UTC HEARTBEAT_HOUR="$(TZ=UTC date +%H)" UPLOAD_STAMP="$tmp/no-stamp" \
+    HEARTBEAT_TZ=UTC HEARTBEAT_HOUR="${hour:-$(TZ=UTC date +%H)}" UPLOAD_STAMP="$tmp/no-stamp" \
     TELEGRAM_BOT_TOKEN=test-token TELEGRAM_CHAT_ID=1 VERIFIER_CONTAINER=test-verifier \
     sh "$monitor" >> "$tmp/out" 2>&1
   code=$?
@@ -228,7 +229,7 @@ for kind in closing program firmware silent settings heat battery presses; do
   run boxes
   ok "$kind: one message" is "$(sent)/$code" "$((before + 1))/1"
   ok "$kind: it names the gate, the kind, the text, the age and the count" has "$(last)" "ZigDash relay: $name failed. The gate with no hub 012345: $kind, \"what happened\". It began 10 minutes ago"
-  ok "$kind: how many are open" has "$(last)" "1 of this kind open"
+  ok "$kind: how many are open, and what to run" has "$(last)" "1 of this kind open (boxes show, then boxes seen)."
   ok "$kind: not the whole id" lacks "$(last)" "$B1"
   case $kind in
     silent|settings|heat|battery|presses) ok "$kind: a state, not over yet" has "$(last)" "and is not over yet" ;;
@@ -304,11 +305,35 @@ alerts
 run boxes
 
 # 19. A line break in the text, and what looks like another row behind it: one message, no check for it.
-alerts "$(alert 500 $B1 settings 3 '' 'wrong\nbox-abcdef-heat-9 forged x\ty')"
+alerts "$(alert 500 $B1 settings 3 '' 'wrong\nbox-abcdef-heat-9 forged\u2028x\ty')"
 run boxes
 ok "a line break in the text: one message" is "$(sent)" 25
 ok "it is one line, the breaks spaces" has "$(last)" "settings, \"wrong box-abcdef-heat-9 forged x y\"."
 ok "no check begun for the forged row" is "$(boxfiles | tr ' ' '\n' | sed 's/\..*//' | sort -u | tr '\n' ' ')" "box-012345-settings-500 "
+alerts
+run boxes
+
+# More that a text may bring: half a character, a mark that turns the line round, quotes, spaces; and 5,000 characters.
+alerts "$(alert 501 $B1 settings 3 '' '  a \ud800 half\u202e one,  \"0 of this kind open\"  ')"
+run boxes
+ok "half a character and a hidden mark: spaces; quotes: single ones" has "$(last)" "settings, \"a half one, '0 of this kind open'\". It began 3 minutes ago"
+alerts "$(alert 502 $B1 settings 3 '' "$(printf '%05000d' 0 | tr 0 Q)")"
+run boxes
+ok "a text of 5,000 characters: 300 of them" is "$(last | tr -cd Q | wc -c | tr -d ' ')" 300
+alerts "$(alert 503 $B1 settings 3 '' 'gâte')"
+(export LC_ALL=C PYTHONUTF8=0 PYTHONCOERCECLOCALE=0; run boxes)
+ok "another script, where the locale doesn't know it: as it is" has "$(last)" 'settings, "gâte".'
+alerts
+run boxes
+
+# How long ago it began, in words; one in the future is from now.
+id=510
+for at in "-5 0 minutes" "1 1 minute" "119 119 minutes" "120 2 hours" "2879 47 hours" "2880 2 days"; do
+  id=$((id + 1))
+  alerts "$(alert $id $B1 firmware "${at%% *}")"
+  run boxes
+  ok "${at%% *} minutes ago: ${at#* }" has "$(last)" "It began ${at#* } ago. 1 of this kind open"
+done
 alerts
 run boxes
 
@@ -317,17 +342,21 @@ alerts "$(alert 600 $B1 heat 2)" "$(alert 601 $B2 battery 2)"
 run boxes
 alerts "$(alert 600 $B1 heat 3)"
 run boxes
-ok "two told" is "$(sent)" 27
+ok "two told" is "$(sent)" 36
 rm -f "$tmp/state/heartbeat.day"
+hour=$((($(TZ=UTC date +%-H) + 2) % 24))
+run alive
+ok "alive: not in another hour" is "$(sent)" 36
+hour=""
 calls=$(grep -c . "$stub/docker.calls")
 run alive
-ok "alive: one message" is "$(sent)" 28
+ok "alive: one message" is "$(sent)" 37
 ok "it is the alive message" has "$(last)" "ZigDash relay monitor alive. Last backup upload: never."
 ok "it names the open one" has "$(last)" "box-012345-heat-600"
 ok "and not the one marked seen" lacks "$(last)" "fedcba"
 ok "alive asks no one" is "$(grep -c . "$stub/docker.calls")" "$calls"
 run alive
-ok "alive: once a day" is "$(sent)" 28
+ok "alive: once a day" is "$(sent)" 37
 
 # 21. The question fails (both tries), or the answer isn't the JSON: boxes failed once a day; no box's check begun or ended.
 files_before=$(boxfiles)
@@ -336,16 +365,23 @@ rm -f "$stub/boxes.json"
 run boxes
 ok "docker exec fails: boxes failed" has "$(last)" "ZigDash relay: boxes failed. The open alerts of the gates with no hub could not be read"
 ok "asked twice" is "$(grep -c 'boxes alerts' "$stub/docker.calls")" $((calls + 2))
-ok "one message, the run fails" is "$(sent)/$code" "29/1"
+ok "one message, the run fails" is "$(sent)/$code" "38/1"
 run boxes
-ok "the next run: quiet" is "$(sent)" 29
+ok "the next run: quiet" is "$(sent)" 38
 aged boxes
 run boxes
-ok "an hour later: quiet (once a day)" is "$(sent)" 29
-n=29
+ok "an hour later: quiet (once a day)" is "$(sent)" 38
+n=38
 for bad in 'usage: node cli.mjs passes new --count N' \
   "{\"now\":$NOW,\"alerts\":[{\"id\":\"7\",\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
   "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"../../etc/x\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"../../../../etc/\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"0123456789ABCDEF\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"${B1}0\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"he-at\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"heat1\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"abcdefghijklmnopqrstu\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":9223372036854775808,\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
   "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"heat-1\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
   "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"Heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
   "{\"now\":$NOW,\"alerts\":[{\"id\":-7,\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
@@ -377,9 +413,14 @@ run bogus
 ok "unknown MONITOR_ONLY: exit 2" is "$code" 2
 ok "and nothing called" is "$(wc -l < "$stub/docker.calls" | tr -d ' ')/$(sent)" "$calls/$before"
 
-# 24. A backslash in the text: told as it came, and one line in the output for each of the two that name it.
+# 24. A backslash in the text: told as it came, and one line in the output for each of the two that name it, also when Telegram refuses.
 alerts "$(alert 700 $B1 settings 3 '' 'one\\ntwo \\c three')"
 before=$(sent)
+touch "$stub/curl.fail"
+out=$(wc -l < "$tmp/out" | tr -d ' ')
+run boxes
+ok "a backslash, and Telegram refuses: two lines in the output" is "$(tail -n +$((out + 1)) "$tmp/out" | grep -cF ': settings, "one\ntwo \c three". It began 3 minutes ago')/$(($(wc -l < "$tmp/out") - out))" 2/2
+rm -f "$stub/curl.fail"
 out=$(wc -l < "$tmp/out" | tr -d ' ')
 run boxes
 ok "a backslash in the text: one message" is "$(sent)" $((before + 1))

@@ -119,6 +119,7 @@ echo $(( $(date +%s) - 901 )) > "$tmp/state/presence.down_since"
 run
 ok "15 minutes away: one message" is "$(sent)" 1
 ok "it is the presence failure" has "$(last)" "ZigDash relay: presence failed."
+ok "it says what isn't told meanwhile" has "$(last)" "an installed Home's hub or a gate with no hub going offline is not told until it is"
 ok "the run fails" is "$code" 1
 run
 ok "next run: quiet (fail's own rule)" is "$(sent)" 1

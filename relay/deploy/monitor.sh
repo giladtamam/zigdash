@@ -373,8 +373,10 @@ logs_check() {
 # once a day (fail's rule). A new name is a new check, so the first alert after
 # the owner marked the ones before seen (`boxes seen`) is told at once. Once its
 # alert is no longer the oldest open one, the check ends without a message and
-# its state files go. What a Shelly sent is never trusted to be one line: every
-# control character in it becomes a space. Defined here, run after (h).
+# its state files go. What a Shelly sent is never trusted, though the verifier
+# has cleaned it: every control character in it becomes a space, a double quote a
+# single one, and it is cut at 300 characters (Telegram takes 4096 in all).
+# Defined here, run after (h).
 BOX_STATES='silent settings heat battery presses'   # kinds that are states: open until marked seen, with an end
 boxes_ask() {
   json=$(timeout 20 docker exec "$verifier" node cli.mjs boxes alerts --json 2>/dev/null) || return 1
@@ -387,11 +389,11 @@ if type(now) is not int or type(alerts) is not list:
     sys.exit(1)
 groups = {}
 for a in alerts:
-    if type(a) is not dict or type(a["id"]) is not int or a["id"] < 0 or type(a["text"]) is not str:
+    if type(a) is not dict or type(a["id"]) is not int or not 0 <= a["id"] < 2**63 or type(a["text"]) is not str:
         sys.exit(1)
     if type(a["box"]) is not str or not re.fullmatch("[0-9a-f]{16}", a["box"]):
         sys.exit(1)
-    if type(a["kind"]) is not str or not re.fullmatch("[a-z]+", a["kind"]):
+    if type(a["kind"]) is not str or not re.fullmatch("[a-z]{1,20}", a["kind"]):   # also a kind this script does not know: once a day
         sys.exit(1)
     if type(a["began"]) is not int or (a["ended"] is not None and type(a["ended"]) is not int):
         sys.exit(1)
@@ -405,7 +407,7 @@ def ago(t):
     return "%d days" % (m // 1440)
 def clean(s):
     s = "".join(" " if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") else c for c in s)
-    return re.sub(" +", " ", s).strip()
+    return re.sub(" +", " ", s).strip()[:300].replace("\"", "\u0027")
 states = os.environ["BOX_STATES"].split()
 for (box, kind), xs in sorted(groups.items()):
     a = min(xs, key=lambda x: x["id"])   # not by `began`: the server may have set its clock back since
@@ -435,9 +437,7 @@ EOF
     [ -e "$f" ] || continue
     name=${f##*/}
     name=${name%%.*}
-    case "$open" in *" $name "*) continue ;; esac
-    pass "$name" norecover
-    rm -f "$state/$name".*
+    case "$open" in *" $name "*) ;; *) rm -f "$state/$name".* ;; esac
   done
   return 0
 }
