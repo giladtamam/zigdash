@@ -469,7 +469,20 @@ alerts
 run boxes
 ok "the failed questions left nothing of python's or docker's in the output" is "$(grep -c 'Traceback\|No such container' "$tmp/out")" 0
 
-# 28. The whole watch, which no test runs, is read instead: each check that can run alone is in it, once.
+# 28. A kind that this script doesn't know, as from a newer server: told too, once a day.
+alerts "$(alert 910 $B1 newkind 1)"
+before=$(sent)
+run boxes
+aged box-012345-newkind-910
+run boxes
+ok "a kind it doesn't know: told, and quiet an hour later" is "$(sent)" $((before + 1))
+aged box-012345-newkind-910 86401
+run boxes
+ok "a day later: told again" is "$(sent)" $((before + 2))
+alerts
+run boxes
+
+# 29. The whole watch, which no test runs, is read instead: each check that can run alone is in it, once.
 whole=$(sed '1,/^esac$/d' "$monitor" | grep -E '^(logs_check|presence_check|verifier_run|boxes_check|alive_check)$' | tr '\n' ' ')
 ok "the whole watch runs each check once" is "$whole" "logs_check presence_check verifier_run boxes_check alive_check "
 

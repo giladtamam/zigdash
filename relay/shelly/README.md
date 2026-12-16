@@ -119,15 +119,30 @@ node relay/shelly/test/install.mjs    # the installer
 node relay/shelly/test/chain.mjs      # the whole way of a press: the server's part, a link that freezes, the program
 node relay/shelly/test/fuzz.mjs       # random days, held against what really happened to the contact
 (cd relay/verifier && pnpm test)      # the server's part, also on a real broker
+node relay/trial/compare.test.mjs     # the judge of the desk trial, which reads its alerts
 ```
 
-`chain.mjs` and `fuzz.mjs` take a seed and a number of rounds. After a change run
-many seeds: `for s in $(seq 24); do node relay/shelly/test/fuzz.mjs $s 300; done`.
+After a change of `relay/verifier/box.mjs` all of them, not only the server's: the
+others run on it too. `chain.mjs` and `fuzz.mjs` take a seed and a number of rounds;
+then run many seeds:
+`for s in $(seq 24); do node relay/shelly/test/fuzz.mjs $s 300; done`.
 
-`break.mjs` puts about 2,000 small faults into the programs and the server's part,
-one at a time, and runs the tests on each (about 20 minutes; with the name of a part
-only there). **A fault that nothing notices is a hole in the tests, or code that isn't
-needed.** Those that change nothing that matters are in `same.json`, with the reason.
+`rules.json` is the table of what a press gets, after which others, from the hub, from
+the server and from the Shelly. The tests of all three run it, so a limit or a wait
+changed in one of them fails there until the others are looked at too.
+
+`whole.mjs` goes the whole way in real time on this computer, in about five minutes: a
+phone's signed tap, the live server, a real broker over TLS, a simulated Shelly set up
+by the real installer, the admin's commands and the relay's watch; with a power cut, the
+broker and the server away, a new password and the hour's limit. GitHub doesn't run it:
+**run it by hand before any of this goes to the real server.** It needs mosquitto,
+openssl and dash.
+
+`break.mjs` sees that the tests pass, then puts about 2,000 small faults into the
+programs and the server's part, one at a time, and runs the tests on each (about 20
+minutes; with the name of a part only there). **A fault that nothing notices is a hole in
+the tests, or code that isn't needed.** Those that change nothing that matters are in
+`same.json`, with the reason.
 
 `espruino.mjs` runs the built programs in the kind of interpreter a Shelly has, and in
 Node, with the same things happening to them, and compares every message, command and

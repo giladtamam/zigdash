@@ -21,6 +21,12 @@ const fails = (kind, broken, ...args) => new Promise((done) => {
   const p = spawn(process.execPath, [...(kind === 'server' ? ['--import', './broken.mjs'] : []), ...args], { cwd: here, stdio: 'ignore', env: { ...process.env, BROKEN: broken } }), t = setTimeout(() => p.kill('SIGKILL'), 120000);
   p.on('close', (code) => { clearTimeout(t); done(code !== 0); });
 });
+// First as it is: a check that fails without a fault would seem to notice each one.
+for (const [file, at, kind] of new Map(files.map((f) => [f[2], f])).values()) {
+  const whole = path.join(root, `${kind}.json`);
+  fs.writeFileSync(whole, JSON.stringify({ file, text: fs.readFileSync(at, 'utf8') }));
+  for (const [name, ...args] of CHECKS[kind]) if (await fails(kind, whole, ...args)) { console.log(`with no fault in it this fails already: ${name} (${path.basename(args[0])})`); fs.rmSync(root, { recursive: true, force: true }); process.exit(1); }
+}
 const missed = [], by = {};
 let next = 0;
 const work = async () => {
