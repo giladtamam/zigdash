@@ -429,7 +429,10 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(await press(owner, hubHome, 'g1', undefined, behindBy(50000)), { status: 200, body: { ok: true } });
     const row = rowsOf(hubHome)[0];
     assert.deepEqual([row.why, row.phone_off], ['ok', null]);
-    offset = stand - Date.now();
+  });
+
+  await t.test('the clock moves again from where it stood', () => {
+    if (stand !== null) offset = stand - Date.now();
     stand = null;
   });
 
@@ -575,7 +578,8 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
       await until('the status', () => boxOf(five.home).heard_at !== heard);
     };
     await status([{ id: 'b-1', by: 'button', at, ms: 400 }]);
-    assert.deepEqual(buttons().map((x) => ({ ...x })), [{ id: buttons()[0].id, home: five.home, gate: 'gate', person: null, phone: null, at: at * 1000, why: 'ok', method: 'button', client_id: null, phone_off: null }]);
+    assert.match(buttons()[0].id, /^[0-9a-f]{16}$/);
+    assert.deepEqual(buttons().map(({ id, ...x }) => x), [{ home: five.home, gate: 'gate', person: null, phone: null, at: at * 1000, why: 'ok', method: 'button', client_id: null, phone_off: null }]);
     await status([{ id: 'b-1', by: 'button', at, ms: 400 }]);
     assert.equal(buttons().length, 1, 'the same status again');
     await v.stop();
