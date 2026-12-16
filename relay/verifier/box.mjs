@@ -43,7 +43,8 @@ const UP_RE = /^zg\/([0-9a-f]{16})\/(online|up\/pass|up\/done|up\/alive)$/;
 const NAME_RE = /^[\w-]{1,40}$/;
 const REFUSED = new Set(['late', 'busy', 'may_be_open', 'limit']); // the Shelly's own: the contact was not closed
 
-const wall = { now: Date.now, mono: () => performance.now(), at: (ms, f) => setTimeout(f, ms), drop: (h) => clearTimeout(h) };
+/** The real clock; server.mjs gives box.mjs its own `now` in it, which the tests move. */
+export const wall = { now: Date.now, mono: () => performance.now(), at: (ms, f) => setTimeout(f, ms), drop: (h) => clearTimeout(h) };
 const whole = (x) => Number.isSafeInteger(x) && x >= 0;
 /** Text of the Shelly's, as it may stand in an alert. */
 const plain = (s, most = 80) => String(s).replace(/[^\x20-\x7e]/g, '_').slice(0, most);

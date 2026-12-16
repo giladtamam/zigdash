@@ -218,3 +218,20 @@ image, and `rm -f /var/lib/zigdash-monitor/presence.* /var/lib/zigdash-monitor/p
 (a left `presence.failing` would stay in the daily message). `installed_homes`
 may stay in the database, unused. For good, also
 delete the `zigdash-presence` login and role from dynamic security.
+
+## Gates with no hub (verifier/boxhomes.mjs, shelly/README.md)
+
+A gate on a Shelly with no hub ("a box") is a Home of its own on the server: no
+purchase, no hub or phone logins, and no Chat. Its owner's phone sees it under
+People like any other gate and opens it; the server does for it what a hub's
+Engine does for its gates (`verifier/box.mjs`), and reaches it with its own
+broker login (`zigdash-box`, which `health check` shows as `boxes`).
+
+| command | what it does |
+| --- | --- |
+| `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs boxes add <owner's email, number or person id> <phone id> --name "Parking gate" [--step] [--sensor wired\|bluetooth] [--button]` | the box, and its Home named like the gate, owned by that person on that phone (theirs, not revoked). `--step`: one contact opens, stops and closes; the app can't open such a gate without a wired sensor (it says so). Prints once what the box's file for `shelly/install.mjs` needs from here: `id`, `step` and `server` (host, user, password). The password is kept nowhere. Refused while the broker can't be reached |
+| `... homes delete <home id>` | ends the box at once and deletes its Home; its login, role and kept `online` go then, or within the hour if the broker is away. Deleting the owner's account does the same |
+
+What the server can read for such a gate, and can't for a hub's gate: the
+gate's name, who pressed it and when, its own button's presses, the sensor,
+the batteries, the Wi-Fi signal and the Shelly's temperature.

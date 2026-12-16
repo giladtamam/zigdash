@@ -241,6 +241,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
     const deleted = outcome === 'deleted';
     return { outcome, after: deleted ? after : [], homes: deleted ? homes : [] };
   }
+  /** One hook's work after the deletion: begun at once, so what it does before its first wait follows the commit with nothing
+   * between (boxhomes.mjs ends a box there); never throws. */
+  const begin = (fn) => { try { return Promise.resolve(fn()).catch(() => {}); } catch { return Promise.resolve(); } };
 
   const people = {
     /**
@@ -469,7 +472,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
      */
     deletePerson: (personId) => {
       const { outcome, after } = deleteNow(personId);
-      for (const fn of after) Promise.resolve().then(fn).catch(() => {});
+      for (const fn of after) begin(fn);
       return outcome;
     },
     /**
@@ -487,7 +490,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       await Promise.all(after.map((fn) => {
         let timer;
         const limit = new Promise((resolve) => { timer = setTimeout(resolve, waitMs); timer.unref?.(); });
-        return Promise.race([Promise.resolve().then(fn).catch(() => {}), limit]).finally(() => clearTimeout(timer));
+        return Promise.race([begin(fn), limit]).finally(() => clearTimeout(timer));
       }));
       return { outcome, homes };
     },

@@ -27,9 +27,10 @@ export const boxAcls = (id) => [...may(`zg/${id}/up/#`, 'publishClientSend'), ..
 /**
  * The boxes on [db], and their broker at [mqttUrl]. [control] and [settle] are server.mjs's dynamic-security calls: the answers to some
  * commands, and commands for which "already exists" and "not found" mean done. [before](what) is told of each message right before it
- * goes out (the trial freezes the link there). The rest goes to createBoxes.
+ * goes out (the trial freezes the link there). [onLine](up) is told when our line to the broker comes up or goes down. The rest goes
+ * to createBoxes.
  */
-export function createBoxLink(db, { mqttUrl, control, settle, log = console.error, retryMs = RETRY_FIRST_MS, before = () => {}, ...rest }) {
+export function createBoxLink(db, { mqttUrl, control, settle, log = console.error, retryMs = RETRY_FIRST_MS, before = () => {}, onLine = () => {}, ...rest }) {
   let client = null, up = false, stopped = true, timer = null, ticking = null, droppedAt = 0;
   const boxes = createBoxes(db, {
     ...rest, log,
@@ -40,7 +41,7 @@ export function createBoxLink(db, { mqttUrl, control, settle, log = console.erro
       return true;
     },
   });
-  const line = (now) => { if (up !== now) { up = now; boxes.line(now); } };
+  const line = (now) => { if (up !== now) { up = now; boxes.line(now); onLine(now); } };
   const secret = () => crypto.randomBytes(24).toString('base64url');
 
   /** A login with a role of its own, made or made right again. Returns its password, a new one each time. */

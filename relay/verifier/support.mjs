@@ -501,6 +501,8 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
 
   return {
     ops,
+    /** A person by their id, email address or number, as the `people …` commands find them; throws when there's none. */
+    personOf,
     retain,
     /**
      * One admin command's audit row: [actor] who ran it on the host, [op] and its
