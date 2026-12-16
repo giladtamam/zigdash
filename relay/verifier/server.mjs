@@ -361,7 +361,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   // The gates with no hub (boxlink.mjs, box.mjs): one login of their own, whether there are boxes or not. The boxes' clock is the
   // real one but for its wall time, which is the verifier's (the tests move it).
   const boxLink = createBoxLink(db, {
-    mqttUrl: cfg.mqttUrl, log, clock: { ...wall, now }, retryMs: hooks.boxRetryMs,
+    mqttUrl: cfg.mqttUrl, log, clock: { ...wall, now }, retryMs: hooks.boxRetryMs, onButton: (b) => press.onButton(b),
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => clientWatch.set('boxes', up),
   });
   // A box's Home (boxhomes.mjs): gates.mjs and press.mjs reach its gate through box.mjs, every other Home's through its hub.
@@ -371,7 +371,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   });
   const gates = createGates(people, boxHomes.svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
-  const press = createPress(db, people, boxHomes.svc, { now });
+  const press = createPress(db, people, boxHomes.svc, { now, log });
   const links = createLinks(db, people, svc, press, { now, notices });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   people.onDelete((person) => {

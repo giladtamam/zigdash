@@ -110,7 +110,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
         log(`boxes: ${b.id} has no Home; ended`);
       }
     },
-    /** svc for gates.mjs and press.mjs: each call, with every argument it was given, to the box or to the hub. */
-    svc: Object.fromEntries(CALLS.map((f) => [f, (home, ...rest) => (isBox(home) ? boxLink.boxes.svc : svc)[f](home, ...rest)])),
+    /** svc for gates.mjs and press.mjs: each call, with every argument it was given, to the box or to the hub; and isBox. */
+    svc: { ...Object.fromEntries(CALLS.map((f) => [f, (home, ...rest) => (isBox(home) ? boxLink.boxes.svc : svc)[f](home, ...rest)])), isBox },
   };
 }

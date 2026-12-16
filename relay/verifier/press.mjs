@@ -33,15 +33,19 @@ export const PRESS_PER_HOUR = 30;
 export const PONG_FRESH_MS = 60000; // the hub clock comes from a pong at most this old
 export const ID_KEEP_MS = 10 * 60000;
 export const LOG_KEEP_MS = 365 * 24 * 3600000;
+export const LATE_MS = 5000; // a box: a tap whose phone time is further behind than this is late
+export const AHEAD_MS = 2000; // or further ahead than this
 const HOUR_MS = 3600000;
 const HOME_RE = /^[0-9a-f]{16}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** [off] ms between our clock and the phone's time: too far for a box. */
+const astray = (off) => off > LATE_MS || off < -AHEAD_MS;
 
 /**
  * The press route on [people] (createPeople's) and [svc] (createSvc's).
- * [now] is the clock svc's lastPong is kept in.
+ * [now] is the clock svc's lastPong is kept in. [svc] may also have isBox(home) (boxhomes.mjs's).
  */
-export function createPress(db, people, svc, { now = Date.now } = {}) {
+export function createPress(db, people, svc, { now = Date.now, log = console.error } = {}) {
   db.exec(`
     create table if not exists people_presses (id text primary key, home text, gate text, person text, phone text,
       at integer, why text, method text);
@@ -84,9 +88,11 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
   /**
    * Asks the hub to press [gate] as [person]; [allowed] is checked again after
    * the wait for the pong (the app's: still signed in, a member on an approved
-   * phone; a link's: still live): false, or 'revoked' for a sign-in gone.
+   * phone; a link's: still live): false, or 'revoked' for a sign-in gone. A box
+   * asks it once more after the Shelly's answer. [phoneAt]: a box's tap, the
+   * phone's time in ms, looked at again right before the press goes.
    */
-  async function press(home, gate, person, name, logId, allowed) {
+  async function press(home, gate, person, name, logId, allowed, phoneAt) {
     const last = await pong(home);
     if (!last) return { why: 'offline' };
     const g = last.gates.find((x) => x && x.key === gate);
@@ -102,32 +108,39 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
     const engineId = crypto.randomBytes(12).toString('base64url');
     const body = { gate, id: engineId, at, expect: 'closed', person };
     if (name) body.name = name;
+    // A write above may have waited (busy_timeout): the tap may be late by now.
+    if (phoneAt != null && astray(now() - phoneAt)) return { why: 'late' };
     let b;
-    try { b = await svc.press(home, body); } catch (e) {
+    try { b = await svc.press(home, body, allowed); } catch (e) {
       // No answer in time: the press may have gone out ("couldn't confirm"); not reached at all: offline.
       return { why: e && e.code === 'timeout' ? 'not_pressed' : 'offline' };
     }
     if (!b || b.id !== engineId) return { why: 'offline' };
+    // A box: no longer allowed once the Shelly had answered, so nothing was sent.
+    if (Object.hasOwn(b, 'gone')) return b.gone === 'revoked' ? { status: 401, why: 'revoked' } : { status: 403, why: 'not a member' };
     return b.ok === true ? { ok: true } : { why: typeof b.why === 'string' ? b.why : 'refused' };
   }
 
   /**
    * One press, logged before the hub is asked (synchronously, so a burst can't
    * slip past a caller's limits while one is in flight): {ok:true}, {why} or
-   * {status: 403, why}. [method] is 'app' or 'link'; [phone] and [clientId] the app's.
+   * {status, why}. [method] is 'app' or 'link'; [phone] and [clientId] the app's,
+   * [phoneAt] and [phoneOff] too, for a box only (see press()).
    */
-  function logged({ home, gate, person, phone = null, name = null, method, clientId = null, allowed }) {
+  function logged({ home, gate, person, phone = null, name = null, method, clientId = null, allowed, phoneAt = null, phoneOff = null }) {
     const logId = crypto.randomBytes(8).toString('hex');
     // The gate is logged only once the hub lists it (press()), never the caller's text.
-    db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method, client_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(logId, home, null, person, phone, now(), 'pending', method, clientId);
-    return press(home, gate, person, name, logId, allowed)
+    db.prepare('insert into people_presses (id, home, gate, person, phone, at, why, method, client_id, phone_off) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(logId, home, null, person, phone, now(), 'pending', method, clientId, phoneOff);
+    return press(home, gate, person, name, logId, allowed, phoneAt)
       .catch(() => ({ why: 'offline' }))
       .then((result) => {
         try { db.prepare('update people_presses set why = ? where id = ?').run(result.ok ? 'ok' : result.why, logId); } catch { /* the log row stays pending */ }
         return result;
       });
   }
+
+  const buttonRow = db.prepare("insert into people_presses (id, home, gate, person, phone, at, why, method) values (?, ?, 'gate', null, null, ?, 'ok', 'button')");
 
   /** When [person] last pressed (or tried to), or null. */
   const lastAt = (person) => db.prepare('select max(at) as at from people_presses where person = ?').get(person).at;
@@ -170,6 +183,14 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
         return send(res, 200, { why: before.why === 'pending' || before.why === 'unknown' ? 'not_pressed' : before.why });
       }
 
+      // A box: a tap that was held up, or a phone clock that is off. Kept nowhere, so the next tap is a new one.
+      const phoneAt = svc.isBox?.(home) === true ? Number(req.headers['x-zd-time']) * 1000 : null;
+      const phoneOff = phoneAt == null ? null : now() - phoneAt;
+      if (phoneOff != null && astray(phoneOff)) {
+        log(`press: a box's tap ${phoneOff} ms off our clock: late`);
+        return send(res, 200, { why: 'late' });
+      }
+
       const t = now();
       const last = lastAt(person);
       const wait = last == null ? 0 : last + PRESS_GAP_MS - t;
@@ -180,7 +201,7 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       const name = people.membership(person, home)?.name || null;
       const phone = signed.phone.id;
       // One promise per (person, id): a repeat, also while this one is in flight, gets the same answer.
-      const answer = logged({ home, gate, person, phone, name, method: 'app', clientId: id, allowed: () => (people.stillSigned(signed) ? stillAllowed(person, phone, home) : 'revoked') })
+      const answer = logged({ home, gate, person, phone, name, method: 'app', clientId: id, phoneAt, phoneOff, allowed: () => (people.stillSigned(signed) ? stillAllowed(person, phone, home) : 'revoked') })
         .then((result) => {
           if (result.status) return { status: result.status, body: { error: result.why } };
           return { status: 200, body: result.ok ? { ok: true } : { why: result.why } };
@@ -192,6 +213,8 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
 
     /** A press as someone other than a phone's person (links.mjs: `l_<link id>`); see logged(). */
     pressAs: logged,
+    /** box.mjs's onButton: a press of a box's own button, inside its transaction, as one row and nothing else. */
+    onButton: ({ box, at }) => { buttonRow.run(crypto.randomBytes(8).toString('hex'), box, at); },
     lastAt,
     /** Tests: as after a restart, the in-memory id cache is gone. */
     _forgetCache: () => ids.clear(),
