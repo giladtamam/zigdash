@@ -106,7 +106,11 @@ test('boxlink: a restart of our own: a new password, the same boxes, and what th
   // Its own password: a new one, and the old one doesn't work any more.
   const again = await second.renew(one.id); await until('out', () => !c.connected); assert.ok((await b.connect(one.user, one.pass)).error); assert.ok(!(await b.connect(again.user, again.pass)).error);
   // The broker sends no will for the one it cut off, so it is said for it; one that was never heard stays unknown.
-  await until('gone', () => second.boxes.list()[0].connected === false); const two = await second.add({ name: 'Two' }); await second.renew(two.id); await sleep(100); assert.equal(second.boxes.list().find((x) => x.id === two.id).connected, null);
+  await until('gone', () => second.boxes.list()[0].connected === false);
+  // Also when we don't know yet that it came back: what the broker keeps of it is what counts.
+  const last = await second.renew(one.id), d = await box(b, last); await until('back', () => second.boxes.list()[0].connected === true); second.boxes.up(`zg/${one.id}/online`, Buffer.from('false'), { retain: true }); assert.equal(second.boxes.list()[0].connected, false); await second.renew(one.id); await until('out', () => !d.connected);
+  await b.settle([{ command: 'createClient', username: 'sees', password: 'x', roles: [{ rolename: BOX_ROLE }] }]); const sees = await b.connect('sees', 'x'); await sees.subscribeAsync('zg/+/online'); await until('what is kept', () => sees.got.length); assert.deepEqual(sees.got, [[`zg/${one.id}/online`, 'false', true]]);
+  const two = await second.add({ name: 'Two' }); await second.renew(two.id); await sleep(100); assert.equal(second.boxes.list().find((x) => x.id === two.id).connected, null);
 });
 
 test('boxlink: a dropped box: out at once, its login, role and kept message gone; or it is tried again', { skip }, async (t) => {

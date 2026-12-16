@@ -328,6 +328,24 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.equal(await loginOf(five.home), false);
   });
 
+  await t.test('boxes renew while our own line to the gates is down: refused, nothing changed; gone in the middle: an error, and done again it says offline', async () => {
+    const six = await add({ name: 'Barrier' }), c = await shelly(six.install);
+    // Only that line: the server's other work with the broker goes on. It comes back by itself.
+    const cut = async () => { await b.control([{ command: 'disableClient', username: 'zigdash-box' }]); await until('our line down', () => !v().boxLink.isUp()); };
+    await cut();
+    assert.equal(await refused('boxes renew', { home: six.home }), 'the broker can\'t be reached: nothing was changed');
+    assert.ok(c.connected, 'its password is the old one');
+    await until('our line', () => v().boxLink.isUp(), 15000);
+    during(six.home, cut);
+    assert.equal(await refused('boxes renew', { home: six.home }), 'the broker can\'t be reached (no connection to the broker): run it again (the old password may have stopped working)');
+    await until('cut off', () => !c.connected);
+    await until('our line', () => v().boxLink.isUp(), 15000);
+    assert.equal(boxOf(six.home).connected, true, 'that it is gone couldn\'t be said');
+    assert.ok((await ok('boxes renew', { home: six.home })).install.server.pass);
+    await until('offline', () => boxOf(six.home).connected === false);
+    await ok('homes delete', { home: six.home });
+  });
+
   let ended;
   await t.test('boxes alerts and seen: seen marks exactly what it prints, other kinds and boxes stay; an ended box is in none of the lists', async () => {
     // A box that has ended, with an alert open: its rows stay until the broker has dropped its login.

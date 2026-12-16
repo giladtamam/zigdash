@@ -107,10 +107,15 @@ export function createBoxLink(db, { mqttUrl, control, settle, log = console.erro
       boxes.add({ ...box, id });
       try { return { id, user: `box-${id}`, pass: await login(`box-${id}`, boxAcls(id)) }; } catch (e) { boxes.end(id); throw e; } // the next round drops it
     },
-    /** A new password for it, for a Shelly that is set up again. The old one stops working: the broker cuts off who is connected with it, and sends no will then, so we say for the box that it's gone. */
+    /**
+     * A new password for it, for a Shelly that is set up again. The old one stops working: the broker cuts off who is connected with it,
+     * and sends no will then, so we say for the box that it's gone (not for one that was never there). Without our line that can't be
+     * said, and it would be taken for connected: an error, and it has to be done again.
+     */
     async renew(id) {
       const made = { id, user: `box-${id}`, pass: await login(`box-${id}`, boxAcls(id)) };
-      if (up && boxes.list().some((x) => x.id === id && x.connected)) client.publish(`zg/${id}/online`, 'false', { qos: 0, retain: true });
+      if (!up) throw new Error('no connection to the broker');
+      if (boxes.list().some((x) => x.id === id && x.connected !== null)) client.publish(`zg/${id}/online`, 'false', { qos: 0, retain: true });
       return made;
     },
     /** Nothing more goes to it or comes from it, at once. Its login, role and kept message go, then its rows; if the broker can't be reached, this throws and is tried again each hour. */

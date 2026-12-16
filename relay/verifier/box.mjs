@@ -50,9 +50,9 @@ const whole = (x) => Number.isSafeInteger(x) && x >= 0;
 export const plain = (s, most = 80) => String(s).replace(/[^\x20-\x7e]/g, '_').slice(0, most);
 
 /** An entry of the Shelly's list, as its program makes them. One that stands for many is only numbers, and where they come from. */
-const shape = (c) => !!c && typeof c.id === 'string' && NAME_RE.test(c.id) && (c.many !== undefined
+const shape = (c) => !!c && typeof c.id === 'string' && NAME_RE.test(c.id) && ['undefined', 'string'].includes(typeof c.from) && (c.many !== undefined
   ? whole(c.many) && whole(c.odd) && [undefined, 'other', 'store'].includes(c.by) && [c.at, c.after, c.ms].every((x) => x === undefined)
-  : ['app', 'button', 'other'].includes(c.by) && (c.ms === undefined || c.ms === null || whole(c.ms)) && (c.after === undefined || whole(c.after)) && (c.at === undefined || c.at === null || whole(c.at)));
+  : ['app', 'button', 'other'].includes(c.by) && c.odd === undefined && (c.ms === undefined || c.ms === null || whole(c.ms)) && (c.after === undefined || whole(c.after)) && (c.at === undefined || c.at === null || whole(c.at)));
 /** When [c] was, in ms: by the Shelly's clock, but not later than now; now itself if that clock isn't set, or says longer ago than we keep a closing. */
 const whenOf = (c, now) => { const at = (c.at ?? 0) * 1000; return at > now - KEEP_MS ? Math.min(at, now) : now; };
 

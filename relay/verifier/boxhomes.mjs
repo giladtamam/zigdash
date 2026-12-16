@@ -117,6 +117,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     /** A new password for a Shelly that is set up again: returned once, as `boxes add` does; the old one stops working. Under the Home's lock (server.mjs). */
     async renew({ home } = {}) {
       const b = liveBox(home);
+      if (!boxLink.isUp()) throw new Error('the broker can\'t be reached: nothing was changed');
       let made;
       try { made = await boxLink.renew(b.id); } catch (e) { throw new Error(`the broker can't be reached (${e.message}): run it again (the old password may have stopped working)`); }
       // Its owner's account may have gone meanwhile (not under this lock): its login goes again.
