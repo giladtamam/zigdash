@@ -1,16 +1,16 @@
 # The trial on the desk of a gate with no hub
 
 A Shelly on the desk, nothing wired to a gate, on the mobile connection it will have
-at the gate. A robot presses it for a week, the link is frozen on purpose, the power
-is cut, and a witness that knows nothing of the Shelly writes down what its contact
-really did. What it is all about is in `../shelly/README.md`.
+at the gate. A robot presses it for a week, the link is frozen on purpose and the power
+is cut, and every closing of its contact has to be explained. What it is all about is in
+`../shelly/README.md`.
 
 | Part | What it does |
 |---|---|
 | `trial.mjs` | the server's part as it is (`../verifier/box.mjs`, `boxlink.mjs`), the robot, the report, a few commands |
 | `link.mjs` | stands in front of the trial's broker: counts the bytes, and holds them back on command, as a mobile connection does that has frozen |
-| `witness.sh` | on a small computer with pins: writes down each time the contact closes and opens |
-| `compare.mjs` | the judge: holds the witness against the server's list, and both against the marks |
+| `compare.mjs` | the judge: holds the server's list against the marks (the command `report`), and against a witness if there is one |
+| `witness.sh` | only for a trial with a witness: on a small computer with pins, writes down each time the contact closes and opens |
 | `docker-compose.yml`, `mosquitto.conf`, `Dockerfile` | a broker of its own beside the live one: same version, same settings, another port, other logins |
 | `probe.mjs` | the questions of the first hour, asked of the Shelly by small programs of their own |
 | `rehearse.mjs` | all of it on this computer with a simulated Shelly, in real time: `node relay/trial/rehearse.mjs 2` (about ten minutes; needs mosquitto and openssl) |
@@ -72,11 +72,17 @@ The tile goes through the link too: while that is held, its press waits, and com
 the link is free. The new home is the current one at first: Settings, "Homes" leads back
 to the other. With the app from Google Play it counts as one more setup in our numbers.
 
-## The witness
+## A witness, or none
 
-Two wires: a pin of the small computer to one side of the Shelly's contact, its ground
-to the other. Nothing else is on them. Its power comes from another plug than the
-Shelly's and the router's: it has to see what their power cuts do. Its clock and the
+**This trial has none** (the owner, 16 December). So all that is known of the contact is
+what the Shelly tells, and its own count if it has one. What it doesn't know of itself, a
+flash of the contact when the power comes back for instance, is looked for by hand: a
+multimeter that beeps lies on the contact during the power cuts. It can miss a very short
+one. So the gate itself is watched through some power cuts before it is trusted.
+
+With a witness: two wires, a pin of a small computer to one side of the Shelly's contact,
+its ground to the other, and nothing else on them. Its power comes from another plug than
+the Shelly's and the router's: it has to see what their power cuts do. Its clock and the
 server's set themselves over the internet; `compare.mjs` says how far apart they are.
 
 ```sh
@@ -87,11 +93,12 @@ node relay/trial/compare.mjs data.json contact.log    # data.json: what the comm
 
 ## The first hour with the Shelly
 
-Nothing is wired but the witness. On the newest firmware that isn't a beta, the one
-for Matter. The box's file says `"sensor": "wired", "locked": false`, so that the input
-is tried too. What its documentation doesn't say is found out here, mostly by
-`probe.mjs`, which puts a small program of its own on the Shelly for each question and
-takes it away again. **Our programs hold either way unless it says otherwise.**
+Nothing is wired to its contact; a multimeter that beeps lies on it. On the newest
+firmware that isn't a beta, the one for Matter. The box's file says `"sensor": "wired",
+"locked": false`, so that the input is tried too. What its documentation doesn't say is
+found out here, mostly by `probe.mjs`, which puts a small program of its own on the
+Shelly for each question and takes it away again. **Our programs hold either way unless
+it says otherwise.**
 
 As long as it has never been on a Wi-Fi, its own network is open for a quarter of an
 hour after it gets power, then it closes until the power was cut again.
@@ -143,12 +150,10 @@ With the box that goes to the gate: its kind, its sensor, its button, its firmwa
 the gate isn't known yet, with the most that one can have: `box <name> step wired button`,
 the wire on its input closed. A gate with another box: a day on the desk with that one.
 
-The week begins with a new `contact.log`. The robot runs, the witness writes, and once a
-day the two are held against each other. On a desk nothing happens by itself. So
-`compare.mjs` says NOT RIGHT, and ends with 1, for each closing that isn't by a press of
-the app, for each outage of more than 15 minutes, each start of the program and each
-alert, and wherever the two sides or their times don't fit. Except what we have noted as
-ours:
+The robot runs, and once a day `report <time>` is read, the time being that when the week
+began. On a desk nothing happens by itself. So it says NOT RIGHT for each closing that
+isn't by a press of the app, for each outage of more than 15 minutes, each start of the
+program and each alert. Except what we have noted as ours:
 
 ```sh
 trial exec trial node trial.mjs hand now 30 the power cut five times
@@ -164,14 +169,13 @@ presses are used up, by the tile for instance: so its 98% says something about t
 **The marks, all of them:**
 
 - 98% of the robot's presses confirmed within 3 s.
-- Each closing that the witness saw is on the server's list, and the other way round.
-  Each belongs to a press, to the button or to one of our own tries by hand, and no
-  press closed the contact twice. The Shelly's own count, if it has one, went up by as
-  many, through the power cuts too.
+- Each closing on the server's list belongs to a press, to the button or to one of our own
+  tries by hand, and no press closed the contact twice. The Shelly's own count, if it has
+  one, went up by as many, through the power cuts too.
 - None later than 8.5 s after its ask, also in the 50 with the link frozen for 5 to 60
   s. None longer than 2.5 s.
-- 10 power cuts of the Shelly and its router, 5 of them within two minutes: the witness
-  sees no closing, and both come back by themselves.
+- 10 power cuts of the Shelly and its router, 5 of them within two minutes: the
+  multimeter on the contact doesn't beep, and both come back by themselves.
 - The link held, the contact closed at the Shelly's own web page, and the power cut soon
   after it, five times: all five are on the list once the link is back.
 - Every outage that we didn't cause ends by itself, within 15 minutes. The Shelly didn't

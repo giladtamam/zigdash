@@ -1,5 +1,5 @@
 // What the first hour with a real Shelly has to find out (README.md), asked of it by small programs of their own. Nothing is wired to
-// its contact but the witness. Set it up with install.mjs first: what is tried here is tried with our settings.
+// its contact. Set it up with install.mjs first: what is tried here is tried with our settings.
 //   node relay/trial/probe.mjs <box.json> <address> all      everything it says of itself, to read: what it has, its settings, its status
 //   node relay/trial/probe.mjs <box.json> <address> contact  how soon the contact follows, what is told first, how long it stays closed,
 //                                                            and whether auto_off (2 s) opens it while a toggle_after (5 s) still runs
