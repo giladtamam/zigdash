@@ -41,7 +41,7 @@ function turns(counts) {
 }
 
 /**
- * The past of a case: its presses, the oldest first, each {by, ago}. Those of the day before the hour lie from 23 h to 61 min ago,
+ * The past of a case: its presses, the oldest first, each {by, ago}. Those of the day before the hour lie from 23 h to 1 h 1 s ago,
  * those of the hour from 59 min to 2 min ago, each kind in turn and at least 80 s apart, and the last closing at its own time.
  */
 export function past(c) {

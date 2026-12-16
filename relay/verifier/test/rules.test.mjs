@@ -46,8 +46,8 @@ for (const c of cases) {
       const got = g[by]();
       assert.ok(got === 'ok' || got === 'limit', `the ${by} ${ago} ms before was ${got}`);
     }
+    g.sensor = c.sensor === 'none' ? null : c.sensor; // told in its statuses too, as the Shelly does
     g.to(end);
-    g.sensor = c.sensor === 'none' ? null : c.sensor;
     assert.equal(g.app(), c.want, c.note);
     assert.deepEqual(g.logged, []);
   });

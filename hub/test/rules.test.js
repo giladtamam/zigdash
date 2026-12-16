@@ -64,7 +64,7 @@ async function hub(t, c) {
   };
   const logger = { info() {}, warning() {}, error() {}, debug() {} };
   const engine = new Engine(zigbee, mqtt, { get: () => undefined }, null, eventBus, null, null, null, { get: () => ({ mqtt: { base_topic: 'zigbee2mqtt' } }) }, logger);
-  t.after(() => engine.stop());
+  t.after(async () => { await engine.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
   const relay = new EventEmitter();
   relay.published = [];
   relay.publish = (topic, payload) => relay.published.push({ topic, payload });

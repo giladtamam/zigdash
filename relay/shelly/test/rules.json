@@ -68,7 +68,7 @@
     { "name": "the app on a step-by-step gate, the sensor open", "by": "app", "gate": "step", "sensor": "open", "hub": "may_be_open", "server": "may_be_open", "shelly": "may_be_open" },
     { "name": "the app on a step-by-step gate, the sensor unknown", "by": "app", "gate": "step", "sensor": "unknown", "hub": "may_be_open", "server": "may_be_open", "shelly": "may_be_open" },
     { "name": "the app on a step-by-step gate with no sensor", "by": "app", "gate": "step", "sensor": "none",
-      "hub": "not_people", "server": "may_be_open", "shelly": "may_be_open", "note": "the hub offers such a gate to nobody through the server; the server and the Shelly refuse each press" },
+      "hub": "not_people", "server": "may_be_open", "shelly": "may_be_open", "note": "as they are, not decided: the hub refuses People on such a gate at all (peopleCan), the server and the Shelly refuse each press as may be open" },
     { "name": "the button, the sensor closed", "by": "button", "gate": "pulse", "sensor": "closed", "hub": "ok", "shelly": "ok" },
     { "name": "the button, the sensor open", "by": "button", "gate": "pulse", "sensor": "open", "hub": "ok", "shelly": "ok" },
     { "name": "the button, the sensor unknown", "by": "button", "gate": "pulse", "sensor": "unknown", "hub": "ok", "shelly": "ok" },
