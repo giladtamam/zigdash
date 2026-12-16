@@ -208,15 +208,23 @@ test('box: connected or not, by its own kept word; only a change moves the time'
 test('box: the states have one row while they last, seen or not, and a new one only after they have ended', () => {
   const low = { batteries: { button: 19 } }, hot = { tC: HEAT + 1 };
   for (const [kind, bad, between, good, text] of [
-    ['settings', { bad: ['switch:0.in_mode', 'password'] }, null, {}, 'setting switch:0.in_mode; setting password'], ['settings', { stored: false }, null, {}, "its list can't be stored"], ['settings', { guard: false }, null, {}, 'its other program was found stopped'], ['settings', { button: 'lost' }, null, {}, 'its button has to be set up again'], ['settings', { err: 'TypeError: "x"\nא' }, null, {}, 'error: TypeError: "x"__'],
+    ['settings', { bad: ['switch:0.in_mode', 'password'] }, null, {}, 'setting switch:0.in_mode; setting password'], ['settings', { stored: false }, null, {}, "its list can't be stored"], ['settings', { guard: false }, null, {}, 'its other program was found stopped'], ['settings', { button: 'lost' }, null, {}, 'its button has to be set up'], ['settings', { err: 'TypeError: "x"\nא' }, null, {}, 'error: TypeError: "x"__'],
     ['heat', hot, { tC: HEAT - 5 }, { tC: HEAT - 5.1 }, `${HEAT + 1} degrees C inside the Shelly`], ['battery', low, { batteries: { button: 30 } }, { batteries: { button: 31 } }, 'the battery of its button is low'], ['battery', { batteries: { button: 90, sensor: 5 } }, { batteries: { button: 90 , sensor: 30 } }, { batteries: { button: 90, sensor: 31 } }, 'the battery of its sensor is low'],
   ]) {
-    const g = gate(), open = () => g.boxes.alerts().map((a) => [a.kind, a.text, a.ended]); g.alive(bad); assert.deepEqual(open(), [[kind, text, null]]); g.clock.pass(M); g.alive(bad); g.make(); g.alive(bad); assert.equal(open().length, 1); g.boxes.seen(ID, kind); g.alive(bad); assert.equal(open().length, 0, 'seen, and it goes on'); if (between) { g.alive(between); g.alive(bad); assert.equal(open().length, 0, kind); }
+    const g = gate(), open = () => g.boxes.alerts().map((a) => [a.kind, a.text, a.ended]); g.clock.pass(DAY); g.alive(bad); assert.deepEqual(open(), [[kind, text, null]]); g.clock.pass(M); g.alive(bad); g.make(); g.alive(bad); assert.equal(open().length, 1); g.boxes.seen(ID, kind); g.alive(bad); assert.equal(open().length, 0, 'seen, and it goes on'); if (between) { g.alive(between); g.alive(bad); assert.equal(open().length, 0, kind); }
     g.alive(good); assert.equal(open().length, 0); g.clock.pass(M); g.alive(bad); assert.deepEqual(open(), [[kind, text, null]], 'again'); g.alive(good); assert.equal(open()[0][2], g.clock.now(), 'over, and told all the same'); quiet(g);
   }
   const g = gate(); g.alive({ tC: HEAT }); g.alive({ batteries: { button: 20, sensor: null } }); g.alive({ batteries: null, tC: null }); assert.deepEqual(g.kinds(), []);
   const h = gate(); h.alive({ ...hot, ...low }); for (const m of [{ tC: null, batteries: null }, { tC: null, batteries: {} }, { tC: null, batteries: { button: null } }]) { h.alive(m); assert.deepEqual(h.boxes.alerts().map((a) => [a.kind, a.ended]), [['battery', null], ['heat', null]], 'not told is not well'); }
   const e = gate(); e.alive({ err: 'x'.repeat(100) }); assert.equal(e.boxes.alerts()[0].text, `error: ${'x'.repeat(80)}`);
+});
+
+test('box: a new gate has no list of closings yet, and a day to get its button set up: nothing is told', () => {
+  const lost = (id) => ({ list: [{ id, by: 'store', many: 0, odd: 1 }], button: 'lost' }), g = gate({ on: false }), t0 = g.clock.now(), texts = () => g.boxes.alerts().map((a) => a.text);
+  g.online('true'); for (let i = 0; i < 3; i++) { if (i === 2) g.make(); assert.deepEqual(g.alive(lost('1-1')).got, ['1-1']); assert.deepEqual(texts(), [], 'also when our answer got lost, and after a restart'); g.clock.pass(M); }
+  g.alive(lost('1-2')); assert.deepEqual(texts(), ['its program found no list of closings and began a new one'], 'one that it had before'); g.boxes.seen(ID, 'closing');
+  g.clock.pass(t0 + DAY - 1 - g.clock.now()); g.alive({ button: 'lost' }); assert.deepEqual(texts(), []); g.clock.pass(1); g.alive({ button: 'lost' }); assert.deepEqual(texts(), ['its button has to be set up']); g.alive(); assert.equal(g.boxes.alerts()[0].ended, t0 + DAY, 'it counts now'); quiet(g);
+  const other = gate({ on: false }); other.alive({ list: [{ id: 'o', by: 'other', from: 'HTTP_in', ms: 1000 }] }); assert.deepEqual(other.kinds(), ['closing'], 'a closing is told of a new gate too');
 });
 
 test('box: more to say of a state that goes on is added to its row', () => { const g = gate(), text = () => g.boxes.alerts()[0].text; g.alive({ bad: ['a'] }); g.alive({ bad: ['a', 'b'], err: 'x' }); assert.equal(text(), 'setting a; setting b; error: x'); g.alive({ bad: ['b'] }); assert.equal(text(), 'setting a; setting b; error: x'); for (let i = 0; i < 40; i++) g.alive({ bad: [`more ${i}`] }), g.clock.pass(S); assert.equal(text().length, 300); assert.ok(text().startsWith('setting a; setting b; error: x; setting more 0; setting more 1;')); assert.equal(g.boxes.alerts().length, 1); });

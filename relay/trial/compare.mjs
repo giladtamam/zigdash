@@ -106,6 +106,7 @@ export function report(data, since = -Infinity) {
     if (p.passed + c.after > LATE_MS) bad.push(`may have closed later than ${s(LATE_MS)} after its ask: ${p.n}, ${s(p.passed + c.after)}`);
   }
   for (const c of closings) {
+    if (c.by === 'store' && c.since === null) continue; // the first list of a box that was never heard before
     const why = wrong(c, sent), sum = data.closings.some((x) => x.many > 1 && Math.abs(x.since - c.heard) <= LONG_MS); // one with no end is in the sum that came next, if one did
     if (why && !alerted.has(c.id) && !(c.ms === null && c.many === null && sum)) bad.push(`the server raised no alert for ${name(c)}: ${why}`);
     // So has the button's, and any that are told only as numbers: nobody can say what closed those.

@@ -72,7 +72,7 @@ it, stored on the Shelly until the server has named it in an `ok`:
 - `by: "other", from: "its own count"`, with `many`: the Shelly's own count went up by
   more than the program was told of.
 - `by: "store"`: there was no list when the program started: the first time, or it was
-  lost.
+  lost. The server tells of it only if it has heard the gate before.
 
 A closing isn't right if nobody asked for it, if it lasted over 2.5 s, if nobody saw
 its end, or if it is by a press that the server never sent, or that was refused.
@@ -83,8 +83,9 @@ its end, or if it is by a press that the server never sent, or that was refused.
 program again), `firmware` (it is another than before: the Shelly may have updated
 itself), and the states `silent` (connected, but no status for 3 minutes),
 `settings` (a wrong setting, an error, a list that can't be stored, the guard stopped,
-the button to be set up again), `heat`, `battery` (under 20%) and `presses` (three in
-a row came to nothing though it was on). A state has one row while it lasts.
+the button not set up, for which a new gate has a day), `heat`, `battery` (under 20%)
+and `presses` (three in a row came to nothing though it was on). A state has one row
+while it lasts.
 
 ## Putting it on a Shelly
 

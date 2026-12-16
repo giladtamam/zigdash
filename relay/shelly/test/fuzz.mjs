@@ -13,7 +13,7 @@
 // - a press of the button closes it once at most, ever; and a genuine press that nothing forbids does close it;
 // - at each status that gets through: the server has every closing the program knew of, with who and how long or in a sum, unless
 //   it went with the power before it got through; what came untold is found by the Shelly's own count; an alert is open for each
-//   that wasn't right, and for no other.
+//   that wasn't right, and for no other; and for each new list, but not for that of a gate never heard before.
 import assert from 'node:assert/strict';
 import { clean, device, listener, lose, seal, single, status as battery } from './fake.mjs';
 
@@ -46,6 +46,7 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
   const look = layers === 2 ? 1000 : 500; // how long after an end that wasn't told the program looks: 0.5, 1.5 and 3 s after a press
   const nearly = (r) => r.by !== 'other' && r.ms + (layers === 2 && r.dropped ? look : lag) > 2500; // a press counts from its command, so one of nearly 2.5 s may be told as over it
   const could = (r) => wrong(r) || nearly(r) || r.doubt;  // doubt: its end went with the power or a spoiled store, while the server knew of it, alone or in a sum
+  let fresh = null; // the new lists in the first status that got through
   const check = () => {
     const rest = d.run('!isClosed && time() - when.moved >= 3000');
     const inRow = new Map(), news = new Map(); // row id: the real ones it stands for; how many new stores
@@ -59,7 +60,7 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
       assert.ok(!wrong(r) || ids.some((i) => server.alerts.has(i)), 'an alert for each that was not right');
     }
     for (const row of server.rows.values()) {
-      if (row.by === 'store') { assert.ok(server.alerts.has(row.id)); continue; }
+      if (row.by === 'store') { assert.equal(server.alerts.has(row.id), !fresh.has(row.id), 'a new list is told, but not of a gate that was never heard'); continue; }
       const rs = inRow.get(row.id) || [];
       if (row.many !== undefined) { const bad = (f) => rs.filter(f).length + (news.get(row.id) || 0), twice = book.twice || 0; assert.ok(rs.length <= row.many && row.many <= rs.length + twice && bad(wrong) <= row.odd && row.odd <= bad(could) + twice, `a sum that is wrong: ${JSON.stringify([row, rs, twice])}`); continue; }
       const [r] = rs; assert.equal(rs.length, 1, 'one row, one closing'); assert.equal(row.by, r.by); if (r.by === 'app') assert.equal(row.id, r.n);
@@ -70,7 +71,7 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
       if (!row.unknown && !(r.doubt && row.ms === null) && (wrong(r) || !nearly(r))) assert.equal(server.alerts.has(row.id), wrong(r) || row.ms > 2500, `an alert only for one that was not right: ${JSON.stringify([row, r])}`);
     }
   };
-  const status = () => { const answer = server.hear(d.closings()); check(); if (rnd() < 0.7) d.ok(answer); }; // or the answer is lost
+  const status = () => { const answer = server.hear(d.closings()); fresh ??= new Set([...server.rows.values()].filter((r) => r.by === 'store').map((r) => r.id)); check(); if (rnd() < 0.7) d.ok(answer); }; // or the answer is lost
   const inStore = () => { try { const k = JSON.parse(store.get('closings')); return Array.isArray(k.list) && typeof k.starts === 'number' ? k.list : null; } catch { return null; } }; // null: spoiled
   /** What a start finds in the store. What is neither there nor at the server has gone with the power; the Shelly's own count may find it. */
   const left = () => {

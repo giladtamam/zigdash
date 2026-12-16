@@ -102,6 +102,10 @@ ok('those that the server has as a number: the rest of what the witness saw is a
   one((w) => { away(4)(w); w.closings.push(sum(3)); }, /not on the server's list \(which has only 3 as a number then\): 2026-12-20 14:31:00.000/); assert.deepEqual(week((w) => { away(2)(w); w.closings.push(sum(3)); }).r.bad, []); assert.ok(!/only as a number/.test(week((w) => { w.closings.push(sum(3)); }).r.text));
   const begun = week((w) => { noted(w, 399, 2); w.closings.push({ ...sum(0), by: 'store', odd: 1 }); w.alerts.push({ kind: 'closing', closing: 's-0', began: T }); }); assert.deepEqual([begun.r.bad, begun.own.bad], [[], []]); assert.match(begun.own.text, /: 64 \(60 app, 3 button, 1 other\)\n/); // a list that was begun anew is no closing
 });
+ok('the first list of a box that was never heard before needs no alert and no note; a later one needs both', () => {
+  const list = (since, alert) => (w) => { extra(w, { id: 's-1', since, by: 'store', source: null, at: null, ms: null, many: 0, odd: 1 }, alert); };
+  says(list(null, false)); says(list(T + 32 * M, true), /^its list of closings was lost: s-1/); says(list(T + 32 * M, false), /^the server raised no alert for s-1/, /^its list of closings was lost/);
+});
 ok('a number stands only for its own time: from the status before it, give or take what a frozen link can hold back, until it came', () => {
   const sum = (many, since, heard) => ({ id: `s-${since}-${heard}`, since: since && T + since * M, heard: T + heard * M, by: null, source: null, at: null, after: null, ms: null, going: 0, many, odd: 0 }), seen = (w, ...at) => { for (const ms of at) w.seen.push({ at: T + ms, ms: 1000 }); };
   const bad = (sums, ...at) => week((w) => { w.closings.push(...sums.map((x) => sum(...x))); seen(w, ...at); }).r.bad.map((x) => /: 2026-12-20 ([\d:.]+)/.exec(x)[1]);

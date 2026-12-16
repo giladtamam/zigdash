@@ -35,6 +35,7 @@ const GAP_MS = 3000;
 const STEP_GAP_MS = 60000;
 const LONG_MS = 2500; // a closing that lasts longer isn't right
 const SILENT_MS = 180000;
+const NEW_MS = 24 * 3600000; // a gate that was added is new for this long: its button may still have to be set up, at the gate
 const BY_GUARD_MS = 20000; // the Shelly starts its programs within this; one that began later was started by the guard, or by hand
 const FREE_MS = 60000, TELL_GAP_MS = 10000, TELL_PER_DAY = 50;
 const UP_PER_S = 20, UP_MAX_BYTES = 4096;
@@ -265,7 +266,9 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       const had = q.closing.get(r.id, c.id), going = c.many === undefined && c.ms === undefined;
       if (!had && q.news.get(r.id, t - HOUR_MS).n >= NEW_PER_HOUR) { wrong.add('more than 100 closings in an hour'); continue; }
       q.write.run(r.id, c.id, r.heard_at, t, c.by ?? null, c.from === undefined ? null : plain(c.from, 20), c.at ?? null, c.after ?? null, c.ms ?? null, going ? 1 : 0, c.many ?? null, c.odd ?? null);
-      if (odd(r, c)) notRight(r, c.id, words(r, c));
+      // A gate that was never heard before has no list yet: that is as it should be, also when this status comes again.
+      const first = c.by === 'store' && (had ? had.since : r.heard_at) === null;
+      if (odd(r, c) && !first) notRight(r, c.id, words(r, c));
       if (!had && c.by === 'button') onButton({ box: r.id, id: c.id, at: whenOf(c, t) });
       if (!going) got.push(c.id);
     }
@@ -281,7 +284,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     const not = [
       ...wrong, ...(Array.isArray(m.bad) ? m.bad.map((x) => `setting ${plain(x)}`) : []), ...(t - unread.get(r.id) > SILENT_MS ? ['its settings can\'t be read'] : []),
       ...(m.stored === false ? ['its list can\'t be stored'] : []), ...(m.guard === false ? ['its other program was found stopped'] : []),
-      ...(m.button === 'lost' ? ['its button has to be set up again'] : []), ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
+      ...(m.button === 'lost' && t - r.created >= NEW_MS ? ['its button has to be set up'] : []), ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
     ];
     if (not.length) begins(r, 'settings', not); else ends(r, 'settings');
     if (m.tC > heat) begins(r, 'heat', [`${Math.round(m.tC)} degrees C inside the Shelly`]); else if (typeof m.tC === 'number' && m.tC < heat - 5) ends(r, 'heat');
