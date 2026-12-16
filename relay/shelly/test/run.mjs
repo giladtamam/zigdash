@@ -1,7 +1,7 @@
 // node relay/shelly/test/run.mjs : the cases the Shelly's two programs must pass, as they are built.
 import assert from 'node:assert/strict';
 import { clean, device, guarded, listener, lose, made, seal, single, status } from './fake.mjs';
-import { rules } from './rules.mjs';
+import { pressed, rules } from './rules.mjs';
 
 let n = 0;
 const M1 = 60000, only = process.argv[2]; // only the cases with this in their name
@@ -303,19 +303,15 @@ ok('guard: a link that hangs right after its first start ever: restarted at 10 m
 const rule = (c) => {
   const d = device({ STEP: c.gate === 'step', with: c.sensor === 'none' ? { sensor: null } : {} });
   let presses = 0, packets = 0;
-  // A button's press is told nowhere: if it didn't close the contact, the program is asked why, as button.js asked it (its 3000).
-  const why = () => d.run("blocked('button', time(), 3000) || (contactOn() ? 'switch' : 'not_pressed')");
+  // Why the button didn't close the contact is told nowhere: what the program's own question of its limits (core.js) gave it is noted.
+  d.run('let itsLimits = blocked, theySaid = null; blocked = function (by, t, gap) { return theySaid = itsLimits(by, t, gap); }');
   const press = (by) => {
-    if (by === 'button') { packets++; return d.hear(single(packets % 256, packets)) === 1 ? 'ok' : why(); }
+    if (by === 'button') { packets++; d.run('theySaid = null'); return d.hear(single(packets % 256, packets)) === 1 ? 'ok' : d.run('theySaid') ?? 'not pressed, and nothing says why'; }
     const n = `rule${++presses}`, r = d.press(n, d.ask(n).pass);
     return r.ok ? 'ok' : r.why;
   };
-  const end = d.t + (c.past[0]?.ago ?? 0) + M1;   // its start, a closing too, is a minute before the oldest
-  for (const { by, ago } of c.past) {
-    d.pass(end - ago - d.t);
-    const got = press(by);
-    assert.ok(got === 'ok' || got === 'limit', `the ${by} ${ago} ms before was ${got}`);
-  }
+  const end = d.t + (c.past[0]?.ago ?? 0) + M1;   // its start, which counts as a closing, is over a minute before the oldest
+  pressed(c, ({ by, ago }) => { d.pass(end - ago - d.t); return press(by); });
   d.pass(end - d.t);
   if (c.sensor !== 'none') d.sensor = c.sensor;
   assert.equal(press(c.by), c.want, c.note);

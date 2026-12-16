@@ -9,9 +9,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
-const { rules } = require('../../relay/shelly/test/rules.mjs');
+const { pressed, rules } = require('../../relay/shelly/test/rules.mjs');
 
-process.env.ZIGBEE2MQTT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-rules-'));
+const first = process.env.ZIGBEE2MQTT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-rules-'));
+test.after(() => fs.rmSync(first, { recursive: true, force: true }));
 const Engine = require('../zigdash-engine.js');
 const H = Engine.helpers;
 const P = Engine.people;
@@ -118,14 +119,9 @@ test(`the table: ${cases.length} cases for the hub`, async (t) => {
     await t.test(c.name, async (t) => {
       const h = await hub(t, c);
       const end = Date.now() + (c.past[0] ? c.past[0].ago : 0) + M;
-      for (const { by, ago } of c.past) {
-        h.to(end - ago);
-        h.sensor('closed');
-        const got = h[by]();
-        assert.ok(got === 'ok' || got === 'limit', `the ${by} ${ago} ms before was ${got}`);
-      }
+      pressed(c, ({ by, ago }) => { h.to(end - ago); h.sensor('closed'); return h[by](); });
       h.to(end);
-      if (c.sensor === 'unknown') h.sensor('closed', SENSOR_MS + 1); else h.sensor(c.sensor);
+      if (c.sensor === 'unknown') h.sensor('closed', SENSOR_MS + 1); else h.sensor(c.sensor, SENSOR_MS); // just too old, or just not
       assert.equal(h[c.by](), c.want, c.note);
     });
   }

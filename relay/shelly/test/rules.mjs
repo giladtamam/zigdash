@@ -1,5 +1,5 @@
 // The table of rules.json for its three runners (run.mjs here, ../../verifier/test/rules.test.mjs, ../../../hub/test/rules.test.js):
-// its cases checked, and the past of each as presses in order.
+// its cases checked, the past of each as presses in order, and that past pressed.
 import fs from 'node:fs';
 
 const TABLE = new URL('./rules.json', import.meta.url);
@@ -7,7 +7,7 @@ const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
 const WHO = ['hub', 'server', 'shelly'];
 const ANSWERS = ['ok', 'limit', 'busy', 'may_be_open', 'not_people'];
 const KINDS = ['app', 'button'];
-const FIELDS = new Set(['name', 'by', 'gate', 'sensor', 'last', 'presses', 'note', ...WHO]);
+const FIELDS = new Set(['name', 'by', 'gate', 'sensor', 'last', 'tried', 'presses', 'refused', 'note', ...WHO]);
 const whole = (x) => Number.isSafeInteger(x) && x >= 0;
 const only = (o, keys, what) => { for (const k of Object.keys(o)) if (!keys.includes(k)) throw new Error(`${what}: a field this runner doesn't know: ${k}`); };
 
@@ -30,11 +30,14 @@ function check(c, i) {
     if (!KINDS.includes(c.last.by) || !whole(c.last.ago) || c.last.ago > M) throw new Error(`${what}: last (at most a minute ago, the longest wait)`);
     if (!(p[c.last.by]?.hour >= 1)) throw new Error(`${what}: the last closing is one of the presses of the hour`);
   }
+  if (c.tried !== undefined && !(whole(c.tried) && c.tried < (c.last?.ago ?? M))) throw new Error(`${what}: tried (after the last closing, at most a minute ago)`);
+  only(c.refused ?? {}, decide, what);
+  for (const k of Object.values(c.refused ?? {})) if (!whole(k) || k < 1) throw new Error(`${what}: refused`);
 }
 
 /** [n] times, evenly from [from] ms ago to [to] ms ago; a single one is at [to]. */
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => (n === 1 ? to : from - Math.round((i * (from - to)) / (n - 1))));
-/** The kinds taken in turn, so that neither comes in a row. */
+/** The kinds taken in turn, for as long as there are both. */
 function turns(counts) {
   const out = [];
   for (let left = { ...counts }; KINDS.some((k) => left[k] > 0);) for (const k of KINDS) if (left[k] > 0) { out.push(k); left[k]--; }
@@ -43,19 +46,38 @@ function turns(counts) {
 
 /**
  * The past of a case: its presses, the oldest first, each {by, ago}, the kinds in turn and a minute apart at least (the longest wait),
- * the last closing at its own time. They lie at the edges, so that an hour or a day of another length is noticed: the last one before
- * the day is exactly a day old and the last one before the hour exactly an hour, which both count no more; with none there, the first
- * of the day or of the hour is a millisecond younger and still counts.
+ * the last closing at its own time, and then the one that is to be refused ({tried}). They lie at the edges, so that an hour or a day
+ * of another length is noticed: the last one before the day is exactly a day old and the last one before the hour exactly an hour,
+ * which both count no more; with none there, the first of the day or of the hour is a millisecond younger and still counts. Where
+ * several come before the hour and others in it, the last of them is two hours old: no hour then has more presses than the case says.
  */
 export function past(c) {
-  const p = c.presses ?? {}, n = (k, w) => p[k]?.[w] ?? 0;
-  const before = turns(Object.fromEntries(KINDS.map((k) => [k, n(k, 'before')])));
-  const day = turns(Object.fromEntries(KINDS.map((k) => [k, n(k, 'day') - n(k, 'hour')])));
-  const hour = turns(Object.fromEntries(KINDS.map((k) => [k, n(k, 'hour') - (c.last?.by === k ? 1 : 0)])));
-  const at = (kinds, from, to) => spread(kinds.length, from, to).map((ago, i) => ({ by: kinds[i], ago }));
-  const out = [...at(before, D + H, D), ...at(day, D - (before.length ? 2 * M : 1), H), ...at(hour, H - (day.length ? 2 * M : 1), 2 * M), ...(c.last ? [c.last] : [])];
+  const p = c.presses ?? {}, n = (k, w) => p[k]?.[w] ?? 0, kinds = (f) => turns(Object.fromEntries(KINDS.map((k) => [k, f(k)])));
+  const before = kinds((k) => n(k, 'before')), day = kinds((k) => n(k, 'day') - n(k, 'hour')), hour = kinds((k) => n(k, 'hour') - (c.last?.by === k ? 1 : 0));
+  const at = (list, from, to) => spread(list.length, from, to).map((ago, i) => ({ by: list[i], ago }));
+  const apart = day.length > 1 && hour.length > 0;
+  const out = [
+    ...at(before, D + H, D),
+    ...at(day, D - (before.length ? 2 * M : 1), apart ? 2 * H : H),
+    ...at(hour, H - (day.length && !apart ? 2 * M : 1), 2 * M),
+    ...(c.last ? [c.last] : []),
+  ];
   for (let i = 1; i < out.length; i++) if (out[i - 1].ago - out[i].ago < M) throw new Error(`rules.json, ${c.name}: too many presses to lie apart`);
-  return out;
+  return c.tried === undefined ? out : [...out, { by: c.by, ago: c.tried, tried: true }];
+}
+
+/**
+ * The past of [c] pressed, each at its time by [press]({by, ago}), which gives the program's answer. Each goes through, but for those
+ * that the program's own limit refuses, as many as the case says, and the one that was tried, which must be refused.
+ */
+export function pressed(c, press) {
+  let refused = 0;
+  for (const one of c.past) {
+    const got = press(one), fine = one.tried ? ['busy', 'limit'] : ['ok', 'limit'];
+    if (!fine.includes(got)) throw new Error(`the ${one.by} ${one.ago} ms before was ${got}, not ${fine.join(' or ')}`);
+    if (got === 'limit') refused++;
+  }
+  if (refused !== c.refused) throw new Error(`${refused} of the presses before were refused by the limit, not ${c.refused}`);
 }
 
 /** The cases with an answer of [who]'s. None is an error: a runner that runs nothing passes for nothing. */
@@ -66,5 +88,5 @@ export function rules(who) {
   table.cases.forEach(check);
   const mine = table.cases.filter((c) => c[who] !== undefined);
   if (!mine.length) throw new Error(`rules.json has no case for the ${who}`);
-  return mine.map((c) => ({ ...c, want: c[who], past: past(c) }));
+  return mine.map((c) => ({ ...c, want: c[who], past: past(c), refused: c.refused?.[who] ?? 0 }));
 }

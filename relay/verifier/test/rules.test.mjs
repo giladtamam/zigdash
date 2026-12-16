@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createBoxes } from '../box.mjs';
 import { handTime } from '../../shelly/fake/shelly.mjs';
-import { rules } from '../../shelly/test/rules.mjs';
+import { pressed, rules } from '../../shelly/test/rules.mjs';
 
 const ID = '0123456789abcdef', M = 60000;
 const cases = rules('server');
@@ -31,7 +31,7 @@ function gate(c) {
     if (sent.slice(from).some(([what]) => what === 'press')) up('done', { n: ask[1].n, ok: true });
     return answer?.ok ? 'ok' : answer?.why;
   };
-  /** A press of the gate's own button, as the Shelly tells it: a closing in its next status. */
+  /** A press of the gate's own button that the Shelly took, as it tells it: a closing in its next status. */
   g.button = () => { g.alive([{ id: `b-${++g.closings}`, by: 'button', at: null, ms: 1000 }]); return 'ok'; };
   g.alive(); up('online', 'true');
   return g;
@@ -41,11 +41,7 @@ test(`the table has ${cases.length} cases for the server`, () => { console.log(`
 for (const c of cases) {
   test(`the table: ${c.name}`, () => {
     const g = gate(c), end = g.clock.now() + (c.past[0]?.ago ?? 0) + M;
-    for (const { by, ago } of c.past) {
-      g.to(end - ago);
-      const got = g[by]();
-      assert.ok(got === 'ok' || got === 'limit', `the ${by} ${ago} ms before was ${got}`);
-    }
+    pressed(c, ({ by, ago }) => { g.to(end - ago); return g[by](); });
     g.sensor = c.sensor === 'none' ? null : c.sensor; // told in its statuses too, as the Shelly does
     g.to(end);
     assert.equal(g.app(), c.want, c.note);
