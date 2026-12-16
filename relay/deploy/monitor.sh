@@ -4,6 +4,10 @@
 # "recovered", 3 failing runs in a row alert again at once); a short
 # "recovered" message after two passes in a row following an alert. Once a day
 # (HEARTBEAT_HOUR) an "alive" message, so a dead cron or bot is noticed too.
+# The gates with no hub (relay/README.md, "Gates with no hub"): each open alert
+# a check of its own, box-<first 6 of the box's id>-<kind>-<id of the oldest
+# open alert of that kind>, and a box offline for 30 minutes told as an
+# installed Home's hub is, in words of its own.
 #
 # Run on the host from root's crontab, with the settings in a root-only file:
 #   */5 * * * * set -a; . /etc/zigdash-monitor.env; set +a; flock -n /run/zigdash-monitor.lock sh /opt/zigdash-relay/deploy/monitor.sh 2>&1 | logger -t zigdash-monitor
@@ -15,22 +19,27 @@
 #   MQTT_HOST, MQTT_PORT  the broker as hubs reach it, TLS (relay.zigdash.app, 8883)
 #   HTTPS_PORT            Caddy's port on the same host, for the certificate check (443)
 #   CERT_MIN_DAYS         certificates must be valid this many more days (10)
-#   VERIFIER_CONTAINER    for the log checks, the installed Homes and the verifier's
-#                         health check (zigdash-relay-verifier-1)
+#   VERIFIER_CONTAINER    for the log checks, the installed Homes, the verifier's
+#                         health check and the boxes' alerts (zigdash-relay-verifier-1)
 #   UPLOAD_STAMP          touched by backup-db.sh after each off-box upload
 #                         (/var/backups/zigdash-verifier/uploaded.stamp)
 #   UPLOAD_MAX_MINUTES    the stamp's allowed age (1560 = 26 h)
 #   STATE_DIR             per-check state (/var/lib/zigdash-monitor)
 #   QUIET_SECONDS         at most one alert per check in this time (3600), for
-#                         health, mqtt and verifier
+#                         health, mqtt, verifier and a box's closing (box-*-closing-*;
+#                         without the early second alert)
 #   QUIET_LONG_SECONDS    the same for the slow checks: cert, backup, email,
-#                         email-key, email-cap, notice-cap, presence (86400)
+#                         email-key, email-cap, notice-cap, presence, boxes and a
+#                         box's other alerts (86400)
 #   HEARTBEAT_HOUR, HEARTBEAT_TZ   the daily "alive" message (9, Asia/Jerusalem)
 #   PRESENCE_DOWN_SECONDS     the verifier's presence client may be away this long (900)
-#   PRESENCE_OFFLINE_SECONDS  an installed Home's hub offline longer than this is told (1800)
+#   PRESENCE_OFFLINE_SECONDS  an installed Home's hub, or a box, offline longer than this is told (1800)
 #   PRESENCE_SETTLE_SECONDS   no Home is judged this soon after the presence client connected (60)
-#   MONITOR_ONLY          presence, verifier or logs: runs that check alone
-#                         (deploy/test/monitor-presence.sh, deploy/test/monitor-checks.sh)
+#   MONITOR_ONLY          presence, verifier, logs, boxes or alive (the daily
+#                         message): runs that alone (deploy/test/monitor-presence.sh,
+#                         deploy/test/monitor-checks.sh). No test runs the whole
+#                         watch: it opens real connections to the relay from
+#                         python, which no stub catches.
 #   RETRY_SECONDS         the wait before a failing check's one retry (5; the tests set 0)
 # Output (what was sent, what fails, an hourly "all ok") goes to syslog through
 # the cron line. Needs curl, python3, docker, find and coreutils' timeout.
