@@ -235,3 +235,11 @@ broker login (`zigdash-box`, which `health check` shows as `boxes`).
 What the server can read for such a gate, and can't for a hub's gate: the
 gate's name, who pressed it and when, its own button's presses, the sensor,
 the batteries, the Wi-Fi signal and the Shelly's temperature.
+
+No press comes late: a tap whose phone time is more than 5 s behind the
+server's clock, or more than 2 s ahead, is answered `late` and nothing is
+sent to the box (`verifier/press.mjs`). So the phone has to set its clock by
+itself (automatic date and time): one that is off by more than that can't
+open the gate at all. A refused tap is kept nowhere, so the next one is new;
+the server's log has a line with how far it was off, and no one's name. A
+hub's gate is not affected: its Engine makes its own checks.
