@@ -6,6 +6,8 @@ import { build, readBox } from '../build.mjs';
 import { settings } from '../install.mjs';
 import { shelly, flash, script, lose } from '../fake/shelly.mjs';
 import { ADDR, KEY, seal, single, status } from '../fake/bthome.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { createBoxes } from '../../verifier/box.mjs';
 export { lose, seal, single, status, ADDR, KEY };
 
 export const ID = '0123456789abcdef';
@@ -118,34 +120,27 @@ export function device({ STEP = false, sensor = 'closed', t = 1000, store = new 
   return d;
 }
 
-/** An entry as the program makes them; what isn't one is not written down and not named. */
-const shape = (c) => !!c && typeof c === 'object' && typeof c.id === 'string' && /^[\w-]{1,40}$/.test(c.id) &&
-  (c.many !== undefined ? [c.many, c.odd].every((k) => Number.isInteger(k) && k >= 0 && k < 1e6) : ['app', 'button', 'other'].includes(c.by) && (c.ms === undefined || c.ms === null || c.ms >= 0));
-/** What the server does with a status's closings: each is written down once, with its length once it has ended, and for each that
- * wasn't right one alert is opened. [knows]: the presses it has sent; null: not asked. [now]: its clock; with it, it takes 100 new
- * ones an hour at most. */
+/** The server's own part (../../verifier/box.mjs) with one status after the other. [knows]: the presses it has sent; null: all that
+ * the Shelly tells of. [now]: its clock; with none, time goes on by an hour with each status, so that no limit an hour holds. Its rows
+ * and alerts as the cases and the random days look at them. */
 export function listener(knows = null, now = null) {
-  const s = { rows: new Map(), alerts: new Map(), starts: 0, unstored: 0, settings: 0 };
-  let taken = [];
-  const full = () => { if (!now) return false; taken = taken.filter((t) => now() - t < 3600000); return taken.length >= 100 || !taken.push(now()); };
-  const open = (r, odd) => { if (odd && !s.alerts.has(r.id)) s.alerts.set(r.id, odd); };
-  s.hear = ({ starts, stored, closed, list: all }) => {
-    const list = (Array.isArray(all) ? all : []).filter((c, i, a) => shape(c) && a.findIndex((b) => b?.id === c.id) === i);
-    if (!Array.isArray(all) || list.length < all.length) s.settings++;
-    s.starts = starts; if (!stored) s.unstored++;
-    for (const r of s.rows.values()) if (r.many === undefined && r.ms === undefined && !list.some((c) => c.id === r.id)) { // it went on when we last heard of it:
-      r.ms = null; r.unknown = true;                                        // it is in a sum by now, which says whether it was right, or
-      if (!list.some((c) => c.many > 1)) open(r, 1);                        // it went with the power, and nobody saw its end
-    }
-    for (const c of list) {
-      const had = s.rows.get(c.id);
-      if (had && (had.many !== undefined || had.ms !== undefined)) continue; // it has this one, with its end
-      if (!had && full()) continue;                                         // not written and not named: the program goes on adding them up
-      s.rows.set(c.id, c);
-      open(c, c.many !== undefined ? c.odd : +(c.by === 'other' || c.ms === null || c.ms > 2500 || (c.by === 'app' && knows !== null && !knows.includes(c.id))));
-    }
-    if (closed > 2500 && list.length) open(list.at(-1), 1);                 // it is closed right now, for too long
-    return { got: list.filter((c) => s.rows.has(c.id) && (c.many !== undefined || c.ms !== undefined)).map((c) => c.id) }; // its answer: one that goes on comes again
+  const db = new DatabaseSync(':memory:'), s = { rows: new Map(), alerts: new Map(), starts: 0, unstored: 0, settings: 0 };
+  let t = 0, answer = null;
+  const clock = { now: now ?? (() => t), mono: now ?? (() => t), at: () => 0, drop: () => {} };
+  const boxes = createBoxes(db, { clock, send: (id, what, m) => { answer = m; return true; }, log: (e) => { throw new Error(e); } });
+  boxes.add({ id: ID, name: 'a gate', button: true }); boxes.line(true);
+  const sent = db.prepare("insert or ignore into box_presses (n, box, at, counts) values (?, ?, 0, 0)"), rows = db.prepare('select * from box_closings order by rowid'), alerts = db.prepare('select * from box_alerts where closing is not null'), wrong = db.prepare("select text from box_alerts where kind = 'settings' and ended is null");
+  Object.assign(s, { boxes, db });
+  s.hear = (status) => {
+    t += 3600001;
+    for (const n of knows ?? (Array.isArray(status.list) ? status.list : []).filter((c) => c?.by === 'app' && typeof c.id === 'string').map((c) => c.id)) sent.run(n, ID);
+    boxes.up(`${UP}alive`, JSON.stringify(status));
+    if (/shape/.test(wrong.get()?.text)) s.settings++;
+    s.starts = status.starts; if (!status.stored) s.unstored++;
+    const was = s.rows; s.rows = new Map();
+    for (const { id, by, source, at, after, ms, going, many, odd } of rows.all()) s.rows.set(id, { id, by: by ?? undefined, from: source ?? undefined, at, after, ms: going ? undefined : ms, ...(many !== null && { many, odd }), unknown: was.get(id)?.unknown || (was.has(id) && was.get(id).ms === undefined && was.get(id).many === undefined && !going && ms === null && !status.list.some((c) => c.id === id)) });
+    s.alerts = new Map(alerts.all().map((a) => [a.closing, s.rows.get(a.closing)?.odd ?? 1]));
+    return { got: answer.got };
   };
   return s;
 }
