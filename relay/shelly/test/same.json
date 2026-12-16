@@ -19,6 +19,7 @@
   "sign in \"t < heardAt\": < -> <=": "equal: the same value again",
   "sign in \"t - heardAt < 300000\": < -> <=": "a millisecond",
   "sign in \"t - triedAt < 300000\": < -> <=": "a millisecond",
+  "sign in \"t < (tries.boots < 3 && lasts ? 600000 : 3600000)\": < -> <=": "a millisecond",
   "number: 5000 -> 10000": "anything over the second in which a written value may still be lost",
   "number: 5000 -> 2500": "the same"
  },
@@ -28,6 +29,8 @@
   "number: 0 -> 1 (7)": "half a minute of ten",
   "sign in \"t < triedAt\": < -> <=": "equal: the same value again",
   "sign in \"fine >= 20\": >= -> >": "half a minute of ten",
+  "sign in \"t < 600000\": < -> <=": "a millisecond",
+  "sign in \"t - triedAt < 3600000\": < -> <=": "a millisecond",
   "number: 5000 -> 2500": "anything over the second in which a written value may still be lost",
   "sign in \"tries.ups++\": ++ -> --": "any other number is something new to write"
  },
@@ -47,5 +50,8 @@
  "packet.js": {
   "sign in \"d.length < 10\": < -> <=": "ten bytes hold one byte of content: no object is that short",
   "number: 0 -> 1 (2)": "every number is as much higher"
+ },
+ "box.mjs": {
+  "left out: return false; -> (nothing)": "nothing is a no too"
  }
 }

@@ -20,9 +20,11 @@ const WANT = [
   ['input:0', 'type', 'switch', ['button', 'analog']], ['input:0', 'factory_reset', false, [true]], ['input:0', 'invert', false, [true]], ['input:0', 'enable', true, [false]],
   ['mqtt', 'topic_prefix', `zg/${ID}`, ['zg/0123456789abcdee', 'shelly1g4', null]], ['mqtt', 'ssl_ca', 'ca.pem', [null, '*', 'user_ca.pem']],
   ['mqtt', 'enable_rpc', false, [true]], ['mqtt', 'enable_control', false, [true]], ['mqtt', 'rpc_ntf', false, [true]], ['mqtt', 'status_ntf', false, [true]],
-  ['ble', 'rpc.enable', false, [true]], ['wifi', 'ap.enable', false, [true]], ['cloud', 'enable', false, [true]], ['matter', 'enable', false, [true]], ['modbus', 'enable', false, [true]], ['ws', 'enable', false, [true]],
+  ['ble', 'rpc.enable', false, [true]], ['wifi', 'ap.enable', false, [true]], ['cloud', 'enable', false, [true]], ['matter', 'enable', false, [true]],
+  ['zigbee', 'enable', false, [true]], ['modbus', 'enable', false, [true]], ['knx', 'enable', false, [true]], ['ws', 'enable', false, [true]],
   ['sys', 'rpc_udp.listen_port', null, [1010]], ['sys', 'debug.mqtt.enable', false, [true]], ['sys', 'debug.websocket.enable', false, [true]], ['sys', 'debug.udp.addr', null, ['192.0.2.5:514']],
 ];
+const MAYBE = ['cloud', 'matter', 'zigbee', 'modbus', 'knx', 'ws', 'sys']; // a model that doesn't have one of these is fine
 const at = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
 const put = (o, path, v) => { const k = path.split('.'), last = k.pop(); k.reduce((x, i) => x[i], o)[last] = v; };
 ok('our installer leaves a new Shelly with exactly these settings, and the program finds them right, for each kind of gate', () => {
@@ -36,7 +38,7 @@ ok('our installer leaves a new Shelly with exactly these settings, and the progr
 });
 ok('each setting on its own: wrong, it is named, and there are no passes and no button; right again, both work', () => {
   for (const [part, path, right, wrongs] of WANT) for (const wrong of [...wrongs, undefined]) {
-    if (wrong === undefined && (right === null || ['cloud', 'matter', 'modbus', 'ws'].includes(part) || part === 'sys')) continue; // a model that doesn't have it is fine
+    if (wrong === undefined && MAYBE.includes(part)) continue;
     const d = device(), config = d.s.kept.config[part], old = d.ask('old').pass; put(config, path, wrong); d.run('readSettings()');
     assert.deepEqual(d.alive && d.closings().bad, [`${part}.${path}`], `${part}.${path} = ${wrong}`);
     assert.deepEqual(d.ask('a'), { n: 'a', bad: [`${part}.${path}`] }); assert.equal(d.press('old', old).why, 'late'); assert.equal(d.hear(single(1, 1)), 0); assert.equal(d.ons, 0);
@@ -44,9 +46,8 @@ ok('each setting on its own: wrong, it is named, and there are no passes and no 
   }
 });
 ok('a component this model doesn\'t have: fine for what has to be off, wrong for what has to be set', () => {
-  for (const part of ['cloud', 'matter', 'zigbee', 'modbus', 'ws', 'sys']) { const d = device(); delete d.s.kept.config[part]; d.run('readSettings()'); assert.ok(d.ask('a').pass, part); }
+  for (const part of MAYBE) { const d = device(); delete d.s.kept.config[part]; d.run('readSettings()'); assert.ok(d.ask('a').pass, part); }
   for (const part of ['switch:0', 'input:0', 'mqtt', 'ble', 'wifi']) { const d = device(); delete d.s.kept.config[part]; d.run('readSettings()'); assert.ok(d.ask('a').bad.length, part); }
-  const d = device(); d.s.kept.config.zigbee = { enable: true }; d.run('readSettings()'); assert.deepEqual(d.ask('a').bad, ['zigbee.enable']);
 });
 ok('no password, a schedule, a webhook, another program, a virtual or Bluetooth component: named', () => {
   for (const [name, spoil] of [
