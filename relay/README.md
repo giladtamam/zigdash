@@ -231,6 +231,47 @@ broker login (`zigdash-box`, which `health check` shows as `boxes`).
 | --- | --- |
 | `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs boxes add <owner's email, number or person id> <phone id> --name "Parking gate" [--step] [--sensor wired\|bluetooth] [--button]` | the box, and its Home named like the gate, owned by that person on that phone (theirs, not revoked). `--step`: one contact opens, stops and closes; the app can't open such a gate without a wired sensor (it says so). Prints once what the box's file for `shelly/install.mjs` needs from here: `id`, `step` and `server` (host, user, password). The password is kept nowhere. Refused while the broker can't be reached |
 | `... homes delete <home id>` | ends the box at once and deletes its Home; its login, role and kept `online` go then, or within the hour if the broker is away. Deleting the owner's account does the same |
+| `... boxes list` | each box: its id, the gate's name, whether one contact opens, stops and closes it, its sensor and button (`none`, `on`, `off`), connected or not and since when, when its program was last heard, how many alerts are open |
+| `... boxes show <home id> [--json]` | the same for one, with its last status (signal, temperature, batteries, program and firmware versions, wrong settings, error), its open alerts, and the last 10 of: the taps and button presses we answered (when, `app` or `button`, the answer, how far the phone's clock was off, the person's id for `people show`), the presses that reached the Shelly (when, the answer, how long from the ask), the closings of its contact. And the counts of the last 14 days: taps by their answer (`offline` never reached the gate), and presses confirmed within 3 s of the ask and later; a tap that was `late` when it arrived is kept nowhere, so it isn't counted. `--json`: all of it, with every row that is kept |
+| `... boxes button <home id> on\|off` | switches the button at the gate on or off; the gate hears of it with the answer to its next status, within a minute. An error if it has none |
+| `... boxes renew <home id>` | a new password for a Shelly that is set up again: printed once, as `boxes add` prints it. The old one stops working at once: a Shelly connected with it is cut off, and reads as offline until it is set up with the new one. Refused while the broker can't be reached; if it goes away in the middle, an error that says to run it again |
+| `... boxes alerts [--json]` | the open alerts of all boxes, the oldest first for each box and kind. `--json`: `{now, alerts: [{id, box, kind, text, began, ended}]}`. Like `homes status` it isn't kept in the audit log and runs without `ZIGDASH_ADMIN` (the monitor reads it) |
+| `... boxes seen <home id> <kind>` | marks the open alerts of that kind seen, and prints exactly those it marked, also one that came in after `boxes alerts` was run |
+
+The other `boxes` commands are kept in the audit log and need `ZIGDASH_ADMIN`.
+An unknown id, a Home on a hub and a box that has ended are refused in plain
+words. Nothing printed names a person, their email or number. What a Shelly
+sent is printed as the alerts carry it: printable characters only, and not too
+many of them, so nothing in it can steer the terminal.
+
+`homes status` lists each box beside the installed Homes, `kind: "box"` in
+`--json` and `box (no hub)` in its table: `online` or `offline` as the broker
+keeps it (the box's will says `offline`). Unknown (null) when the box was never
+heard, while the server's own line to the broker is down, and in the first
+minute after it came up. A box that has ended isn't listed.
+
+Moving a box to another owner (`people move-owner`, `people owner-phone`) is a
+move as for any Home, the warning, the 48 hours and the link that cancels it,
+but there is no hub to tell: no ping and no `--no-notice` are needed, and no
+Engine notice is sent or tried (`notice: null`, and the text says so). No
+one-time link can be made for a box yet (403 `not a gate for people`): its page
+can't tell when its button was pressed.
+
+Its alerts (`verifier/box.mjs`). `closing`, `program` and `firmware` are one
+for each time; the others are states, open from when they begin until marked
+seen (their `ended` says when they stopped). A state marked seen while it still
+goes on stays quiet until it has ended and begun again:
+
+| kind | what it means | what to do |
+| --- | --- | --- |
+| `closing` | a closing of the contact that wasn't right: nobody asked for it, it lasted over 2.5 s, its end wasn't seen (the power went), or it came from a press the server never sent or the Shelly refused | `boxes show`'s closings. Again and again by nobody, or too long: look at the wiring to the gate's contact |
+| `program` | its program had stopped and was started again, by its guard or by hand | once: nothing. Often: the error in `boxes show`, and its programs installed again (`shelly/install.mjs`) |
+| `firmware` | its firmware is another one now; it may have updated itself | check that the gate still opens; if not, its programs installed again |
+| `silent` | it is connected, but its program has said nothing for 3 minutes | power the Shelly off and on; if that doesn't help, its programs installed again |
+| `settings` | something it says of itself is wrong: a setting (named), settings it can't read, its list it can't store, its guard stopped, its button to be set up again, an error, a list of the wrong shape, over 100 closings in an hour | set it up again with `shelly/install.mjs` (`boxes renew` if its password is lost) |
+| `heat` | over 80 °C inside the Shelly; it ends below 75 | its housing: out of the sun, with air around it |
+| `battery` | the battery of its button or Bluetooth sensor is below 20 %; it ends above 30 % | a new battery |
+| `presses` | three presses in a row came to nothing though the gate was on | the gate itself: its power and the contact's wiring; `boxes show`'s presses |
 
 What the server can read for such a gate, and can't for a hub's gate: the
 gate's name, who pressed it and when, its own button's presses, the sensor,
