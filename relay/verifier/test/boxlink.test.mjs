@@ -91,6 +91,14 @@ test('boxlink: the broker away: at the start, in the middle, and nothing goes ou
   const left = link.boxes.list().filter((x) => x.ended); assert.equal(left.length, 1); await link.drop(left[0].id); assert.equal(link.boxes.list().length, 1);
 });
 
+test('boxlink: our own login changed, switched off or without its role while we are there: it begins again by itself', { skip }, async (t) => {
+  const b = await broker(t), link = open(t, b); link.start(); await until('our line', link.isUp); const one = await link.add({ name: 'One' }); await box(b, one); await until('on', () => link.boxes.svc.lastPong(one.id));
+  for (const command of [{ command: 'setClientPassword', username: BOX_ROLE, password: 'another' }, { command: 'disableClient', username: BOX_ROLE }, { command: 'deleteRole', rolename: BOX_ROLE }]) {
+    await b.settle([command]); await until(`down: ${command.command}`, () => !link.isUp()); await until(`up again: ${command.command}`, link.isUp, 15000);
+  }
+  assert.deepEqual(await press(link, one.id), { ok: true });
+});
+
 test('boxlink: a restart of our own: a new password, the same boxes, and what the broker kept', { skip }, async (t) => {
   const b = await broker(t), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-boxdb-')), file = path.join(dir, 'x.db'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const first = open(t, b, { db: new DatabaseSync(file) }); first.start(); await until('our line', first.isUp); const one = await first.add({ name: 'One', step: true, sensor: 'wired' }), c = await box(b, one); await until('on', () => first.boxes.svc.lastPong(one.id)); assert.deepEqual(await press(first, one.id), { ok: true }); first.stop();

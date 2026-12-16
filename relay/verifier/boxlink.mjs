@@ -61,12 +61,16 @@ export function createBoxLink(db, { mqttUrl, control, settle, log = console.erro
     if (stopped) return;
     // A clean session, and nothing waits in it while it is away.
     const c = client = mqtt.connect(mqttUrl, { username: BOX_ROLE, password, clientId: `${BOX_ROLE}-${crypto.randomBytes(8).toString('hex')}`, protocolVersion: 5, clean: true, resubscribe: false, queueQoSZero: false });
-    c.on('error', (e) => log(`boxes mqtt: ${e.message}`));
+    // The broker doesn't take us as it did: our login was changed, or an older state of its logins was put back. mqtt.js gives up then, so
+    // we begin again after a moment, with a new password.
+    let joined = false;
+    const again = () => { if (joined && !stopped) { joined = false; c.end(true); timer = setTimeout(() => attempt(retryMs), 10 * retryMs); } };
+    c.on('error', (e) => { log(`boxes mqtt: ${e.message}`); if (typeof e.code === 'number') again(); }); // a number: the broker's own reason
     c.on('close', () => line(false));
     c.on('message', (topic, payload, packet) => boxes.up(topic, payload, { retain: packet.retain }));
     c.on('connect', () => c.subscribe(['zg/+/up/#', 'zg/+/online'], { qos: 0 }, (e, granted) => {
       if (stopped || !c.connected) return;
-      if (e || granted.some((g) => g.qos >= 128)) return log(`boxes: subscribe: ${e?.message ?? 'refused'}`);
+      if (e || granted.some((g) => g.qos >= 128)) { log(`boxes: subscribe: ${e?.message ?? 'refused'}`); return again(); }
       line(true);
     }));
     await new Promise((resolve, reject) => { // the first time, or it starts over with a new password
@@ -74,6 +78,7 @@ export function createBoxLink(db, { mqttUrl, control, settle, log = console.erro
       c.once('connect', () => { clearTimeout(late); resolve(); });
       c.once('close', () => { clearTimeout(late); reject(new Error('refused by the broker')); });
     }).catch((e) => { c.end(true); throw e; });
+    joined = true;
   }
   const attempt = (wait) => join().catch((e) => {
     if (stopped) return;
