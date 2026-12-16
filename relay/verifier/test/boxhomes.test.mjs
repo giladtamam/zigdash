@@ -93,9 +93,9 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   const sent = [];
   let trap = null;
   const control = async (commands) => { sent.push(...commands); if (trap) await trap(commands); return b.control(commands); };
-  let offset = 0;
-  const clock = () => Date.now() + offset;
-  const advance = (ms) => { offset += ms; };
+  let offset = 0, stand = null; // [stand]: the clock stands still there
+  const clock = () => stand ?? Date.now() + offset;
+  const advance = (ms) => { if (stand !== null) stand += ms; else offset += ms; };
   const sms = fakeSms(), logged = [];
   const hooks = { now: clock, sms, control, svcPingMs: 0, svcAnswerMs: 600, healthDownMs: 800, boxRetryMs: 100, log: (...a) => logged.push(a.join(' ')) };
   let v = createVerifier(env, hooks);
@@ -108,9 +108,10 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     const res = await fetch(`http://127.0.0.1:${httpPort}${p}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: res.status, body: await res.json() };
   };
-  /** A request signed by [who]'s device key, in the verifier's clock. */
-  const as = (who, method, p, body) => {
-    const raw = body === undefined ? '' : JSON.stringify(body), time = String(Math.floor(clock() / 1000)), n = b64(crypto.randomBytes(12));
+  /** A request signed by [who]'s device key, in the verifier's clock or at the phone's [time] (in seconds). */
+  const as = (who, method, p, body, { time = Math.floor(clock() / 1000) } = {}) => {
+    const raw = body === undefined ? '' : JSON.stringify(body), n = b64(crypto.randomBytes(12));
+    time = String(time);
     const sig = crypto.sign(null, Buffer.from(signedText(method, p, time, n, Buffer.from(raw))), who.key.privateKey);
     return api(method, p, { body, headers: { 'X-ZD-Phone': who.phone.id, 'X-ZD-Time': time, 'X-ZD-Nonce': n, 'X-ZD-Sig': b64(sig) } });
   };
@@ -126,7 +127,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   const boxOf = (id) => v.boxLink.boxes.list().find((x) => x.id === id);
   const homeOf = async (who, home) => (await as(who, 'GET', '/v1/people/home')).body.homes.find((h) => h.home === home);
   let ids = 0;
-  const press = (who, home, gate = 'gate', id = `tap-${++ids}`) => as(who, 'POST', '/v1/people/press', { home, gate, id });
+  const press = (who, home, gate = 'gate', id = `tap-${++ids}`, o = {}) => as(who, 'POST', '/v1/people/press', { home, gate, id }, o);
 
   /** A Shelly for [made] (boxes add's install): it answers asks and presses unless [hold] says 'ask' or 'done'. */
   const shellies = [];
@@ -328,6 +329,110 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(await press(owner, one.home, 'g1'), { status: 403, body: { error: 'not a gate for people' } }, 'a hub\'s gate key is no gate of a box');
   });
 
+  // ---------- no press comes late on a box (press.mjs) ----------
+  let five, c5;
+  const rowsOf = (home) => v.press.logOf(home);
+  /** The phone's time [behind] ms behind the verifier's clock, which stands on a whole second. */
+  const behindBy = (behind) => ({ time: (clock() - behind) / 1000 });
+
+  await t.test('a box: a tap more than 5 s behind or 2 s ahead is late, kept nowhere, and the next tap opens', async () => {
+    five = (await command('boxes add', { who: owner.person.id, phone: owner.phone.id, name: 'Side gate', button: true }))[1].result;
+    c5 = await shelly(five.install);
+    // The member, invited by the owner as to the first box, and signed in already.
+    const r = await as(owner, 'POST', '/v1/people/invites', { home: five.home, name: 'Mom', number: '050-000-0033' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const token = /\/i\/([A-Za-z0-9_-]{22})$/.exec(sms.sent.at(-1).text)[1];
+    assert.deepEqual(await as(member, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home: five.home, role: 'member' } });
+
+    stand = Math.ceil(clock() / 1000) * 1000 + 1000;
+    const before = logged.length;
+    for (const [behind, opens] of [[4000, true], [5000, true], [-2000, true], [6000, false], [-3000, false]]) {
+      advance(4000);
+      await fresh();
+      const rows = rowsOf(five.home).length, downs = c5.downs();
+      const got = await press(member, five.home, 'gate', undefined, behindBy(behind));
+      if (opens) {
+        assert.deepEqual(got, { status: 200, body: { ok: true } }, `${behind} ms behind`);
+        const row = rowsOf(five.home)[0];
+        assert.deepEqual([row.why, row.method, row.phone_off], ['ok', 'app', behind]);
+        continue;
+      }
+      assert.deepEqual(got, { status: 200, body: { why: 'late' } }, `${behind} ms behind`);
+      await sleep(100);
+      assert.equal(c5.downs(), downs, 'the box was sent nothing');
+      assert.equal(rowsOf(five.home).length, rows, 'no row');
+      assert.deepEqual(await press(member, five.home), { status: 200, body: { ok: true } }, 'the next tap right after it');
+    }
+    const lines = logged.slice(before).filter((l) => l.startsWith('press:'));
+    assert.deepEqual(lines, ['press: a box\'s tap 6000 ms behind our clock: late', 'press: a box\'s tap 3000 ms ahead of our clock: late']);
+    assert.ok(!lines.join().includes(five.home) && !lines.join().includes(member.person.id));
+  });
+
+  await t.test('a box: the same tap again, 30 s later, gets the first answer and no second press, also after a restart\'s cache', async () => {
+    advance(4000);
+    await fresh();
+    const first = await press(member, five.home, 'gate', 'again');
+    assert.deepEqual(first, { status: 200, body: { ok: true } });
+    const pressed = c5.pressed.length;
+    advance(4000);
+    assert.deepEqual(await press(member, five.home, 'gate', 'again', behindBy(30000)), first);
+    v.press._forgetCache();
+    assert.deepEqual(await press(member, five.home, 'gate', 'again', behindBy(30000)), first);
+    assert.equal(c5.pressed.length, pressed);
+  });
+
+  await t.test('a box: held up between the two looks, a tap is late and nothing is sent', async () => {
+    advance(4000);
+    await fresh();
+    const downs = c5.downs();
+    // The row is written, and the clock jumps 2 s as a write that waited would make it (busy_timeout).
+    v.db.function('zd_held_up', () => { advance(2000); return null; });
+    v.db.exec('create temp trigger zd_held_up after insert on people_presses begin select zd_held_up(); end');
+    let got;
+    try { got = await press(member, five.home, 'gate', undefined, behindBy(4000)); } finally { v.db.exec('drop trigger zd_held_up'); }
+    assert.deepEqual(got, { status: 200, body: { why: 'late' } });
+    await sleep(100);
+    assert.equal(c5.downs(), downs, 'the box was sent nothing');
+    const row = rowsOf(five.home)[0];
+    assert.deepEqual([row.why, row.person, row.phone_off], ['late', member.person.id, 4000]);
+  });
+
+  await t.test('a box: no longer allowed while the Shelly is asked, nothing is pressed', async () => {
+    const sessionOf = (who) => v.db.prepare('select id from people_sessions where phone = ? order by rowid desc limit 1').get(who.phone.id).id;
+    for (const [n, gone, status, error] of [
+      ['+972500000041', (w) => v.people.removeFromHome(w.person.id, five.home), 403, 'not a member'],
+      ['+972500000042', (w) => v.people.revokeSession(sessionOf(w)), 401, 'revoked'],
+      ['+972500000043', (w) => v.people.revokePhone(w.phone.id), 401, 'revoked'],
+    ]) {
+      const w = signUp({ phoneNumber: n });
+      v.people.addToHome(w.person.id, five.home, 'member', 'Guest');
+      advance(4000);
+      await fresh();
+      const asked = c5.ask, pressed = c5.pressed.length;
+      c5.hold = 'ask';
+      const under = press(w, five.home);
+      await until('the Shelly asked', () => c5.ask !== asked);
+      gone(w);
+      c5.hold = null;
+      await c5.say('pass', { n: c5.ask, pass: '5-1', sensor: 'closed' });
+      assert.deepEqual(await under, { status, body: { error } }, error);
+      await sleep(100);
+      assert.equal(c5.pressed.length, pressed, 'no press was sent');
+      const row = rowsOf(five.home)[0];
+      assert.deepEqual([row.person, row.why], [w.person.id, error]);
+    }
+  });
+
+  await t.test('beside it, a gate on a hub: a request 50 s old opens as before, and keeps no phone_off', async () => {
+    advance(4000);
+    await fresh();
+    assert.deepEqual(await press(owner, hubHome, 'g1', undefined, behindBy(50000)), { status: 200, body: { ok: true } });
+    const row = rowsOf(hubHome)[0];
+    assert.deepEqual([row.why, row.phone_off], ['ok', null]);
+    offset = stand - Date.now();
+    stand = null;
+  });
+
   await t.test('shut doors: the Home routes, the chat service\'s, a one-time link, a hub to install', async () => {
     const basic = { authorization: `Basic ${Buffer.from(`phone-${one.home}-0:x`).toString('base64')}` };
     for (const [method, p] of [['GET', ''], ['GET', '/phones'], ['POST', '/phones'], ['POST', '/hub'], ['POST', '/chat-ticket'], ['POST', '/upgrade']]) {
@@ -457,5 +562,28 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     advance(4000);
     await fresh();
     assert.deepEqual(await homeOf(owner, three.home), { home: three.home, name: 'Yard', role: 'owner', gates: [] });
+  });
+
+  await t.test('the gate\'s own button: one row for one press, also when the status comes again and after a restart', async () => {
+    const c = await shelly(five.install); // the broker was restarted: its Shelly comes again
+    const buttons = () => v.db.prepare("select * from people_presses where home = ? and method = 'button'").all(five.home);
+    const at = Math.floor(clock() / 1000) - 5;
+    const status = async (list) => {
+      advance(1000);
+      const heard = boxOf(five.home).heard_at;
+      await c.alive({ list });
+      await until('the status', () => boxOf(five.home).heard_at !== heard);
+    };
+    await status([{ id: 'b-1', by: 'button', at, ms: 400 }]);
+    assert.deepEqual(buttons().map((x) => ({ ...x })), [{ id: buttons()[0].id, home: five.home, gate: 'gate', person: null, phone: null, at: at * 1000, why: 'ok', method: 'button', client_id: null, phone_off: null }]);
+    await status([{ id: 'b-1', by: 'button', at, ms: 400 }]);
+    assert.equal(buttons().length, 1, 'the same status again');
+    await v.stop();
+    v = createVerifier(env, hooks);
+    httpPort = await v.start();
+    await v.svc.ready();
+    await until('the boxes\' line', () => v.boxLink.isUp());
+    await status([{ id: 'b-1', by: 'button', at, ms: 400 }, { id: 'b-2', by: 'button', at: at + 2, ms: 300 }]);
+    assert.deepEqual(buttons().map((x) => x.at).sort(), [at * 1000, (at + 2) * 1000], 'after a restart: only the new one');
   });
 });

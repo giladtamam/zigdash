@@ -6,9 +6,10 @@
 //     signed by the person's device key (people.mjs), the phone approved for that Home
 //     -> {ok:true} or {why}: why is the Engine's (busy, may_be_open, late, limit,
 //        not_people, refused, not_pressed = "couldn't confirm, check the gate", ...)
-//        or the verifier's: offline (no answer from the hub in time)
+//        or the verifier's: offline (no answer from the hub in time), late (a box, below)
 //     400 home, gate or id missing; 401 the signature or phone (people.mjs's reason; pending:
 //     a phone approved for no Home, e.g. a deleted person's contact signed in again);
+//     401 revoked: signed out meanwhile (the phone or its session);
 //     403 not a member, pending (the phone not approved for the Home), not a gate for people;
 //     429 {retry_after}: one press per 3 s and 30 an hour per person (refused ones count)
 //
@@ -24,6 +25,21 @@
 // which its late check reads. Every press is logged (people_presses) and
 // kept 12 months. A one-time link presses through the same path (pressAs,
 // links.mjs), as person `l_<link id>`, method 'link'.
+//
+// A gate with no hub ("a box", boxhomes.mjs's svc.isBox, box.mjs) has no
+// Engine to check, so it is done here. A tap may have been held up on its
+// way, and the person may have driven off: x-zd-time (the phone's time,
+// checked by people.verify) more than 5 s behind our clock or 2 s ahead is
+// answered {why: late}. Looked at right after the repeat check, before the
+// limits and any write, so a tap refused there is kept nowhere (one line in
+// the server's log, how far it was off and nothing else) and the next tap is
+// a new one; and again right before svc.press, since a write may wait 2 s
+// (busy_timeout): logged 'late'. phone_off is how far off it was at the
+// first look (null for a hub and a link). svc.press is given `allowed`,
+// which box.mjs asks again after the Shelly's answer: if it isn't true
+// nothing is sent, and {id, gone} is answered 401 revoked or 403 not a
+// member, as above. A press of the gate's own button is one row (onButton,
+// method 'button', no person or phone), written in box.mjs's transaction.
 
 import crypto from 'node:crypto';
 import { readBody } from './people.mjs';
@@ -187,7 +203,7 @@ export function createPress(db, people, svc, { now = Date.now, log = console.err
       const phoneAt = svc.isBox?.(home) === true ? Number(req.headers['x-zd-time']) * 1000 : null;
       const phoneOff = phoneAt == null ? null : now() - phoneAt;
       if (phoneOff != null && astray(phoneOff)) {
-        log(`press: a box's tap ${phoneOff} ms off our clock: late`);
+        log(`press: a box's tap ${phoneOff > 0 ? `${phoneOff} ms behind` : `${-phoneOff} ms ahead of`} our clock: late`);
         return send(res, 200, { why: 'late' });
       }
 
