@@ -11,9 +11,10 @@
 //   docker compose exec verifier node cli.mjs homes delete <home id>
 //
 // Installed Homes, for the installer (presence.mjs): the Homes whose hub going
-// offline is alerted. `homes status` and `health check` are the commands not
-// kept in the audit log (the monitor runs them every five minutes); --json is
-// what the monitor reads.
+// offline is alerted, and beside them the gates with no hub (kind 'box').
+// `homes status`, `health check` and `boxes alerts` are the commands not kept in
+// the audit log (the monitor runs them every five minutes); --json is what the
+// monitor reads.
 //   ... homes install <home id>
 //   ... homes uninstall <home id>
 //   ... homes status [--json]
@@ -22,6 +23,15 @@
 // contact opens, stops and closes it. What the box's file for relay/shelly/install.mjs needs from here is printed
 // once: its password is kept nowhere. Refused without ZIGDASH_ADMIN, as the people commands are.
 //   ... boxes add <owner's email|number|person id> <phone id> --name "Parking gate" [--step] [--sensor wired|bluetooth] [--button]
+// Looking after one (boxhomes.mjs): each box; one with its last status, open alerts, the last presses and closings (--json: all
+// that is kept) and the counts of 14 days; its button on or off; a new password, printed once as add prints it; the open alerts of
+// all (it runs without ZIGDASH_ADMIN: the monitor reads it); marking those of a kind seen, printing exactly what it marked.
+//   ... boxes list
+//   ... boxes show <home id> [--json]
+//   ... boxes button <home id> on|off
+//   ... boxes renew <home id>
+//   ... boxes alerts [--json]
+//   ... boxes seen <home id> <kind>
 //
 // The verifier's private deep check (health.mjs): the database, each MQTT
 // client it keeps, and the People key.
@@ -59,6 +69,12 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs homes status [--json]
        node cli.mjs health check [--json]
        node cli.mjs boxes add <owner's email|number|person id> <phone id> --name NAME [--step] [--sensor wired|bluetooth] [--button]
+       node cli.mjs boxes list
+       node cli.mjs boxes show <home id> [--json]
+       node cli.mjs boxes button <home id> on|off
+       node cli.mjs boxes renew <home id>
+       node cli.mjs boxes alerts [--json]
+       node cli.mjs boxes seen <home id> <kind>
        node cli.mjs people show <email|number|person id>
        node cli.mjs people revoke <person|phone|email|number>
        node cli.mjs people delete <person|email|number>
@@ -89,7 +105,10 @@ export function endOfDay(text) {
   return t;
 }
 
-/** The command to send for argv: {op, args}; `homes status --json` and `health check --json` also carry json: true (for the printing, not sent). */
+// The boxes commands but add: their number of words, and whether they take --json.
+const BOX_WORDS = { 'boxes list': [2, false], 'boxes alerts': [2, true], 'boxes show': [3, true], 'boxes renew': [3, false], 'boxes button': [4, false], 'boxes seen': [4, false] };
+
+/** The command to send for argv: {op, args}; `homes status --json`, `health check --json` and the boxes' --json also carry json: true (for the printing, not sent). */
 export function commandOf(argv) {
   const { words, flags } = parseArgs(argv);
   const [group, verb, target] = words;
@@ -121,6 +140,14 @@ export function commandOf(argv) {
         [step, button].some((x) => typeof x !== 'boolean') || Object.keys(other).length) throw new Error(USAGE);
       return { op, args: { who: need(), phone: words[3], name, step, sensor: sensor ?? null, button } };
     }
+    case 'boxes list': case 'boxes alerts': case 'boxes show': case 'boxes renew': case 'boxes button': case 'boxes seen': {
+      // A word too many or a flag it doesn't know is a mistake in typing it.
+      const [count, takesJson] = BOX_WORDS[op], { json, ...other } = flags;
+      if (words.length !== count || Object.keys(other).length || (json !== undefined && (!takesJson || json !== true))) throw new Error(USAGE);
+      if (op === 'boxes button' && !['on', 'off'].includes(words[3])) throw new Error(USAGE);
+      const args = count === 2 ? {} : op === 'boxes button' ? { home: target, on: words[3] === 'on' } : op === 'boxes seen' ? { home: target, kind: words[3] } : { home: target };
+      return json ? { op, args, json: true } : { op, args };
+    }
     case 'people audit': {
       const limit = 'limit' in flags ? Number(flags.limit) : 50;
       if (!Number.isInteger(limit) || limit < 1) throw new Error(USAGE);
@@ -151,7 +178,7 @@ const day = (t) => (t == null ? '-' : new Date(t).toISOString().slice(0, 16).rep
 
 /** Rows under [head], in columns. */
 function table(head, rows) {
-  const width = head.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i].length)));
+  const width = head.map((h, i) => rows.reduce((w, row) => Math.max(w, row[i].length), h.length)); // one by one: there may be very many
   return [head, ...rows].map((row) => row.map((c, i) => c.padEnd(width[i])).join('  ').trimEnd()).join('\n');
 }
 
@@ -190,7 +217,8 @@ export function format(op, r) {
   if (op === 'people delete') return `person ${r.person}: ${r.outcome}`;
   if (op === 'people move-owner' || op === 'people owner-phone') {
     return `move ${r.id}: ${r.kind === 'owner' ? `ownership of Home ${r.home} to ${r.masked}` : `the owner's phone for Home ${r.home}`}` +
-      ` on ${day(r.effective)} UTC unless cancelled. ${r.warned === 'email' ? 'Email' : 'SMS'} to the owner sent; Engine notice ${r.notice ? 'sent' : 'not sent (--no-notice)'}.`;
+      ` on ${day(r.effective)} UTC unless cancelled. ${r.warned === 'email' ? 'Email' : 'SMS'} to the owner sent; ` +
+      `${r.notice === null ? 'no Engine notice: a gate with no hub, there is no hub to tell' : `Engine notice ${r.notice ? 'sent' : 'not sent (--no-notice)'}`}.`;
   }
   if (op === 'people moves') return r.moves.length ? movesTable(r.moves) : 'no pending moves';
   if (op === 'people audit') {
@@ -201,7 +229,9 @@ export function format(op, r) {
   if (op === 'homes status') {
     const client = r.connected ? `presence client connected since ${day(r.connected_since)} UTC` : 'presence client NOT connected: the states below may be old';
     if (!r.homes.length) return `${client}\nno installed Homes`;
-    return `${client}\n${table(['home', 'state', 'since'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at)]))}`;
+    if (!r.homes.some((h) => h.kind === 'box')) return `${client}\n${table(['home', 'state', 'since'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at)]))}`;
+    // Beside them the gates with no hub: unknown while their own line is down, or just back.
+    return `${client}\n${table(['home', 'state', 'since', 'kind'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at), h.kind === 'box' ? 'box (no hub)' : '']))}`;
   }
   if (op === 'health check') {
     return [
@@ -220,6 +250,7 @@ export function format(op, r) {
       JSON.stringify(r.install, null, 2),
     ].join('\n');
   }
+  if (op.startsWith('boxes ')) return formatBox(op, r);
   if (op === 'homes delete') {
     return r.outcome === 'kept' ? `Home ${r.home}: its retained messages did not settle; nothing deleted yet, run it again`
       : `Home ${r.home}: ${r.outcome}`;
@@ -227,11 +258,60 @@ export function format(op, r) {
   return `${r.hash}  ${r.state}  ends ${day(r.expires_at)}  enter by ${day(r.redeem_by)}  home ${r.home || '-'}`;
 }
 
+const yes = (x) => (x === null ? 'unknown' : x ? 'yes' : 'no');
+const buttonOf = (b) => (b === null ? 'none' : b ? 'on' : 'off');
+/** A value of a status, already made printable by the verifier. */
+const shown = (x) => (x === null || x === undefined ? '-' : typeof x === 'object' ? JSON.stringify(x) : String(x));
+const alertsTable = (alerts) => table(['alert', 'box', 'kind', 'began', 'ended', 'what'], alerts.map((a) => [String(a.id), a.box, a.kind, day(a.began), day(a.ended), a.text]));
+/** The newest 10 of [rows] under [title], in columns. */
+const last10 = (title, head, rows, f) => (rows.length ? `${title} (the last ${Math.min(rows.length, 10)} of ${rows.length}):\n${table(head, rows.slice(0, 10).map(f))}` : `${title}: none`);
+
+/** What the owner reads for a `boxes …` command but add. */
+function formatBox(op, r) {
+  if (op === 'boxes list') {
+    const line = r.line ? '' : 'our line to the broker is down: what follows is from before\n';
+    if (!r.boxes.length) return `${line}no gates with no hub`;
+    return line + table(['box', 'name', 'contact', 'sensor', 'button', 'connected', 'since', 'last heard', 'open alerts'], r.boxes.map((b) => [
+      b.id, b.name, b.step ? 'opens, stops, closes' : 'opens', b.sensor ?? 'none', buttonOf(b.button), yes(b.connected), day(b.since), day(b.heard_at), String(b.alerts),
+    ]));
+  }
+  if (op === 'boxes show') {
+    const s = r.status, taps = Object.entries(r.counts.taps).map(([why, n]) => `${why} ${n}`).join(', ') || 'none';
+    return [
+      `box ${r.id} "${r.name}": its contact ${r.step ? 'opens, stops and closes it' : 'only opens it'}; sensor: ${r.sensor ?? 'none'}; button at the gate: ${buttonOf(r.button)}.`,
+      `connected: ${yes(r.connected)} since ${day(r.since)} UTC${r.line ? '' : ' (our line to the broker is down)'}; its program last heard ${day(r.heard_at)} UTC.`,
+      s ? `last status: signal ${shown(s.signal)}, temperature ${shown(s.temperature)}, batteries ${shown(s.batteries)}, program ${shown(s.program)}, firmware ${shown(s.firmware)}, ` +
+        `wrong settings ${Array.isArray(s.wrong) && !s.wrong.length ? 'none' : shown(s.wrong)}, sensor ${shown(s.sensor)}, error ${shown(s.error)}` : 'no status heard yet',
+      '', r.open_alerts.length ? `open alerts:\n${alertsTable(r.open_alerts)}` : 'open alerts: none',
+      '', last10('taps and button presses we answered', ['at', 'by', 'answer', 'phone\'s clock off (ms)', 'person'], r.people_presses,
+        (p) => [day(p.at), p.by ?? '-', p.why ?? '-', p.phone_off === null ? '-' : String(p.phone_off), p.person ?? '-']),
+      '', last10('presses that reached the Shelly', ['at', 'answer', 'took (ms)'], r.box_presses, (p) => [day(p.at), p.why ?? 'no answer yet', p.took === null ? '-' : String(p.took)]),
+      '', last10('closings of its contact', ['heard', 'by', 'lasted (ms)', 'what'], r.closings, (c) => [
+        day(c.heard), c.by ?? '-', c.ms === null ? (c.going ? 'still closed' : 'end not seen') : String(c.ms),
+        c.many !== null ? `${c.many} told as numbers, ${c.odd} not right` : c.source ? `"${c.source}"` : c.id,
+      ]),
+      '', `the last ${r.counts.days} days, without the taps that were late when they arrived (they are kept nowhere): taps by their answer: ${taps}; ` +
+        `presses confirmed within 3 s of the ask: ${r.counts.confirmed.within}, later: ${r.counts.confirmed.later}.`,
+    ].join('\n');
+  }
+  if (op === 'boxes button') return `box ${r.home} "${r.name}": its button is ${r.button ? 'on' : 'off'} now; the gate hears of it within a minute.`;
+  if (op === 'boxes renew') {
+    return [
+      `box ${r.home} "${r.name}": a new password for its Shelly. The old one no longer works.`,
+      'For the box\'s file (relay/shelly/install.mjs). Shown once, kept nowhere: copy it now.',
+      JSON.stringify(r.install, null, 2),
+    ].join('\n');
+  }
+  if (op === 'boxes alerts') return r.alerts.length ? alertsTable(r.alerts) : 'no open alerts';
+  if (op === 'boxes seen') return r.seen.length ? `marked seen:\n${alertsTable(r.seen)}` : `box ${r.home}: no open alerts of kind ${r.kind}; nothing marked`;
+  throw new Error(`no printing for ${op}`);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     const { json, ...command } = commandOf(process.argv.slice(2));
     let by = whoRuns();
-    if (!by && /^(people|boxes) /.test(command.op)) {
+    if (!by && /^(people|boxes) /.test(command.op) && command.op !== 'boxes alerts') { // the monitor reads alerts and sets nobody
       throw new Error('who is running this? docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs … (kept in the audit log)');
     }
     if (!by) { try { by = os.userInfo().username; } catch { by = 'unknown'; } }
