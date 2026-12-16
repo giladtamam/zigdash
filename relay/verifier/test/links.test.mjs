@@ -262,6 +262,7 @@ test('ZigGate people: one-time links', { skip }, async (t) => {
   await t.test('a GET never presses, a preview bot\'s neither; it shows the gate, the label, presses left and expiry', async () => {
     const link = await make({ label: 'Visitor' });
     const n = A.presses.length;
+    advance(1000); // within the same millisecond it would still be a whole day
     const shown = await page(link);
     assert.equal(shown.status, 200);
     assert.match(shown.html, /Front &#60;gate&#62;/, 'the hub\'s gate name, escaped');
