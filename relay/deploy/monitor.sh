@@ -156,13 +156,20 @@ first10() {
 # A Home's state is unknown when its hub has no presence on the relay (Remote
 # control off, or not seen since the presence client connected): never told.
 # A verifier restart tells nothing: the time a state changed is stored, and
-# the same state arriving again does not move it. Defined here, run after (f).
+# the same state arriving again does not move it.
+# The gates with no hub are rows too (kind 'box'; verifier/boxhomes.mjs), in
+# messages of their own: there is no hub. A box is told once offline, once
+# back, as a hub; but for a box unknown only says that the server can't tell
+# just now (its own line to the broker is down, or came up less than a minute
+# ago), so it changes nothing, where a hub's outage told earlier is closed
+# quietly. Defined here, run after (f).
 presence_check() {
   # A failing call, or an answer that isn't the expected JSON (an older verifier
   # prints its usage): nothing to do; a dead verifier is check (a).
   json=$(timeout 20 docker exec "$verifier" node cli.mjs homes status --json 2>/dev/null) || return 0
-  # "up SECONDS-CONNECTED" or "down 0", then "HOME STATE SECONDS-IN-STATE" per
-  # Home, the times taken against the verifier's own clock (its `now`, in ms).
+  # "up SECONDS-CONNECTED" or "down 0", then "HOME STATE SECONDS-IN-STATE KIND"
+  # per Home (KIND hub or box), the times taken against the verifier's own clock
+  # (its `now`, in ms).
   homes=$(printf '%s' "$json" | timeout 20 python3 -c '
 import json, re, sys
 d = json.load(sys.stdin)
@@ -173,12 +180,12 @@ if d["connected"] and type(d["connected_since"]) is not int:
     sys.exit(1)
 out = ["up %d" % ((now - d["connected_since"]) // 1000) if d["connected"] else "down 0"]
 for h in rows:
-    home, state, at = h["home"], h["state"], h["changed_at"]
-    if not re.fullmatch("[0-9a-f]{16}", home):
+    home, state, at, kind = h["home"], h["state"], h["changed_at"], h.get("kind")
+    if not re.fullmatch("[0-9a-f]{16}", home) or kind not in (None, "box"):
         sys.exit(1)
     if state not in ("online", "offline") or type(at) is not int:
         state, at = "unknown", now
-    out.append("%s %s %d" % (home, state, (now - at) // 1000))
+    out.append("%s %s %d %s" % (home, state, (now - at) // 1000, kind or "hub"))
 print("\n".join(out))
 ' 2>/dev/null) || return 0
   head=$(printf '%s\n' "$homes" | head -n 1)
@@ -201,16 +208,22 @@ print("\n".join(out))
   [ "${head#* }" -ge "$presence_settle" ] || return 0
   listed=" "
   off="" off_n=0 back="" back_n=0   # this run's news: "HOME:SECONDS ..." and "HOME ..."
-  while read -r home st age; do
+  boff="" boff_n=0 bback="" bback_n=0   # the same for the boxes
+  while read -r home st age kind; do
     [ "$home" != up ] && [ -n "$home" ] || continue
     listed="$listed$home "
     f="$state/presence-home.$home"
-    case "$st" in
-      offline)
+    case "$kind $st" in
+      "hub offline")
         if [ ! -f "$f" ] && [ "$age" -gt "$presence_offline" ]; then off="$off$home:$age " off_n=$((off_n + 1)); fi ;;
-      online)
+      "hub online")
         if [ -f "$f" ]; then back="$back$home " back_n=$((back_n + 1)); fi ;;
-      *) rm -f "$f" ;;   # unknown: nothing told, and an outage told earlier is closed quietly
+      "box offline")
+        if [ ! -f "$f" ] && [ "$age" -gt "$presence_offline" ]; then boff="$boff$home:$age " boff_n=$((boff_n + 1)); fi ;;
+      "box online")
+        if [ -f "$f" ]; then bback="$bback$home " bback_n=$((bback_n + 1)); fi ;;
+      box\ *) ;;   # a box unknown: the server can't tell just now; nothing changes
+      *) rm -f "$f" ;;   # a hub unknown: nothing told, and an outage told earlier is closed quietly
     esac
   done <<EOF
 $homes
@@ -231,6 +244,23 @@ EOF
   fi
   if [ "$back_n" -gt 0 ] && send "ZigDash relay: $msg"; then
     for h in $back; do rm -f "$state/presence-home.$h"; done
+  fi
+  if [ "$boff_n" -eq 1 ]; then
+    e=${boff% }
+    msg="the gate with no hub $(first6 "${e%%:*}") has been offline for $((${e#*:} / 60)) minutes: its power, its 4G stick or the network."
+  else
+    msg="$boff_n gates with no hub have been offline for over $((presence_offline / 60)) minutes (their power, their 4G sticks or the network): $(first10 "$boff")."
+  fi
+  if [ "$boff_n" -gt 0 ] && send "ZigDash relay: $msg"; then
+    for e in $boff; do date +%s > "$state/presence-home.${e%%:*}"; done
+  fi
+  if [ "$bback_n" -eq 1 ]; then
+    msg="the gate with no hub $(first6 "${bback% }") is back."
+  else
+    msg="$bback_n gates with no hub are back: $(first10 "$bback")."
+  fi
+  if [ "$bback_n" -gt 0 ] && send "ZigDash relay: $msg"; then
+    for h in $bback; do rm -f "$state/presence-home.$h"; done
   fi
   # Homes no longer installed.
   for f in "$state"/presence-home.*; do
