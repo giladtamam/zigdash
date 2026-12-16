@@ -79,7 +79,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
   /** After the deletion is committed: nothing more goes to the box at once, and its login, role and kept message go. */
   function end(id) {
     boxLink.boxes.end(id);
-    boxLink.drop(id).catch((e) => log(`boxes: ${id} not dropped yet (${e.message}); tried again each hour`));
+    boxLink.drop(id).catch((e) => log(`boxes: ${id} not dropped yet: ${e.message}; tried again each hour`));
   }
 
   return {

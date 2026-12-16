@@ -649,8 +649,10 @@ export function createVerifier(env = process.env, hooks = {}) {
    * owner's command): logins off, retained messages cleared, then its logins,
    * role, Chat ACLs and rows; a tombstone stays. [due] re-checks, under the
    * lock, that it is still to be deleted. The chat service is told after the
-   * lock is released. Returns 'deleted', 'kept' (retained messages not cleared
-   * yet: everything stays for the next try), 'missing' or 'not_due'.
+   * lock is released. A box's Home has none of these: boxhomes.mjs deletes its
+   * rows and ends the box, and the chat service isn't told. Returns 'deleted',
+   * 'kept' (retained messages not cleared yet: everything stays for the next
+   * try), 'missing' or 'not_due'.
    */
   async function deleteHome(homeId, due = () => true) {
     let box = false;
@@ -1346,8 +1348,9 @@ export function createVerifier(env = process.env, hooks = {}) {
       const id = String(homeId || '');
       if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
       return withLock(id, async () => {
-        if (!homeRow(id)) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
-        if (homeRow(id).kind === 'box') throw new Error('that Home is a gate with no hub: there is no hub to watch');
+        const home = homeRow(id);
+        if (!home) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+        if (home.kind === 'box') throw new Error('that Home is a gate with no hub: there is no hub to watch');
         return { home: id, outcome: (await presence.install(id)) ? 'installed' : 'already installed' };
       });
     },

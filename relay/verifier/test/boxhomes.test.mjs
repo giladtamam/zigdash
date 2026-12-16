@@ -14,8 +14,8 @@ import crypto from 'node:crypto';
 import mqtt from 'mqtt';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
-import { fakeSms } from '../signin.mjs';
-import { format } from '../cli.mjs';
+import { NOTICE, fakeSms } from '../signin.mjs';
+import { commandOf, format } from '../cli.mjs';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -154,6 +154,13 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   const stranger = signUp({ phoneNumber: '+972500000039' });
   let one, two, three, four, c1, c2, c3, member, hubHome;
 
+  await t.test('cli.mjs: boxes add as it is sent', () => {
+    assert.deepEqual(commandOf(['boxes', 'add', 'a@example.com', 'f'.repeat(16), '--name', 'Gate', '--step', '--sensor', 'wired', '--button']),
+      { op: 'boxes add', args: { who: 'a@example.com', phone: 'f'.repeat(16), name: 'Gate', step: true, sensor: 'wired', button: true } });
+    assert.deepEqual(commandOf(['boxes', 'add', 'a@example.com', 'f'.repeat(16), '--name=Gate']).args, { who: 'a@example.com', phone: 'f'.repeat(16), name: 'Gate', step: false, sensor: null, button: false });
+    for (const argv of [['boxes', 'add', 'a@example.com', '--name', 'Gate'], ['boxes', 'add', 'a@example.com', 'f'.repeat(16)]]) assert.throws(() => commandOf(argv), /usage/);
+  });
+
   await t.test('adding: the answer, what is printed once, the audit row; what is refused leaves no Home', async () => {
     const [status, r] = await command('boxes add', { who: 'owner@example.com', phone: owner.phone.id, name: ' Parking gate ', sensor: 'wired', button: true });
     assert.equal(status, 200, JSON.stringify(r));
@@ -227,7 +234,12 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     const r = await as(owner, 'POST', '/v1/people/invites', { home: one.home, name: 'Mom', number: '050-000-0033' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const token = /\/i\/([A-Za-z0-9_-]{22})$/.exec(sms.sent.at(-1).text)[1];
-    member = signUp({ phoneNumber: '+972500000033' });
+    // Signed in by SMS as the app does: the invite is what lets this number sign in.
+    const key = keyPair(), number = '+972500000033';
+    assert.equal((await api('POST', '/v1/people/signin/start', { body: { number, devicePub: key.publicKey, model: 'Pixel 9', notice: NOTICE.version } })).status, 200);
+    const signed = await api('POST', '/v1/people/signin/verify', { body: { number, code: sms.lastCode(number), devicePub: key.publicKey } });
+    assert.equal(signed.status, 200, JSON.stringify(signed.body));
+    member = { person: { id: signed.body.person }, phone: { id: signed.body.phone }, key };
     assert.deepEqual(await as(member, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home: one.home, role: 'member' } });
     advance(4000);
     assert.deepEqual(await press(member, one.home), { status: 200, body: { ok: true } });
@@ -305,6 +317,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(await internal('GET', `/v1/internal/home/${one.home}`), { status: 200, body: { entitled: false, ended_at: null } });
     const topic = () => `homes/${one.home}/x/${crypto.randomBytes(12).toString('hex')}`;
     assert.deepEqual(await internal('POST', '/v1/internal/chat-acl', { home_id: one.home, op: 'add', request_topic: topic(), answer_topic: topic() }), { status: 402, body: { error: 'pass_ended' } });
+    // One-time links reach hubs only (links.mjs keeps svc.mjs), so a box's is refused as offline.
     assert.equal((await as(owner, 'POST', '/v1/people/links', { home: one.home, gate: 'gate', label: 'Courier', days: 1, presses: 1 })).status, 503);
     assert.match((await command('homes install', { home: one.home }))[1].error, /no hub/);
     assert.ok(!sent.some((c) => JSON.stringify(c).includes(`home-${one.home}`)), 'no role home-<id> was ever asked for');
@@ -353,14 +366,19 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual([s, e], [400, { error: 'the disk is full' }]);
     assert.equal(boxOf(four.home).ended, null, 'the box as it was, in memory too');
     assert.deepEqual(boxHomes().filter((h) => h === four.home), [four.home]);
-    const [status, r] = await command('people delete', { who: owner2.person.id });
-    assert.deepEqual([status, r.result.outcome], [200, 'deleted']);
-    assert.notEqual(boxOf(four.home)?.ended ?? 'gone', null, 'ended at once');
+    const downs = c4.downs();
+    assert.equal(v.people.deletePerson(owner2.person.id), 'deleted');
+    assert.notEqual(boxOf(four.home).ended, null, 'ended right after the commit, before anything is awaited');
     assert.equal(v.db.prepare('select 1 from homes where id = ?').get(four.home), undefined);
     assert.notEqual(v.db.prepare('select notified_at from tombstones where home = ?').get(four.home).notified_at, null);
     await until('dropped', () => !boxOf(four.home));
     await until('out', () => !c4.connected);
+    assert.equal(c4.downs(), downs, 'nothing more reached it');
     assert.ok((await b.connect(four.install.server.user, four.install.server.pass)).error);
+    const sees = await b.connect('sees', 'x', { clientId: 'sees-four' });
+    await sees.subscribeAsync('zg/+/online');
+    await sleep(150);
+    assert.ok(!sees.got.some(([topic]) => topic === `zg/${four.home}/online`), 'its kept online is gone');
     assert.deepEqual((await command('homes delete', { home: four.home }))[1].result.outcome, 'already deleted');
     assert.deepEqual(told, []);
   });
@@ -382,7 +400,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     await until('the drop logged', () => logged.some((l) => l.startsWith(`boxes: ${two.home} not dropped yet`)), 5000);
     await b.start();
     await until('the line back', () => v.boxLink.isUp(), 15000);
-    await v.boxLink.drop(two.home); // the hourly round, now
+    await v.boxLink.drop(two.home); // boxlink.mjs's hourly round, now (its retrying is boxlink.test.mjs's)
     assert.equal(boxOf(two.home), undefined);
     assert.ok((await b.connect(two.install.server.user, two.install.server.pass)).error);
     await until('health: boxes up', () => v.ops['health check']().mqtt.boxes === true);
