@@ -1284,6 +1284,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!cfg.passSecret) throw new Error('PASS_SECRET_FILE is missing');
       const home = homeRow(String(homeId));
       if (!home) throw new Error(deleted(String(homeId)) ? 'that Home was deleted' : 'no such Home');
+      if (home.kind === 'box') throw new Error('that Home is a gate with no hub: it has no pass');
       if (home.kind !== 'founder') throw new Error('that Home is on Pro now: its owner pairs with the purchase');
       if (!entitled(home)) throw new Error('that Home\'s pass has ended: extend it first');
       const last = db.prepare('select days from passes where home = ? order by created desc').get(home.id);

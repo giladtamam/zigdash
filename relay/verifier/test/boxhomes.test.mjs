@@ -16,6 +16,7 @@ import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { NOTICE, fakeSms } from '../signin.mjs';
 import { commandOf, format } from '../cli.mjs';
+import { brokerHost } from '../boxhomes.mjs';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -81,10 +82,12 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   t.after(() => chat.close());
   const keyFile = path.join(b.dir, 'people.key');
   fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('base64'), { mode: 0o600 });
+  const passFile = path.join(b.dir, 'pass-secret');
+  fs.writeFileSync(passFile, 'pass-secret');
   const env = {
     VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '0', MQTT_URL: b.url, ADMIN_USER: 'admin', ADMIN_PASSWORD: b.password, HUB_URL: 'mqtts://relay.example:8883',
     PHONE_URL: b.url, DB: path.join(b.dir, 'verifier.db'), PEOPLE_KEY_FILE: keyFile, PEOPLE_CONTACTS: 'email,sms', SWEEP_MS: '0',
-    CHAT_ACL_SECRET: 'acl-secret', CHAT_TICKET_SECRET: 'ticket-secret', CHAT_INTERNAL_URL: `http://127.0.0.1:${chat.address().port}`,
+    PASS_SECRET_FILE: passFile, CHAT_ACL_SECRET: 'acl-secret', CHAT_TICKET_SECRET: 'ticket-secret', CHAT_INTERNAL_URL: `http://127.0.0.1:${chat.address().port}`,
   };
   // Every command the verifier sends the broker; [trap] may stop the broker before one goes.
   const sent = [];
@@ -158,7 +161,11 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(commandOf(['boxes', 'add', 'a@example.com', 'f'.repeat(16), '--name', 'Gate', '--step', '--sensor', 'wired', '--button']),
       { op: 'boxes add', args: { who: 'a@example.com', phone: 'f'.repeat(16), name: 'Gate', step: true, sensor: 'wired', button: true } });
     assert.deepEqual(commandOf(['boxes', 'add', 'a@example.com', 'f'.repeat(16), '--name=Gate']).args, { who: 'a@example.com', phone: 'f'.repeat(16), name: 'Gate', step: false, sensor: null, button: false });
-    for (const argv of [['boxes', 'add', 'a@example.com', '--name', 'Gate'], ['boxes', 'add', 'a@example.com', 'f'.repeat(16)]]) assert.throws(() => commandOf(argv), /usage/);
+    // A mistake in typing it is refused: it would record the gate wrongly without a word.
+    const good = ['boxes', 'add', 'a@example.com', 'f'.repeat(16), '--name', 'Gate'];
+    for (const argv of [good.toSpliced(3, 1), good.slice(0, 4), ...['--steps', '--step=yes', '--button=no', '--sensor', 'wired', '--json'].map((x) => [...good, x])]) {
+      assert.throws(() => commandOf(argv), /usage/, argv.join(' '));
+    }
   });
 
   await t.test('adding: the answer, what is printed once, the audit row; what is refused leaves no Home', async () => {
@@ -174,6 +181,8 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     });
     const printed = format('boxes add', one);
     assert.ok(printed.includes(JSON.stringify(one.install, null, 2)) && /Shown once/.test(printed) && !/can't open/.test(printed), printed);
+    assert.ok(printed.includes('Its contact only opens it; sensor: wired; button at the gate: yes.'), printed);
+    assert.equal(brokerHost('mqtts://relay.example'), 'relay.example:8883', 'a HUB_URL with no port');
     assert.deepEqual({ ...v.db.prepare('select kind, token_hash from homes where id = ?').get(one.home) }, { kind: 'box', token_hash: null });
     assert.equal(v.people.homeName(one.home), 'Parking gate');
     assert.equal(v.people.membership(owner.person.id, one.home).role, 'owner');
@@ -206,6 +215,18 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     }
     assert.equal(boxHomes().length, homes);
     assert.equal(v.boxLink.boxes.list().length, made, 'nothing was made');
+
+    // The phone is revoked while the box's own login is being made: no Home, and the box and its login go at once.
+    const late = signUp({ phoneNumber: '+972500000034' });
+    let login = null;
+    trap = async (commands) => {
+      login = commands.find((c) => c.command === 'createClient' && c.username?.startsWith('box-'))?.username ?? null;
+      if (login) { trap = null; v.people.revokePhone(late.phone.id); }
+    };
+    assert.deepEqual(await command('boxes add', { who: late.person.id, phone: late.phone.id, name: 'Late' }), [400, { error: 'that phone is not one of theirs, or it is revoked' }]);
+    assert.equal(boxHomes().length, homes);
+    await until('dropped', () => v.boxLink.boxes.list().length === made);
+    assert.ok((await b.control([{ command: 'getClient', username: login }]))[0].error, 'its login is gone');
   });
 
   await t.test('using it: the owner\'s list, offline before it is heard, its state, a press and its retry, an invited member', async () => {
@@ -266,7 +287,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     const [, r] = await command('boxes add', { who: owner.person.id, phone: owner.phone.id, name: 'Yard', step: true, sensor: 'bluetooth' });
     three = r.result;
     assert.equal(three.people, false);
-    assert.match(format('boxes add', three), /The app can't open it/);
+    assert.match(format('boxes add', three), /opens, stops and closes it \(--step\); sensor: bluetooth; button at the gate: none\.\nThe app can't open it/);
     c3 = await shelly(three.install);
     assert.deepEqual(await homeOf(owner, three.home), { home: three.home, name: 'Yard', role: 'owner', gates: [] });
     advance(4000);
@@ -319,7 +340,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(await internal('POST', '/v1/internal/chat-acl', { home_id: one.home, op: 'add', request_topic: topic(), answer_topic: topic() }), { status: 402, body: { error: 'pass_ended' } });
     // One-time links reach hubs only (links.mjs keeps svc.mjs), so a box's is refused as offline.
     assert.equal((await as(owner, 'POST', '/v1/people/links', { home: one.home, gate: 'gate', label: 'Courier', days: 1, presses: 1 })).status, 503);
-    assert.match((await command('homes install', { home: one.home }))[1].error, /no hub/);
+    for (const op of ['homes install', 'passes reissue']) assert.match((await command(op, { home: one.home }))[1].error, /no hub/, op);
     assert.ok(!sent.some((c) => JSON.stringify(c).includes(`home-${one.home}`)), 'no role home-<id> was ever asked for');
   });
 

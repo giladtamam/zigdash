@@ -115,8 +115,11 @@ export function commandOf(argv) {
     }
     case 'people moves': return { op, args: {} };
     case 'boxes add': {
-      if (!words[3] || typeof flags.name !== 'string') throw new Error(USAGE);
-      return { op, args: { who: need(), phone: words[3], name: flags.name, step: flags.step === true, sensor: flags.sensor ?? null, button: flags.button === true } };
+      // A typing mistake (--steps, --step=yes, --sensor with nothing after it) would record the gate wrongly: only what is known is taken.
+      const { name, sensor, step = false, button = false, ...other } = flags;
+      if (words.length !== 4 || typeof name !== 'string' || ('sensor' in flags && typeof sensor !== 'string') ||
+        [step, button].some((x) => typeof x !== 'boolean') || Object.keys(other).length) throw new Error(USAGE);
+      return { op, args: { who: need(), phone: words[3], name, step, sensor: sensor ?? null, button } };
     }
     case 'people audit': {
       const limit = 'limit' in flags ? Number(flags.limit) : 50;
@@ -211,6 +214,7 @@ export function format(op, r) {
   if (op === 'boxes add') {
     return [
       `Home ${r.home} "${r.name}": a gate with no hub, owned by ${r.owner} on phone ${r.phone}.`,
+      `Its contact ${r.step ? 'opens, stops and closes it (--step)' : 'only opens it'}; sensor: ${r.sensor ?? 'none'}; button at the gate: ${r.button ? 'yes' : 'none'}.`,
       ...(r.people ? [] : ['The app can\'t open it: a step-by-step gate opens only with a wired sensor that reads it closed.']),
       'For the box\'s file (relay/shelly/install.mjs). Shown once, kept nowhere: copy it now.',
       JSON.stringify(r.install, null, 2),

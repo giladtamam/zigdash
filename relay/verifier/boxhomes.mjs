@@ -46,8 +46,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
    * box's file for relay/shelly/install.mjs needs from here is returned once: the password is kept nowhere.
    */
   async function add({ who, phone: phoneId, name, step = false, sensor = null, button = false } = {}) {
-    const person = personOf(who);
-    phoneOf(person, phoneId);
+    const person = personOf(who), { id: phone } = phoneOf(person, phoneId);
     const clean = cleanName(name);
     if (!clean) throw new Error('name: 1 to 40 characters');
     if (![null, 'wired', 'bluetooth'].includes(sensor ?? null)) throw new Error('sensor: wired or bluetooth');
@@ -60,23 +59,25 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     }
     try {
       tx(() => {
-        const owner = personOf(person.id), phone = phoneOf(owner, phoneId); // as they are now, after the wait for the broker
+        const owner = personOf(person.id); // as they are now, after the wait for the broker
+        phoneOf(owner, phone);
         db.prepare("insert into homes (id, token_hash, created, kind) values (?, null, ?, 'box')").run(made.id, now());
         people.setHomeName(made.id, clean);
-        if (people.claimOwner(owner.id, made.id, phone.id) !== 'ok') throw new Error('the new Home has an owner already');
+        if (people.claimOwner(owner.id, made.id, phone) !== 'ok') throw new Error('the new Home has an owner already');
       });
     } catch (e) {
-      boxLink.boxes.end(made.id);
+      end(made.id);
       throw e;
     }
     return {
-      home: made.id, name: clean, owner: person.id, phone: phoneId, step: !!step, sensor: sensor ?? null, button: !!button,
+      home: made.id, name: clean, owner: person.id, phone, step: !!step, sensor: sensor ?? null, button: !!button,
       people: !step || sensor === 'wired', // box.mjs: a step-by-step gate is opened only while a wired sensor reads it closed
       install: { id: made.id, step: !!step, server: { host: brokerHost(hubUrl), user: made.user, pass: made.pass } },
     };
   }
 
-  /** After the deletion is committed: nothing more goes to the box at once, and its login, role and kept message go. */
+  /** A box with no Home, after its deletion is committed or when it got none: nothing more goes to it at once, and its login, role
+   * and kept message go. */
   function end(id) {
     boxLink.boxes.end(id);
     boxLink.drop(id).catch((e) => log(`boxes: ${id} not dropped yet: ${e.message}; tried again each hour`));
