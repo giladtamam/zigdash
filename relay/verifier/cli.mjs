@@ -59,6 +59,12 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs homes status [--json]
        node cli.mjs health check [--json]
        node cli.mjs boxes add <owner's email|number|person id> <phone id> --name NAME [--step] [--sensor wired|bluetooth] [--button]
+       node cli.mjs boxes list
+       node cli.mjs boxes show <home id> [--json]
+       node cli.mjs boxes button <home id> on|off
+       node cli.mjs boxes renew <home id>
+       node cli.mjs boxes alerts [--json]
+       node cli.mjs boxes seen <home id> <kind>
        node cli.mjs people show <email|number|person id>
        node cli.mjs people revoke <person|phone|email|number>
        node cli.mjs people delete <person|email|number>
