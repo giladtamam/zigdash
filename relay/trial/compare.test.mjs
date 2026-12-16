@@ -18,26 +18,27 @@ function week(change = () => {}) {
     const at = T + (i + 1) * 10 * M, n = `press-${i}`, frozen = i % 10 === 9 ? 'after the press, both, 5 s' : null;
     w.tries.push({ id: i + 1, at, who: 'robot', frozen, answer: 'ok', ms: 350 });
     w.presses.push({ n, at: at + 180, person: String(i + 1), why: 'ok', counts: 1, passed: 180, took: 350 });
-    w.closings.push({ id: n, heard: at + 1400, by: 'app', source: null, at: Math.floor(at / 1000), after: 210, ms: 1010, going: 0, many: null, odd: null });
+    w.closings.push({ id: n, since: at - 20000, heard: at + 1400, by: 'app', source: null, at: Math.floor(at / 1000), after: 210, ms: 1010, going: 0, many: null, odd: null });
     w.seen.push({ at: at + 120 + 210 + 40, ms: 1010 });
   }
   for (const [i, by] of ['button', 'button', 'other', 'button'].entries()) {
     const at = T + (i * 100 + 5) * M;
-    w.closings.push({ id: `c-${i}`, heard: at + 1500, by, source: by === 'other' ? 'HTTP_in' : null, at: Math.floor(at / 1000), after: null, ms: 1000, going: 0, many: null, odd: null });
+    w.closings.push({ id: `c-${i}`, since: at - 20000, heard: at + 1500, by, source: by === 'other' ? 'HTTP_in' : null, at: Math.floor(at / 1000), after: null, ms: 1000, going: 0, many: null, odd: null });
     w.seen.push({ at: at + 40, ms: 1000 }); w.hands.push({ at: at - M, until: at + M, what: by === 'other' ? 'its web page' : 'the button' });
     if (by === 'other') w.alerts.push({ kind: 'closing', closing: `c-${i}`, text: 'closed by "HTTP_in"', began: at + 1500, seen: null });
   }
   w.text = (list) => [`${(T / 1000).toFixed(9)} start`, ...list.toSorted((a, b) => a.at - b.at).flatMap(({ at, ms }) => [[at, 'closed'], [at + 0.4, 'open'], [at + 0.9, 'closed'], ...(ms === Infinity ? [] : [[at + ms, 'open'], [at + ms + 0.3, 'closed'], [at + ms + 0.5, 'open']])]).map(([x, what]) => `${(x / 1000).toFixed(9)} ${what}`), ''].join('\n');
   const text = change(w) ?? w.text(w.seen), by = (k) => (a, b) => b[k] - a[k];
   const data = { now: T + 11 * 60 * M, tries: w.tries, presses: w.presses.sort(by('at')), closings: w.closings.sort(by('heard')), alerts: w.alerts, hands: w.hands, lines: w.lines, days: w.days, bytes: { up: 4e6, down: 2e6, pieces: 20000, connections: 3, since: T } };
-  return { r: compare(data, text), own: report(data), data, text };
+  const r = compare(data, text); assert.deepEqual(compare({ ...data, closings: data.closings.toReversed(), presses: data.presses.toReversed() }, text).bad.sort(), r.bad.toSorted(), 'in any order');
+  return { r, own: report(data), data, text };
 }
 let n = 0;
 const ok = (name, f) => { f(); n++; console.log('ok', name); };
 const one = (change, ...want) => { const { r } = week(change); assert.equal(r.bad.length, want.length, JSON.stringify(r.bad)); want.forEach((x, i) => assert.match(r.bad[i], x)); assert.match(r.text, /NOT RIGHT/); };
 const says = (change, ...want) => { const { own } = week(change); assert.equal(own.bad.length, want.length, JSON.stringify(own.bad)); want.forEach((x, i) => assert.match(own.bad[i], x)); if (want.length) assert.match(own.text, /NOT RIGHT/); };
 /** A closing that the server has, with its alert; [o]: what is different in it. It belongs to no press, and nobody has noted it. */
-const extra = (w, o, alert = true) => { const c = { id: 'x-1', heard: T + 33 * M + 900, by: 'other', source: 'input', at: (T + 33 * M) / 1000, after: null, ms: 1000, going: 0, many: null, odd: null, ...o }; w.closings.push(c); if (alert) w.alerts.push({ kind: 'closing', closing: c.id, text: 'x', began: c.heard, seen: null }); return c; };
+const extra = (w, o, alert = true) => { const c = { id: 'x-1', since: T + 32 * M, heard: T + 33 * M + 900, by: 'other', source: 'input', at: (T + 33 * M) / 1000, after: null, ms: 1000, going: 0, many: null, odd: null, ...o }; w.closings.push(c); if (alert) w.alerts.push({ kind: 'closing', closing: c.id, text: 'x', began: c.heard, seen: null }); return c; };
 const noted = (w, from, minutes) => { w.hands.push({ at: T + from * M, until: T + (from + minutes) * M, what: 'ours' }); };
 /** How many are wrong when the witness sees these [ms] later or earlier. */
 const off = (ms, pick = () => true) => week((w) => { for (const [i, x] of w.seen.entries()) if (pick(i)) x.at += ms; }).r.bad.length;
@@ -46,6 +47,9 @@ ok('a good week: each belongs to one on the other side, a bouncing contact is on
   const { r, own } = week(); assert.deepEqual([r.bad, own.bad], [[], []]); assert.match(r.text, /^the witness saw 64 closings since 2026-12-20 08:00:00.000; the server has 64 one by one\n/); assert.match(r.text, /-20 to -20 ms/); assert.ok(!/NOT RIGHT/.test(r.text + own.text));
   for (const x of [/the robot: 54 presses \(54 ok\); confirmed within 3 s: 100.0%/, /frozen: 6 presses/, /after the press: 6 ok; the contact closed in 6/, /64 \(60 app, 3 button, 1 other\)/, /away: 0 times\nby our hand, 2026-12-20 08:04 to 08:06, the button: closings 1 button\n[^]*11:24 to 11:26, its web page: closings 1 other\n[^]*\n2026-12-20: 700 statuses, 38.1 to 44.6 degrees C inside, 9100 bytes of memory free at least, signal -71 at worst, its program's starts 1 to 4\n/, /529 MB in 30 days \(6.0 MB and about 2.1 MB of its wrapping since 2026-12-20 08:00; 3 connections\)/, /alerts: 1 closing; not seen yet: 1\nnothing here that we can't explain$/]) assert.match(own.text, x);
   assert.match(week((w) => { w.alerts.length = 0; w.closings.splice(62, 1); w.seen.splice(62, 1); }).own.text, /alerts: none/);
+  const none = { tries: [], presses: [], closings: [], alerts: [], hands: [], lines: [], days: [], now: T + M, bytes: { up: 0, down: 0, pieces: 0, connections: 0, since: T } }; // before anything has come
+  assert.equal(report(none).text.replace(/\ndata: .*/, ''), 'the robot: 0 presses (none); confirmed within 3 s: -% (the mark: 98%)\nclosings on the list: 0 (none)\naway: 0 times\nalerts: none\nnothing here that we can\'t explain');
+  assert.equal(compare(none, '').text, 'the witness saw 0 closings; the server has 0 one by one\neach closing belongs to one on the other side, none late, none long');
 });
 ok('the two clocks may be half a second apart, no more; the Shelly\'s own has only seconds', () => {
   const ones = (i) => i < 60, others = (i) => i >= 60; // a press: 60 ms after its pass began its way, which took 60 more
@@ -81,23 +85,40 @@ ok('each kind of closing that isn\'t right: it has to be ours, and to have its a
   }
   // Right by itself: one that goes on, a press of 2.5 s, a sum of the button's. And one with no end beside a sum: it is in that.
   for (const o of [{ going: 1, ms: null, id: 'press-3' }, { ms: 2500, id: 'press-3' }, { id: 's', by: null, at: null, ms: null, many: 5, odd: 0 }]) says((w) => { if (o.id === 'press-3') w.closings.splice(3, 1); extra(w, { by: 'app', source: null, after: 200, ...o }, false); });
-  const both = (heard) => (w) => { extra(w, { by: 'button', ms: null }, false); extra(w, { id: 's', by: null, source: null, at: null, ms: null, heard, many: 2, odd: 0 }, false); noted(w, 30, 10); }; says(both(T + 35 * M)); says(both(T + 32 * M), /no alert for x-1/); says((w) => { both(T + 35 * M)(w); w.closings.find((c) => c.id === 's').many = 1; }, /no alert for x-1/); says((w) => { both(T + 35 * M)(w); w.closings.find((c) => c.id === 'x-1').ms = 2600; }, /no alert for x-1/);
+  const told = T + 33 * M + 900, both = (since) => (w) => { extra(w, { by: 'button', ms: null }, false); extra(w, { id: 's', by: null, source: null, at: null, ms: null, since, heard: T + 35 * M, many: 2, odd: 0 }, false); noted(w, 30, 10); };
+  for (const since of [told, told + 2500, told - 2500]) says(both(since)); for (const since of [told + 2501, told - 2501, T + 34.9 * M, null]) says(both(since), /no alert for x-1/); // the sum that came next, no other
+  says((w) => { both(told)(w); w.closings.find((c) => c.id === 's').many = 1; }, /no alert for x-1/); says((w) => { both(told)(w); w.closings.find((c) => c.id === 'x-1').ms = 2600; }, /no alert for x-1/);
+  says((w) => { both(told)(w); Object.assign(w.closings.find((c) => c.id === 'x-1'), { by: null, source: null, at: null, many: 3, odd: 1 }); }, /no alert for x-1 \(a sum\): 1 of 3 weren't right/); // a sum has no end to miss
 });
 ok('what is ours: from a second before our note until a second after it', () => {
   for (const [from, minutes, mine] of [[33, 5, true], [33 + 1 / 60, 5, true], [33 + 1.1 / 60, 5, false], [30, 3, true], [30, 3 - 1 / 60, true], [30, 3 - 1.1 / 60, false]]) says((w) => { extra(w); noted(w, from, minutes); }, ...(mine ? [] : [/^nobody asked for it/]));
   assert.match(week((w) => { extra(w); extra(w, { id: 'x-2' }); extra(w, { id: 'x-3', by: 'button' }, false); noted(w, 32, 2); }).own.text, /by our hand, 2026-12-20 08:32 to 08:34, ours: closings 2 other, 1 button\n/);
 });
 ok('those that the server has as a number: the rest of what the witness saw is among them, and some may be told twice', () => {
-  const sum = (many, source = null) => ({ id: `s-${many}`, heard: T + 400 * M, by: null, source, at: null, after: null, ms: null, going: 0, many, odd: 0 }), away = (k) => (w) => { for (let i = 0; i < k; i++) w.seen.push({ at: T + (391 + i) * M, ms: 1000 }); };
+  const sum = (many, o = {}) => ({ id: `s-${many}`, since: T + 390 * M, heard: T + 400 * M, by: null, source: null, at: null, after: null, ms: null, going: 0, many, odd: 0, ...o }), away = (k) => (w) => { for (let i = 0; i < k; i++) w.seen.push({ at: T + (391 + i) * M, ms: 1000 }); };
   const { r, own } = week((w) => { away(4)(w); w.closings.push(sum(3), sum(1)); }); assert.deepEqual(r.bad, []); assert.match(r.text, /64 one by one and 4 as a number\nthere only as a number: 2026-12-20 14:31:00.000, /); assert.match(own.text, /: 64 \(60 app, 3 button, 1 other\), and 4 as a number\n/);
-  one((w) => { away(4)(w); w.closings.push(sum(3)); }, ...Array(4).fill(/not on the server's list \(which has 3 as a number\)/)); assert.deepEqual(week((w) => { away(2)(w); w.closings.push(sum(3)); }).r.bad, []); assert.ok(!/only as a number/.test(week((w) => { w.closings.push(sum(3)); }).r.text));
+  one((w) => { away(4)(w); w.closings.push(sum(3)); }, /not on the server's list \(which has only 3 as a number then\): 2026-12-20 14:31:00.000/); assert.deepEqual(week((w) => { away(2)(w); w.closings.push(sum(3)); }).r.bad, []); assert.ok(!/only as a number/.test(week((w) => { w.closings.push(sum(3)); }).r.text));
   const begun = week((w) => { noted(w, 399, 2); w.closings.push({ ...sum(0), by: 'store', odd: 1 }); w.alerts.push({ kind: 'closing', closing: 's-0', began: T }); }); assert.deepEqual([begun.r.bad, begun.own.bad], [[], []]); assert.match(begun.own.text, /: 64 \(60 app, 3 button, 1 other\)\n/); // a list that was begun anew is no closing
+});
+ok('a number stands only for its own time: from the status before it, give or take what a frozen link can hold back, until it came', () => {
+  const sum = (many, since, heard) => ({ id: `s-${since}-${heard}`, since: since && T + since * M, heard: T + heard * M, by: null, source: null, at: null, after: null, ms: null, going: 0, many, odd: 0 }), seen = (w, ...at) => { for (const ms of at) w.seen.push({ at: T + ms, ms: 1000 }); };
+  const bad = (sums, ...at) => week((w) => { w.closings.push(...sums.map((x) => sum(...x))); seen(w, ...at); }).r.bad.map((x) => /: 2026-12-20 ([\d:.]+)/.exec(x)[1]);
+  assert.deepEqual(bad([[2, 60, 61]], 503 * M), ['16:23:00.000'], 'a number from the first hour, a closing hours later'); assert.deepEqual(bad([[2, 60, 61]], 33 * M), ['08:33:00.000'], 'or before');
+  for (const [at, want] of [[94 * M, []], [94 * M - 1, ['09:33:59.999']], [98 * M + 500, []], [98 * M + 501, ['09:38:00.501']]]) assert.deepEqual(bad([[1, 96, 98]], at), want, String(at)); // between two of the robot's
+  assert.deepEqual(bad([[1, null, 98]], 33 * M), [], 'the first status of all: whatever was before it');
+  // Two whose times overlap: each takes what the other one can't. And a number is used once.
+  assert.deepEqual(bad([[1, 92, 94], [1, 95, 98]], 91 * M, 93.5 * M), []); assert.deepEqual(bad([[1, 92, 94], [1, 95, 98]], 93.5 * M, 97 * M), []); assert.deepEqual(bad([[1, 92, 94], [1, 95, 98]], 91 * M, 93.5 * M, 97 * M), ['09:31:00.000']); assert.deepEqual(bad([[1, 95, 98], [1, 92, 94]], 91 * M, 93.5 * M), [], 'in any order');
+  // So for one that stands alone on the list, but has no time of its own. One that has its time keeps its own.
+  assert.deepEqual(week((w) => { extra(w, { id: 'x-1', by: 'button', source: null, at: (T + 97.5 * M) / 1000, since: T + 96 * M, heard: T + 97.6 * M }, false); extra(w, { id: 'x-2', by: 'button', source: null, at: null, since: T + 96 * M, heard: T + 98 * M }, false); seen(w, 95 * M, 97.5 * M + 40); }).r.bad, []);
+  const alone = (at) => week((w) => { extra(w, { by: 'button', source: null, at: null, since: T + 96 * M, heard: T + 98 * M }, false); seen(w, at); }).r.bad.length; assert.deepEqual([94 * M, 98 * M + 500, 94 * M - 501, 98 * M + 501].map(alone), [0, 0, 2, 2]);
+  assert.deepEqual(week((w) => { for (const [i, since, heard] of [[1, 92, 94], [2, 95, 98]]) extra(w, { id: `x-${i}`, by: 'button', source: null, at: null, since: T + since * M, heard: T + heard * M }, false); seen(w, 91 * M, 93.5 * M); }).r.bad, []);
 });
 ok('what came before the witness isn\'t held against it; it began again, and a line that is torn', () => {
   const { r } = week((w) => { for (const k of ['closings', 'presses', 'tries']) w[k].unshift(); w.closings.push({ id: 'before', heard: T - M, by: 'button', source: null, at: T / 1000 - 60, after: null, ms: 1000, going: 0, many: null, odd: null }, { id: 's-9', heard: T - M, by: null, source: null, at: null, after: null, ms: null, going: 0, many: 9, odd: 0 }); }); assert.deepEqual(r.bad, []);
   one((w) => `${w.text(w.seen)}17662`, /can't be read: "17662"/);
   assert.equal(week(() => '').r.bad.length, 64); // an empty file
   const { closings, starts } = witnessed('1.0 start\n2.0 closed\n3.0 open\n4.0 closed\n9.0 start\n10.0 open\n11.0 closed\n11.7 closed\n12.5 open\n'); assert.deepEqual([closings, starts], [[{ at: 2000, ms: 1000 }, { at: 11000, ms: 1500 }], [1000, 9000]]);
+  const gap = (ms) => witnessed(`2 closed\n3 open\n${(3000 + ms) / 1000} closed\n4 open\n`).closings.length; assert.deepEqual([1, 19, 20, 21].map(gap), [1, 1, 2, 2]); // how long a contact bounces
 });
 ok('without the time of the Shelly: by when it was told, after those that have one', () => {
   const blind = (w) => { for (const c of w.closings) if (c.by !== 'app') c.at = null; }; assert.deepEqual(week(blind).r.bad, []);
@@ -124,6 +145,7 @@ ok('what was before the week begins isn\'t looked at', () => {
     w.lines.unshift({ what: 'it is not connected', at: T - 50 * M }, { what: 'its program has started 5 times', at }); w.days.unshift({ ...w.days[0], day: '2026-12-19' }); w.hands.push({ at: T - 70 * M, until: T - 69 * M, what: 'the first hour' });
   };
   const { data } = week(before), all = report(data), { text, bad } = report(data, T); assert.deepEqual(bad, []); assert.ok(!/2026-12-19|the first hour|silent|by hand/.test(text)); assert.equal(all.bad.length, 6, JSON.stringify(all.bad)); assert.match(all.text, /2026-12-19: 700[^]*the first hour|the first hour[^]*2026-12-19: 700/);
+  assert.deepEqual([T + 15 * 60 * M, T + 16 * 60 * M].map((from) => /2026-12-20: 700/.test(report(data, from).text)), [true, false]); // a day belongs to it until the day ends
 });
 ok('the robot\'s mark: only its own, only those that weren\'t frozen, only within 3 s', () => {
   const tries = (w) => { w.tries[0].ms = 3001; w.tries[3].ms = 3000; w.tries[1].answer = 'offline'; w.tries[2].answer = null; w.tries[9].answer = 'late'; for (const [who, frozen, answer] of [['hand', null, 'offline'], ['hand', 'before the ask, up, 5 s', 'ok'], ['tile', null, 'ok']]) w.tries.push({ id: 90 + w.tries.length, at: T, who, frozen, answer, ms: 1 }); };

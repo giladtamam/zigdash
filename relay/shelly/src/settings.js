@@ -9,7 +9,7 @@ const WANT = 'switch:0.in_mode=detached,switch:0.in_locked=' + LOCKED + ',switch
   'switch:0.auto_off=true,switch:0.auto_off_delay=2,' +
   'input:0.type=switch,input:0.factory_reset=false,input:0.invert=false,input:0.enable=' + (SENSOR === 'wired') + ',' +
   'mqtt.topic_prefix=zg/' + ID + ',mqtt.ssl_ca=' + CA + ',mqtt.enable_rpc=false,mqtt.enable_control=false,mqtt.rpc_ntf=false,mqtt.status_ntf=false,' +
-  'ble.rpc.enable=false,wifi.ap.enable=false,cloud.enable,matter.enable,zigbee.enable,modbus.enable,ws.enable,' +
+  'ble.rpc.enable=false,wifi.ap.enable=false,cloud.enable,matter.enable,zigbee.enable,modbus.enable,knx.enable,ws.enable,' +
   'sys.rpc_udp.listen_port,sys.debug.mqtt.enable,sys.debug.websocket.enable,sys.debug.udp.addr,';
 const LISTS = ['Schedule.List', 'Webhook.List', 'Script.List', 'Shelly.GetComponents']; // empty, but for our own two programs
 

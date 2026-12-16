@@ -82,15 +82,16 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
   const robot = (on) => { clearInterval(turns); clearTimeout(between); keep('robot', on); if (on) turns = setInterval(turn, everyMs); };
   robot(kept('robot', false));
 
-  // ---- what there is to see: connected or not, whether its program is heard, its starts, new alerts, the bytes; and of each day how
-  // warm it was, its least free memory (one that gets less and less would end at a gate), its weakest signal, its program's starts
+  // ---- what there is to see: connected or not, whether its program is heard, its starts (also one while this program was down), new
+  // alerts, the bytes; and of each day how warm it was, its least free memory (one that gets less and less would end at a gate), its
+  // weakest signal, its program's starts
   const least = (k, f) => `${k} = coalesce(${f}(${k}, excluded.${k}), ${k}, excluded.${k})`;
   const day = db.prepare(`insert into days (day, statuses, cold, warm, mem, rssi, first, last) values (?, 1, ?, ?, ?, ?, ?, ?) on conflict (day) do update set statuses = statuses + 1, ${least('cold', 'min')}, ${least('warm', 'max')}, ${least('mem', 'min')}, ${least('rssi', 'min')}, last = excluded.last`);
   const heard = ({ status: s, heard_at: at }, before) => {
     day.run(new Date(at).toISOString().slice(0, 10), ...[s.tC, s.tC, s.mem, s.rssi, s.starts, s.starts].map((x) => x ?? null));
     if (before && s.starts !== before.starts) note(`its program has started ${s.starts} times, ${before.starts} when last heard; ${s.up < before.up ? 'the Shelly has started anew too' : 'the Shelly went on'}`);
   };
-  let was = {}; const told = new Set(boxes.alerts().map((a) => a.id)), bytes = kept('bytes', { up: 0, down: 0, pieces: 0, connections: 0, since: Date.now() }), from = { ...bytes };
+  let was = one() ?? {}; const told = new Set(boxes.alerts().map((a) => a.id)), bytes = kept('bytes', { up: 0, down: 0, pieces: 0, connections: 0, since: Date.now() }), from = { ...bytes };
   const countAnew = () => { for (const k of Object.keys(link.count)) { from[k] = -link.count[k]; bytes[k] = 0; } bytes.since = Date.now(); keep('bytes', bytes); };
   const look = setInterval(() => {
     const b = one(); for (const k of Object.keys(link.count)) bytes[k] = from[k] + link.count[k];

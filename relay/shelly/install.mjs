@@ -9,6 +9,8 @@
 //   "caFile": "…"                                              with "ca": "user_ca.pem": the list our server is checked with
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, inCheckout, readBox } from './build.mjs';
@@ -21,11 +23,12 @@ export function settings(b) {
     // start would reset the Shelly. With no wired sensor the input is off and locked: nothing can come in there.
     ['Switch.SetConfig', { id: 0, config: { in_mode: 'detached', in_locked: b.locked, initial_state: 'off', auto_on: false, auto_off: true, auto_off_delay: 2 } }, { counts: { enable: true } }],
     ['Input.SetConfig', { id: 0, config: { type: 'switch', invert: false, factory_reset: false, enable: b.sensor === 'wired' } }],
-    ['BLE.SetConfig', { config: { enable: true, rpc: { enable: false } } }],
+    ['BLE.SetConfig', { config: { rpc: { enable: false } } }], // its listening has no switch of its own since 2.0.0 (docs)
     ['Cloud.SetConfig', { config: { enable: false } }],
     ['Matter.SetConfig', { config: { enable: false } }],
     ['Zigbee.SetConfig', { config: { enable: false } }],
     ['Modbus.SetConfig', { config: { enable: false } }],
+    ['KNX.SetConfig', { config: { enable: false } }],
     ['Ws.SetConfig', { config: { enable: false } }],
     ['Sys.SetConfig', { config: { debug: { mqtt: { enable: false }, websocket: { enable: false }, udp: { addr: null } }, rpc_udp: { dst_addr: null, listen_port: null } } }, { device: { tls_check_cert_validity_time: true } }],
     ['Mqtt.SetConfig', { config: { enable: true, ssl_ca: b.ca, topic_prefix: `zg/${b.id}`, rpc_ntf: false, status_ntf: false, enable_rpc: false, enable_control: false } }],
@@ -38,28 +41,44 @@ const CHUNK = 1024;    // as Shelly's own tool uploads
 const NAMES = ['press', 'guard'];
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
-/** Commands to the Shelly at [address], with its password once it asks for one (a SHA-256 digest; docs, Authentication). An error has
- * a code if the Shelly said no, and none if no answer came. */
+/** Commands to the Shelly at [address], with its password once it asks for one (a SHA-256 digest; docs, Authentication). One that left
+ * the factory with firmware 2.0.0 or later speaks only HTTPS, and sends us there (docs, Enhanced Security). Its certificate is by
+ * Shelly's own authority, which we can't check: we take the one we meet first, and from then on nothing is sent to another. An error
+ * has a code if the Shelly said no ("certificate": it is another one), and none if no answer came. */
 export function talk(address, password) {
-  let ask = null, nc = 0;
+  const { protocol, hostname: host, port } = new URL(/^https?:/.test(address) ? address : `http://${address}`);
+  let secure = protocol === 'https:', at = port, print = null, ask = null, nc = 0;
+  /** One POST: {status, headers, text}. */
+  const post = (body, headers) => new Promise((ok, no) => {
+    const req = (secure ? https : http).request({ host, port: at || (secure ? 443 : 80), path: '/rpc', method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...headers }, agent: false, rejectUnauthorized: false, signal: AbortSignal.timeout(15000) });
+    req.on('error', no);
+    req.on('response', async (res) => { try { let text = ''; for await (const x of res.setEncoding('utf8')) text += x; ok({ status: res.statusCode, headers: res.headers, text }); } catch (e) { no(e); } });
+    if (!secure) return req.end(body);
+    return req.on('socket', (s) => s.on('secureConnect', () => { // until here nothing of it has been sent
+      const its = s.getPeerCertificate().fingerprint256; print ??= its;
+      if (its === print) req.end(body); else req.destroy(Object.assign(new Error(`what answers at ${address} has not the certificate it had before`), { code: 'certificate' }));
+    }));
+  });
   return async (method, params = {}) => {
-    for (let again = false; ; again = true) {
-      const headers = { 'content-type': 'application/json' };
+    for (let again = false; ;) {
+      const headers = {};
       if (ask) {
         const count = (++nc).toString(16).padStart(8, '0'), mine = crypto.randomBytes(8).toString('hex');
         const answer = sha(`${sha(`admin:${ask.realm}:${password}`)}:${ask.nonce}:${count}:${mine}:auth:${sha('POST:/rpc')}`);
         headers.authorization = `Digest username="admin", realm="${ask.realm}", nonce="${ask.nonce}", uri="/rpc", algorithm=SHA-256, qop=auth, nc=${count}, cnonce="${mine}", response="${answer}"`;
       }
-      let res, text;
-      try { res = await fetch(`http://${address}/rpc`, { method: 'POST', headers, body: JSON.stringify({ id: 1, method, params }), signal: AbortSignal.timeout(15000) }); text = await res.text(); } catch (e) { throw new Error(`${method}: no answer from ${address} (${e.cause?.code ?? e.name})`); }
+      let res;
+      try { res = await post(JSON.stringify({ id: 1, method, params }), headers); } catch (e) { throw e.code === 'certificate' ? e : new Error(`${method}: no answer from ${address} (${e.cause?.name ?? e.code ?? e.name})`); }
+      const to = secure ? null : URL.parse(res.headers.location);
+      if (to?.protocol === 'https:') { secure = true; at = to.port; continue; } // at this address all the same: the name it gives itself may be unknown here
       if (res.status === 401) {        // the first time, or its restart has made the last one worth nothing
-        if (again || !password) throw Object.assign(new Error('the Shelly has a password, and the one in the box\'s file isn\'t it'), { code: 401 });
-        const part = (k) => new RegExp(`${k}="([^"]*)"`).exec(res.headers.get('www-authenticate') ?? '')?.[1];
-        ask = { realm: part('realm'), nonce: part('nonce') }; nc = 0;
+        if (again) throw Object.assign(new Error('the Shelly has a password, and the one in the box\'s file isn\'t it'), { code: 401 });
+        const part = (k) => new RegExp(`${k}="([^"]*)"`).exec(res.headers['www-authenticate'])?.[1];
+        ask = { realm: part('realm'), nonce: part('nonce') }; nc = 0; again = true;
         continue;
       }
-      let b = null; try { b = JSON.parse(text); } catch { /* below */ }
-      const error = b?.error ?? (res.ok && b ? null : { code: res.status, message: text.slice(0, 200) || res.statusText });
+      let b = null; try { b = JSON.parse(res.text); } catch { /* below */ }
+      const error = b ? b.error : { code: res.status, message: res.text.slice(0, 200) || `its answer was ${res.status}` };
       if (error) throw Object.assign(new Error(`${method}: ${error.message}`), { code: error.code });
       return b.result;
     }
@@ -67,7 +86,7 @@ export function talk(address, password) {
 }
 
 /** The names of what is not as [want] says, in [is]. */
-const differs = (want, is, at = '') => Object.entries(want).flatMap(([k, v]) => (v && typeof v === 'object' ? differs(v, is?.[k] ?? {}, `${at}${k}.`) : is?.[k] === v ? [] : [`${at}${k}`]));
+const differs = (want, is, at = '') => Object.entries(want).flatMap(([k, v]) => (v && typeof v === 'object' ? differs(v, is?.[k], `${at}${k}.`) : is?.[k] === v ? [] : [`${at}${k}`]));
 /** What of [only] is there at all in [is]. */
 const known = (only, is) => Object.fromEntries(Object.entries(only ?? {}).filter(([k]) => is && k in is).map(([k, v]) => [k, v && typeof v === 'object' ? known(v, is[k]) : v]));
 const lower = (a, b) => { const [x, y] = [a, b].map((v) => v.split(/[.-]/).map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return !(x[i] > y[i]); return false; };
@@ -98,6 +117,12 @@ async function numbers(call) {
   return Object.fromEntries(NAMES.map((name) => [name, scripts.find((s) => s.name === name)?.id ?? null]));
 }
 
+/** What [x], a list or a number, is in program [id] now. The docs don't say whether a text comes back in quotes. */
+export async function inside(call, id, x) {
+  const { result } = await call('Script.Eval', { id, code: `JSON.stringify(${x})` }), y = JSON.parse(result);
+  return typeof y === 'string' ? JSON.parse(y) : y;
+}
+
 /** What isn't right on it, in words; nothing: all of it is. [say] gets what is worth knowing. */
 export async function check(call, box, { say = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const b = readBox(box), bad = [], info = await call('Shelly.GetDeviceInfo'), ids = await numbers(call);
@@ -119,7 +144,7 @@ export async function check(call, box, { say = () => {}, wait = (ms) => new Prom
   }
   if (same && (await call('Script.GetStatus', { id: ids.press })).running) {
     // What the program itself has found: the settings it reads at its start.
-    const ask = async () => { const { result } = await call('Script.Eval', { id: ids.press, code: built.press.short('JSON.stringify([bad,err])') }), x = JSON.parse(result); return typeof x === 'string' ? JSON.parse(x) : x; };
+    const ask = () => inside(call, ids.press, built.press.short('[bad,err]'));
     let [theirs, err] = await ask();
     for (let i = 0; i < 10 && theirs === null; i++) { await wait(1000); [theirs, err] = await ask(); }
     if (theirs === null) bad.push('press: it has not read the settings yet');
@@ -173,7 +198,7 @@ export async function install(call, box, { say = () => {}, wait = (ms) => new Pr
   for (let up = false; !up;) {
     await wait(3000);
     if (now() - asked > 120000) throw new Error('it does not answer at this address after its restart. With another Wi-Fi it has another one: run "check" with that');
-    try { up = (await call('Sys.GetStatus')).uptime * 1000 < now() - asked; } catch (e) { if (e.code === 401) throw e; } // its running time began after we asked
+    try { up = (await call('Sys.GetStatus')).uptime * 1000 < now() - asked; } catch (e) { if (e.code === 401 || e.code === 'certificate') throw e; } // its running time began after we asked
   }
   say('restarted');
   return check(call, box, { say, wait });

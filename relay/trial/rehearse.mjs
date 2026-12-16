@@ -1,6 +1,7 @@
 // node relay/trial/rehearse.mjs [rounds] : the whole trial on this computer, in real time: the trial's broker and program, the freezing
-// link, and a simulated Shelly (../shelly/fake/live.mjs) with the real programs, put on it by the real installer. Then what its contact
-// did, written down as the witness does, is held against the server's list. Needs mosquitto and openssl. One round takes about 4 minutes.
+// link, and a simulated Shelly (../shelly/fake/live.mjs) with the real programs, put on it by the real installer over HTTPS, which is all
+// that a new one speaks. Then what its contact did, written down as the witness does, is held against the server's list. Needs
+// mosquitto and openssl. One round takes about 4 minutes.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -36,7 +37,7 @@ try {
 
   const began = Date.now(), made = await t.command(['box', 'desk', 'wired', 'button']), file = path.join(dir, 'box.json');
   fs.writeFileSync(file, JSON.stringify({ id: made.id, step: false, sensor: 'wired', button: { addr: ADDR, key: KEY }, ca: 'user_ca.pem', caFile: path.join(dir, 'ca.pem'), password: 'its own', server: { host: `localhost:${linkPort}`, user: made.user, pass: made.pass } }));
-  const shelly = spawn(process.execPath, [path.join(here, '../shelly/fake/live.mjs'), path.join(dir, 'shelly'), String(web)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, KEEPALIVE: '20' } }); children.push(shelly); shelly.stdout.on('data', (x) => say(`  the Shelly: ${x.toString().trim().replace(/^\S+Z /gm, '')}`));
+  const shelly = spawn(process.execPath, [path.join(here, '../shelly/fake/live.mjs'), path.join(dir, 'shelly'), String(web)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, KEEPALIVE: '20', SECURE: '1' } }); children.push(shelly); shelly.stdout.on('data', (x) => say(`  the Shelly: ${x.toString().trim().replace(/^\S+Z /gm, '')}`));
   const play = async (o) => (await fetch(`http://127.0.0.1:${web}/play`, { method: 'POST', body: JSON.stringify(o) })).json(), installer = (...a) => new Promise((ok) => { const p = spawn(process.execPath, [path.join(here, '../shelly/install.mjs'), file, `127.0.0.1:${web}`, ...a]); let text = ''; p.stdout.on('data', (x) => { text += x; }); p.stderr.on('data', (x) => { text += x; }); p.on('close', (code) => ok([code, text.trim()])); });
   await until('its web address', () => play({ do: 'look' }).then(() => true, () => false)); await sleep(4000); await play({ do: 'wire', state: 'closed' });
   const [code, text] = await installer(); say(text); assert.equal(code, 0); await until('it is heard', () => t.boxlink.boxes.list()[0].on); assert.equal((await installer('button'))[0], 0); await sleep(3500); // a start counts as a closing
@@ -57,9 +58,10 @@ try {
     await cut(); await play({ do: 'button' }); await sleep(3500); assert.equal(t.boxlink.boxes.closings(made.id)[0].by, 'button');
     // With the link held: the button, then the power. The Shelly remembers it.
     await t.command(['freeze', 'both', 12]); await play({ do: 'button' }); await sleep(2000); await play({ do: 'cut' }); await until('the button\'s closing is told all the same', () => t.boxlink.boxes.closings(made.id).filter((c) => c.by === 'button').length === 2 + 2 * round, 60000); await sleep(3200);
-    // The broker goes and comes back; then the trial program itself.
+    // The broker goes and comes back; then the trial program itself, and meanwhile the Shelly's power.
     b.kill(); await until('our line is down', () => !t.boxlink.isUp()); assert.equal((await t.command(['press'])).answer, 'offline'); b = await broker(); await until('all of it is back', () => t.boxlink.isUp() && one().connected && Date.now() - one().heard_at < 5000, 60000); await sleep(3200); assert.equal(await pressed('press'), 'ok');
-    await t.stop(); t = await start(); await until('our line', t.boxlink.isUp); await until('it is heard', () => one().connected && Date.now() - one().heard_at < 3000, 90000); assert.equal(await pressed('press'), 'ok');
+    const { starts } = one().status; await t.stop(); await play({ do: 'cut' }); await sleep(1000); t = await start(); await until('our line', t.boxlink.isUp); await until('it is heard', () => one().status.starts > starts && one().connected && Date.now() - one().heard_at < 3000, 90000); await sleep(3200);
+    assert.ok(t.data().lines.some((l) => l.what === `its program has started ${starts + 1} times, ${starts} when last heard; the Shelly has started anew too`)); assert.equal(await pressed('press'), 'ok');
   }
   // The robot by itself, for five turns, each with a frozen one in between. It waits while something is noted as ours.
   await cut(); say(await ours(began, 'putting it on the Shelly, and the rounds')); await t.command(['robot', 'on']); await sleep(65000); await t.command(['robot', 'off']); await sleep(14000); t.link.thaw(); await sleep(3000);

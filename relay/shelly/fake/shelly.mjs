@@ -30,21 +30,21 @@ export function handTime(t = 0) {
 export const wallTime = { now: () => Math.floor(performance.now()), at: (ms, f) => setTimeout(f, ms), drop: (h) => clearTimeout(h) };
 
 const NAME = 'shelly1g4-0123456789ab';
-/** What a new Shelly is set to. */
+/** What a new Shelly is set to: all on that can be. */
 const factory = () => ({
   'switch:0': { id: 0, name: null, in_mode: 'follow', in_locked: false, initial_state: 'match_input', auto_on: false, auto_on_delay: 60, auto_off: false, auto_off_delay: 60 },
   'input:0': { id: 0, name: null, type: 'switch', enable: true, invert: false, factory_reset: true },
   mqtt: { enable: false, server: null, client_id: NAME, user: null, ssl_ca: null, topic_prefix: NAME, rpc_ntf: true, status_ntf: false, use_client_cert: false, enable_rpc: true, enable_control: true },
-  ble: { enable: true, rpc: { enable: true } }, cloud: { enable: true, server: null }, matter: { enable: false }, modbus: { enable: true }, ws: { enable: false, server: null, ssl_ca: 'ca.pem' },
+  ble: { rpc: { enable: true } }, cloud: { enable: true, server: null }, matter: { enable: true }, zigbee: { enable: true }, modbus: { enable: true }, knx: { enable: true, ia: '15.15.255', routing: { addr: '224.0.23.12:3671' } }, ws: { enable: true, server: null, ssl_ca: 'ca.pem' },
   wifi: { ap: { ssid: 'Shelly1G4-0123456789AB', is_open: true, enable: true, range_extender: { enable: false } }, sta: { ssid: null, is_open: true, enable: false, ipv4mode: 'dhcp', ip: null, netmask: null, gw: null, nameserver: null }, sta1: { ssid: null, is_open: true, enable: false, ipv4mode: 'dhcp', ip: null, netmask: null, gw: null, nameserver: null }, roam: { rssi_thr: -80, interval: 60 } },
-  sys: { device: { name: null, mac: '0123456789AB', fw_id: '20251120-101010/2.2.1-g0123456', eco_mode: false, discoverable: true }, location: { tz: null, lat: null, lon: null }, debug: { mqtt: { enable: false }, websocket: { enable: false }, udp: { addr: null } }, ui_data: {}, rpc_udp: { dst_addr: null, listen_port: null }, sntp: { server: 'time.google.com' }, cfg_rev: 1 },
+  sys: { device: { name: null, mac: '0123456789AB', fw_id: '20251120-101010/2.2.1-g0123456', eco_mode: false, discoverable: true, tls_check_cert_validity_time: true, enhanced_security: true }, location: { tz: null, lat: null, lon: null }, debug: { mqtt: { enable: false }, websocket: { enable: false }, udp: { addr: null } }, ui_data: {}, rpc_udp: { dst_addr: null, listen_port: null }, sntp: { server: 'time.google.com' }, cfg_rev: 1 },
 });
 /** What outlives a restart: its settings and its programs {id, name, enable, code, store, errors}. */
 export const flash = () => ({ config: factory(), secrets: {}, ca: null, scripts: new Map(), auth: null, hooks: [], jobs: [], extra: [] });
 /** Settings that can be written and are never shown (docs). */
 const SECRET = ['mqtt.pass', 'wifi.ap.pass', 'wifi.sta.pass', 'wifi.sta1.pass'];
 /** What takes a restart before it counts (docs: their SetConfig says so). */
-const LATER = ['mqtt', 'ble', 'matter', 'modbus'];
+const LATER = ['mqtt', 'ble', 'matter', 'zigbee', 'modbus', 'knx'];
 /** A program's place in it. */
 export const script = (id, name, code, enable = true, store = new Map()) => ({ id, name, code, enable, store, errors: [] });
 
@@ -77,6 +77,8 @@ export function shelly({
     clock, kept, log, own, out, told, lag, toggles, autoOff, drops, second, keeps, twice, frees, says, off, numbers, online,
     faults: [], uncaught: [], events: [], commands: 0, ons: 0, scans: 0, unixtime: null, sensor: null, tC: 41.3, rssi: -61, memory: 9600,
     version: '2.2.1', bare: false, filters: true,        // bare: no temperature, signal or memory in its statuses; filters: it hears only whom it was told to
+    part: 0.37,                                          // of a millisecond, in its running time: the docs say only that it's a number
+    quotes: true,                                        // a text that Script.Eval finds comes back in quotes, or without: not said either
     broken: false, stuck: false, deaf: false, slow: 0, fails: new Set(), silent: new Set(), // what goes wrong on purpose
     safe: false, falls: [], restarts: 0, askedAt: [], who: {}, // askedAt: when a program asked for a restart; who: what stands behind the next command
     running: new Map(), contact: false, source: 'init',
@@ -213,7 +215,7 @@ export function shelly({
         },
       },
       Shelly: {
-        getUptimeMs: () => d.up(),
+        getUptimeMs: () => d.up() + d.part,
         getDeviceInfo: () => deviceInfo(),
         getComponentConfig: (type, id) => copy(kept.config[id === undefined ? type : `${type}:${id}`]) ?? null,
         getComponentStatus: (type, id) => status(id === undefined ? type : `${type}:${id}`),
@@ -268,7 +270,7 @@ export function shelly({
           isRunning: () => !!s.scan,
           start(o) {
             need(o && typeof o === 'object' && typeof o.duration_ms === 'number', 'BLE.Scanner.start');
-            if (!kept.config.ble.enable || d.fails.has('BLE')) return null;
+            if (d.fails.has('BLE')) return null;
             s.scan = copy(o); d.scans++; due.push(() => enter(s, () => s.onScan?.f(0, null, s.onScan.u)));
             return copy(o);
           },
@@ -284,7 +286,7 @@ export function shelly({
     };
   }
 
-  const deviceInfo = () => ({ name: null, id: NAME, mac: '0123456789AB', slot: 0, model: 'S4SW-001X16EU', gen: 4, fw_id: '20251120-101010/2.2.1-g0123456', ver: d.version, app: 'S1G4', auth_en: !!kept.auth, auth_domain: kept.auth ? NAME : null });
+  const deviceInfo = () => ({ name: null, id: NAME, mac: '0123456789AB', slot: 0, model: 'S4SW-001X16EU', gen: 4, fw_id: '20251120-101010/2.2.1-g0123456', ver: d.version, app: 'S1G4', auth_en: !!kept.auth, auth_domain: kept.auth ? NAME : null, enhanced_security: kept.config.sys?.device.enhanced_security });
   function status(what) {
     if (d.bare && what !== 'switch:0' && what !== 'input:0' && what !== 'sys') return null;
     const s = /^script:(\d+)$/.exec(what)?.[1];
@@ -308,10 +310,11 @@ export function shelly({
     return true;
   };
   let secrets = {};
-  const NAMES = { Switch: 'switch:0', Input: 'input:0', Mqtt: 'mqtt', BLE: 'ble', Cloud: 'cloud', Matter: 'matter', Zigbee: 'zigbee', Modbus: 'modbus', Ws: 'ws', Wifi: 'wifi', Sys: 'sys' };
+  const NAMES = { Switch: 'switch:0', Input: 'input:0', Mqtt: 'mqtt', BLE: 'ble', Cloud: 'cloud', Matter: 'matter', Zigbee: 'zigbee', Modbus: 'modbus', KNX: 'knx', Ws: 'ws', Wifi: 'wifi', Sys: 'sys' };
   function rpc(method, p = {}, source = 'HTTP_in', who = d.who) {
     const no = (code, message) => ({ code, message }), [part, what] = method.split('.'), meta = kept.scripts.get(p.id);
     if (method === 'Switch.Set') return command(p, source, who);
+    if (['Switch', 'Input'].includes(part) && p.id !== 0) return no(-105, `Argument 'id', value ${p.id} not found!`);
     if (method === 'Switch.GetStatus') return { result: status('switch:0') };
     if (NAMES[part] && NAMES[part] in kept.config) {
       if (what === 'GetConfig') return { result: copy(kept.config[NAMES[part]]) };
@@ -348,7 +351,7 @@ export function shelly({
     // One that is switched off: the docs don't say whether it can be started, so here it can't.
     if (method === 'Script.Start') { const was = d.running.has(meta.id); d.starts ??= []; if (!was && meta.enable) { d.starts.push({ id: meta.id, t: clock.now() }); due.push(() => d.start(meta.id)); } return { result: { was_running: was } }; }
     if (method === 'Script.Stop') { const was = d.running.has(meta.id); due.push(() => d.stop(meta.id)); return { result: { was_running: was } }; }
-    if (method === 'Script.Eval') { if (!d.running.has(meta.id)) return no(-1, 'it is not running'); try { const r = d.run(p.code, meta.id); return { result: { result: typeof r === 'string' ? JSON.stringify(r) : String(r) } }; } catch (e) { return no(-1, String(e)); } }
+    if (method === 'Script.Eval') { if (!d.running.has(meta.id)) return no(-1, 'it is not running'); try { const r = d.run(p.code, meta.id); return { result: { result: typeof r === 'string' && d.quotes ? JSON.stringify(r) : String(r) } }; } catch (e) { return no(-1, String(e)); } }
     return no(404, `No handler for ${method}`);
   }
   /** A command from outside. Throws what the Shelly answers with an error. */

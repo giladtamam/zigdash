@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const BOUNCE_MS = 20;   // edges closer than this are one closing: a contact bounces
 const CLOCKS_MS = 500;  // how far the two clocks, and the way of a message, may be apart
+const HELD_MS = 120000; // how long a frozen link can hold a message back: by then the broker has cut the connection
 const LATE_MS = 8500, LONG_MS = 2500, QUICK_MS = 3000, AWAY_MS = 900000;
 const MARK = 0.98, ENOUGH = 100; // the robot's share, once it has pressed so often
 const s = (ms) => `${(ms / 1000).toFixed(2)} s`, when = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 23);
@@ -29,16 +30,17 @@ export function witnessed(text) {
   return { closings, starts, torn };
 }
 
-/** What the server has of each closing: when it must have been, from and to. Those that are only a number have no time. */
+/** What the server has of each closing: when it must have been, from and to. One with no time of its own, as each that is only a number,
+ * came after what the server had last heard before it was made, since that had all there was to tell. */
 function expected({ presses, closings }) {
   const of = new Map(presses.map((p) => [p.n, p])), single = [], sums = [];
-  for (const c of closings.toReversed()) { // the oldest first
-    if (c.many !== null) { sums.push(c); continue; }
-    const p = of.get(c.id);
+  for (const c of closings) {
+    const p = of.get(c.id), blind = { c, from: (c.since ?? -Infinity) - HELD_MS, to: c.heard };
+    if (c.many !== null) { sums.push({ ...blind, left: c.many }); continue; }
     // A press: the pass was given between the ask and the moment we read it, and the contact closed [after] that.
     if (p) single.push({ c, ask: p.at - p.passed, from: p.at - p.passed + c.after, to: p.at + c.after });
     else if (c.at) single.push({ c, from: c.at * 1000 - 1000, to: c.at * 1000 + 2000 }); // the Shelly's clock, in whole seconds
-    else single.push({ c, from: -Infinity, to: c.heard });
+    else single.push(blind);
   }
   return { single, sums };
 }
@@ -48,7 +50,7 @@ export function compare(data, text) {
   const { closings, starts, torn } = witnessed(text), since = starts[0] ?? -Infinity, { single, sums } = expected(data);
   const bad = torn.map((x) => `a line of the witness that can't be read: "${x.slice(0, 60)}"`), free = new Set(closings), offs = [];
   const mine = single.filter((x) => x.to >= since).sort((a, b) => b.from - a.from);
-  for (const x of mine) { // those with no time of their own last, the oldest first: each takes the nearest that is left
+  for (const x of mine) { // the one that began last first, and each takes the nearest that is left: so none is taken that another one needs
     const near = [...free].filter((w) => w.at >= x.from - CLOCKS_MS && w.at <= x.to + CLOCKS_MS).sort((a, b) => Math.abs(a.at - x.to) - Math.abs(b.at - x.to))[0];
     if (!near) { bad.push(`on the server's list, not seen by the witness: ${name(x.c)}, about ${when(x.to)}`); continue; }
     free.delete(near); near.by = x.c;
@@ -57,14 +59,19 @@ export function compare(data, text) {
     if (near.at - x.ask > LATE_MS) bad.push(`later than ${s(LATE_MS)} after its ask: ${name(x.c)}, ${s(near.at - x.ask)}`);
   }
   for (const w of closings) if (w.ms > LONG_MS) bad.push(`${w.ms === Infinity ? 'closed, and still' : `closed for ${s(w.ms)}`}: ${when(w.at)}${w.by ? `, ${name(w.by)}` : ''}`);
-  // The rest must be among those that the server has as a number. These may be more: what the Shelly didn't know to be written down
-  // when it made a sum is in it a second time.
-  const left = [...free], known = sums.filter((c) => c.heard >= since).reduce((a, c) => a + c.many, 0);
-  if (left.length > known) for (const w of left) bad.push(`seen by the witness, not on the server's list${known ? ` (which has ${known} as a number)` : ''}: ${when(w.at)}, for ${s(w.ms)}${data.presses.some((p) => w.at >= p.at - p.passed && w.at <= p.at + LATE_MS) ? ', within 8.5 s of a press' : ''}`);
+  // Each of the rest must be one of those that the server has as a number, and of a number for that time. These may be more: what the
+  // Shelly didn't know to be written down when it made a sum is in it a second time.
+  const known = sums.filter((x) => x.to >= since).reduce((a, x) => a + x.c.many, 0), only = [];
+  for (const w of [...free].toReversed()) { // the last one first, and each to the sum that began last
+    const then = sums.filter((x) => w.at >= x.from && w.at <= x.to + CLOCKS_MS), sum = then.filter((x) => x.left).sort((a, b) => b.from - a.from)[0];
+    if (sum) { sum.left--; only.unshift(w); continue; }
+    const many = then.reduce((a, x) => a + x.c.many, 0);
+    bad.push(`seen by the witness, not on the server's list${many ? ` (which has only ${many} as a number then)` : ''}: ${when(w.at)}, for ${s(w.ms)}${data.presses.some((p) => w.at >= p.at - p.passed && w.at <= p.at + LATE_MS) ? ', within 8.5 s of a press' : ''}`);
+  }
   offs.sort((a, b) => a - b);
   const lines = [
     `the witness saw ${closings.length} closings${starts.length ? ` since ${starts.map(when).join(', and again since ')}` : ''}; the server has ${mine.length} one by one${known ? ` and ${known} as a number` : ''}`,
-    ...(left.length && left.length <= known ? [`there only as a number: ${left.map((w) => when(w.at)).join(', ')}`] : []),
+    ...(only.length ? [`there only as a number: ${only.map((w) => when(w.at)).join(', ')}`] : []),
     ...(offs.length ? [`the witness against the server, for presses: ${offs[0].toFixed(0)} to ${offs.at(-1).toFixed(0)} ms (the middle one ${offs[offs.length >> 1].toFixed(0)}): this is the clocks and the way there`] : []),
     ...(bad.length ? bad.map((x) => `NOT RIGHT: ${x}`) : ['each closing belongs to one on the other side, none late, none long']),
   ];
@@ -99,7 +106,7 @@ export function report(data, since = -Infinity) {
     if (p.passed + c.after > LATE_MS) bad.push(`may have closed later than ${s(LATE_MS)} after its ask: ${p.n}, ${s(p.passed + c.after)}`);
   }
   for (const c of closings) {
-    const why = wrong(c, sent), sum = data.closings.some((x) => x.many > 1 && x.heard >= c.heard); // with a sum there, one with no end is in that
+    const why = wrong(c, sent), sum = data.closings.some((x) => x.many > 1 && Math.abs(x.since - c.heard) <= LONG_MS); // one with no end is in the sum that came next, if one did
     if (why && !alerted.has(c.id) && !(c.ms === null && c.many === null && sum)) bad.push(`the server raised no alert for ${name(c)}: ${why}`);
     if ((why || c.by === 'button') && !ours(at(c))) bad.push(`${why ?? 'by the button, and we noted nothing'}: ${name(c)}, ${when(at(c))}`);
   }

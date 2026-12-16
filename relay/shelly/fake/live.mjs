@@ -4,6 +4,7 @@
 // given), and then it connects to the broker it was told. In the folder (it holds the box's secrets: not in a git checkout):
 //   flash.json    what it keeps when its power goes
 //   contact.log   each movement of its contact, as the witness writes them (relay/trial/README.md)
+//   web.pem       its certificate, with SECURE=1: then it speaks HTTPS, on another port that it tells whoever asks over HTTP
 // KEEPALIVE: how often it lets the broker know that it's there, in seconds (60).
 // What would be done by hand to a real one, by POST /play: {"do": "cut"} cuts its power, {"do": "cut", "ms": 60000} for that long;
 // {"do": "wire", "state": "open"} moves the sensor's wire; {"do": "button"} presses the button.
@@ -12,16 +13,16 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { ADDR, KEY, single } from './bthome.mjs';
-import { serve } from './http.mjs';
+import { certificate, serve } from './http.mjs';
 import { flash, shelly, wallTime } from './shelly.mjs';
 import { inCheckout } from '../build.mjs';
 const mqtt = createRequire(new URL('../../verifier/package.json', import.meta.url))('mqtt');
 
 const START_MS = 3000, JOIN_MS = 1500, AGAIN_MS = 3000; // its start, its Wi-Fi after that, and the time between two tries for the broker
 
-export async function live(folder, { port = 8080, keepalive = 60, log = console.log } = {}) {
+export async function live(folder, { port = 8080, keepalive = 60, secure = false, log = console.log } = {}) {
   fs.mkdirSync(folder, { recursive: true });
-  const file = path.join(folder, 'flash.json'), contact = path.join(folder, 'contact.log');
+  const file = path.join(folder, 'flash.json'), contact = path.join(folder, 'contact.log'), pem = path.join(folder, 'web.pem');
   const kept = flash(), own = { n: 0, lasts: true }, button = { id: 0, number: 1000 };
   if (fs.existsSync(file)) {
     const was = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -68,16 +69,17 @@ export async function live(folder, { port = 8080, keepalive = 60, log = console.
     if (b.do === 'look') return { online: d.online, contact: d.contact, ons: own.n, faults: d.faults, uncaught: d.uncaught, restarts: d.restarts };
     return 'cut, wire {state}, button or look';
   };
-  const server = await serve(d, { port, play }), saving = setInterval(save, 500);
+  if (secure && !fs.existsSync(pem)) fs.writeFileSync(pem, certificate(), { mode: 0o600 });
+  const server = await serve(d, { port, play, secure: secure && fs.readFileSync(pem, 'utf8') }), saving = setInterval(save, 500);
   d.away = true; d.boot();
-  return { d, port: server.address().port, stop() { clearInterval(saving); clearTimeout(off); d.halt(); clearTimeout(off); server.close(); server.closeAllConnections(); } };
+  return { d, port: server.port, stop() { clearInterval(saving); clearTimeout(off); d.halt(); clearTimeout(off); server.close(); } };
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [folder, port = '8080'] = process.argv.slice(2);
   if (!folder) { console.error('node relay/shelly/fake/live.mjs <folder> [port]'); process.exit(2); }
   if (inCheckout(path.resolve(folder))) { console.error(`${folder} is in a git checkout; it will hold the box's secrets`); process.exit(1); }
-  const s = await live(folder, { port: Number(port), keepalive: Number(process.env.KEEPALIVE || 60), log: (x) => console.log(new Date().toISOString(), x) });
+  const s = await live(folder, { port: Number(port), keepalive: Number(process.env.KEEPALIVE || 60), secure: process.env.SECURE === '1', log: (x) => console.log(new Date().toISOString(), x) });
   console.log(`a simulated Shelly on 127.0.0.1:${s.port}`);
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { s.stop(); process.exit(0); });
 }

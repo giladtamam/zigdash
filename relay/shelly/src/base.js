@@ -29,12 +29,12 @@ function after(name, ms, f) {          // one for each name, started again by ea
   jobs[name] = j;
 }
 
-let seen = Shelly.getUptimeMs();       // the last running time seen
+let seen = Math.floor(Shelly.getUptimeMs()); // the last running time seen, in whole ms
 // The running time of: the contact's last closing (a start counts as one, so the waits hold through a restart), its last change,
 // the last status, the Bluetooth sensor's last word. And of the last 20 presses of each kind.
 let when = { closed: seen, moved: seen - 3000, told: seen - 2000, door: seen }, presses = { app: [], button: [] };
 function time() {
-  let t = Shelly.getUptimeMs(), back = t - seen;
+  let t = Math.floor(Shelly.getUptimeMs()), back = t - seen;
   seen = t;
   if (back < 0) {                      // it started over: what was noted moves along with it, so no wait gets shorter
     last = null;

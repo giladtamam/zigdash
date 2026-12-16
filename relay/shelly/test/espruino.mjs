@@ -1,6 +1,7 @@
 // node relay/shelly/test/espruino.mjs <espruino> : the built programs in the kind of interpreter a Shelly runs (Espruino, built for this
 // computer: github.com/espruino/Espruino), and in Node, with the same things happening to them. Every message, command and stored value
-// must be the same in both, in the same order. With a fresh store, one left by an earlier run, and spoiled ones; each way in is used.
+// must be the same in both, in the same order. With a fresh store, one left by an earlier run (on a Shelly that has run for nearly 25
+// days: there its whole numbers of 32 bits end), and spoiled ones; each way in is used.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ const text = (d) => `"${[...d].map((b) => `\\x${b.toString(16).padStart(2, '0')}
 
 /** What stands in for the Shelly, in words that both read: nothing newer than the programs use themselves. */
 const STAGE = `
-var NOW = 1000, T = [], N = 0, CLOSED = false, ST = [], EV = [], SUB = null, CON = null, WIRE = true, QUEUE = [], OTHERS = true, COUNT = 7, HEARS = null, SAYS = true;
+var NOW = START, T = [], N = 0, CLOSED = false, ST = [], EV = [], SUB = null, CON = null, WIRE = true, QUEUE = [], OTHERS = true, COUNT = 7, HEARS = null, SAYS = true;
 function tell(c, d) { for (var i = 0; i < ST.length; i++) ST[i].f({ component: c, id: 0, delta: d }, ST[i].u); }
 function move(on, source) { if (CLOSED === on) return; CLOSED = on; if (on) COUNT++; out('contact ' + on); if (SAYS) tell('switch:0', { id: 0, output: on, source: source }); }
 function at(ms, f) { T.push({ h: ++N, at: NOW + ms, ms: ms, rep: false, f: f }); }
@@ -39,7 +40,7 @@ function pass(ms) {
 var Timer = { set: function (ms, rep, f, u) { T.push({ h: ++N, at: NOW + ms, ms: ms, rep: rep, f: f, u: u }); return N; }, clear: function (h) { for (var i = 0; i < T.length; i++) if (T[i].h === h) { T.splice(i, 1); return true; } out('NO SUCH TIMER'); } };
 var Script = { id: SELF, storage: { getItem: function (k) { return STORE[k] === undefined ? null : STORE[k]; }, setItem: function (k, v) { out('store ' + k + ' ' + v); STORE[k] = v; } } };
 var Shelly = {
-  getUptimeMs: function () { return NOW; }, getDeviceInfo: function () { return { ver: '2.2.1', auth_en: true }; },
+  getUptimeMs: function () { return NOW + 0.37; }, getDeviceInfo: function () { return { ver: '2.2.1', auth_en: true }; },
   getComponentConfig: function (c) { return CONFIG[c] === undefined ? null : CONFIG[c]; },
   getComponentStatus: function (c, i) { return c === 'switch' ? { output: CLOSED, temperature: { tC: 41.5 }, counts: { switch_on: COUNT } } : c === 'input' ? { state: WIRE } : c === 'sys' ? { unixtime: 1797366000 + Math.floor(NOW / 1000) } : c === 'wifi' ? { rssi: -61 } : c === 'script' ? { mem_free: 9000 } : null; },
   addStatusHandler: function (f, u) { ST.push({ f: f, u: u }); }, addEventHandler: function (f, u) { EV.push({ f: f, u: u }); },
@@ -113,7 +114,7 @@ try {
   for (const [name, box] of Object.entries({ bare: base, wired: { ...base, sensor: 'wired' }, 'step by step': { ...base, step: true, sensor: 'wired', button: radio }, button: { ...base, button: radio }, all: { ...base, sensor: sensorAt, button: radio } })) {
     const { press, guard } = build(box), set = JSON.stringify(await config(box));
     for (const [which, store] of Object.entries(STORES)) for (const [program, code, what, self] of [['press', press.code, PRESS.replace(/\b(setUpButton|onButton|kept|heard)\b/g, (x) => press.short(x)), 1], ['guard', guard.code, GUARD, 2]]) {
-      const all = `${list}\nvar SELF = ${self}, STORE = ${JSON.stringify(store)}, CONFIG = ${set};\n${STAGE}\n${code}\n${what}\nprint('THE END');\n`, file = path.join(dir, 'x.js'); fs.writeFileSync(file, all); if (process.env.KEEP) fs.writeFileSync(process.env.KEEP, all);
+      const all = `${list}\nvar START = ${which === 'from before' ? 2 ** 31 - 400000 : 1000}, SELF = ${self}, STORE = ${JSON.stringify(store)}, CONFIG = ${set};\n${STAGE}\n${code}\n${what}\nprint('THE END');\n`, file = path.join(dir, 'x.js'); fs.writeFileSync(file, all); if (process.env.KEEP) fs.writeFileSync(process.env.KEEP, all);
       let theirs; try { theirs = execFileSync(espruino, [file], { encoding: 'utf8', input: '', timeout: 60000, maxBuffer: 1e8 }); } catch (e) { theirs = `${e.stdout}\n${e.stderr}`; }
       const mine = []; vm.runInNewContext(all, { print: (x) => mine.push(String(x)) });
       const a = plain(theirs), b = plain(mine.join('\n')), i = b.findIndex((l, k) => l !== a[k]);

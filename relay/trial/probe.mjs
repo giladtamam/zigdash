@@ -1,7 +1,8 @@
 // What the first hour with a real Shelly has to find out (README.md), asked of it by small programs of their own. Nothing is wired to
 // its contact but the witness. Set it up with install.mjs first: what is tried here is tried with our settings.
 //   node relay/trial/probe.mjs <box.json> <address> all      everything it says of itself, to read: what it has, its settings, its status
-//   node relay/trial/probe.mjs <box.json> <address> contact  how soon the contact follows, what is told first, how long it stays closed
+//   node relay/trial/probe.mjs <box.json> <address> contact  how soon the contact follows, what is told first, how long it stays closed,
+//                                                            and whether auto_off (2 s) opens it while a toggle_after (5 s) still runs
 //   node relay/trial/probe.mjs <box.json> <address> input    a minute in which the sensor's wire is touched quickly: does the contact move
 //   node relay/trial/probe.mjs <box.json> <address> power    the power cut by hand, five times: which stored values last, its own count
 //   node relay/trial/probe.mjs <box.json> <address> button   two minutes of the button's packets, as they are and as the Shelly reads them
@@ -10,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { talk } from '../shelly/install.mjs';
+import { inside, talk } from '../shelly/install.mjs';
 import { inCheckout, readBox } from '../shelly/build.mjs';
 
 const NAME = 'probe', sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +24,7 @@ async function within(call, code, wait, f) {
     for (let i = 0; i < code.length; i += 1024) await call('Script.PutCode', { id, code: code.slice(i, i + 1024), append: i > 0 });
     await call('Script.SetConfig', { id, config: { enable: true } });
     await call('Script.Start', { id }); await wait(500);
-    return await f(async (x) => { const { result } = await call('Script.Eval', { id, code: `JSON.stringify(${x})` }), y = JSON.parse(result); return typeof y === 'string' ? JSON.parse(y) : y; });
+    return await f((x) => inside(call, id, x));
   } finally { await call('Script.Stop', { id }).catch(() => {}); await call('Script.Delete', { id }); }
 }
 
@@ -77,14 +78,14 @@ export const PROBES = {
   },
   contact: (call, _, { say, wait }) => within(call, CONTACT, wait, async (ask) => {
     const before = await counts(call);
-    for (const after of [1, 1, 1, 0, 0]) { await ask(`go(${after})`); await wait(3500); say(`${after ? 'toggle_after 1' : 'only auto_off'}: ${told(await ask('take()'))}`); }
-    say(`its own count: ${before === null ? 'none' : `${before} before, ${await counts(call)} after 5`}`);
+    for (const after of [1, 1, 1, 0, 0, 5]) { await ask(`go(${after})`); await wait(after === 5 ? 6500 : 3500); say(`${after ? `toggle_after ${after}` : 'only auto_off'}: ${told(await ask('take()'))}`); }
+    say(`its own count: ${before === null ? 'none' : `${before} before, ${await counts(call)} after 6`}`);
   }),
   input: (call, _, { say, wait }) => within(call, INPUT, wait, async (ask) => {
     say('touch the sensor\'s wire now: 4 times quickly, a pause; 5 times, a pause; then 10 times. One minute'); await ask('take()');
     const all = []; for (let i = 0; i < 30; i++) { await wait(2000); all.push(...(await ask('take()')) ?? []); }
     for (const [t, a, b] of all) say(`${t} ${a} ${JSON.stringify(b)}`);
-    say(`the input changed ${all.filter(([, a, b]) => a === 'input:0' && b?.state !== undefined).length} times. ${all.some(([, a, b]) => a === 'read' && b === true) ? 'THE CONTACT CLOSED: no wired sensor on any gate' : 'The contact stayed open'}`);
+    say(`the input changed ${all.filter(([, a, b]) => a === 'input:0' && b?.state !== undefined).length} times. ${all.some(([, a]) => a === 'read') ? 'THE CONTACT MOVED: no wired sensor on any gate' : 'The contact stayed open'}`);
   }),
   power: (call, _, { say, wait, until }) => within(call, POWER, wait, async (ask) => {
     for (let i = 1; i <= 5; i++) {

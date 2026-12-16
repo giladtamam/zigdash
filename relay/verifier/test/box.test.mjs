@@ -115,6 +115,7 @@ test('box: what tells whether it is open: free for a minute after a press, else 
   const o = gate(); assert.deepEqual(await o.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); for (const why of ['late', 'limit']) assert.equal(o.why({ done: { why } }), why, 'says nothing of the gate');
   const back = gate(), { now } = back.clock; assert.equal(back.why(), 'ok'); back.clock.now = () => now() - H; back.make(); back.alive(); assert.deepEqual(await back.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); assert.deepEqual(await back.boxes.svc.stateOf(ID, 'gate'), { unavailable: true }, 'our clock was set back by an hour: not free for an hour');
   // The Shelly's own "busy" and "may be open" too.
+  for (const why of ['busy', 'may_be_open']) { const k = gate(); k.db.exec("create trigger no before update of told on boxes begin select raise(abort, 'the disk is full'); end"); assert.equal(k.why({ done: { why } }), 'refused', 'it can\'t be counted: not told, and answered at once'); assert.equal(k.logged.length, 1); }
   for (const why of ['busy', 'may_be_open']) { const k = gate(); assert.deepEqual(await k.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); assert.equal(k.why({ done: { why } }), 'refused'); assert.deepEqual(k.boxes.presses(ID).map((p) => [p.why, p.counts]), [why === 'busy' ? ['busy', 0] : ['hidden', 1]]); } quiet(g);
 });
 
@@ -157,6 +158,11 @@ test('box: one that goes on: not named, told once, and its alert says in the end
   const b = gate(), k = { id: 'b-1', by: 'button' }; b.alive({ list: [k], closed: 2500 }); assert.deepEqual(b.kinds(), []); b.alive({ list: [k], closed: 2501 }); assert.deepEqual(b.kinds(), ['closing']); b.boxes.seen(ID, 'closing'); b.alive({ list: [{ ...k, ms: 9000 }] }); assert.deepEqual(b.kinds(), [], 'seen already'); assert.deepEqual(b.buttons.length, 1);
   // It isn't in the list any more: with a sum there it's in that, else it went with the power.
   const s = gate(); s.alive({ list: [k], closed: 100 }); s.alive({ list: [{ id: 's', many: 2, odd: 0 }] }); assert.deepEqual(s.kinds(), []); assert.deepEqual(s.boxes.closings(ID).map((c) => [c.id, c.ms, c.going]), [['s', null, 0], ['b-1', null, 0]]); const p = gate(); p.alive({ list: [k], closed: 100 }); p.alive({ list: [{ id: 'x', by: 'store', many: 0, odd: 1 }, { id: 'y', by: 'other', from: 'its own count', many: 1, odd: 1 }] }); assert.deepEqual(p.boxes.alerts().map((a) => a.text).slice(0, 1), ["closed by the button, and its end wasn't seen"]); assert.equal(p.boxes.alerts().length, 3); quiet(g);
+});
+
+test('box: of each closing also when the gate was last heard of before it, however often it is told', () => {
+  const g = gate({ on: false }), since = () => g.boxes.closings(ID).reverse().map((c) => [c.id, c.since, c.heard]), t = g.clock.now(), a = { id: 'a', by: 'button' }, b = { id: 'b', many: 2, odd: 0 };
+  g.alive({ list: [a] }); g.clock.pass(S); g.alive({ list: [{ ...a, ms: 900 }, b] }); g.clock.pass(S); g.alive(); g.clock.pass(S); g.alive({ list: [b, { id: 'c', by: 'other', ms: 5 }] }); assert.deepEqual(since(), [['a', null, t], ['b', t, t + S], ['c', t + 2 * S, t + 3 * S]]); quiet(g);
 });
 
 test('box: all of a status or nothing: if it can\'t be written, nothing is named and it all comes again', () => {

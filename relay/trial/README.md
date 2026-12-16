@@ -32,7 +32,8 @@ docker run --rm --env-file .env -v "$PWD/broker-data:/mosquitto/data" eclipse-mo
 chown -R 1883:1883 broker-data && chown 1000:1000 trial-data && chmod 700 broker-data trial-data
 alias trial='docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml'
 trial config --no-interpolate    # look first: one published port, the certificates read-only, no network of another project
-trial build && trial up -d
+trial build                      # at a quiet hour: the limits on memory and processor hold only once it runs
+trial up -d
 trial exec trial node trial.mjs help    # which commands there are
 ```
 
@@ -69,10 +70,14 @@ is tried too. What its documentation doesn't say is found out here, mostly by
 `probe.mjs`, which puts a small program of its own on the Shelly for each question and
 takes it away again. **Our programs hold either way unless it says otherwise.**
 
+As long as it has never been on a Wi-Fi, its own network is open for a quarter of an
+hour after it gets power, then it closes until the power was cut again.
+
 1. `install.mjs`, then `check`: does it take every setting; the two programs' memory (they
    need about 14 to 17 KB, and up to 20.5 KB for a moment, of about 25 KB).
-2. `probe.mjs … all`: which parts this model has, a count of its own, and the switch for
-   updating itself.
+2. `probe.mjs … all`: which parts this model has, a count of its own, the switch for
+   updating itself, and `enhanced_security`: true on one that left the factory with
+   firmware 2.0 or later. That one speaks only HTTPS, and the installer goes along.
 3. `probe.mjs … input`, **before anything else is tried with a wired sensor:** the wire
    touched quickly four times and more. Shelly's own "learning mode" may take that and
    close the contact unasked. Again with `"locked": true`, and within a minute after a
@@ -80,7 +85,9 @@ takes it away again. **Our programs hold either way unless it says otherwise.**
    lock on, does the input still report.
 4. `probe.mjs … contact`: how soon after its command the contact reads closed (**it must
    be well within half a second**); what is told first, the change or the answer; does
-   `toggle_after` take 1 s; does `auto_off` open it whatever closed it.
+   `toggle_after` take 1 s; does `auto_off` open it whatever closed it, and also while a
+   `toggle_after` of 5 s still runs. If not, a press that loses its `toggle_after` is
+   opened by the program alone, after 3 s.
 5. `probe.mjs … power`, the power cut five times: how many of the last stored values are
    lost (**more than a second's worth: no Bluetooth button**); does its own count go on;
    does `Math.random` begin with another number each time (if not, a closing's name needs
@@ -95,8 +102,10 @@ takes it away again. **Our programs hold either way unless it says otherwise.**
 7. The certificate: does the Shelly's own list accept our server, also right after a power
    cut, before it has the time. If not: `"ca": "user_ca.pem"` with the issuer's roots.
 8. With the link held, the contact closed ten times by hand: does a status with a full
-   list get through. After a quarter of an hour: it hasn't restarted itself, so the guard
-   hears the first program. The first program stopped: started again.
+   list get through. After a quarter of an hour with the link: it hasn't restarted
+   itself, so what one program emits (`Shelly.emitEvent`) reaches the other. **If it has:
+   stop, and think again:** the guard would restart a healthy Shelly over and over. The
+   first program stopped: started again.
 9. A program that crashes it (functions nested too deep): is it switched off each time,
    and which one when the guard started it. **If the guard is switched off too: stop, and
    think again.**

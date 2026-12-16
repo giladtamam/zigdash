@@ -17,7 +17,8 @@
 // "may be open") is free for a minute after a press, else once in 10 s and 50 times a day; past that just "refused".
 //
 // The closings. Each status carries those that the Shelly doesn't know to be written down. They are written down here, with an alert
-// for each that wasn't right, all or nothing, and then named in our answer. So nothing is lost, and nothing is told twice.
+// for each that wasn't right, all or nothing, and then named in our answer. So nothing is lost, and nothing is told twice. Each status
+// has all that there is to tell, so what is new in one has happened since the one before it (since).
 //
 // Alerts: a row each, open until marked seen. closing, program and firmware: one for each time. The others are states: one row when it
 // begins, the next only after it has ended.
@@ -63,7 +64,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       online integer, online_at integer, heard_at integer, status text, told text);
     create table if not exists box_presses (n text primary key, box text, at integer, person text, name text, why text, counts integer, passed integer, took integer);
     create index if not exists box_presses_box_at on box_presses (box, at);
-    create table if not exists box_closings (box text, id text, heard integer, by text, source text, at integer, after integer, ms integer, going integer,
+    create table if not exists box_closings (box text, id text, since integer, heard integer, by text, source text, at integer, after integer, ms integer, going integer,
       many integer, odd integer, primary key (box, id));
     create index if not exists box_closings_box_heard on box_closings (box, heard);
     create table if not exists box_alerts (id integer primary key, box text, kind text, closing text, text text, began integer, ended integer, seen integer);
@@ -86,7 +87,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     closing: 'select * from box_closings where box = ? and id = ?',
     going: 'select * from box_closings where box = ? and going = 1',
     unseen: 'update box_closings set going = 0, ms = null where box = ? and id = ?',
-    write: `insert into box_closings (box, id, heard, by, source, at, after, ms, going, many, odd) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    write: `insert into box_closings (box, id, since, heard, by, source, at, after, ms, going, many, odd) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       on conflict (box, id) do update set ms = excluded.ms, going = excluded.going`,
     news: 'select count(*) as n from box_closings where box = ? and heard > ?',
     alert: 'insert into box_alerts (box, kind, closing, text, began, ended) values (?, ?, ?, ?, ?, ?)',
@@ -146,6 +147,8 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     r.told = text;
     return true;
   }
+  /** The same for what the Shelly refused: if it can't be counted, it isn't told. */
+  const mayTell = (r) => { try { return spend(r); } catch (e) { trouble(e); return false; } };
   /** Why the gate may not be pressed now; null: it may. */
   function refusal(r) {
     const t = now(), n = q.counted.get(t - HOUR_MS, r.id, t - DAY_MS);
@@ -221,7 +224,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     const well = why === 'ok' ? true : why === 'late' || why === 'not_pressed' ? false : null;
     let say = why;
     answered(m.n, why, REFUSED.has(why) ? 0 : 1, took); // first: one that was refused doesn't count, so it doesn't make telling free
-    if (mine && (why === 'busy' || why === 'may_be_open') && !spend(r)) {
+    if (mine && (why === 'busy' || why === 'may_be_open') && !mayTell(r)) {
       say = 'refused';
       if (why === 'may_be_open') answered(m.n, 'hidden', 1, took); // it takes a place, so "is it open?" can't be asked for ever
     }
@@ -256,7 +259,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     for (const c of list) {
       const had = q.closing.get(r.id, c.id), going = c.many === undefined && c.ms === undefined;
       if (!had && q.news.get(r.id, t - HOUR_MS).n >= NEW_PER_HOUR) { wrong.add('more than 100 closings in an hour'); continue; }
-      q.write.run(r.id, c.id, t, c.by ?? null, c.from === undefined ? null : plain(c.from, 20), c.at ?? null, c.after ?? null, c.ms ?? null, going ? 1 : 0, c.many ?? null, c.odd ?? null);
+      q.write.run(r.id, c.id, r.heard_at, t, c.by ?? null, c.from === undefined ? null : plain(c.from, 20), c.at ?? null, c.after ?? null, c.ms ?? null, going ? 1 : 0, c.many ?? null, c.odd ?? null);
       if (odd(r, c)) notRight(r, c.id, words(r, c));
       if (!had && c.by === 'button') onButton({ box: r.id, id: c.id, at: c.at ? c.at * 1000 : t });
       if (!going) got.push(c.id);

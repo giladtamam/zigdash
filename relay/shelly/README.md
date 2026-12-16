@@ -100,6 +100,12 @@ It needs firmware 2.2.0 or later. Where Shelly's documentation doesn't say how
 something behaves, the programs are made to hold either way; what has to be looked at
 on a real one is in `../trial/README.md`.
 
+`<address>` is the Shelly's own in the Wi-Fi, or 192.168.33.1 in its own network. One
+that left the factory with firmware 2.0 or later speaks only HTTPS, with a certificate
+that nobody but Shelly can check; the installer takes the one it meets first and sends
+nothing to another. An older one is written to in the clear. So do it in a network of
+your own.
+
 **Raise `VERSION` in `build.mjs` with each change that goes onto a Shelly.**
 
 ## Tests
@@ -123,5 +129,6 @@ needed.** Those that change nothing that matters are in `same.json`, with the re
 
 `espruino.mjs` runs the built programs in the kind of interpreter a Shelly has, and in
 Node, with the same things happening to them, and compares every message, command and
-stored value. It needs an Espruino 2v24 built for this computer, with 4,000 blocks of
-memory: the test's own stage takes most of them.
+stored value, also past 25 days of running, where whole numbers of 32 bits end. It
+needs an Espruino 2v24 built for this computer, with 4,000 blocks of memory: the
+test's own stage takes most of them.
