@@ -1,157 +1,18 @@
-// Gates with no hub in the live server (boxhomes.mjs), on a real Mosquitto with dynamic security, started here on a free local port
-// (skipped when mosquitto isn't installed). Each box is an MQTT client of the test's that answers as the Shelly's program does, as in
-// boxlink.test.mjs; a hub's Home beside them has a fake Engine, as in press.test.mjs. The verifier's dynamic-security commands go
-// through this test's own admin login, so that they can be read, and so that the broker can be stopped in the middle of one.
+// Gates with no hub in the live server (boxhomes.mjs), on a real Mosquitto with dynamic security (test/boxsetup.mjs; skipped when
+// mosquitto isn't installed). Each box is an MQTT client of the test's that answers as the Shelly's program does; a hub's Home beside
+// them has a fake Engine, as in press.test.mjs. The admin's commands for looking after a box are in boxadmin.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
-import net from 'node:net';
 import crypto from 'node:crypto';
-import mqtt from 'mqtt';
-import { createVerifier } from '../server.mjs';
-import { signedText } from '../people.mjs';
-import { NOTICE, fakeSms } from '../signin.mjs';
+import { NOTICE } from '../signin.mjs';
 import { commandOf, format } from '../cli.mjs';
 import { brokerHost } from '../boxhomes.mjs';
-
-const have = (bin) => spawnSync('which', [bin]).status === 0;
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
-const plugin = ['/opt/homebrew/lib/mosquitto_dynamic_security.so', '/usr/lib/mosquitto_dynamic_security.so', '/usr/lib/x86_64-linux-gnu/mosquitto_dynamic_security.so'].find((p) => fs.existsSync(p));
-const skip = !have('mosquitto') || !have('mosquitto_ctrl') || !plugin ? 'mosquitto with dynamic security not installed' : false;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (what, f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (await f()) return; assert.fail(`waited ${ms} ms for: ${what}`); };
-const b64 = (buf) => Buffer.from(buf).toString('base64url');
-const SPKI = Buffer.from('302a300506032b6570032100', 'hex');
-const pubKey = (raw) => crypto.createPublicKey({ key: Buffer.concat([SPKI, Buffer.from(raw, 'base64url')]), format: 'der', type: 'spki' });
-function keyPair() {
-  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
-  return { publicKey: publicKey.export({ format: 'jwk' }).x, privateKey };
-}
-const signMsg = (privateKey, msg) => { const m = Buffer.from(JSON.stringify(msg)); return JSON.stringify({ m: b64(m), s: b64(crypto.sign(null, m, privateKey)) }); };
-const openMsg = (pub, payload) => {
-  try {
-    const env = JSON.parse(payload.toString()), m = Buffer.from(env.m, 'base64url');
-    return crypto.verify(null, m, pubKey(pub), Buffer.from(env.s, 'base64url')) ? JSON.parse(m.toString()) : null;
-  } catch { return null; }
-};
-
-/** The broker, and its dynamic-security commands over a login of the test's own. */
-async function broker(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-boxhomes-')), port = await freePort(), password = crypto.randomBytes(12).toString('hex'), conf = path.join(dir, 'mosquitto.conf');
-  assert.equal(spawnSync('mosquitto_ctrl', ['dynsec', 'init', path.join(dir, 'dynsec.json'), 'admin', password]).status, 0);
-  fs.writeFileSync(conf, `listener ${port} 127.0.0.1\nallow_anonymous false\npersistence false\nplugin ${plugin}\nplugin_opt_config_file ${dir}/dynsec.json\n`);
-  const b = { dir, port, password, url: `mqtt://127.0.0.1:${port}`, run: null };
-  b.start = async () => { b.run = spawn('mosquitto', ['-c', conf], { stdio: 'ignore' }); await until('the broker', () => new Promise((r) => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); })); };
-  b.stop = () => new Promise((r) => { b.run.once('exit', r); b.run.kill(); });
-  const clients = [];
-  b.connect = (username, pass, o = {}) => new Promise((resolve) => {
-    const c = mqtt.connect(b.url, { username, password: pass, clientId: `${username}-${clients.length}`, protocolVersion: 4, reconnectPeriod: 0, ...o });
-    clients.push(c);
-    c.got = [];
-    c.on('message', (topic, m, packet) => c.got.push([topic, m.toString(), packet.retain]));
-    c.once('connect', () => resolve(c));
-    c.once('error', (e) => { c.end(true); resolve({ error: e.code ?? e.message }); });
-  });
-  await b.start();
-  let admin = null; // connected again after a restart of the broker
-  b.control = async (commands) => {
-    if (!commands.length) return [];
-    if (!admin?.connected) { admin = await b.connect('admin', password, { protocolVersion: 5 }); if (admin.error) throw new Error('no broker'); await admin.subscribeAsync('$CONTROL/dynamic-security/v1/response'); }
-    const tag = crypto.randomBytes(6).toString('hex'), got = [];
-    return new Promise((resolve, reject) => {
-      const on = (_, p) => { got.push(...JSON.parse(p.toString()).responses.filter((r) => r.correlationData?.startsWith(tag))); if (got.length === commands.length) { clearTimeout(late); admin.off('message', on); resolve(got); } };
-      const late = setTimeout(() => { admin.off('message', on); reject(new Error('no answer')); }, 3000);
-      admin.on('message', on);
-      admin.publish('$CONTROL/dynamic-security/v1', JSON.stringify({ commands: commands.map((c, i) => ({ ...c, correlationData: `${tag}-${i}` })) }));
-    });
-  };
-  t.after(async () => { for (const c of clients) c.end(true); if (b.run.exitCode === null) await b.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
-  return b;
-}
+import { b64, boxServer, keyPair, openMsg, signMsg, skip, sleep, until } from './boxsetup.mjs';
 
 test('gates with no hub in the live server: added, used beside a hub, shut doors, deleted both ways', { skip }, async (t) => {
-  const b = await broker(t);
-  // The chat service's internal listener: what it is told.
-  const told = [];
-  const chat = http.createServer((req, res) => { let raw = ''; req.on('data', (c) => { raw += c; }); req.on('end', () => { told.push([req.url, JSON.parse(raw).home_id]); res.end('{}'); }); });
-  await new Promise((r) => chat.listen(0, '127.0.0.1', r));
-  t.after(() => chat.close());
-  const keyFile = path.join(b.dir, 'people.key');
-  fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('base64'), { mode: 0o600 });
-  const passFile = path.join(b.dir, 'pass-secret');
-  fs.writeFileSync(passFile, 'pass-secret');
-  const env = {
-    VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '0', MQTT_URL: b.url, ADMIN_USER: 'admin', ADMIN_PASSWORD: b.password, HUB_URL: 'mqtts://relay.example:8883',
-    PHONE_URL: b.url, DB: path.join(b.dir, 'verifier.db'), PEOPLE_KEY_FILE: keyFile, PEOPLE_CONTACTS: 'email,sms', SWEEP_MS: '0',
-    PASS_SECRET_FILE: passFile, CHAT_ACL_SECRET: 'acl-secret', CHAT_TICKET_SECRET: 'ticket-secret', CHAT_INTERNAL_URL: `http://127.0.0.1:${chat.address().port}`,
-  };
-  // Every command the verifier sends the broker; [trap] may stop the broker before one goes.
-  const sent = [];
-  let trap = null;
-  const control = async (commands) => { sent.push(...commands); if (trap) await trap(commands); return b.control(commands); };
-  let offset = 0, stand = null; // [stand]: the clock stands still there
-  const clock = () => stand ?? Date.now() + offset;
-  const advance = (ms) => { if (stand !== null) stand += ms; else offset += ms; };
-  const sms = fakeSms(), logged = [];
-  const hooks = { now: clock, sms, control, svcPingMs: 0, svcAnswerMs: 600, healthDownMs: 800, boxRetryMs: 100, log: (...a) => logged.push(a.join(' ')) };
-  let v = createVerifier(env, hooks);
-  let httpPort = await v.start();
-  t.after(() => v.stop());
-  await v.svc.ready();
-  await until('the boxes\' line', () => v.boxLink.isUp());
-
-  const api = async (method, p, { headers = {}, body } = {}) => {
-    const res = await fetch(`http://127.0.0.1:${httpPort}${p}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-    return { status: res.status, body: await res.json() };
-  };
-  /** A request signed by [who]'s device key, in the verifier's clock or at the phone's [time] (in seconds). */
-  const as = (who, method, p, body, { time = Math.floor(clock() / 1000) } = {}) => {
-    const raw = body === undefined ? '' : JSON.stringify(body), n = b64(crypto.randomBytes(12));
-    time = String(time);
-    const sig = crypto.sign(null, Buffer.from(signedText(method, p, time, n, Buffer.from(raw))), who.key.privateKey);
-    return api(method, p, { body, headers: { 'X-ZD-Phone': who.phone.id, 'X-ZD-Time': time, 'X-ZD-Nonce': n, 'X-ZD-Sig': b64(sig) } });
-  };
-  const signUp = (contact) => {
-    const person = v.people.createPerson({ name: 'Gilad', ...contact });
-    const key = keyPair(), phone = v.people.addPhone(person.id, { publicKey: key.publicKey, model: 'Pixel 9' });
-    v.people.approvePhone(phone.id);
-    v.people.createSession(phone.id);
-    return { person, phone, key };
-  };
-  const command = (op, args) => v.command({ op, args, by: 'installer' });
-  const boxHomes = () => v.db.prepare("select id from homes where kind = 'box'").all().map((h) => h.id);
-  const boxOf = (id) => v.boxLink.boxes.list().find((x) => x.id === id);
-  const homeOf = async (who, home) => (await as(who, 'GET', '/v1/people/home')).body.homes.find((h) => h.home === home);
-  let ids = 0;
-  const press = (who, home, gate = 'gate', id = `tap-${++ids}`, o = {}) => as(who, 'POST', '/v1/people/press', { home, gate, id }, o);
-
-  /** A Shelly for [made] (boxes add's install): it answers asks and presses unless [hold] says 'ask' or 'done'. */
-  const shellies = [];
-  async function shelly({ id, server: { user, pass } }) {
-    const c = await b.connect(user, pass, { will: { topic: `zg/${id}/online`, payload: 'false', retain: true, qos: 0 } });
-    assert.ok(!c.error, c.error);
-    Object.assign(c, { id, pressed: [], sensor: 'closed', hold: null });
-    c.say = (what, m) => c.publishAsync(`zg/${id}/up/${what}`, JSON.stringify(m));
-    c.alive = (m = {}) => c.say('alive', { starts: 1, from: 900, sensor: 'closed', bad: [], stored: true, guard: true, list: [], ...m });
-    c.downs = () => c.got.filter(([topic]) => /\/down\/(ask|press)$/.test(topic)).length;
-    c.on('message', (topic, m) => {
-      let x; try { x = JSON.parse(m); } catch { return; }
-      if (topic.endsWith('/down/ask')) { c.ask = x.n; if (c.hold !== 'ask') c.say('pass', { n: x.n, pass: '5-1', sensor: c.sensor }); }
-      if (topic.endsWith('/down/press')) { c.pressed.push(x.n); if (c.hold !== 'done') c.say('done', { n: x.n, ok: true }); }
-    });
-    await c.subscribeAsync(`zg/${id}/down/#`);
-    await c.publishAsync(`zg/${id}/online`, 'true', { retain: true });
-    await c.alive();
-    await until('the box heard', () => boxOf(id)?.on);
-    shellies.push(c);
-    return c;
-  }
-  /** Each Shelly's status again, so none is old after the clock moved. */
-  const fresh = async () => { for (const c of shellies) if (c.connected) await c.alive({ sensor: c.status ?? 'closed' }); await sleep(60); };
+  const x = await boxServer(t);
+  const { b, told, sent, sms, logged, clock, advance, api, as, signUp, command, boxHomes, boxOf, homeOf, press, shelly, fresh, shellies } = x;
+  let { v } = x; // a new one after each restart
 
   const owner = signUp({ email: 'owner@example.com' });
   const owner2 = signUp({ phoneNumber: '+972500000031' });
@@ -221,9 +82,9 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     // The phone is revoked while the box's own login is being made: no Home, and the box and its login go at once.
     const late = signUp({ phoneNumber: '+972500000034' });
     let login = null;
-    trap = async (commands) => {
+    x.trap = async (commands) => {
       login = commands.find((c) => c.command === 'createClient' && c.username?.startsWith('box-'))?.username ?? null;
-      if (login) { trap = null; v.people.revokePhone(late.phone.id); }
+      if (login) { x.trap = null; v.people.revokePhone(late.phone.id); }
     };
     assert.deepEqual(await command('boxes add', { who: late.person.id, phone: late.phone.id, name: 'Late' }), [400, { error: 'that phone is not one of theirs, or it is revoked' }]);
     assert.equal(boxHomes().length, homes);
@@ -345,7 +206,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     const token = /\/i\/([A-Za-z0-9_-]{22})$/.exec(sms.sent.at(-1).text)[1];
     assert.deepEqual(await as(member, 'POST', '/v1/people/invites/accept', { token }), { status: 200, body: { home: five.home, role: 'member' } });
 
-    stand = Math.ceil(clock() / 1000) * 1000 + 1000;
+    x.stand = Math.ceil(clock() / 1000) * 1000 + 1000;
     const before = logged.length;
     for (const [behind, opens] of [[4000, true], [5000, true], [-2000, true], [6000, false], [-3000, false]]) {
       advance(4000);
@@ -447,8 +308,8 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   });
 
   await t.test('the clock moves again from where it stood', () => {
-    if (stand !== null) offset = stand - Date.now();
-    stand = null;
+    if (x.stand !== null) x.offset = x.stand - Date.now();
+    x.stand = null;
   });
 
   await t.test('shut doors: the Home routes, the chat service\'s, a one-time link, a hub to install', async () => {
@@ -553,7 +414,7 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     // Gone while the box's own login is being made.
     const before = v.boxLink.boxes.list().map((x) => x.id);
     homes = boxHomes();
-    trap = async (commands) => { if (commands.some((c) => c.command === 'createClient' && c.username?.startsWith('box-'))) { trap = null; await b.stop(); } };
+    x.trap = async (commands) => { if (commands.some((c) => c.command === 'createClient' && c.username?.startsWith('box-'))) { x.trap = null; await b.stop(); } };
     const [s2, e2] = await command('boxes add', { who: owner.person.id, phone: owner.phone.id, name: 'Late' });
     assert.equal(s2, 400);
     assert.match(e2.error, /^the broker can't be reached \(.+\): nothing was made$/);
@@ -570,9 +431,8 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.equal(boxOf(lost.id).ended, null);
     await v.stop();
     sent.length = 0;
-    v = createVerifier(env, hooks);
-    httpPort = await v.start();
-    await v.svc.ready();
+    await x.start();
+    v = x.v;
     assert.notEqual(boxOf(lost.id).ended, null);
     assert.equal(boxOf(three.home).ended, null, 'a box with its Home stays');
     assert.ok(sent.some((c) => c.command === 'getRole' && c.rolename === `home-${hubHome}`), 'the hub\'s Home role was looked at');
@@ -598,10 +458,8 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(buttons().map(({ id, ...x }) => x), [{ home: five.home, gate: 'gate', person: null, phone: null, at: at * 1000, why: 'ok', method: 'button', client_id: null, phone_off: null }]);
     await status([{ id: 'b-1', by: 'button', at, ms: 400 }]);
     assert.equal(buttons().length, 1, 'the same status again');
-    await v.stop();
-    v = createVerifier(env, hooks);
-    httpPort = await v.start();
-    await v.svc.ready();
+    await x.restart();
+    v = x.v;
     await until('the boxes\' line', () => v.boxLink.isUp());
     await status([{ id: 'b-1', by: 'button', at, ms: 400 }, { id: 'b-2', by: 'button', at: at + 2, ms: 300 }]);
     assert.deepEqual(buttons().map((x) => x.at).sort((a, b) => a - b), [at * 1000, (at + 2) * 1000], 'after a restart: only the new one');
