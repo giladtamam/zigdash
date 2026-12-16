@@ -461,8 +461,9 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.deepEqual(await internal('GET', `/v1/internal/home/${one.home}`), { status: 200, body: { entitled: false, ended_at: null } });
     const topic = () => `homes/${one.home}/x/${crypto.randomBytes(12).toString('hex')}`;
     assert.deepEqual(await internal('POST', '/v1/internal/chat-acl', { home_id: one.home, op: 'add', request_topic: topic(), answer_topic: topic() }), { status: 402, body: { error: 'pass_ended' } });
-    // One-time links reach hubs only (links.mjs keeps svc.mjs), so a box's is refused as offline.
-    assert.equal((await as(owner, 'POST', '/v1/people/links', { home: one.home, gate: 'gate', label: 'Courier', days: 1, presses: 1 })).status, 503);
+    // None for a box yet: its page can't tell when its button was pressed.
+    assert.deepEqual(await as(owner, 'POST', '/v1/people/links', { home: one.home, gate: 'gate', label: 'Courier', days: 1, presses: 1 }), { status: 403, body: { error: 'not a gate for people' } });
+    assert.equal(v.db.prepare('select count(*) as n from people_links where home = ?').get(one.home).n, 0);
     for (const op of ['homes install', 'passes reissue']) assert.match((await command(op, { home: one.home }))[1].error, /no hub/, op);
     assert.ok(!sent.some((c) => JSON.stringify(c).includes(`home-${one.home}`)), 'no role home-<id> was ever asked for');
   });

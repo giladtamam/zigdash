@@ -46,8 +46,8 @@ const REFUSED = new Set(['late', 'busy', 'may_be_open', 'limit']); // the Shelly
 /** The real clock; server.mjs gives box.mjs its own `now` in it, which the tests move. */
 export const wall = { now: Date.now, mono: () => performance.now(), at: (ms, f) => setTimeout(f, ms), drop: (h) => clearTimeout(h) };
 const whole = (x) => Number.isSafeInteger(x) && x >= 0;
-/** Text of the Shelly's, as it may stand in an alert. */
-const plain = (s, most = 80) => String(s).replace(/[^\x20-\x7e]/g, '_').slice(0, most);
+/** Text of the Shelly's, as it may stand in an alert (and as the admin's commands print it, boxhomes.mjs). */
+export const plain = (s, most = 80) => String(s).replace(/[^\x20-\x7e]/g, '_').slice(0, most);
 
 /** An entry of the Shelly's list, as its program makes them. */
 const shape = (c) => !!c && typeof c.id === 'string' && NAME_RE.test(c.id) && (c.many !== undefined

@@ -41,7 +41,9 @@
 // `--no-notice` (kept in the audit) doesn't require it, but sends it where it
 // can. A warning that can't be sent records nothing, and a move only counts once
 // its warning went (sent_at): one left unsent by a restart is void at the next
-// sweep. One pending move per Home. A move still pending once its warning (and its
+// sweep. A gate with no hub (boxhomes.mjs) has no hub to tell: its moves need
+// no ping and no --no-notice, and no notice is sent or tried, not when they start
+// and not when they end (`notice: null` in the answer). One pending move per Home. A move still pending once its warning (and its
 // notice, when required) went is a move_pending notice to phones (notices.mjs).
 // A finished move forgets the new contact (to_contact null, a contact key); a
 // deleted person's contacts, id and phones leave the moves and the audit rows
@@ -187,9 +189,9 @@ const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 /**
  * Admin and support on [db] for [people] (createPeople's), [signin]
  * (createSignin's, for its messages) and [svc] (createSvc's, for the notice); [notices]
- * createNotices's, or null.
+ * createNotices's, or null. [isBox](home): whether it is a gate with no hub, also once its Home is deleted.
  */
-export function createSupport(db, people, signin, svc, { now = Date.now, log = console.error, notices = null } = {}) {
+export function createSupport(db, people, signin, svc, { now = Date.now, log = console.error, notices = null, isBox = () => false } = {}) {
   db.exec(`
     create table if not exists people_audit (id integer primary key autoincrement, at integer, actor text, op text,
       args text, outcome text);
@@ -216,7 +218,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
   /** The move_cancelled notice for [m], best effort: its Promise (never rejects). */
   const toldOff = (m) => {
     const body = cancelledBody(m);
-    if (!body) return Promise.resolve();
+    if (!body || isBox(m.home)) return Promise.resolve(); // a box: no hub to tell
     return Promise.resolve().then(() => svc.notice(m.home, body))
       .catch((e) => log(`verifier: move ${m.id} cancel notice not sent (${e && e.message})`));
   };
@@ -295,7 +297,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
    * Records a move of [kind] for [home] and tells the owner: the warning to their
    * contact, email first (nothing is recorded when it can't go) and the Engine notice (refused before anything when
    * the hub doesn't answer, void when the notice then fails; not required with
-   * [noNotice], but still sent where it can be). The move's view.
+   * [noNotice], but still sent where it can be; none for a box). The move's view.
    */
   async function startMove(kind, home, owner, fields, actor, noNotice) {
     const PENDING = 'a move is already pending for that Home: wait for it or have it cancelled';
@@ -304,7 +306,8 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     // The owner's first contact whose kind is on and can send: their email first.
     const told = contactsOf(owner).find((c) => signin.canSend(c.kind));
     if (!told) throw new Error('none of the owner\'s contacts can be sent to (PEOPLE_CONTACTS, the email or SMS provider): the owner can\'t be told, so nothing is moved');
-    if (!noNotice) {
+    const box = isBox(home); // no hub to tell
+    if (!noNotice && !box) {
       if (!svc.isOn(home)) throw new Error('People is off for that Home: its Engine can\'t be told, so nothing is moved (--no-notice to move anyway)');
       try { await svc.ping(home); } catch (e) {
         throw new Error(`the Home's Engine didn't answer (${e.message}): nothing is moved (--no-notice to move anyway)`);
@@ -319,7 +322,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
     if (hasPending()) throw new Error(PENDING);
     // The ping awaited: the owner may have deleted their account, People gone off, the phone gone.
     if (ownerOf(home) !== owner.id) throw new Error('the Home\'s owner changed while its Engine was asked: nothing is moved');
-    if (!noNotice && !svc.isOn(home)) throw new Error('People went off for that Home while its Engine was asked: nothing is moved');
+    if (!noNotice && !box && !svc.isOn(home)) throw new Error('People went off for that Home while its Engine was asked: nothing is moved');
     if (kind === 'phone') {
       const phone = people.phone(fields.phone);
       if (!phone || phone.person !== owner.id || phone.revoked_at != null) throw new Error('that phone went while the Home\'s Engine was asked: nothing is moved');
@@ -358,6 +361,7 @@ export function createSupport(db, people, signin, svc, { now = Date.now, log = c
       });
       return { ...move, masked, warned: told.kind, notice: sentNotice };
     };
+    if (box) return stands(null);
     if (noNotice && !svc.isOn(home)) return stands(false);
     try { await svc.notice(home, notice); } catch (e) {
       if (noNotice) {

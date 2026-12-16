@@ -362,7 +362,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   // real one but for its wall time, which is the verifier's (the tests move it).
   const boxLink = createBoxLink(db, {
     mqttUrl: cfg.mqttUrl, log, clock: { ...wall, now }, retryMs: hooks.boxRetryMs, onButton: (b) => press.onButton(b),
-    control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => clientWatch.set('boxes', up),
+    control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => { clientWatch.set('boxes', up); boxHomes.line(up); },
   });
   // A box's Home (boxhomes.mjs): gates.mjs and press.mjs reach its gate through box.mjs, every other Home's through its hub.
   const boxHomes = createBoxHomes(db, {
@@ -372,7 +372,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   const gates = createGates(people, boxHomes.svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
   const press = createPress(db, people, boxHomes.svc, { now, log });
-  const links = createLinks(db, people, svc, press, { now, notices });
+  const links = createLinks(db, people, svc, press, { now, notices, isBox: boxHomes.isBox });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   people.onDelete((person) => {
     press.forgetPerson(person.id);
@@ -380,7 +380,9 @@ export function createVerifier(env = process.env, hooks = {}) {
   });
   // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.
   people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
-  const support = createSupport(db, people, signin, svc, { now, log, notices });
+  // A box's moves tell no hub, also once its Home is deleted: box.mjs keeps its row until the broker has dropped its login.
+  const isBoxEver = (home) => boxHomes.isBox(home) || boxLink.boxes.list().some((b) => b.id === home);
+  const support = createSupport(db, people, signin, svc, { now, log, notices, isBox: isBoxEver });
   // A deleted owner's Homes leave People with them, in the deletion's transaction: the service keys
   // (taken, to tell the Engine a pending move is off), pending moves, links, the invites' contacts,
   // the people in its press log (the presses kept without them);
@@ -1360,9 +1362,20 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
       return withLock(id, async () => ({ home: id, outcome: presence.dropHome(id) ? 'uninstalled' : 'not installed' }));
     },
-    'homes status': () => presence.status(),
+    // The installed Homes as presence.mjs keeps them, and the boxes beside them (boxhomes.mjs).
+    'homes status': () => {
+      const s = presence.status();
+      return { ...s, homes: [...s.homes, ...boxHomes.commands.status()] };
+    },
     // A gate with no hub, and its Home with its owner (boxhomes.mjs). The box's password is in the answer only.
     'boxes add': (args) => boxHomes.add(args),
+    'boxes list': () => boxHomes.commands.list(),
+    'boxes show': (args) => boxHomes.commands.show(args),
+    'boxes button': (args) => boxHomes.commands.button(args),
+    // Under the Home's lock, as homes delete is, so a deletion can't leave a login made again.
+    'boxes renew': (args) => withLock(String(args?.home ?? ''), () => boxHomes.commands.renew(args)),
+    'boxes alerts': () => boxHomes.commands.alerts(),
+    'boxes seen': (args) => boxHomes.commands.seen(args),
     // The private deep check (health.mjs): {ok, db, mqtt: {client: connected}, people_key}.
     'health check': () => {
       let answers = false;
@@ -1383,16 +1396,16 @@ export function createVerifier(env = process.env, hooks = {}) {
   /**
    * One command as cli.mjs sends it, {op, args, by}: [status, {ok, result} |
    * {error}]. Every command is a support audit row (support.mjs): [by] who ran
-   * it on the host, as cli.mjs read it. Except `homes status` and `health check`:
-   * they only read, and the monitor runs them every five minutes (288 rows a day
-   * each would bury the rest).
+   * it on the host, as cli.mjs read it. Except `homes status`, `health check` and
+   * `boxes alerts`: they only read, and the monitor runs them every five minutes
+   * (288 rows a day each would bury the rest).
    */
   async function command(body) {
     const op = body && ops[body.op];
     if (!op) return [404, { error: 'no such command' }];
     const by = typeof body.by === 'string' && body.by ? body.by.slice(0, 64) : 'unknown';
     const args = body.args && typeof body.args === 'object' ? body.args : {};
-    const audited = body.op !== 'homes status' && body.op !== 'health check';
+    const audited = !['homes status', 'health check', 'boxes alerts'].includes(body.op);
     let result;
     try {
       result = await op({ ...args, by });
