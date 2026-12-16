@@ -1,6 +1,6 @@
 // node relay/shelly/test/run.mjs : the cases the Shelly's two programs must pass, as they are built.
 import assert from 'node:assert/strict';
-import { clean, device, guarded, listener, lose, seal, single, status } from './fake.mjs';
+import { clean, device, guarded, listener, lose, made, seal, single, status } from './fake.mjs';
 import { rules } from './rules.mjs';
 
 let n = 0;
@@ -298,30 +298,36 @@ ok('guard: faults minutes apart are in a row: three starts, then one an hour; af
 ok('guard: how the first program is can\'t be asked: nothing is started, and a silent server still counts', () => { const g = guarded(); g.pass(2 * H); g.s.fails.add('Script.GetStatus'); g.running = false; g.pass(4 * M); assert.equal(g.starts, 0); g.pass(2 * M); assert.equal(g.boots, 1); });
 ok('guard: its store spoiled: it begins again', () => { for (const v of ['', 'x', '7', 'null', '{}', '[]', '"a"', '{"starts":9}']) { const g = guarded(); g.store.set('tries', v); g.cut(); g.first = 'crashes'; g.fall(); g.pass(32 * M); assert.equal(g.starts, 3, v); g.pass(H); assert.ok(g.starts <= 5); } });
 ok('guard: a link that hangs right after its first start ever: restarted at 10 minutes, three times, then one an hour', () => { const g = guarded({ server: false }); g.pass(10 * M); assert.equal(g.boots, 1); g.pass(3 * H); assert.deepEqual(g.restarted.map((t, i, a) => Math.floor((t - (a[i - 1] ?? 0)) / M)), [10, 10, 10, 60, 60]); });
-// ---- the table that the hub and the server run too (rules.json): the past pressed in order, then one press
+// ---- the table that the hub and the server run too (rules.json): the past pressed in order, then one press. Every case runs, and
+// those that fail are named together at the end.
+const rule = (c) => {
+  const d = device({ STEP: c.gate === 'step', with: c.sensor === 'none' ? { sensor: null } : {} });
+  let presses = 0, packets = 0;
+  // A button's press is told nowhere: if it didn't close the contact, the program is asked why, as it was when it heard it.
+  const why = () => d.run("blocked('button', time(), 3000) || (contactOn() ? 'switch' : 'not_pressed')");
+  const press = (by) => {
+    if (by === 'button') { packets++; return d.hear(single(packets % 256, packets)) === 1 ? 'ok' : why(); }
+    const n = `rule${++presses}`, r = d.press(n, d.ask(n).pass);
+    return r.ok ? 'ok' : r.why;
+  };
+  const end = d.t + (c.past[0]?.ago ?? 0) + M1;   // its start, a closing too, is a minute before the oldest
+  for (const { by, ago } of c.past) {
+    d.pass(end - ago - d.t);
+    const got = press(by);
+    assert.ok(got === 'ok' || got === 'limit', `the ${by} ${ago} ms before was ${got}`);
+  }
+  d.pass(end - d.t);
+  if (c.sensor !== 'none') d.sensor = c.sensor;
+  assert.equal(press(c.by), c.want, c.note);
+};
+const failed = [];
 let table = 0;
 for (const c of rules('shelly')) {
-  ok(`rules: ${c.name}`, () => {
-    const d = device({ STEP: c.gate === 'step', with: c.sensor === 'none' ? { sensor: null } : {} });
-    let presses = 0, packets = 0;
-    // A button's press is told nowhere: if it didn't close the contact, the program is asked why, as it was when it heard it.
-    const why = () => d.run("blocked('button', time(), 3000) || (contactOn() ? 'switch' : 'not_pressed')");
-    const press = (by) => {
-      if (by === 'button') { packets++; return d.hear(single(packets % 256, packets)) === 1 ? 'ok' : why(); }
-      const n = `rule${++presses}`, r = d.press(n, d.ask(n).pass);
-      return r.ok ? 'ok' : r.why;
-    };
-    const end = d.t + (c.past[0]?.ago ?? 0) + M1;   // its start, a closing too, is a minute before the oldest
-    for (const { by, ago } of c.past) {
-      d.pass(end - ago - d.t);
-      const got = press(by);
-      assert.ok(got === 'ok' || got === 'limit', `${c.name}: the ${by} ${ago} ms before was ${got}`);
-    }
-    d.pass(end - d.t);
-    if (c.sensor !== 'none') d.sensor = c.sensor;
-    assert.equal(press(c.by), c.want, c.note ? `${c.name} (${c.note})` : c.name);
-  });
+  if (only && !`rules: ${c.name}`.includes(only)) continue;
+  try { rule(c); clean(); console.log('ok rules:', c.name); } catch (e) { made.splice(0); failed.push(`rules: ${c.name}: ${e.message}`); }
   table++;
 }
+assert.ok(!failed.length, `${failed.length} of ${table} cases of the table fail:\n${failed.join('\n')}`);
+n += table;
 console.log(table, 'cases of the table (rules.json)');
 console.log(n, 'cases pass');
