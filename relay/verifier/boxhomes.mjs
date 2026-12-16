@@ -51,6 +51,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
   const kindOf = db.prepare('select kind from homes where id = ?');
   const isBox = (home) => kindOf.get(String(home))?.kind === 'box';
   let lineSince = null; // our own line to the broker, in [now]'s clock; null: it is down
+  let pressesOf = null; // of press.mjs's table, which is made after this module
 
   // ---------- the admin's commands ----------
   /** The live box [id], as box.mjs lists it; otherwise an error in plain words. */
@@ -89,8 +90,8 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     /** One box: its row (with the number of its open alerts), its last status, those alerts (open_alerts), every press and closing that is kept, the newest first, and the counts of the last 14 days. */
     show({ home } = {}) {
       const b = liveBox(home), t = now(), open = openOf(new Set([b.id]));
-      // press.mjs's table: made after this module, so asked here.
-      const peoplePresses = db.prepare('select at, method, why, phone_off, person from people_presses where home = ? order by at desc, rowid desc').all(b.id)
+      pressesOf ??= db.prepare('select at, method, why, phone_off, person from people_presses where home = ? order by at desc, rowid desc');
+      const peoplePresses = pressesOf.all(b.id)
         .map((p) => ({ at: p.at, by: p.method, why: p.why, phone_off: p.phone_off, person: p.person }));
       const boxPresses = boxLink.boxes.presses(b.id).map((p) => ({ at: p.at, why: p.why, took: p.took, person: p.person }));
       const closings = boxLink.boxes.closings(b.id).map((c) => clean({
@@ -118,14 +119,15 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     async renew({ home } = {}) {
       const b = liveBox(home);
       if (!boxLink.isUp()) throw new Error('the broker can\'t be reached: nothing was changed');
-      let made;
-      try { made = await boxLink.renew(b.id); } catch (e) { throw new Error(`the broker can't be reached (${e.message}): run it again (the old password may have stopped working)`); }
+      let made, failed;
+      try { made = await boxLink.renew(b.id); } catch (e) { failed = e; }
       // Its owner's account may have gone meanwhile (not under this lock): its login goes again.
       const still = boxLink.boxes.list().find((x) => x.id === b.id);
       if (!still || still.ended !== null || !isBox(b.id)) { // its Home goes before the box is ended
         end(b.id);
         throw new Error('its Home was deleted meanwhile: nothing to set up');
       }
+      if (failed) throw new Error(`the broker can't be reached (${failed.message}): run it again (the old password may have stopped working)`);
       return { home: b.id, name: b.name, install: { id: b.id, step: b.step, server: { host: brokerHost(hubUrl), user: made.user, pass: made.pass } } };
     },
     /** {now, alerts: [{id, box, kind, text, began, ended}]}: the open alerts of every live box. */

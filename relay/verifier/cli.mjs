@@ -178,7 +178,7 @@ const day = (t) => (t == null ? '-' : new Date(t).toISOString().slice(0, 16).rep
 
 /** Rows under [head], in columns. */
 function table(head, rows) {
-  const width = head.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i].length)));
+  const width = head.map((h, i) => rows.reduce((w, row) => Math.max(w, row[i].length), h.length)); // one by one: there may be very many
   return [head, ...rows].map((row) => row.map((c, i) => c.padEnd(width[i])).join('  ').trimEnd()).join('\n');
 }
 
@@ -269,7 +269,7 @@ const last10 = (title, head, rows, f) => (rows.length ? `${title} (the last ${Ma
 /** What the owner reads for a `boxes …` command but add. */
 function formatBox(op, r) {
   if (op === 'boxes list') {
-    const line = r.line ? '' : 'boxes\' client NOT connected: what follows is what the broker kept before\n';
+    const line = r.line ? '' : 'our line to the broker is down: what follows is from before\n';
     if (!r.boxes.length) return `${line}no gates with no hub`;
     return line + table(['box', 'name', 'contact', 'sensor', 'button', 'connected', 'since', 'last heard', 'open alerts'], r.boxes.map((b) => [
       b.id, b.name, b.step ? 'opens, stops, closes' : 'opens', b.sensor ?? 'none', buttonOf(b.button), yes(b.connected), day(b.since), day(b.heard_at), String(b.alerts),

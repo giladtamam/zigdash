@@ -30,6 +30,11 @@ test('cli.mjs: the boxes commands as they are sent; a word too many or an unknow
   ]) assert.throws(() => commandOf(argv), /usage/, argv.join(' '));
 });
 
+test('cli.mjs: a month of alerts of one faulty gate can be printed', () => {
+  const alerts = Array.from({ length: 150000 }, (_, i) => ({ id: i, box: ID, kind: 'closing', text: 'x', began: 1, ended: 1 }));
+  assert.equal(format('boxes alerts', { alerts }).split('\n').length, alerts.length + 1);
+});
+
 test('cli.mjs: boxes alerts runs without anyone named (the monitor sets nobody); the others ask who runs them', () => {
   const run = (...argv) => spawnSync(process.execPath, ['cli.mjs', ...argv], { cwd: new URL('..', import.meta.url).pathname, env: { PATH: process.env.PATH, ADMIN_SOCKET: '/nonexistent/zd.sock' }, encoding: 'utf8' });
   assert.match(run('boxes', 'alerts', '--json').stderr, /could not reach the verifier/);
@@ -344,6 +349,13 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.ok((await ok('boxes renew', { home: six.home })).install.server.pass);
     await until('offline', () => boxOf(six.home).connected === false);
     await ok('homes delete', { home: six.home });
+
+    // The owner's account deleted in that moment too: that is what it says, and no login is left.
+    const leaver = signUp({ email: 'leaver2@example.com' }), seven = await ok('boxes add', { who: leaver.person.id, phone: leaver.phone.id, name: 'Lane' });
+    during(seven.home, async () => { v().people.deletePerson(leaver.person.id); await until('forgotten', () => !boxOf(seven.home)); await cut(); });
+    assert.equal(await refused('boxes renew', { home: seven.home }), 'its Home was deleted meanwhile: nothing to set up');
+    await until('our line', () => v().boxLink.isUp(), 15000);
+    await until('no login', async () => !(await loginOf(seven.home)));
   });
 
   let ended;
@@ -437,6 +449,7 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
   await t.test('homes status: our line down and just back, unknown; a minute later as the broker keeps it', async () => {
     await b.stop();
     await until('the line down', () => !v().boxLink.isUp());
+    assert.match(format('boxes list', await ok('boxes list')), /^our line to the broker is down: what follows is from before\nbox /);
     assert.deepEqual((await status()).find((h) => h.home === one.home), { home: one.home, state: null, changed_at: null, kind: 'box' });
     await b.start();
     await until('the line back', () => v().boxLink.isUp(), 15000);
