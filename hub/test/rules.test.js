@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { pressed, rules } = require('../../relay/shelly/test/rules.mjs');
 
+const cases = rules('hub'); // before anything is made: a wrong table throws here
 const first = process.env.ZIGBEE2MQTT_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-rules-'));
 test.after(() => fs.rmSync(first, { recursive: true, force: true }));
 const Engine = require('../zigdash-engine.js');
@@ -28,7 +29,6 @@ const homeKey = crypto.randomBytes(32);
 const remoteCfg = { url: 'mqtts://relay.example:8883', homeId: 'h1', username: 'hub-h1', password: 'pw', key: homeKey.toString('base64') };
 const service = crypto.generateKeyPairSync('ed25519');
 const servicePub = service.publicKey.export({ format: 'der', type: 'spki' }).subarray(P.PEOPLE_SPKI.length).toString('base64url');
-const cases = rules('hub');
 let nonces = 0;
 
 /** A started Engine with People on, at home and connected, and one gate as the case has it, with its button. */
@@ -82,7 +82,7 @@ async function hub(t, c) {
   mqttIn('zigdash/remote/set', JSON.stringify(remoteCfg));
   relay.emit('connect');
   set({ servicePub });
-  if (gate.sensor) set({ autoClose: { gate: '0xgate', on: true } });
+  set({ autoClose: { gate: '0xgate', on: true } }); // the owner's word that it closes by itself, also where there is no sensor: that alone must be what refuses
 
   const h = { engine };
   /** The sensor tells what it reads now; [ago]: it was last heard that long ago, and nothing since. */
@@ -114,16 +114,19 @@ async function hub(t, c) {
   return h;
 }
 
-test(`the table: ${cases.length} cases for the hub`, async (t) => {
+test('the table, for the hub', async (t) => {
+  let ran = 0;
   for (const c of cases) {
     await t.test(c.name, async (t) => {
+      ran++;
       const h = await hub(t, c);
       const end = Date.now() + (c.past[0] ? c.past[0].ago : 0) + M;
-      pressed(c, ({ by, ago }) => { h.to(end - ago); h.sensor('closed'); return h[by](); });
+      pressed(c, ({ by, ago, sensor }) => { h.to(end - ago); h.sensor(sensor); return h[by](); });
       h.to(end);
       if (c.sensor === 'unknown') h.sensor('closed', SENSOR_MS + 1); else h.sensor(c.sensor, SENSOR_MS); // just too old, or just not
       assert.equal(h[c.by](), c.want, c.note);
     });
   }
-  console.log(`${cases.length} cases of the table (rules.json)`);
+  assert.equal(ran, cases.length);
+  t.diagnostic(`${ran} cases of the table (rules.json)`);
 });

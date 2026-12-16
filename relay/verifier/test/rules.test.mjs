@@ -37,14 +37,16 @@ function gate(c) {
   return g;
 }
 
-test(`the table has ${cases.length} cases for the server`, () => { console.log(`${cases.length} cases of the table (rules.json)`); });
+let ran = 0;
 for (const c of cases) {
   test(`the table: ${c.name}`, () => {
+    ran++;
     const g = gate(c), end = g.clock.now() + (c.past[0]?.ago ?? 0) + M;
-    pressed(c, ({ by, ago }) => { g.to(end - ago); return g[by](); });
-    g.sensor = c.sensor === 'none' ? null : c.sensor; // told in its statuses too, as the Shelly does
+    pressed(c, ({ by, ago, sensor }) => { g.to(end - ago); g.sensor = sensor; return g[by](); });
+    g.sensor = c.sensor; // told in its statuses too, as the Shelly does
     g.to(end);
     assert.equal(g.app(), c.want, c.note);
     assert.deepEqual(g.logged, []);
   });
 }
+test('each case of the table ran', (t) => { assert.equal(ran, cases.length); t.diagnostic(`${ran} cases of the table (rules.json)`); });

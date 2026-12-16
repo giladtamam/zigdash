@@ -311,9 +311,10 @@ const rule = (c) => {
     return r.ok ? 'ok' : r.why;
   };
   const end = d.t + (c.past[0]?.ago ?? 0) + M1;   // its start, which counts as a closing, is over a minute before the oldest
-  pressed(c, ({ by, ago }) => { d.pass(end - ago - d.t); return press(by); });
+  const reads = (sensor) => { if (c.sensor !== 'none') d.sensor = sensor; };
+  pressed(c, ({ by, ago, sensor }) => { d.pass(end - ago - d.t); reads(sensor); return press(by); });
   d.pass(end - d.t);
-  if (c.sensor !== 'none') d.sensor = c.sensor;
+  reads(c.sensor);
   assert.equal(press(c.by), c.want, c.note);
 };
 const failed = [];

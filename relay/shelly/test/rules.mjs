@@ -30,7 +30,12 @@ function check(c, i) {
     if (!KINDS.includes(c.last.by) || !whole(c.last.ago) || c.last.ago > M) throw new Error(`${what}: last (at most a minute ago, the longest wait)`);
     if (!(p[c.last.by]?.hour >= 1)) throw new Error(`${what}: the last closing is one of the presses of the hour`);
   }
-  if (c.tried !== undefined && !(whole(c.tried) && c.tried < (c.last?.ago ?? M))) throw new Error(`${what}: tried (after the last closing, at most a minute ago)`);
+  if (c.tried !== undefined) {
+    only(c.tried, ['ago', 'sensor'], what);
+    if (!whole(c.tried.ago) || c.tried.ago >= (c.last?.ago ?? M)) throw new Error(`${what}: tried (after the last closing, less than a minute ago)`);
+    if (c.tried.sensor !== undefined && (c.tried.sensor !== 'open' || c.gate !== 'step' || c.sensor === 'none')) throw new Error(`${what}: the sensor of the tried one (open, on a step-by-step gate that has one)`);
+    if (decide.some((w) => !['ok', 'limit'].includes(c[w]))) throw new Error(`${what}: after a tried one only ok or limit, as a second reason so soon isn't told`);
+  }
   only(c.refused ?? {}, decide, what);
   for (const k of Object.values(c.refused ?? {})) if (!whole(k) || k < 1) throw new Error(`${what}: refused`);
 }
@@ -45,7 +50,7 @@ function turns(counts) {
 }
 
 /**
- * The past of a case: its presses, the oldest first, each {by, ago}, the kinds in turn and a minute apart at least (the longest wait),
+ * The past of a case: its presses, the oldest first, each {by, ago, sensor}, the kinds in turn and a minute apart at least (the longest wait),
  * the last closing at its own time, and then the one that is to be refused ({tried}). They lie at the edges, so that an hour or a day
  * of another length is noticed: the last one before the day is exactly a day old and the last one before the hour exactly an hour,
  * which both count no more; with none there, the first of the day or of the hour is a millisecond younger and still counts. Where
@@ -63,17 +68,18 @@ export function past(c) {
     ...(c.last ? [c.last] : []),
   ];
   for (let i = 1; i < out.length; i++) if (out[i - 1].ago - out[i].ago < M) throw new Error(`rules.json, ${c.name}: too many presses to lie apart`);
-  return c.tried === undefined ? out : [...out, { by: c.by, ago: c.tried, tried: true }];
+  if (c.tried) out.push({ by: c.by, ...c.tried, tried: true });
+  return out.map((one) => ({ sensor: 'closed', ...one }));
 }
 
 /**
- * The past of [c] pressed, each at its time by [press]({by, ago}), which gives the program's answer. Each goes through, but for those
- * that the program's own limit refuses, as many as the case says, and the one that was tried, which must be refused.
+ * The past of [c] pressed, each at its time by [press]({by, ago, sensor}), which gives the program's answer. Each goes through, but for
+ * those that the program's own limit refuses, as many as the case says, and the one that was tried, which must be refused.
  */
 export function pressed(c, press) {
   let refused = 0;
   for (const one of c.past) {
-    const got = press(one), fine = one.tried ? ['busy', 'limit'] : ['ok', 'limit'];
+    const got = press(one), fine = [!one.tried ? 'ok' : one.sensor === 'open' ? 'may_be_open' : 'busy', 'limit'];
     if (!fine.includes(got)) throw new Error(`the ${one.by} ${one.ago} ms before was ${got}, not ${fine.join(' or ')}`);
     if (got === 'limit') refused++;
   }
