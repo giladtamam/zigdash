@@ -5,7 +5,6 @@
  },
  "core.js": {
   "number: 0 -> 1": "where the passes' counter begins doesn't matter",
-  "sign in \"t - l[0] < 3600000\": < -> <=": "a millisecond of an hour",
   "text: pass: t + '-' -> !": "a pass is any text that isn't given twice",
   "sign in \"++count\": ++ -> --": "the same"
  },
