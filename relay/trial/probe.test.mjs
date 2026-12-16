@@ -50,9 +50,11 @@ await ok('power: what its store has against the last number read, five times, an
     assert.match(lines.at(-1), /a restart instead: \d+ was read/); assert.equal(d.restarts, 2, 'one by the installer, one by this');
   }
 });
-await ok('button: each packet as it is, read with its key and with another one', async () => {
-  let i = 0; const { ask } = await set({}, (d, ms) => { if (ms === 2000 && ++i <= 3) d.radio(ADDR, single(i, 100 + i)); }), text = await ask('button');
-  assert.equal(text.match(/with its key: \[.*"objID":58.*\]/g).length, 3, text.slice(0, 600)); assert.equal(text.match(/with another key: null/g).length, 3);
+await ok('button: each packet as it is, read with its key and with another one, whichever letters its address has', async () => {
+  for (const capitals of [false, true]) {
+    let i = 0; const { ask } = await set({}, (d, ms) => { d.capitals = capitals; if (ms === 2000 && ++i <= 3) d.radio(ADDR, single(i, 100 + i)); }), text = await ask('button');
+    assert.equal(text.match(/with its key: \[.*"objID":58.*\]/g).length, 3, text.slice(0, 600)); assert.equal(text.match(/with another key: null/g).length, 3);
+  }
 });
 await ok('from the command line: what it needs, a box\'s file in a git checkout, nobody there', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-')), file = path.join(dir, 'box.json'), run = (...args) => { const p = spawnSync(process.execPath, [new URL('probe.mjs', import.meta.url).pathname, ...args], { encoding: 'utf8' }); return [p.status, p.stdout + p.stderr]; }; fs.writeFileSync(file, JSON.stringify(BOX));

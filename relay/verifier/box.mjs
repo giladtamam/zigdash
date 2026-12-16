@@ -238,7 +238,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   function words(r, c) {
     if (c.by === 'store') return 'its program found no list of closings and began a new one';
     if (c.from === 'its own count') return `the Shelly's own count has ${c.many} more than we were told of`;
-    if (c.many !== undefined) return `${c.odd} of ${c.many} closings weren't right, told only as a number`;
+    if (c.many !== undefined) return `told only as numbers: closings ${c.many}, faults ${c.odd}`; // a lost list is a fault too, and no closing
     const who = c.by === 'button' ? 'the button' : c.by === 'app' ? (q.may.get(c.id, r.id) ? 'a press from the app' : 'a press that we never sent, or that it had refused') : `"${plain(c.from, 20)}", nobody asked for it`;
     return `closed by ${who}${typeof c.ms === 'number' ? `, for ${(c.ms / 1000).toFixed(1)} s` : c.ms === null ? ', and its end wasn\'t seen' : ', and still closed'}`;
   }

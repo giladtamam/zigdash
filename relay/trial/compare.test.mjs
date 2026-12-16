@@ -79,16 +79,18 @@ ok('a closing that the witness saw too, and that nobody asked for: at night, or 
 ok('each kind of closing that isn\'t right: it has to be ours, and to have its alert', () => {
   for (const [o, want] of [
     [{}, /^nobody asked for it: x-1/], [{ by: 'app', source: null }, /^by a press that was never sent: x-1 \(app\)/], [{ by: 'other', source: 'its own count', at: null, ms: null, many: 1, odd: 1 }, /^the Shelly counted 1 that it told nothing of: x-1/], [{ by: 'store', source: null, at: null, ms: null, many: 0, odd: 1 }, /^its list of closings was lost: x-1/],
-    [{ by: null, source: null, at: null, ms: null, many: 3, odd: 2 }, /^2 of 3 weren't right: x-1 \(a sum\)/], [{ id: 'press-3', by: 'app', source: null, ms: null }, /^nobody saw its end: press-3/], [{ id: 'press-3', by: 'app', source: null, ms: 2501 }, /^closed for 2.50 s: press-3/],
+    [{ by: null, source: null, at: null, ms: null, many: 3, odd: 2 }, /^told only as numbers: closings 3, faults 2: x-1 \(a sum\)/], [{ id: 'press-3', by: 'app', source: null, ms: null }, /^nobody saw its end: press-3/], [{ id: 'press-3', by: 'app', source: null, ms: 2501 }, /^closed for 2.50 s: press-3/],
   ]) {
     const put = (w, alert) => { if (o.id) w.closings.splice(3, 1); extra(w, { after: 200, ...o }, alert); }; says((w) => put(w, true), want); says((w) => { put(w, true); noted(w, 30, 10); }); says((w) => { put(w, false); noted(w, 30, 10); }, /^the server raised no alert for (x-1|press-3)/);
   }
-  // Right by itself: one that goes on, a press of 2.5 s, a sum of the button's. And one with no end beside a sum: it is in that.
-  for (const o of [{ going: 1, ms: null, id: 'press-3' }, { ms: 2500, id: 'press-3' }, { id: 's', by: null, at: null, ms: null, many: 5, odd: 0 }]) says((w) => { if (o.id === 'press-3') w.closings.splice(3, 1); extra(w, { by: 'app', source: null, after: 200, ...o }, false); });
+  // Those that are told only as numbers, none of them wrong: what closed them isn't said, so they have to be ours.
+  for (const mine of [false, true]) says((w) => { extra(w, { id: 's', by: null, source: null, at: null, ms: null, many: 5, odd: 0 }, false); if (mine) noted(w, 30, 10); }, ...(mine ? [] : [/^told only as numbers: closings 5, and we noted nothing: s \(a sum\), 2026-12-20 08:33:00.900$/]));
+  // Right by itself: one that goes on, a press of 2.5 s. And one with no end beside a sum: it is in that.
+  for (const o of [{ going: 1, ms: null, id: 'press-3' }, { ms: 2500, id: 'press-3' }]) says((w) => { w.closings.splice(3, 1); extra(w, { by: 'app', source: null, after: 200, ...o }, false); });
   const told = T + 33 * M + 900, both = (since) => (w) => { extra(w, { by: 'button', ms: null }, false); extra(w, { id: 's', by: null, source: null, at: null, ms: null, since, heard: T + 35 * M, many: 2, odd: 0 }, false); noted(w, 30, 10); };
   for (const since of [told, told + 2500, told - 2500]) says(both(since)); for (const since of [told + 2501, told - 2501, T + 34.9 * M, null]) says(both(since), /no alert for x-1/); // the sum that came next, no other
   says((w) => { both(told)(w); w.closings.find((c) => c.id === 's').many = 1; }, /no alert for x-1/); says((w) => { both(told)(w); w.closings.find((c) => c.id === 'x-1').ms = 2600; }, /no alert for x-1/);
-  says((w) => { both(told)(w); Object.assign(w.closings.find((c) => c.id === 'x-1'), { by: null, source: null, at: null, many: 3, odd: 1 }); }, /no alert for x-1 \(a sum\): 1 of 3 weren't right/); // a sum has no end to miss
+  says((w) => { both(told)(w); Object.assign(w.closings.find((c) => c.id === 'x-1'), { by: null, source: null, at: null, many: 3, odd: 1 }); }, /no alert for x-1 \(a sum\): told only as numbers: closings 3, faults 1$/); // a sum has no end to miss
 });
 ok('what is ours: from a second before our note until a second after it', () => {
   for (const [from, minutes, mine] of [[33, 5, true], [33 + 1 / 60, 5, true], [33 + 1.1 / 60, 5, false], [30, 3, true], [30, 3 - 1 / 60, true], [30, 3 - 1.1 / 60, false]]) says((w) => { extra(w); noted(w, from, minutes); }, ...(mine ? [] : [/^nobody asked for it/]));

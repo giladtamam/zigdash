@@ -133,8 +133,10 @@ trial exec trial node trial.mjs hand 2026-12-21T14:05 10 the button, from 10 m  
 ```
 
 A few minutes more than the thing itself takes, and not a day: what happens meanwhile is
-only listed, and read by a person. The robot waits by itself as long as a note lasts, so
-that its 98% says something about the link.
+only listed, and read by a person. With the link held or the power cut, until the Shelly
+has told it: a closing that comes only as a number has no time but that of its coming. The
+robot waits by itself as long as a note lasts, so that its 98% says something about the
+link.
 
 **The marks, all of them:**
 

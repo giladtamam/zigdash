@@ -23,6 +23,7 @@ export function createLink(to, { delay = 0, log = () => {} } = {}) {
     count.connections++; a.setNoDelay(true); b.setNoDelay(true);
     for (const p of pair) { all.add(p); p.from.on('close', () => { if (a.destroyed && b.destroyed) for (const x of pair) all.delete(x); }); }
   });
+  server.maxConnections = 64; // the Shelly, the robot and the owner's tile are a handful; the rest of the internet may knock too
   server.on('error', (e) => log(`link: ${e.message}`));
   const thaw = (dir) => { clearTimeout(timers[dir]); until[dir] = 0; for (const p of all) if (p.dir === dir) p.goesOn(); };
   return {

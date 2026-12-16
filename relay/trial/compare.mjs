@@ -80,7 +80,7 @@ export function compare(data, text) {
 
 /** Why a closing isn't right by itself; null: it is. [sent]: the names of the presses. The server has to raise an alert for each. */
 const wrong = (c, sent) => (c.by === 'store' ? 'its list of closings was lost' : c.source === 'its own count' ? `the Shelly counted ${c.many} that it told nothing of`
-  : c.many !== null ? (c.odd ? `${c.odd} of ${c.many} weren't right` : null)
+  : c.many !== null ? (c.odd ? `told only as numbers: closings ${c.many}, faults ${c.odd}` : null)
   : c.by === 'other' ? 'nobody asked for it' : c.by === 'app' && !sent.has(c.id) ? 'by a press that was never sent'
   : c.going ? null : c.ms === null ? 'nobody saw its end' : c.ms > LONG_MS ? `closed for ${s(c.ms)}` : null);
 
@@ -108,7 +108,8 @@ export function report(data, since = -Infinity) {
   for (const c of closings) {
     const why = wrong(c, sent), sum = data.closings.some((x) => x.many > 1 && Math.abs(x.since - c.heard) <= LONG_MS); // one with no end is in the sum that came next, if one did
     if (why && !alerted.has(c.id) && !(c.ms === null && c.many === null && sum)) bad.push(`the server raised no alert for ${name(c)}: ${why}`);
-    if ((why || c.by === 'button') && !ours(at(c))) bad.push(`${why ?? 'by the button, and we noted nothing'}: ${name(c)}, ${when(at(c))}`);
+    // So has the button's, and any that are told only as numbers: nobody can say what closed those.
+    if ((why || c.by === 'button' || c.many !== null) && !ours(at(c))) bad.push(`${why ?? `${c.many === null ? 'by the button' : `told only as numbers: closings ${c.many}`}, and we noted nothing`}: ${name(c)}, ${when(at(c))}`);
   }
   const single = (list) => list.filter((c) => c.many === null), more = closings.reduce((a, c) => a + c.many, 0); // an entry with a number may have 0: a list that was begun anew
   out.push(`closings on the list: ${single(closings).length} (${kinds(single(closings), (c) => c.by)})${more ? `, and ${more} as a number` : ''}`);

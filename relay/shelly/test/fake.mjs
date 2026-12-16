@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { build, readBox } from '../build.mjs';
-import { settings } from '../install.mjs';
+import { known, settings } from '../install.mjs';
 import { shelly, flash, script, lose } from '../fake/shelly.mjs';
 import { ADDR, KEY, seal, single, status } from '../fake/bthome.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -33,7 +33,7 @@ export function programs(o = {}) {
 export function ready(o = {}, store = new Map()) {
   const p = programs(o), kept = flash(), s = shelly({ kept });
   const { methods } = s.rpc('Shelly.ListMethods');
-  for (const [method, params] of settings(p.b)) if (methods.includes(method)) s.rpc(method, params);
+  for (const [method, { config, ...which }, only] of settings(p.b)) if (methods.includes(method)) s.rpc(method, { ...which, config: { ...config, ...known(only, s.rpc(method.replace('Set', 'Get'), which)) } });
   kept.auth = { user: 'admin' };
   kept.scripts.set(1, script(1, 'press', p.press.code, true, store)); kept.scripts.set(2, script(2, 'guard', p.guard.code));
   return kept;

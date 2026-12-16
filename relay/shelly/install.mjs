@@ -22,7 +22,7 @@ export function settings(b) {
     // In any other mode the gate's own movement would switch the contact; and an input toggled five times in the first minute after a
     // start would reset the Shelly. With no wired sensor the input is off and locked: nothing can come in there.
     ['Switch.SetConfig', { id: 0, config: { in_mode: 'detached', in_locked: b.locked, initial_state: 'off', auto_on: false, auto_off: true, auto_off_delay: 2 } }, { counts: { enable: true } }],
-    ['Input.SetConfig', { id: 0, config: { type: 'switch', invert: false, factory_reset: false, enable: b.sensor === 'wired' } }],
+    ['Input.SetConfig', { id: 0, config: { type: 'switch', invert: false, enable: b.sensor === 'wired' } }, { factory_reset: false }],
     ['BLE.SetConfig', { config: { rpc: { enable: false } } }], // its listening has no switch of its own since 2.0.0 (docs)
     ['Cloud.SetConfig', { config: { enable: false } }],
     ['Matter.SetConfig', { config: { enable: false } }],
@@ -88,7 +88,7 @@ export function talk(address, password) {
 /** The names of what is not as [want] says, in [is]. */
 const differs = (want, is, at = '') => Object.entries(want).flatMap(([k, v]) => (v && typeof v === 'object' ? differs(v, is?.[k], `${at}${k}.`) : is?.[k] === v ? [] : [`${at}${k}`]));
 /** What of [only] is there at all in [is]. */
-const known = (only, is) => Object.fromEntries(Object.entries(only ?? {}).filter(([k]) => is && k in is).map(([k, v]) => [k, v && typeof v === 'object' ? known(v, is[k]) : v]));
+export const known = (only, is) => Object.fromEntries(Object.entries(only ?? {}).filter(([k]) => is && k in is).map(([k, v]) => [k, v && typeof v === 'object' ? known(v, is[k]) : v]));
 const lower = (a, b) => { const [x, y] = [a, b].map((v) => v.split(/[.-]/).map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return !(x[i] > y[i]); return false; };
 
 /** Each of the settings with what the Shelly has: {part, want, is}; is: null when this model or this firmware has no such part. */
@@ -161,6 +161,7 @@ export async function install(call, box, { say = () => {}, wait = (ms) => new Pr
   const b = readBox(box), info = await call('Shelly.GetDeviceInfo');
   if (lower(info.ver, LEAST)) throw new Error(`its firmware is ${info.ver}; update it to ${LEAST} or later first`);
   if (!box.password || !box.server?.host || !box.server.user || !box.server.pass) throw new Error('the box\'s file needs password and server {host, user, pass}');
+  if (!box.wifi && !(await call('Wifi.GetStatus')).sta_ip) throw new Error('it is on no Wi-Fi, and the box\'s file has none: with its own network off nothing could reach it');
   const list = b.ca === 'user_ca.pem' ? fs.readFileSync(box.caFile, 'utf8') : null;
   const ids = await numbers(call);
   for (const name of NAMES) ids[name] ??= (await call('Script.Create', { name })).id;

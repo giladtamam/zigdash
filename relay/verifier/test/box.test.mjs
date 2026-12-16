@@ -133,7 +133,7 @@ test('box: each closing once, with its alert or none, however often it is told, 
   const g = gate(), t = g.tap(); g.clock.pass(4 * S); g.alive(); const list = [{ id: t.n, by: 'app', at: null, after: 300, ms: 1000 }, { id: 'b-1', by: 'button', at: 1700000001, ms: 1000 }, { id: 'o-1', by: 'other', from: 'HTTP_in', at: 1700000002, ms: 1000 }, { id: 's-1', many: 5, odd: 2 }, { id: 's-2', many: 3, odd: 0 }];
   for (let i = 0; i < 10; i++) { if (i === 5) g.make(); assert.deepEqual(g.alive({ list }).got, list.map((c) => c.id)); g.clock.pass(M); }
   assert.deepEqual(g.boxes.closings(ID).reverse().map(({ id, by, source, at, after, ms, going, many, odd }) => [id, by, source, at, after, ms, going, many, odd]), [[t.n, 'app', null, null, 300, 1000, 0, null, null], ['b-1', 'button', null, 1700000001, null, 1000, 0, null, null], ['o-1', 'other', 'HTTP_in', 1700000002, null, 1000, 0, null, null], ['s-1', null, null, null, null, null, 0, 5, 2], ['s-2', null, null, null, null, null, 0, 3, 0]]);
-  assert.deepEqual(g.boxes.alerts().map((a) => [a.kind, a.closing, a.text]), [['closing', 'o-1', 'closed by "HTTP_in", nobody asked for it, for 1.0 s'], ['closing', 's-1', '2 of 5 closings weren\'t right, told only as a number']]); assert.deepEqual(g.buttons, [{ box: ID, id: 'b-1', at: 1700000001000 }]); quiet(g);
+  assert.deepEqual(g.boxes.alerts().map((a) => [a.kind, a.closing, a.text]), [['closing', 'o-1', 'closed by "HTTP_in", nobody asked for it, for 1.0 s'], ['closing', 's-1', 'told only as numbers: closings 5, faults 2']]); assert.deepEqual(g.buttons, [{ box: ID, id: 'b-1', at: 1700000001000 }]); quiet(g);
 });
 
 test('box: which closings weren\'t right', () => {

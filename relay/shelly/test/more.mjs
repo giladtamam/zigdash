@@ -38,14 +38,15 @@ ok('our installer leaves a new Shelly with exactly these settings, and the progr
 });
 ok('each setting on its own: wrong, it is named, and there are no passes and no button; right again, both work', () => {
   for (const [part, path, right, wrongs] of WANT) for (const wrong of [...wrongs, undefined]) {
-    if (wrong === undefined && MAYBE.includes(part)) continue;
+    if (wrong === undefined && (MAYBE.includes(part) || path === 'factory_reset')) continue;
     const d = device(), config = d.s.kept.config[part], old = d.ask('old').pass; put(config, path, wrong); d.run('readSettings()');
     assert.deepEqual(d.alive && d.closings().bad, [`${part}.${path}`], `${part}.${path} = ${wrong}`);
     assert.deepEqual(d.ask('a'), { n: 'a', bad: [`${part}.${path}`] }); assert.equal(d.press('old', old).why, 'late'); assert.equal(d.hear(single(1, 1)), 0); assert.equal(d.ons, 0);
     put(config, path, right); d.pass(31 * S); assert.ok(d.ask('b').pass, 'read again at the next beat'); assert.equal(d.hear(single(2, 2)), 1); assert.deepEqual(d.closings().bad, []);
   }
 });
-ok('a component this model doesn\'t have: fine for what has to be off, wrong for what has to be set', () => {
+ok('a component or a setting this model doesn\'t have: fine for what has to be off, wrong for what has to be set', () => {
+  { const d = device(); delete d.s.kept.config['input:0'].factory_reset; d.run('readSettings()'); assert.ok(d.ask('a').pass); }
   for (const part of MAYBE) { const d = device(); delete d.s.kept.config[part]; d.run('readSettings()'); assert.ok(d.ask('a').pass, part); }
   for (const part of ['switch:0', 'input:0', 'mqtt', 'ble', 'wifi']) { const d = device(); delete d.s.kept.config[part]; d.run('readSettings()'); assert.ok(d.ask('a').bad.length, part); }
 });
@@ -167,9 +168,12 @@ ok('listening that ends is begun again, and one that can\'t begin is told', () =
 });
 ok('a button alone, a Bluetooth sensor alone, and neither: each listens only to what it has, and the rest of the code isn\'t there', () => {
   const p = (o) => programs(o).press.code; assert.ok(!/BLE.GAP|BTHome/.test(p({ button: null }))); assert.ok(!/function onButton/.test(p({ button: null, sensor: SENSOR }))); assert.ok(!/0x2d/.test(p({}))); assert.ok(p({ button: null }).length < 8700);
-  const b = device({ with: { sensor: null } }); assert.deepEqual(b.s.running.get(1).scan, { duration_ms: -1, active: false, filters: [{ addrs: [ADDR] }] }); assert.equal(b.hear(single(1, 1)), 1); assert.equal(b.alive.sensor, null);
-  const s = device({ with: { sensor: SENSOR, button: null } }); assert.deepEqual(s.s.running.get(1).scan.filters, [{ addrs: [SENSOR.addr] }]); const both = device({ with: { sensor: SENSOR } }); assert.deepEqual(both.s.running.get(1).scan.filters, [{ addrs: [ADDR, SENSOR.addr] }]); assert.equal(both.hear(single(1, 1)), 1);
+  const b = device({ with: { sensor: null } }); assert.deepEqual(b.s.running.get(1).scan, { duration_ms: -1, active: false, filters: [{ addrs: [ADDR, ADDR.toUpperCase()] }] }); assert.equal(b.hear(single(1, 1)), 1); assert.equal(b.alive.sensor, null);
+  const s = device({ with: { sensor: SENSOR, button: null } }); assert.deepEqual(s.s.running.get(1).scan.filters, [{ addrs: [SENSOR.addr, SENSOR.addr.toUpperCase()] }]); const both = device({ with: { sensor: SENSOR } }); assert.deepEqual(both.s.running.get(1).scan.filters, [{ addrs: [ADDR, SENSOR.addr].flatMap((x) => [x, x.toUpperCase()]) }]); assert.equal(both.hear(single(1, 1)), 1);
   const none = device({ with: { sensor: null, button: null } }); assert.equal(none.s.running.get(1).scan, null); assert.deepEqual(none.press('a', none.ask('a').pass), { n: 'a', ok: true }); const step = device({ STEP: true, with: { sensor: null, button: null } }); assert.equal(step.press('a', step.ask('a').pass).why, 'may_be_open');
+});
+ok('a Shelly that writes addresses in small letters, or in capital ones, and compares them so: both are heard', () => {
+  for (const capitals of [false, true]) { const d = device({ with: { sensor: SENSOR } }); d.s.capitals = capitals; assert.equal(d.hear(single(1, 1)), 1); d.s.radio(SENSOR.addr, opened(true, 1, 1)); assert.equal(d.ask('a').sensor, 'open'); }
 });
 ok('a Shelly that hands on every packet, whatever it was told to listen to: one sealed right but sent by another device is nothing', () => {
   const d = device({ with: { sensor: SENSOR } }); d.s.filters = false; assert.equal(d.hear(single(1, 1), '00:11:22:33:44:55'), 0); assert.equal(d.hear(single(1, 1), SENSOR.addr), 0); d.s.radio('00:11:22:33:44:55', opened(true, 1, 1)); assert.equal(d.ask('a').sensor, 'unknown'); assert.equal(d.hear(single(1, 1), ADDR.toUpperCase()), 1); d.s.radio(SENSOR.addr, opened(true, 1, 1)); assert.equal(d.ask('b').sensor, 'open');

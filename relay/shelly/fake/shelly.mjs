@@ -79,6 +79,8 @@ export function shelly({
     version: '2.2.1', bare: false, filters: true,        // bare: no temperature, signal or memory in its statuses; filters: it hears only whom it was told to
     part: 0.37,                                          // of a millisecond, in its running time: the docs say only that it's a number
     quotes: true,                                        // a text that Script.Eval finds comes back in quotes, or without: not said either
+    capitals: false,                                     // how it writes a Bluetooth address, and compares it with a filter: not said either
+    ip: '192.168.0.101',                                 // in the Wi-Fi that it is on; null: on none
     broken: false, stuck: false, deaf: false, slow: 0, fails: new Set(), silent: new Set(), // what goes wrong on purpose
     safe: false, falls: [], restarts: 0, askedAt: [], who: {}, // askedAt: when a program asked for a restart; who: what stands behind the next command
     running: new Map(), contact: false, source: 'init',
@@ -293,7 +295,7 @@ export function shelly({
     if (s) { const meta = kept.scripts.get(+s); return meta ? scriptStatus(meta) : null; }
     if (what === 'switch:0') return { id: 0, source: d.source, output: d.contact, ...(!d.bare && { temperature: { tC: d.tC, tF: d.tC * 1.8 + 32 } }), ...(own && { counts: { switch_on: own.n } }) };
     if (what === 'input:0') return { id: 0, state: kept.config['input:0'].enable ? d.sensor : null };
-    if (what === 'wifi') return { sta_ip: '192.168.0.101', status: 'got ip', ssid: 'a-stick', rssi: d.rssi };
+    if (what === 'wifi') return d.ip ? { sta_ip: d.ip, status: 'got ip', ssid: 'a-stick', rssi: d.rssi } : { sta_ip: null, status: 'disconnected', ssid: null };
     if (what === 'sys') return { mac: '0123456789AB', restart_required: later, time: d.unixtime === null ? null : '12:34', unixtime: d.unixtime, uptime: Math.floor(d.up() / 1000), ram_free: 146012, fs_free: 163840, reset_reason: 3 };
     if (what === 'mqtt') return { connected: d.online };
     return null;
@@ -365,14 +367,15 @@ export function shelly({
   d.disconnect = () => { d.online = false; };
 
   // ---- Bluetooth: a packet on the air; the same one is handed on once in 3 s (docs)
-  d.radio = (addr, data, adv = advert(data)) => {
+  d.radio = (from, data, adv = advert(data)) => {
+    const addr = d.capitals ? from.toUpperCase() : from.toLowerCase();
     const was = heardOnAir.get(addr + adv);
     if (was !== undefined && clock.now() - was < 3000) return;
     if (heardOnAir.size > 200) heardOnAir = new Map([...heardOnAir].filter(([, t]) => clock.now() - t < 3000));
     heardOnAir.set(addr + adv, clock.now());
     for (const s of [...d.running.values()]) {
-      const only = (s.scan?.filters ?? []).flatMap((f) => f.addrs ?? []).map((a) => a.toLowerCase());
-      if (s.scan && s.onScan && (!d.filters || !only.length || only.includes(addr.toLowerCase()))) enter(s, () => s.onScan.f(2, { addr, addr_type: 1, advData: adv, scanRsp: '', rssi: -60 }, s.onScan.u));
+      const only = (s.scan?.filters ?? []).flatMap((f) => f.addrs ?? []);
+      if (s.scan && s.onScan && (!d.filters || !only.length || only.includes(addr))) enter(s, () => s.onScan.f(2, { addr, addr_type: 1, advData: adv, scanRsp: '', rssi: -60 }, s.onScan.u));
     }
     flush();
   };

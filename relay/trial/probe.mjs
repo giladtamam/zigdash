@@ -100,7 +100,7 @@ export const PROBES = {
   }),
   button: (call, box, { say, wait }) => {
     const { button: b } = readBox(box); if (!b) throw new Error('the box\'s file has no button');
-    const other = b.key.replace(/^./, (c) => (c === '0' ? '1' : '0')), code = `const ADDR = '${b.addr}', KEY = '${b.key}', OTHER = '${other}';\n${RADIO.replace('active: false }', 'active: false, filters: [{ addrs: [ADDR] }] }')}`;
+    const other = b.key.replace(/^./, (c) => (c === '0' ? '1' : '0')), code = `const ADDR = '${b.addr}', KEY = '${b.key}', OTHER = '${other}';\n${RADIO.replace('active: false }', 'active: false, filters: [{ addrs: [ADDR, ADDR.toUpperCase()] }] }')}`;
     return within(call, code, wait, async (ask) => {
       say('press the button now and then, once, twice, long. Two minutes');
       for (let i = 0; i < 60; i++) { await wait(2000); for (const x of await ask('take()')) say(`${x.at} ${x.rssi} dBm ${x.hex}\n   with its key: ${JSON.stringify(x.read)}\n   with another key: ${JSON.stringify(x.other)}`); }

@@ -80,11 +80,13 @@ await ok('a part that this firmware doesn\'t have is as good as off; one that mu
   const f = fresh(); for (const x of ['matter', 'modbus', 'ws', 'cloud']) delete f.d.kept.config[x]; assert.deepEqual(await go(f), []);
   delete f.d.kept.config.ble; assert.deepEqual((await look(f)).slice(0, 1), ['BLE isn\'t there']);
   const later = fresh(); delete later.d.kept.config.sys.device.tls_check_cert_validity_time; assert.deepEqual(await go(later), []); assert.ok(!('tls_check_cert_validity_time' in later.d.kept.config.sys.device)); // the docs say that this switch is to go
+  const none = fresh(); delete none.d.kept.config['input:0'].factory_reset; assert.deepEqual(await go(none), []); assert.ok(!('factory_reset' in none.d.kept.config['input:0'])); // and that this one is there "if applicable"
 });
-await ok('refused before anything is written: old firmware, or a box\'s file without a password or a login', async () => {
-  for (const [version, b, why] of [['2.1.0', {}, /update it/], ['2.2.1', { password: '' }, /needs password and server/], ['2.2.1', { server: null }, /needs password and server/], ...['host', 'user', 'pass'].map((k) => ['2.2.1', { server: { ...SERVER, [k]: '' } }, /needs password and server/])]) {
-    const f = fresh(), before = JSON.stringify(f.d.kept.config); f.d.version = version; await assert.rejects(go(f, full(b)), why); assert.equal(JSON.stringify(f.d.kept.config), before); assert.equal(f.d.kept.scripts.size, 0); assert.equal(f.d.kept.auth, null);
+await ok('refused before anything is written: old firmware, a box\'s file without a password or a login, or no Wi-Fi to reach it on afterwards', async () => {
+  for (const [version, b, why, ip] of [['2.1.0', {}, /update it/], ['2.2.1', { password: '' }, /needs password and server/], ['2.2.1', { server: null }, /needs password and server/], ...['host', 'user', 'pass'].map((k) => ['2.2.1', { server: { ...SERVER, [k]: '' } }, /needs password and server/]), ['2.2.1', {}, /it is on no Wi-Fi/, null]]) {
+    const f = fresh(), before = JSON.stringify(f.d.kept.config); f.d.version = version; if (ip === null) f.d.ip = null; await assert.rejects(go(f, full(b)), why); assert.equal(JSON.stringify(f.d.kept.config), before); assert.equal(f.d.kept.scripts.size, 0); assert.equal(f.d.kept.auth, null);
   }
+  const f = fresh(); f.d.ip = null; assert.deepEqual(await go(f, full({ wifi: { ssid: 'a stick', pass: 'its key' } })), [], 'it gets one');
 });
 await ok('it stops halfway: an error, no program of ours runs, the contact stays open; and a second run mends it', async () => {
   for (const method of ['Switch.SetConfig', 'Mqtt.SetConfig', 'Script.PutCode', 'Script.SetConfig', 'Shelly.SetAuth', 'Shelly.Reboot']) {

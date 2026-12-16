@@ -23,8 +23,8 @@ function onPacket(r) {
 function onScan(event, r) { handle(r, onPacket); }
 function listen() {                    // at the start, and again at a beat if it has ended
   if (BLE.Scanner.isRunning()) return;
-  let addrs = [];
-  if (BUTTON) addrs.push(BUTTON.addr);
-  if (DOOR) addrs.push(SENSOR.addr);
+  let addrs = [];                      // in small and in capital letters: how the Shelly compares them isn't said
+  if (BUTTON) addrs.push(BUTTON.addr, BUTTON.addr.toUpperCase());
+  if (DOOR) addrs.push(SENSOR.addr, SENSOR.addr.toUpperCase());
   if (!BLE.Scanner.start({ duration_ms: BLE.Scanner.INFINITE_SCAN, active: false, filters: [{ addrs: addrs }] })) failed('Bluetooth does not listen');
 }
