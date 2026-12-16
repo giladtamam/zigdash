@@ -101,6 +101,8 @@
 // Installed Homes (presence.mjs), always on: for the Homes the installer added with
 // `homes install`, whether the hub is connected and since when, read from the hubs'
 // retained homes/<id>/hub with the zigdash-presence login (which can do nothing else).
+// Gates with no hub (boxlink.mjs, box.mjs; relay/shelly), always on: one login of their own (zigdash-box), whether
+// there are boxes or not, started after presence's and never holding up the start.
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
@@ -181,6 +183,8 @@ import { createLinks } from './links.mjs';
 import { createSupport } from './support.mjs';
 import { createNotices } from './notices.mjs';
 import { readVapid } from './webpush.mjs';
+import { wall } from './box.mjs';
+import { createBoxLink } from './boxlink.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -339,7 +343,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     emailPerHour: cfg.emailPerHour, emailPerDay: cfg.emailPerDay, log, now, notices, unexpectedMs: hooks.signinUnexpectedMs,
   });
   // The MQTT clients the verifier keeps, for `health check` (health.mjs): the svc one only with the People key.
-  const clientWatch = createClientWatch(['admin', ...(cfg.peopleKey ? ['svc'] : []), 'presence'],
+  const clientWatch = createClientWatch(['admin', ...(cfg.peopleKey ? ['svc'] : []), 'presence', 'boxes'],
     { now, downAfterMs: hooks.healthDownMs ?? DOWN_AFTER_MS });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
@@ -349,6 +353,12 @@ export function createVerifier(env = process.env, hooks = {}) {
   const presence = createPresence(db, {
     mqttUrl: cfg.mqttUrl, log, now, sweepMs: hooks.presenceSweepMs ?? SWEEP_MS, askMs: hooks.presenceAskMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLink: (up) => clientWatch.set('presence', up),
+  });
+  // The gates with no hub (boxlink.mjs, box.mjs): one login of their own, whether there are boxes or not. The boxes' clock is the
+  // real one but for its wall time, which is the verifier's (the tests move it).
+  const boxLink = createBoxLink(db, {
+    mqttUrl: cfg.mqttUrl, log, clock: { ...wall, now }, retryMs: hooks.boxRetryMs,
+    control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => clientWatch.set('boxes', up),
   });
   const gates = createGates(people, svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
@@ -1400,6 +1410,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     signin,
     svc,
     presence,
+    boxLink,
     press,
     links,
     support,
@@ -1429,6 +1440,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       // In the background: retried until the broker takes it, never holding up the routes.
       svc.start(db.prepare('select id from homes').all().map((h) => h.id));
       presence.start();
+      boxLink.start();
       // The first sweep once serving (a deletion's clearing can take minutes).
       await sweep().catch((e) => log(`verifier: sweep: ${e.message}`));
       if (cfg.sweepMs > 0) {
@@ -1443,6 +1455,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       clearInterval(sweepTimer);
       svc.stop();
       presence.stop();
+      boxLink.stop();
       await sweeping?.catch(() => {});
       for (const s of [adminServer, internal, server]) if (s.listening) await new Promise((r) => s.close(r));
       admin && admin.end(true);
