@@ -2,6 +2,12 @@
 // the box's own id and no purchase: no hub login, no phone logins and no role home-<id>, so every /v1/homes/<id>/… route stays shut.
 // People see it as any other gate: gates.mjs and press.mjs are given one object (svc) that sends a box's calls to box.mjs and every
 // other Home's to the hub's (svc.mjs). Here too: the admin's `boxes add`, and the end of a box with its Home.
+//
+// The end of a box, by `homes delete` or with its owner's account: first, in one transaction, its Home's rows and a tombstone marked
+// as told (the chat service never knew it); then, right after the commit and before anything is awaited, boxes.end, so no ask and
+// no press goes out to it any more; then boxLink.drop, which may fail while the broker is away (boxlink.mjs tries again each hour).
+// box.mjs's own transactions don't nest, so inside another one only boxes.end would be safe; it isn't called there either, so a
+// deletion that rolls back leaves the box as it was. At start, a box with no Home is ended: the server stopped between the two.
 
 import { cleanName } from './invites.mjs';
 
@@ -16,9 +22,11 @@ export function brokerHost(url) {
 
 /**
  * The boxes' Homes on [db]: [boxLink] is createBoxLink's, [svc] createSvc's, [people] createPeople's; [personOf] finds a person as
- * the `people …` commands do (support.mjs); [hubUrl] is the broker's address for hubs, which boxes use too.
+ * the `people …` commands do (support.mjs); [hubUrl] is the broker's address for hubs, which boxes use too. server.mjs's
+ * [dropHomeRows](home, {told}) deletes a Home's rows as for any Home, and [bury](home, {told}) leaves its tombstone; both inside
+ * the caller's transaction.
  */
-export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now = Date.now }) {
+export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now = Date.now, log = console.error, dropHomeRows, bury }) {
   const kindOf = db.prepare('select kind from homes where id = ?');
   const isBox = (home) => kindOf.get(String(home))?.kind === 'box';
   /** All of [f]'s writes or none; people.mjs's own transactions join it. */
@@ -68,9 +76,39 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     };
   }
 
+  /** After the deletion is committed: nothing more goes to the box at once, and its login, role and kept message go. */
+  function end(id) {
+    boxLink.boxes.end(id);
+    boxLink.drop(id).catch((e) => log(`boxes: ${id} not dropped yet (${e.message}); tried again each hour`));
+  }
+
   return {
     isBox,
     add,
+    /** `homes delete` of a box's Home, under its lock (server.mjs): 'deleted'. */
+    remove(id) {
+      tx(() => dropHomeRows(id, { told: true }));
+      end(id);
+      return 'deleted';
+    },
+    /**
+     * people.onOwnedHomeGone, inside the deletion of the owner's account, after the hooks every Home gets: a box's Home goes too,
+     * and the box once that is committed.
+     */
+    ownerGone(home) {
+      if (!isBox(home)) return undefined;
+      db.prepare('delete from homes where id = ?').run(home);
+      bury(home, { told: true });
+      return () => end(home);
+    },
+    /** At start: each box that has no Home is ended (boxlink.mjs drops it). */
+    endLost() {
+      for (const b of boxLink.boxes.list()) {
+        if (b.ended !== null || isBox(b.id)) continue;
+        boxLink.boxes.end(b.id);
+        log(`boxes: ${b.id} has no Home; ended`);
+      }
+    },
     /** svc for gates.mjs and press.mjs: each call, with every argument it was given, to the box or to the hub. */
     svc: Object.fromEntries(CALLS.map((f) => [f, (home, ...rest) => (isBox(home) ? boxLink.boxes.svc : svc)[f](home, ...rest)])),
   };

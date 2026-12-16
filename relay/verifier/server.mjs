@@ -362,7 +362,10 @@ export function createVerifier(env = process.env, hooks = {}) {
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => clientWatch.set('boxes', up),
   });
   // A box's Home (boxhomes.mjs): gates.mjs and press.mjs reach its gate through box.mjs, every other Home's through its hub.
-  const boxHomes = createBoxHomes(db, { boxLink, svc, people, personOf: (ref) => support.personOf(ref), hubUrl: cfg.hubUrl, now });
+  const boxHomes = createBoxHomes(db, {
+    boxLink, svc, people, personOf: (ref) => support.personOf(ref), hubUrl: cfg.hubUrl, now, log,
+    dropHomeRows: (home, o) => dropHomeRows(home, o), bury: (home, o) => bury(home, o),
+  });
   const gates = createGates(people, boxHomes.svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
   const press = createPress(db, people, boxHomes.svc, { now });
@@ -395,6 +398,8 @@ export function createVerifier(env = process.env, hooks = {}) {
       }
     };
   });
+  // A box's Home goes with its owner too, as no one else can have it (boxhomes.mjs); once that is committed, its box is ended.
+  people.onOwnedHomeGone((home) => boxHomes.ownerGone(home));
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
@@ -645,10 +650,13 @@ export function createVerifier(env = process.env, hooks = {}) {
    * yet: everything stays for the next try), 'missing' or 'not_due'.
    */
   async function deleteHome(homeId, due = () => true) {
+    let box = false;
     const outcome = await withLock(homeId, async () => {
       const home = homeRow(homeId);
       if (!home) return 'missing';
       if (!due(home)) return 'not_due';
+      // A box's: no logins, retained messages or Chat links of a Home; the chat service never knew it.
+      if (home.kind === 'box') { box = true; return boxHomes.remove(homeId); }
       const clients = [`hub-${homeId}`, ...phonesOf(homeId)];
       await settle(clients.map((username) => ({ command: 'disableClient', username })));
       if (!(await clearRetained(homeId))) {
@@ -659,16 +667,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       for (const r of chatRows(homeId)) await chatAcl('remove', r.request_topic, r.answer_topic);
       db.exec('begin');
       try {
-        for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
-        db.prepare('delete from homes where id = ?').run(homeId);
-        people.dropHome(homeId);
-        invites.dropHome(homeId);
-        press.dropHome(homeId);
-        links.dropHome(homeId);
-        support.dropHome(homeId);
-        svc.dropHome(homeId);
-        presence.dropHome(homeId);
-        db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
+        dropHomeRows(homeId);
         db.exec('commit');
       } catch (e) {
         db.exec('rollback');
@@ -677,9 +676,25 @@ export function createVerifier(env = process.env, hooks = {}) {
       }
       return 'deleted';
     });
-    if (outcome === 'deleted') await notifyDeleted(homeId);
+    if (outcome === 'deleted' && !box) await notifyDeleted(homeId);
     return outcome;
   }
+  /** A deleted Home's rows, and what People keeps of it, inside the caller's transaction; a tombstone stays ([told]: the chat
+   * service has nothing to hear of it). */
+  function dropHomeRows(homeId, { told = false } = {}) {
+    for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
+    db.prepare('delete from homes where id = ?').run(homeId);
+    people.dropHome(homeId);
+    invites.dropHome(homeId);
+    press.dropHome(homeId);
+    links.dropHome(homeId);
+    support.dropHome(homeId);
+    svc.dropHome(homeId);
+    presence.dropHome(homeId);
+    bury(homeId, { told });
+  }
+  const bury = (homeId, { told = false } = {}) =>
+    db.prepare('insert or replace into tombstones (home, deleted_at, notified_at) values (?, ?, ?)').run(homeId, now(), told ? now() : null);
   async function notifyDeleted(homeId) {
     if (!(await tellChat('/v1/internal/home-deleted', homeId))) return false;
     db.prepare('update tombstones set notified_at = ? where home = ?').run(now(), homeId);
@@ -1447,6 +1462,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       // A box's Home has no role home-<id> to fix.
       svc.start(db.prepare("select id from homes where kind is not 'box'").all().map((h) => h.id));
       presence.start();
+      boxHomes.endLost();
       boxLink.start();
       // The first sweep once serving (a deletion's clearing can take minutes).
       await sweep().catch((e) => log(`verifier: sweep: ${e.message}`));
