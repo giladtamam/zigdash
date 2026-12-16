@@ -1,0 +1,17 @@
+{
+  "about": [
+    "May the gate be pressed now? One table for the three that decide it: the hub's Engine (hub/src/people.js, gates.js), the server for a gate with no hub (relay/verifier/box.mjs) and the program on that gate's Shelly (relay/shelly/src). They belong together: a change to one of them is a change here, and the tests of all three run these cases (hub/test/rules.test.js, relay/verifier/test/rules.test.mjs, relay/shelly/test/run.mjs).",
+    "A case: who presses (by: app, button), the gate (pulse: one contact that only opens; step: opens, stops and closes), its sensor (none, closed, open, unknown), the last closing before the press (last: by whom, ms ago; none: long ago), and the presses of each kind in the last hour and in the last day, the last closing among them. Then what each must answer: ok, limit, busy, may_be_open. One that has no part in a case is left out. note: why they differ, where they do on purpose.",
+    "Every case starts with nothing told about the gate for a while, so busy and may_be_open are said as they are; when they stop being said is tested on its own."
+  ],
+  "cases": [
+    { "name": "the app's 12th press within an hour", "by": "app", "gate": "pulse", "sensor": "none", "presses": { "app": { "hour": 11, "day": 11 } },
+      "hub": "ok", "server": "ok", "shelly": "ok" },
+    { "name": "the app's 13th press within an hour", "by": "app", "gate": "pulse", "sensor": "none", "presses": { "app": { "hour": 12, "day": 12 } },
+      "hub": "limit", "server": "limit", "shelly": "ok", "note": "the Shelly's own limit is 20: the server's 12 come before it" },
+    { "name": "the app just under 3 s after its closing", "by": "app", "gate": "pulse", "sensor": "none", "last": { "by": "app", "ago": 2999 }, "presses": { "app": { "hour": 1, "day": 1 } },
+      "hub": "busy", "server": "busy", "shelly": "busy" },
+    { "name": "the app just at 3 s after its closing", "by": "app", "gate": "pulse", "sensor": "none", "last": { "by": "app", "ago": 3000 }, "presses": { "app": { "hour": 1, "day": 1 } },
+      "hub": "ok", "server": "ok", "shelly": "ok" }
+  ]
+}
