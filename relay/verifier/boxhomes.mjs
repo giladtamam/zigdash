@@ -89,16 +89,18 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     /** One box: its row (with the number of its open alerts), its last status, those alerts (open_alerts), every press and closing that is kept, the newest first, and the counts of the last 14 days. */
     show({ home } = {}) {
       const b = liveBox(home), t = now(), open = openOf(new Set([b.id]));
+      // press.mjs's table: made after this module, so asked here.
       const peoplePresses = db.prepare('select at, method, why, phone_off, person from people_presses where home = ? order by at desc, rowid desc').all(b.id)
         .map((p) => ({ at: p.at, by: p.method, why: p.why, phone_off: p.phone_off, person: p.person }));
       const boxPresses = boxLink.boxes.presses(b.id).map((p) => ({ at: p.at, why: p.why, took: p.took, person: p.person }));
       const closings = boxLink.boxes.closings(b.id).map((c) => ({
-        id: plain(c.id, 40), heard: c.heard, at: c.at === null ? null : c.at * 1000, by: c.by === null ? null : plain(c.by, 20),
+        id: plain(c.id, 40), since: c.since, heard: c.heard, at: c.at === null ? null : c.at * 1000, after: c.after, by: c.by === null ? null : plain(c.by, 20),
         source: c.source === null ? null : plain(c.source, 20), ms: c.ms, going: !!c.going, many: c.many, odd: c.odd,
       }));
       // A tap that was late when it arrived is kept nowhere (press.mjs): not counted.
       const taps = {}, confirmed = { within: 0, later: 0 };
       for (const p of peoplePresses) if (p.by === 'app' && p.at > t - COUNT_MS) taps[p.why] = (taps[p.why] ?? 0) + 1;
+      // took is null for a done that came after our own answer (not_pressed): later too.
       for (const p of boxPresses) if (p.why === 'ok' && p.at > t - COUNT_MS) confirmed[p.took !== null && p.took <= CONFIRMED_MS ? 'within' : 'later']++;
       return {
         now: t, line: boxLink.isUp(), ...row(b, open), status: statusOf(b), open_alerts: open,

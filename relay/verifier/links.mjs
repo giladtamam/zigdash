@@ -306,7 +306,9 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     if (!Number.isInteger(json.days) || json.days < 1 || json.days > 7) return [400, { error: 'days' }];
     if (!Number.isInteger(json.presses) || json.presses < 1 || json.presses > 10) return [400, { error: 'presses' }];
     if (typeof json.gate !== 'string' || !json.gate || json.gate.length > 200) return [400, { error: 'gate missing' }];
-    const gates = isBox(home) ? [] : await gatesOf(home); // a box: no link yet
+    // A gate with no hub: no link yet, and nothing asked.
+    if (isBox(home)) return [403, { error: 'not a gate for people' }];
+    const gates = await gatesOf(home);
     if (!gates) return [503, { error: 'offline' }];
     const g = gates.find((x) => x && typeof x === 'object' && x.key === json.gate && x.people === true);
     if (!g) return [403, { error: 'not a gate for people' }];

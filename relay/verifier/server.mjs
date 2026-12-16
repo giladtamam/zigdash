@@ -381,7 +381,8 @@ export function createVerifier(env = process.env, hooks = {}) {
   // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.
   people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
   // A box's moves tell no hub, also once its Home is deleted: box.mjs keeps its row until the broker has dropped its login.
-  const isBoxEver = (home) => boxHomes.isBox(home) || boxLink.boxes.list().some((b) => b.id === home);
+  const boxRow = db.prepare('select 1 from boxes where id = ?');
+  const isBoxEver = (home) => boxHomes.isBox(home) || !!boxRow.get(String(home));
   const support = createSupport(db, people, signin, svc, { now, log, notices, isBox: isBoxEver });
   // A deleted owner's Homes leave People with them, in the deletion's transaction: the service keys
   // (taken, to tell the Engine a pending move is off), pending moves, links, the invites' contacts,

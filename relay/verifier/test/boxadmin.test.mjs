@@ -156,6 +156,19 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     assert.deepEqual(asked, []);
   });
 
+  await t.test('a move of a box that the sweep finds void (its phone revoked meanwhile): no hub is told', async () => {
+    const spare = v().people.addPhone(heir.person.id, { publicKey: keyPair().publicKey, model: 'Spare' });
+    const r = await ok('people owner-phone', { home: one.home, phone: spare.id });
+    v().people.revokePhone(spare.id);
+    advance(48 * 3600000 + 1000);
+    assert.equal((await v().sweep()).moves_void, 1);
+    await sleep(50);
+    assert.equal(v().db.prepare('select outcome from people_moves where id = ?').get(r.id).outcome, 'void');
+    assert.deepEqual(asked, []);
+    assert.ok(!logged.some((l) => l.includes(`move ${r.id}`)), 'nothing logged about a hub');
+    await fresh();
+  });
+
   // ---------- the boxes commands ----------
   const show = (home) => ok('boxes show', { home });
 
