@@ -18,6 +18,11 @@
 //   ... homes uninstall <home id>
 //   ... homes status [--json]
 //
+// A gate with no hub (a Shelly, relay/shelly), with its Home and its owner on one of their phones; --step: one
+// contact opens, stops and closes it. What the box's file for relay/shelly/install.mjs needs from here is printed
+// once: its password is kept nowhere. Refused without ZIGDASH_ADMIN, as the people commands are.
+//   ... boxes add <owner's email|number|person id> <phone id> --name "Parking gate" [--step] [--sensor wired|bluetooth] [--button]
+//
 // The verifier's private deep check (health.mjs): the database, each MQTT
 // client it keeps, and the People key.
 //   ... health check [--json]
@@ -53,6 +58,7 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs homes install|uninstall <home id>
        node cli.mjs homes status [--json]
        node cli.mjs health check [--json]
+       node cli.mjs boxes add <owner's email|number|person id> <phone id> --name NAME [--step] [--sensor wired|bluetooth] [--button]
        node cli.mjs people show <email|number|person id>
        node cli.mjs people revoke <person|phone|email|number>
        node cli.mjs people delete <person|email|number>
@@ -62,7 +68,7 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs people audit [--limit N]`;
 
 // Flags that take no value.
-const SWITCHES = new Set(['remove-old', 'no-notice', 'json']);
+const SWITCHES = new Set(['remove-old', 'no-notice', 'json', 'step', 'button']);
 
 /** Positional words and --flags of argv. */
 export function parseArgs(argv) {
@@ -108,6 +114,10 @@ export function commandOf(argv) {
       return { op, args: { home: need(), phone: words[3], no_notice: flags['no-notice'] === true } };
     }
     case 'people moves': return { op, args: {} };
+    case 'boxes add': {
+      if (!words[3] || typeof flags.name !== 'string') throw new Error(USAGE);
+      return { op, args: { who: need(), phone: words[3], name: flags.name, step: flags.step === true, sensor: flags.sensor ?? null, button: flags.button === true } };
+    }
     case 'people audit': {
       const limit = 'limit' in flags ? Number(flags.limit) : 50;
       if (!Number.isInteger(limit) || limit < 1) throw new Error(USAGE);
@@ -198,6 +208,14 @@ export function format(op, r) {
       `People key: ${r.people_key ? 'loaded' : 'NOT loaded'}`,
     ].join('\n');
   }
+  if (op === 'boxes add') {
+    return [
+      `Home ${r.home} "${r.name}": a gate with no hub, owned by ${r.owner} on phone ${r.phone}.`,
+      ...(r.people ? [] : ['The app can\'t open it: a step-by-step gate opens only with a wired sensor that reads it closed.']),
+      'For the box\'s file (relay/shelly/install.mjs). Shown once, kept nowhere: copy it now.',
+      JSON.stringify(r.install, null, 2),
+    ].join('\n');
+  }
   if (op === 'homes delete') {
     return r.outcome === 'kept' ? `Home ${r.home}: its retained messages did not settle; nothing deleted yet, run it again`
       : `Home ${r.home}: ${r.outcome}`;
@@ -209,7 +227,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     const { json, ...command } = commandOf(process.argv.slice(2));
     let by = whoRuns();
-    if (!by && command.op.startsWith('people ')) {
+    if (!by && /^(people|boxes) /.test(command.op)) {
       throw new Error('who is running this? docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs … (kept in the audit log)');
     }
     if (!by) { try { by = os.userInfo().username; } catch { by = 'unknown'; } }

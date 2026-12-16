@@ -362,7 +362,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => clientWatch.set('boxes', up),
   });
   // A box's Home (boxhomes.mjs): gates.mjs and press.mjs reach its gate through box.mjs, every other Home's through its hub.
-  const boxHomes = createBoxHomes(db, { boxLink, svc });
+  const boxHomes = createBoxHomes(db, { boxLink, svc, people, personOf: (ref) => support.personOf(ref), hubUrl: cfg.hubUrl, now });
   const gates = createGates(people, boxHomes.svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
   const press = createPress(db, people, boxHomes.svc, { now });
@@ -1339,6 +1339,8 @@ export function createVerifier(env = process.env, hooks = {}) {
       return withLock(id, async () => ({ home: id, outcome: presence.dropHome(id) ? 'uninstalled' : 'not installed' }));
     },
     'homes status': () => presence.status(),
+    // A gate with no hub, and its Home with its owner (boxhomes.mjs). The box's password is in the answer only.
+    'boxes add': (args) => boxHomes.add(args),
     // The private deep check (health.mjs): {ok, db, mqtt: {client: connected}, people_key}.
     'health check': () => {
       let answers = false;
