@@ -12,7 +12,7 @@ const M = 60000, T = Date.parse('2026-12-20T08:00:00Z');
 /** A good week, in short: 60 presses, 10 minutes apart, three by the button and one at the web page. The witness is 40 ms behind, and the
  * contact bounces. [change]({presses, closings, tries, lines, seen}) puts something into it; seen: the witness's {at, ms}. */
 function week(change = () => {}) {
-  const w = { presses: [], closings: [], tries: [], lines: [{ at: T, what: 'it is connected' }], alerts: [], seen: [] };
+  const w = { presses: [], closings: [], tries: [], lines: [{ at: T, what: 'it is connected' }], alerts: [], days: [{ day: '2026-12-20', statuses: 700, cold: 38.1, warm: 44.6, mem: 9100, rssi: -71, first: 1, last: 4 }], seen: [] };
   for (let i = 0; i < 60; i++) {
     const at = T + (i + 1) * 10 * M, n = `press-${i}`, frozen = i % 10 === 9 ? 'after the press, both, 5 s' : null;
     w.tries.push({ id: i + 1, at, who: 'robot', frozen, answer: 'ok', ms: 350 });
@@ -27,7 +27,7 @@ function week(change = () => {}) {
   }
   w.text = (list) => [`${(T / 1000).toFixed(9)} start`, ...list.toSorted((a, b) => a.at - b.at).flatMap(({ at, ms }) => [[at, 'closed'], [at + 0.4, 'open'], [at + 0.9, 'closed'], ...(ms === Infinity ? [] : [[at + ms, 'open'], [at + ms + 0.3, 'closed'], [at + ms + 0.5, 'open']])]).map(([x, what]) => `${(x / 1000).toFixed(9)} ${what}`), ''].join('\n');
   const text = change(w) ?? w.text(w.seen), by = (k) => (a, b) => b[k] - a[k];
-  const data = { now: T + 11 * 60 * M, tries: w.tries, presses: w.presses.sort(by('at')), closings: w.closings.sort(by('heard')), alerts: w.alerts, lines: w.lines, bytes: { up: 4e6, down: 2e6, pieces: 20000, connections: 3, since: T } };
+  const data = { now: T + 11 * 60 * M, tries: w.tries, presses: w.presses.sort(by('at')), closings: w.closings.sort(by('heard')), alerts: w.alerts, lines: w.lines, days: w.days, bytes: { up: 4e6, down: 2e6, pieces: 20000, connections: 3, since: T } };
   return { r: compare(data, text), own: report(data), data, text };
 }
 let n = 0;
@@ -39,7 +39,7 @@ const off = (ms, pick = () => true) => week((w) => { for (const [i, x] of w.seen
 
 ok('a good week: each belongs to one on the other side, a bouncing contact is one closing', () => {
   const { r, own } = week(); assert.deepEqual([r.bad, own.bad], [[], []]); assert.match(r.text, /^the witness saw 64 closings since 2026-12-20 08:00:00.000; the server has 64 one by one\n/); assert.match(r.text, /-20 to -20 ms/); assert.ok(!/NOT RIGHT/.test(r.text + own.text));
-  for (const x of [/the robot: 54 presses \(54 ok\); confirmed within 3 s: 100.0%/, /frozen: 6 presses/, /after the press: 6 ok; the contact closed in 6/, /64 \(60 app, 3 button, 1 other\)/, /away: 0 times/, /529 MB in 30 days \(6.0 MB and about 2.1 MB of its wrapping so far; 3 connections\)/, /alerts: none/]) assert.match(own.text, x);
+  for (const x of [/the robot: 54 presses \(54 ok\); confirmed within 3 s: 100.0%/, /frozen: 6 presses/, /after the press: 6 ok; the contact closed in 6/, /64 \(60 app, 3 button, 1 other\)/, /away: 0 times \(.*\)\n2026-12-20: 700 statuses, 38.1 to 44.6 degrees C inside, 9100 bytes of memory free at least, signal -71 at worst, its program's starts 1 to 4\n/, /529 MB in 30 days \(6.0 MB and about 2.1 MB of its wrapping so far; 3 connections\)/, /alerts: none/]) assert.match(own.text, x);
 });
 ok('the two clocks may be half a second apart, no more; the Shelly\'s own has only seconds', () => {
   const ones = (i) => i < 60, others = (i) => i >= 60; // a press: 60 ms after its pass began its way, which took 60 more
@@ -64,9 +64,9 @@ ok('a contact that stays closed', () => {
 });
 ok('those that the server has as a number: just as many as the witness saw besides', () => {
   const sum = (many, source = null) => ({ id: `s-${many}`, heard: T + 400 * M, by: null, source, at: null, after: null, ms: null, going: 0, many, odd: 0 }), away = (k) => (w) => { for (let i = 0; i < k; i++) w.seen.push({ at: T + (391 + i) * M, ms: 1000 }); };
-  const { r } = week((w) => { away(4)(w); w.closings.push(sum(3), sum(1, 'its own count')); }); assert.deepEqual(r.bad, []); assert.match(r.text, /64 one by one and 4 as a number\nas a number: 2026-12-20 14:31:00.000, /);
+  const { r, own } = week((w) => { away(4)(w); w.closings.push(sum(3), sum(1, 'its own count')); }); assert.deepEqual(r.bad, []); assert.match(r.text, /64 one by one and 4 as a number\nas a number: 2026-12-20 14:31:00.000, /); assert.match(own.text, /: 64 \(60 app, 3 button, 1 other\), and 4 only as a number\n/);
   one((w) => { away(4)(w); w.closings.push(sum(3)); }, ...Array(4).fill(/not on the server's list \(which has 3 as a number\)/)); one((w) => { away(2)(w); w.closings.push(sum(3)); }, /knows of 3 only by their number, and the witness saw 2/);
-  assert.deepEqual(week((w) => { w.closings.push({ ...sum(0), by: 'store', odd: 1 }); }).r.bad, []);
+  const begun = week((w) => { w.closings.push({ ...sum(0), by: 'store', odd: 1 }); }); assert.deepEqual(begun.r.bad, []); assert.match(begun.own.text, /: 64 \(60 app, 3 button, 1 other\)\n/); // a list that was begun anew is no closing
 });
 ok('what came before the witness isn\'t held against it; it began again, and a line that is torn', () => {
   const { r } = week((w) => { for (const k of ['closings', 'presses', 'tries']) w[k].unshift(); w.closings.push({ id: 'before', heard: T - M, by: 'button', source: null, at: T / 1000 - 60, after: null, ms: 1000, going: 0, many: null, odd: null }, { id: 's-9', heard: T - M, by: null, source: null, at: null, after: null, ms: null, going: 0, many: 9, odd: 0 }); }); assert.deepEqual(r.bad, []);
@@ -83,7 +83,9 @@ ok('what the server\'s side shows alone: an answer that wasn\'t so, how long it 
   for (const why of ['late', 'busy', 'may_be_open', 'limit', 'offline', 'hidden']) says((w) => { w.presses[8].why = why; }, new RegExp(`said "${why}", and it closed: press-8`));
   assert.deepEqual(week((w) => { w.closings.splice(8, 1); w.seen.splice(8, 1); w.presses[8].why = 'late'; w.presses[9].why = 'not_pressed'; w.presses[10].why = null; }).own.bad, []);
   const lines = (...at) => week((w) => { w.lines = at.map((x, i) => ({ what: ['it is connected', 'it is not connected', 'it is heard'][x[1] ?? i % 2], at: T + x[0] * M })); }).own.text, away = [[0], [10], [12], [100], [110, 1], [130, 0], [131, 2], [650, 1]];
-  assert.match(lines(...away), /away: 3 times, the longest 30.0 minutes from 2026-12-20 09:40:00.000 \(/); assert.match(lines(...away.slice(0, 4)), /away: 2 times, the longest 560.0 minutes from 2026-12-20 09:40:00.000 and still/); assert.match(lines([0], [10], [50], [100], [103], [200], [205, 1], [209, 0]), /away: 3 times, the longest 40.0 minutes from 2026-12-20 08:10:00.000 \(/);
+  const least = (text) => text.split('\n').filter((x) => /^away|^  .* minutes from/.test(x)).map((x) => x.replace(/ \(the mark.*| 2026-12-20/g, '')); // how often, the longest, and those over 15 minutes
+  assert.deepEqual(least(lines(...away)), ['away: 3 times', '  30.0 minutes from 09:40:00.000']); assert.deepEqual(least(lines(...away.slice(0, 4))), ['away: 2 times', '  560.0 minutes from 09:40:00.000 and still']); assert.deepEqual(least(lines([0], [10], [12])), ['away: 1 times', '  2.0 minutes from 08:10:00.000']);
+  assert.deepEqual(least(lines([0], [10], [50], [100], [103], [200], [215, 0], [300, 1], [315.1, 0], [400, 1], [520, 0])), ['away: 5 times', '  120.0 minutes from 14:40:00.000', '  40.0 minutes from 08:10:00.000', '  15.1 minutes from 13:00:00.000']);
   assert.match(week((w) => { w.alerts.push({ kind: 'closing', seen: null }, { kind: 'closing', seen: 5 }, { kind: 'silent', seen: null }); }).own.text, /alerts: 2 closing, 1 silent; not seen yet: 2/);
 });
 ok('the robot\'s mark: only its own, only those that weren\'t frozen, only within 3 s', () => {

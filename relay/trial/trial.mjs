@@ -23,7 +23,7 @@ const AFTER_MS = 25; // a message is past the link by then, and its answer isn't
 
 export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.0.0', db: file, everyMs = 600000, frozenEach = 20, limits = { hour: 12, day: Infinity }, lengths = LENGTHS, delay = 0, log = console.log }) {
   const db = new DatabaseSync(file);
-  db.exec('pragma busy_timeout = 2000; create table if not exists tries (id integer primary key, at integer, who text, frozen text, answer text, ms integer); create table if not exists lines (at integer, what text); create table if not exists kept (k text primary key, v text)');
+  db.exec('pragma busy_timeout = 2000; create table if not exists tries (id integer primary key, at integer, who text, frozen text, answer text, ms integer); create table if not exists lines (at integer, what text); create table if not exists kept (k text primary key, v text); create table if not exists days (day text primary key, statuses integer, cold real, warm real, mem integer, rssi integer, first integer, last integer)');
   const keep = (k, v) => db.prepare('insert or replace into kept (k, v) values (?, ?)').run(k, JSON.stringify(v)), kept = (k, or) => { const r = db.prepare('select v from kept where k = ?').get(k); return r ? JSON.parse(r.v) : or; };
   const note = (what) => { db.prepare('insert into lines (at, what) values (?, ?)').run(Date.now(), what); log(new Date().toISOString(), what); };
 
@@ -78,16 +78,24 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
   const robot = (on) => { clearInterval(turns); clearTimeout(between); keep('robot', on); if (on) turns = setInterval(turn, everyMs); };
   robot(kept('robot', false));
 
-  // ---- what there is to see: connected or not, whether its program is heard, new alerts, the bytes
+  // ---- what there is to see: connected or not, whether its program is heard, its starts, new alerts, the bytes; and of each day how
+  // warm it was, its least free memory (one that gets less and less would end at a gate), its weakest signal, its program's starts
+  const least = (k, f) => `${k} = coalesce(${f}(${k}, excluded.${k}), ${k}, excluded.${k})`;
+  const day = db.prepare(`insert into days (day, statuses, cold, warm, mem, rssi, first, last) values (?, 1, ?, ?, ?, ?, ?, ?) on conflict (day) do update set statuses = statuses + 1, ${least('cold', 'min')}, ${least('warm', 'max')}, ${least('mem', 'min')}, ${least('rssi', 'min')}, last = excluded.last`);
+  const heard = ({ status: s, heard_at: at }, before) => {
+    day.run(new Date(at).toISOString().slice(0, 10), ...[s.tC, s.tC, s.mem, s.rssi, s.starts, s.starts].map((x) => x ?? null));
+    if (before && s.starts !== before.starts) note(`its program has started ${s.starts} times, ${before.starts} when last heard; ${s.up < before.up ? 'the Shelly has started anew too' : 'the Shelly went on'}`);
+  };
   let was = {}; const told = new Set(boxes.alerts().map((a) => a.id)), bytes = kept('bytes', { up: 0, down: 0, pieces: 0, connections: 0, since: Date.now() }), from = { ...bytes };
   const look = setInterval(() => {
     const b = one(); for (const k of Object.keys(link.count)) bytes[k] = from[k] + link.count[k];
-    if (b) { for (const [k, what] of [['connected', ['it is connected', 'it is not connected']], ['on', ['it is heard', 'it is not heard']]]) if (b[k] !== null && was[k] !== b[k]) note(what[b[k] ? 0 : 1]); was = b; } // null: never yet
+    if (b) { for (const [k, what] of [['connected', ['it is connected', 'it is not connected']], ['on', ['it is heard', 'it is not heard']]]) if (b[k] !== null && was[k] !== b[k]) note(what[b[k] ? 0 : 1]); if (b.status && b.heard_at !== was.heard_at) heard(b, was.status); was = b; } // null: never yet
     for (const a of boxes.alerts()) if (!told.has(a.id)) { told.add(a.id); note(`ALERT ${a.kind}: ${a.text}`); }
   }, 1000), saving = setInterval(() => keep('bytes', bytes), 60000);
 
   // ---- the owner's tile: a login of its own, which may only press and see the answer
   const tile = { pass: crypto.randomBytes(18).toString('base64url'), client: null };
+  let stopped = false;
   const role = async () => {
     const acl = (topic, ...types) => types.map((acltype) => ({ command: 'addRoleACL', acltype, topic, priority: 1, allow: true }));
     for (const [rolename, acls] of [['trial-server', [...acl('trial/press', 'subscribePattern', 'publishClientReceive'), ...acl('trial/last', 'publishClientSend')]], ['trial-owner', [...acl('trial/press', 'publishClientSend'), ...acl('trial/last', 'subscribePattern', 'publishClientReceive', 'unsubscribePattern')]]]) {
@@ -98,9 +106,9 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
     tile.client.on('error', (e) => log(`tile: ${e.message}`)); tile.client.on('connect', () => tile.client.subscribe('trial/press'));
     tile.client.on('message', async (_, p, { retain }) => { if (retain) return; const a = await press('tile'); tile.client.publish('trial/last', `${a.answer ?? a.why} ${((a.ms ?? 0) / 1000).toFixed(1)} s`, { retain: true }); });
   };
-  const ready = (async () => { for (;;) { try { await role(); return; } catch (e) { if (stopped) return; log(`trial: ${e.message}`); await new Promise((r) => setTimeout(r, 2000)); } } })(); let stopped = false;
+  const ready = (async () => { for (;;) { try { await role(); return; } catch (e) { if (stopped) return; log(`trial: ${e.message}`); await new Promise((r) => setTimeout(r, 2000)); } } })();
 
-  const data = () => { const id = boxes.list()[0]?.id; return { now: Date.now(), everyMs, box: boxes.list()[0] ?? null, tries: db.prepare('select * from tries order by id').all(), presses: id ? boxes.presses(id) : [], closings: id ? boxes.closings(id) : [], alerts: id ? db.prepare('select * from box_alerts order by id').all() : [], lines: db.prepare('select * from lines order by at').all(), bytes }; };
+  const data = () => { const id = boxes.list()[0]?.id; return { now: Date.now(), everyMs, box: boxes.list()[0] ?? null, tries: db.prepare('select * from tries order by id').all(), presses: id ? boxes.presses(id) : [], closings: id ? boxes.closings(id) : [], alerts: id ? db.prepare('select * from box_alerts order by id').all() : [], lines: db.prepare('select * from lines order by at').all(), days: db.prepare('select * from days order by day').all(), bytes }; };
   const COMMANDS = {
     box: ['box <name> [step] [wired|bluetooth] [button]   a new box: what its file for the installer needs', async (name, ...o) => { if (one()) throw new Error('there is one already: drop it first'); return boxlink.add({ name: name ?? 'desk', step: o.includes('step'), sensor: o.find((x) => x === 'wired' || x === 'bluetooth') ?? null, button: o.includes('button') }); }],
     owner: ['owner                        a new login for the owner\'s own tile (topics trial/press and trial/last)', async () => { const password = crypto.randomBytes(18).toString('base64url'); await settle([{ command: 'deleteClient', username: 'owner' }]); await settle([{ command: 'createClient', username: 'owner', password, roles: [{ rolename: 'trial-owner' }] }]); return { user: 'owner', password }; }],

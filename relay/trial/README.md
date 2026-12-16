@@ -98,7 +98,8 @@ the key be read without Shelly's cloud; does the number go on after a new batter
 ## The week
 
 On the firmware that goes to the gate. The robot runs, the witness writes, and once a
-day the two are held against each other.
+day the two are held against each other. While we cause an outage ourselves the robot is
+off, so that its 98% says something about the link.
 
 **The marks, all of them:**
 
@@ -113,7 +114,8 @@ day the two are held against each other.
   sees no closing, and both come back by themselves.
 - The link held, the contact closed at the Shelly's own web page, and the power cut soon
   after it, five times: all five are on the list once the link is back.
-- Every outage that we didn't cause ends by itself, within 15 minutes.
+- Every outage that we didn't cause ends by itself, within 15 minutes. The Shelly didn't
+  start anew by itself, and its free memory doesn't get less from day to day (`report`).
 - After a night with the router off it is back within the hour, both programs run, and
   the guard has restarted the Shelly about ten times.
 - Each of the two programs stopped by hand: running again by itself, within a minute

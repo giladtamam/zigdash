@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const BOUNCE_MS = 20;   // edges closer than this are one closing: a contact bounces
 const CLOCKS_MS = 500;  // how far the two clocks, and the way of a message, may be apart
-const LATE_MS = 8500, LONG_MS = 2500, QUICK_MS = 3000;
+const LATE_MS = 8500, LONG_MS = 2500, QUICK_MS = 3000, AWAY_MS = 900000;
 const s = (ms) => `${(ms / 1000).toFixed(2)} s`, when = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 23);
 
 /** What the witness wrote, a line each: "<seconds> closed|open|start". {closings: [{at, ms}], starts, torn: the lines that are none}. */
@@ -69,7 +69,7 @@ export function compare(data, text) {
 
 /** How it stands against the marks, from the server's side alone: {bad, text}. */
 export function report(data) {
-  const { tries, presses, closings, alerts, lines, bytes, now } = data, robot = tries.filter((t) => t.who === 'robot' && !t.frozen && t.answer !== null), frozen = tries.filter((t) => t.frozen);
+  const { tries, presses, closings, alerts, lines, days, bytes, now } = data, robot = tries.filter((t) => t.who === 'robot' && !t.frozen && t.answer !== null), frozen = tries.filter((t) => t.frozen);
   const quick = robot.filter((t) => t.answer === 'ok' && t.ms <= QUICK_MS), count = (list) => Object.entries(Object.groupBy(list, (t) => t.answer ?? 'none yet')).map(([k, v]) => `${v.length} ${k}`).join(', ') || 'none';
   const of = new Map(closings.map((c) => [c.id, c])), tryOf = new Map(presses.map((p) => [p.person, p])), out = [], bad = [];
   out.push(`the robot: ${robot.length} presses (${count(robot)}); confirmed within 3 s: ${robot.length ? ((quick.length / robot.length) * 100).toFixed(1) : '-'}% (the mark: 98%)`);
@@ -85,13 +85,16 @@ export function report(data) {
     if (p.passed + c.after > LATE_MS) bad.push(`may have closed later than ${s(LATE_MS)} after its ask: ${p.n}, ${s(p.passed + c.after)}`);
     if (c.ms > LONG_MS) bad.push(`closed for ${s(c.ms)}: ${p.n}`);
   }
-  out.push(`closings on the list: ${closings.length} (${Object.entries(Object.groupBy(closings, (c) => (c.many !== null ? 'in sums or counts' : c.by))).map(([k, v]) => `${v.length} ${k}`).join(', ') || 'none'})`);
+  const single = closings.filter((c) => c.many === null), more = closings.reduce((a, c) => a + c.many, 0); // an entry with a number may have 0: a list that was begun anew
+  out.push(`closings on the list: ${single.length} (${Object.entries(Object.groupBy(single, (c) => c.by)).map(([k, v]) => `${v.length} ${k}`).join(', ') || 'none'})${more ? `, and ${more} only as a number` : ''}`);
   const gone = []; // {from, to}; to is null while it goes on
   for (const l of lines) { if (l.what === 'it is not connected' && gone.at(-1)?.to !== null) gone.push({ from: l.at, to: null }); else if (l.what === 'it is connected' && gone.at(-1)?.to === null) gone.at(-1).to = l.at; }
-  const long = (g) => (g.to ?? now) - g.from, longest = gone.toSorted((a, b) => long(b) - long(a))[0];
-  out.push(`away: ${gone.length} times${longest ? `, the longest ${(long(longest) / 60000).toFixed(1)} minutes from ${when(longest.from)}${longest.to === null ? ' and still' : ''}` : ''} (the mark: under 15 minutes unless we caused it)`);
-  const days = (now - bytes.since) / 86400000, mb = (bytes.up + bytes.down) / 1e6, pieces = (bytes.pieces * 2 * 52) / 1e6; // each piece and its receipt: 52 bytes of TCP/IP each
-  out.push(`data: ${(((mb + pieces) / days) * 30).toFixed(0)} MB in 30 days (${mb.toFixed(1)} MB and about ${pieces.toFixed(1)} MB of its wrapping so far; ${bytes.connections} connections)`);
+  const long = (g) => (g.to ?? now) - g.from, away = gone.toSorted((a, b) => long(b) - long(a));
+  out.push(`away: ${gone.length} times (the mark: under 15 minutes unless we caused it)`);
+  for (const g of away.filter((x, k) => !k || long(x) > AWAY_MS)) out.push(`  ${(long(g) / 60000).toFixed(1)} minutes from ${when(g.from)}${g.to === null ? ' and still' : ''}`); // the longest, and each that is too long
+  for (const d of days) out.push(`${d.day}: ${d.statuses} statuses, ${d.cold} to ${d.warm} degrees C inside, ${d.mem} bytes of memory free at least, signal ${d.rssi} at worst, its program's starts ${d.first} to ${d.last}`);
+  const time = (now - bytes.since) / 86400000, mb = (bytes.up + bytes.down) / 1e6, pieces = (bytes.pieces * 2 * 52) / 1e6; // each piece and its receipt: 52 bytes of TCP/IP each
+  out.push(`data: ${(((mb + pieces) / time) * 30).toFixed(0)} MB in 30 days (${mb.toFixed(1)} MB and about ${pieces.toFixed(1)} MB of its wrapping so far; ${bytes.connections} connections)`);
   out.push(alerts.length ? `alerts: ${Object.entries(Object.groupBy(alerts, (a) => a.kind)).map(([k, v]) => `${v.length} ${k}`).join(', ')}; not seen yet: ${alerts.filter((a) => a.seen === null).length}` : 'alerts: none');
   out.push(...(bad.length ? bad.map((x) => `NOT RIGHT: ${x}`) : ['nothing on the server\'s side contradicts itself']));
   return { bad, text: out.join('\n') };
