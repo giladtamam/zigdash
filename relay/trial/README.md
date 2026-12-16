@@ -23,18 +23,20 @@ holds every hub. First look which ports are taken and what the firewall lets thr
 
 ```sh
 # here, from relay/
-rsync -rlt --relative ./verifier/package.json ./verifier/box.mjs ./verifier/boxlink.mjs ./trial <host>:/opt/zigdash-trial/
+rsync -rlt --relative ./verifier/package.json ./verifier/pnpm-lock.yaml ./verifier/box.mjs ./verifier/boxlink.mjs ./trial <host>:/opt/zigdash-trial/
 # there. CERTS: the live relay's certificate directory, which is only read
 cd /opt/zigdash-trial/trial && mkdir -p broker-data trial-data
 (umask 077; printf 'ADMIN_PASSWORD=%s\nCERTS=/opt/zigdash-relay/deploy/certs\nPORT=8884\n' "$(openssl rand -hex 24)" > .env)
 docker run --rm --env-file .env -v "$PWD/broker-data:/mosquitto/data" eclipse-mosquitto:2.1.2-alpine \
   sh -c 'mosquitto_ctrl dynsec init /mosquitto/data/dynsec.json admin "$ADMIN_PASSWORD"'
 chown -R 1883:1883 broker-data && chown 1000:1000 trial-data && chmod 700 broker-data trial-data
-docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml up -d --build
-docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml exec trial node trial.mjs help    # which commands there are
+alias trial='docker compose -p zigdash-trial -f /opt/zigdash-trial/trial/docker-compose.yml'
+trial config --no-interpolate    # look first: one published port, the certificates read-only, no network of another project
+trial build && trial up -d
+trial exec trial node trial.mjs help    # which commands there are
 ```
 
-Taken away again: the same with `down`, then the directory, then the firewall's rule.
+Taken away again: `trial down`, then the directory, then the firewall's rule.
 
 The commands: `box` makes the box and says what its file for the installer needs;
 `robot on` starts a press every 10 minutes, and 50 a week more with the link frozen;
@@ -98,8 +100,11 @@ the key be read without Shelly's cloud; does the number go on after a new batter
 ## The week
 
 On the firmware that goes to the gate. The robot runs, the witness writes, and once a
-day the two are held against each other. While we cause an outage ourselves the robot is
-off, so that its 98% says something about the link.
+day the two are held against each other. `compare.mjs` says NOT RIGHT, and ends with 1,
+where the two sides or their times don't fit. What it measured against a mark it only
+prints, since it can't know which outage was ours: those lines are read by a person.
+While we cause an outage ourselves the robot is off, so that its 98% says something
+about the link.
 
 **The marks, all of them:**
 

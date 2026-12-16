@@ -89,7 +89,7 @@ ok('what the server\'s side shows alone: an answer that wasn\'t so, how long it 
   assert.match(week((w) => { w.alerts.push({ kind: 'closing', seen: null }, { kind: 'closing', seen: 5 }, { kind: 'silent', seen: null }); }).own.text, /alerts: 2 closing, 1 silent; not seen yet: 2/);
 });
 ok('the robot\'s mark: only its own, only those that weren\'t frozen, only within 3 s', () => {
-  const tries = (w) => { w.tries[0].ms = 3001; w.tries[1].answer = 'offline'; w.tries[2].answer = null; w.tries[9].answer = 'late'; for (const [who, frozen, answer] of [['hand', null, 'offline'], ['hand', 'before the ask, up, 5 s', 'ok'], ['tile', null, 'ok']]) w.tries.push({ id: 90 + w.tries.length, at: T, who, frozen, answer, ms: 1 }); };
+  const tries = (w) => { w.tries[0].ms = 3001; w.tries[3].ms = 3000; w.tries[1].answer = 'offline'; w.tries[2].answer = null; w.tries[9].answer = 'late'; for (const [who, frozen, answer] of [['hand', null, 'offline'], ['hand', 'before the ask, up, 5 s', 'ok'], ['tile', null, 'ok']]) w.tries.push({ id: 90 + w.tries.length, at: T, who, frozen, answer, ms: 1 }); };
   const { text } = week(tries).own; for (const x of [/the robot: 53 presses \(52 ok, 1 offline\); confirmed within 3 s: 96.2%/, /the middle one 0.35 s, the slowest 3.00 s/, /frozen: 7 presses[^]*after the press: 1 late, 5 ok; the contact closed in 6/, /the owner's tile: 1 ok\nby hand: 1 offline\n/]) assert.match(text, x);
 });
 ok('from the command line: 1 when something isn\'t right', () => {
