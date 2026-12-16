@@ -191,6 +191,12 @@ run logs
 ok "no log: email failed" has "$(last)" "Can't read the logs of test-verifier"
 ok "notice-cap's state is left as it was" is "$( [ -f "$tmp/state/notice-cap.down" ] && echo kept )" kept
 
+# 11. The verifier's client for the gates with no hub, by name.
+printf '{"ok":false,"db":true,"mqtt":{"admin":true,"svc":true,"presence":true,"boxes":false},"people_key":true}' > "$stub/health.json"
+aged verifier
+run verifier
+ok "boxes client down: told, by name" has "$(last)" "ZigDash relay: verifier failed. The client for gates with no hub is not connected to the broker."
+
 # ---------- boxes: the gates with no hub's alerts ----------
 NOW=1800000000000   # the verifier's clock in the stubbed answers, ms
 B1=0123456789abcdef

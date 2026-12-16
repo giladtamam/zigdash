@@ -287,6 +287,7 @@ NAMES = {
     "admin": "the broker admin client (new Homes and phones)",
     "svc": "the People relay client (gate presses)",
     "presence": "the presence client (installed Homes)",
+    "boxes": "the client for gates with no hub",
 }
 try:
     d = json.loads(sys.stdin.read())
