@@ -34,7 +34,8 @@ function check(c, i) {
     only(c.tried, ['ago', 'sensor'], what);
     if (!whole(c.tried.ago) || c.tried.ago >= (c.last?.ago ?? M)) throw new Error(`${what}: tried (after the last closing, less than a minute ago)`);
     if (c.tried.sensor !== undefined && (c.tried.sensor !== 'open' || c.gate !== 'step' || c.sensor === 'none')) throw new Error(`${what}: the sensor of the tried one (open, on a step-by-step gate that has one)`);
-    if (decide.some((w) => !['ok', 'limit'].includes(c[w]))) throw new Error(`${what}: after a tried one only ok or limit, as a second reason so soon isn't told`);
+    const told = c.by === 'button' ? ['ok'] : ['ok', 'limit']; // of the button's refusals the hub writes one a minute
+    if (decide.some((w) => !told.includes(c[w]))) throw new Error(`${what}: after a tried one only ${told.join(' or ')}, as a second reason so soon isn't told`);
   }
   only(c.refused ?? {}, decide, what);
   for (const k of Object.values(c.refused ?? {})) if (!whole(k) || k < 1) throw new Error(`${what}: refused`);
@@ -92,6 +93,7 @@ export function rules(who) {
   const table = JSON.parse(fs.readFileSync(TABLE, 'utf8'));
   only(table, ['about', 'cases'], 'rules.json');
   table.cases.forEach(check);
+  if (new Set(table.cases.map((c) => c.name)).size < table.cases.length) throw new Error('rules.json: two cases have the same name');
   const mine = table.cases.filter((c) => c[who] !== undefined);
   if (!mine.length) throw new Error(`rules.json has no case for the ${who}`);
   return mine.map((c) => ({ ...c, want: c[who], past: past(c), refused: c.refused?.[who] ?? 0 }));

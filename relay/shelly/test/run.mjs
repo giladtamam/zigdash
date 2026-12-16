@@ -315,7 +315,8 @@ const rule = (c) => {
   pressed(c, ({ by, ago, sensor }) => { d.pass(end - ago - d.t); reads(sensor); return press(by); });
   d.pass(end - d.t);
   reads(c.sensor);
-  assert.equal(press(c.by), c.want, c.note);
+  const got = press(c.by);
+  assert.ok(got === c.want, `${got}, not ${c.want}${c.note ? ` (${c.note})` : ''}`);
 };
 const failed = [];
 let table = 0;

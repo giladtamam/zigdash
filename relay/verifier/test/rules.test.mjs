@@ -1,5 +1,6 @@
 // The table that the hub and the Shelly run too (../../shelly/test/rules.json), for the server's part of a gate with no hub (box.mjs):
 // createBoxes on a clock moved by hand, the Shelly's part played by the test. Its past pressed in order, then one press from the app.
+// This Shelly always closes the contact: what a closing that it refuses does to the counts is in box.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
