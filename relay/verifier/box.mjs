@@ -43,12 +43,13 @@ const NAME_RE = /^[\w-]{1,40}$/;
 const REFUSED = new Set(['late', 'busy', 'may_be_open', 'limit']); // the Shelly's own: the contact was not closed
 
 const wall = { now: Date.now, mono: () => performance.now(), at: (ms, f) => setTimeout(f, ms), drop: (h) => clearTimeout(h) };
-const whole = (x, most = 1e12) => Number.isInteger(x) && x >= 0 && x <= most;
-const plain = (s, most) => String(s).replace(/[^\x20-\x7e]/g, '_').slice(0, most);
+const whole = (x) => Number.isSafeInteger(x) && x >= 0;
+/** Text of the Shelly's, as it may stand in an alert. */
+const plain = (s, most = 80) => String(s).replace(/[^\x20-\x7e]/g, '_').slice(0, most);
 
 /** An entry of the Shelly's list, as its program makes them. */
-const shape = (c) => !!c && typeof c === 'object' && typeof c.id === 'string' && NAME_RE.test(c.id) && (c.many !== undefined
-  ? whole(c.many, 1e6) && whole(c.odd, 1e6)
+const shape = (c) => !!c && typeof c.id === 'string' && NAME_RE.test(c.id) && (c.many !== undefined
+  ? whole(c.many) && whole(c.odd)
   : ['app', 'button', 'other'].includes(c.by) && (c.ms === undefined || c.ms === null || whole(c.ms)) && (c.after === undefined || whole(c.after)) && (c.at === undefined || c.at === null || whole(c.at)));
 
 /**
@@ -89,7 +90,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       on conflict (box, id) do update set ms = excluded.ms, going = excluded.going`,
     news: 'select count(*) as n from box_closings where box = ? and heard > ?',
     alert: 'insert into box_alerts (box, kind, closing, text, began, ended) values (?, ?, ?, ?, ?, ?)',
-    alertOf: "select id, seen from box_alerts where box = ? and kind = 'closing' and closing = ?",
+    alertOf: 'select id from box_alerts where box = ? and closing = ?',
     others: "select count(*) as n from box_alerts where box = ? and kind <> 'closing' and began > ?",
     state: 'select id, text from box_alerts where box = ? and kind = ? and ended is null',
     more: 'update box_alerts set text = ? where id = ?',
@@ -108,7 +109,8 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
 
   const now = () => clock.now();
   const live = (id) => { const r = boxes.get(id); return r && r.ended === null ? r : null; };
-  const isOn = (r) => lineSince !== null && r.heard_at !== null && now() - r.heard_at <= FRESH_MS;
+  const isOn = (r) => lineSince !== null && now() - r.heard_at <= FRESH_MS; // never heard: null, so long ago
+  const trouble = (e) => log(`boxes: ${e.message}`);
   /** All of [f]'s writes or none. */
   function all(f) {
     db.exec('begin immediate');
@@ -119,21 +121,16 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   /** A closing that wasn't right: one row, with what is known of it by now. */
   function notRight(r, closing, text) {
     const had = q.alertOf.get(r.id, closing);
-    if (!had) q.alert.run(r.id, 'closing', closing, plain(text, 300), now(), now()); else if (had.seen === null) q.more.run(plain(text, 300), had.id);
+    if (had) q.more.run(text, had.id); else q.alert.run(r.id, 'closing', closing, text, now(), now());
   }
-  /** A row for what happened once. At most 100 an hour that aren't of closings, which have a limit of their own. */
-  function once(r, kind, text) {
-    if (q.others.get(r.id, now() - HOUR_MS).n < NEW_PER_HOUR) q.alert.run(r.id, kind, null, plain(text, 300), now(), now());
+  /** A row of another kind: at most 100 an hour. Closings have a limit of their own. */
+  function once(r, kind, text, ended = now()) {
+    if (q.others.get(r.id, now() - HOUR_MS).n < NEW_PER_HOUR) q.alert.run(r.id, kind, null, text, now(), ended);
   }
-  /** A state that goes on: one row, whatever more there is to say of it. */
+  /** A state that goes on: one row, to which more is added that there is to say of it. */
   function begins(r, kind, texts) {
-    const going = q.state.get(r.id, kind);
-    if (!going) {
-      if (q.others.get(r.id, now() - HOUR_MS).n < NEW_PER_HOUR) q.alert.run(r.id, kind, null, plain(texts.join('; '), 300), now(), null);
-      return;
-    }
-    const more = texts.map((x) => plain(x, 300)).filter((x) => !going.text.includes(x));
-    if (more.length && going.text.length < 250) q.more.run(plain([going.text, ...more].join('; '), 300), going.id);
+    const going = q.state.get(r.id, kind), text = [...(going ? [going.text] : []), ...texts.filter((x) => !going?.text.includes(x))].join('; ').slice(0, 300);
+    if (going) q.more.run(text, going.id); else once(r, kind, text, null);
   }
   function ends(r, kind) { const going = q.state.get(r.id, kind); if (going) q.over.run(now(), going.id); }
 
@@ -141,9 +138,9 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   /** One answer that says something about whether the gate is open: whether there is one left. */
   function spend(r) {
     const t = now(), last = q.pressed.get(r.id).at;
-    if (last !== null && t - last >= 0 && t - last <= FREE_MS) return true;
+    if (t - last <= FREE_MS) return true;
     const told = JSON.parse(r.told ?? '[]').filter((at) => t - at < DAY_MS);
-    if (told.length >= TELL_PER_DAY || (told.length && t - told.at(-1) < TELL_GAP_MS)) return false;
+    if (told.length >= TELL_PER_DAY || t - told.at(-1) < TELL_GAP_MS) return false;
     const text = JSON.stringify([...told, t]);
     q.told.run(text, r.id);
     r.told = text;
@@ -153,13 +150,13 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   function refusal(r) {
     const t = now(), n = q.counted.get(t - HOUR_MS, r.id, t - DAY_MS);
     if (n.hour >= limits.hour || n.day >= limits.day) return 'limit';
-    const since = t - Math.max(q.pressed.get(r.id).at ?? 0, q.closed.get(r.id).at ?? 0);
-    if (flying.has(r.id) || (since >= 0 && since < (r.step ? STEP_GAP_MS : GAP_MS))) return spend(r) ? 'busy' : 'refused';
-    return null;
+    const since = t - Math.max(q.pressed.get(r.id).at, q.closed.get(r.id).at); // below 0: our clock was set back
+    const busy = flying.has(r.id) || (since >= 0 && since < (r.step ? STEP_GAP_MS : GAP_MS));
+    if (!busy) return null;
+    return spend(r) ? 'busy' : 'refused';
   }
   /** The end of a press. [well]: it closed the contact (true), came to nothing though the gate was on (false), or was refused (null). */
   function over(r, f, answer, well) {
-    if (flying.get(r.id) !== f) return;
     flying.delete(r.id);
     clock.drop(f.timer);
     try {
@@ -169,7 +166,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
         failed.set(r.id, n);
         if (n >= 3) begins(r, 'presses', ['three presses in a row came to nothing']);
       }
-    } catch (e) { log(`boxes: ${e.message}`); }
+    } catch (e) { trouble(e); }
     f.done(answer);
   }
 
@@ -182,18 +179,17 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     const r = live(id);
     if (!r || !isOn(r)) return done({ why: 'offline' });
     let why;
-    try { why = refusal(r); } catch (e) { log(`boxes: ${e.message}`); why = 'offline'; }
+    try { why = refusal(r); } catch (e) { trouble(e); why = 'offline'; }
     if (why) return done({ why });
     const f = { n: crypto.randomBytes(16).toString('base64url'), at: clock.mono(), sent: false, person, name, allowed, done };
     flying.set(id, f);
     f.timer = clock.at(PASS_MS, () => over(r, f, { why: 'offline' }, false));
     if (!send(id, 'ask', { n: f.n })) over(r, f, { why: 'offline' }, null);
-    return undefined;
   }
 
   function onPass(r, m) {
     const f = flying.get(r.id);
-    if (!f || f.sent || m.n !== f.n) return undefined;
+    if (!f || f.sent || m.n !== f.n) return;
     const passed = clock.mono() - f.at;
     // Too late, or a setting is wrong (the status says which): as if there were no answer.
     if (passed > PASS_MS || typeof m.pass !== 'string' || !NAME_RE.test(m.pass)) return over(r, f, { why: 'offline' }, false);
@@ -207,16 +203,15 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       }
       q.press.run(f.n, r.id, now(), f.person, f.name, null, passed);
     } catch (e) { // what can't be written down isn't sent
-      log(`boxes: ${e.message}`);
+      trouble(e);
       return over(r, f, { why: 'offline' }, null);
     }
     f.sent = true;
     clock.drop(f.timer);
-    f.timer = clock.at(Math.max(0, DONE_MS - (clock.mono() - f.at)), () => { answered(f.n, 'not_pressed', 1, null); over(r, f, { why: 'not_pressed' }, false); });
+    f.timer = clock.at(DONE_MS - (clock.mono() - f.at), () => { answered(f.n, 'not_pressed', 1, null); over(r, f, { why: 'not_pressed' }, false); });
     if (!send(r.id, 'press', { n: f.n, pass: m.pass })) { answered(f.n, 'offline', 0, null); over(r, f, { why: 'offline' }, null); }
-    return undefined;
   }
-  function answered(n, why, counts, took) { try { q.answered.run(why, counts, took, n); } catch (e) { log(`boxes: ${e.message}`); } } // if not, it counts
+  function answered(n, why, counts, took) { try { q.answered.run(why, counts, took, n); } catch (e) { trouble(e); } } // if not, it counts
 
   function onDone(r, m) {
     const p = typeof m.n === 'string' ? q.pressOf.get(m.n, r.id) : null;
@@ -240,16 +235,16 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     if (c.by === 'store') return 'its program found no list of closings and began a new one';
     if (c.from === 'its own count') return `the Shelly's own count has ${c.many} more than we were told of`;
     if (c.many !== undefined) return `${c.odd} of ${c.many} closings weren't right, told only as a number`;
-    const who = c.by === 'button' ? 'the button' : c.by === 'app' ? (q.sent.get(c.id, r.id) ? 'a press from the app' : 'a press that we never sent') : `"${plain(c.from ?? '', 20)}", nobody asked for it`;
+    const who = c.by === 'button' ? 'the button' : c.by === 'app' ? (q.sent.get(c.id, r.id) ? 'a press from the app' : 'a press that we never sent') : `"${plain(c.from, 20)}", nobody asked for it`;
     return `closed by ${who}${typeof c.ms === 'number' ? `, for ${(c.ms / 1000).toFixed(1)} s` : c.ms === null ? ', and its end wasn\'t seen' : ', and still closed'}`;
   }
 
   /** The list of closings: written down, with their alerts. Returns the names of those that are done with, and what was wrong with it. */
   function closings(r, m) {
-    const t = now(), wrong = [], got = [];
+    const t = now(), wrong = new Set(), got = [];
     const told = Array.isArray(m.list) ? m.list.slice(0, 20) : [];
     const list = told.filter((c, i) => shape(c) && told.findIndex((x) => x?.id === c.id) === i);
-    if (!Array.isArray(m.list) || list.length < m.list.length) wrong.push('an entry of its list has the wrong shape');
+    if (!Array.isArray(m.list) || list.length < m.list.length) wrong.add('an entry of its list has the wrong shape');
     // One that went on when we last heard of it and isn't there: it is in a sum by now, which says whether it was right, or it went with
     // the power, and nobody saw its end.
     for (const c of q.going.all(r.id)) {
@@ -259,8 +254,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     }
     for (const c of list) {
       const had = q.closing.get(r.id, c.id), going = c.many === undefined && c.ms === undefined;
-      if (had && !had.going) { got.push(c.id); continue; }
-      if (!had && q.news.get(r.id, t - HOUR_MS).n >= NEW_PER_HOUR) { wrong.push('more than 100 closings in an hour'); continue; }
+      if (!had && q.news.get(r.id, t - HOUR_MS).n >= NEW_PER_HOUR) { wrong.add('more than 100 closings in an hour'); continue; }
       q.write.run(r.id, c.id, t, c.by ?? null, c.from === undefined ? null : plain(c.from, 20), c.at ?? null, c.after ?? null, c.ms ?? null, going ? 1 : 0, c.many ?? null, c.odd ?? null);
       if (odd(r, c)) notRight(r, c.id, words(r, c));
       if (!had && c.by === 'button') onButton({ box: r.id, id: c.id, at: c.at ? c.at * 1000 : t });
@@ -271,18 +265,18 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   }
 
   function states(r, m, wrong) {
-    const t = now(), last = r.status === null ? null : JSON.parse(r.status);
+    const t = now(), last = JSON.parse(r.status);
     if (m.from > BY_GUARD_MS && (m.from !== last?.from || m.starts !== last?.starts)) once(r, 'program', 'its program had stopped and was started again');
     if (m.bad !== null) unread.delete(r.id); else if (!unread.has(r.id)) unread.set(r.id, t);
     const not = [
-      ...wrong, ...(Array.isArray(m.bad) ? m.bad.slice(0, 8).map((x) => `setting ${plain(x, 60)}`) : []), ...(t - (unread.get(r.id) ?? t) > SILENT_MS ? ['its settings can\'t be read'] : []),
+      ...wrong, ...(Array.isArray(m.bad) ? m.bad.map((x) => `setting ${plain(x)}`) : []), ...(t - unread.get(r.id) > SILENT_MS ? ['its settings can\'t be read'] : []),
       ...(m.stored === false ? ['its list can\'t be stored'] : []), ...(m.guard === false ? ['its other program was found stopped'] : []),
-      ...(m.button === 'lost' ? ['its button has to be set up again'] : []), ...(typeof m.err === 'string' ? [`error: ${plain(m.err, 80)}`] : []),
+      ...(m.button === 'lost' ? ['its button has to be set up again'] : []), ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
     ];
     if (not.length) begins(r, 'settings', not); else ends(r, 'settings');
     if (m.tC > heat) begins(r, 'heat', [`${Math.round(m.tC)} degrees C inside the Shelly`]); else if (typeof m.tC === 'number' && m.tC < heat - 5) ends(r, 'heat');
     const left = Object.entries(m.batteries ?? {}).filter(([, v]) => typeof v === 'number'), low = left.filter(([, v]) => v < 20);
-    if (low.length) begins(r, 'battery', low.map(([k]) => `the battery of its ${plain(k, 10)} is low`)); else if (left.length && left.every(([, v]) => v > 30)) ends(r, 'battery');
+    if (low.length) begins(r, 'battery', low.map(([k]) => `the battery of its ${plain(k)} is low`)); else if (left.length && left.every(([, v]) => v > 30)) ends(r, 'battery');
     ends(r, 'silent');
   }
 
@@ -292,7 +286,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       const t = now(), { list, ...rest } = m, status = JSON.stringify(rest); // the list is in its own table
       got = all(() => { const c = closings(r, m); states(r, m, c.wrong); q.heard.run(t, status, r.id); return c.got; });
       Object.assign(r, { heard_at: t, status });
-    } catch (e) { log(`boxes: ${e.message}`); got = []; } // nothing was written, so nothing is named: it all comes again
+    } catch (e) { trouble(e); } // nothing was written, so nothing is named: it all comes again
     send(r.id, 'ok', { ...(r.button !== null && { button: !!r.button }), got });
   }
 
@@ -321,10 +315,10 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       if (!r || payload.length > UP_MAX_BYTES || (retain && what !== 'online') || !take(id)) return;
       try {
         if (what === 'online') return onOnline(r, payload.toString());
-        let m; try { m = JSON.parse(payload.toString()); } catch { return; }
+        let m = null; try { m = JSON.parse(payload.toString()); } catch { /* below */ }
         if (!m || typeof m !== 'object' || Array.isArray(m)) return;
         ({ 'up/pass': onPass, 'up/done': onDone, 'up/alive': onAlive })[what](r, m);
-      } catch (e) { log(`boxes: ${e.message}`); }
+      } catch (e) { trouble(e); }
     },
     /** Our own line to the broker came up, or went down. */
     line(up) { lineSince = up ? (lineSince ?? now()) : null; },
@@ -334,20 +328,20 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       try {
         for (const r of boxes.values()) {
           if (r.ended !== null || r.online !== 1 || lineSince === null) continue;
-          if (t - Math.max(r.heard_at ?? 0, r.online_at, lineSince) > SILENT_MS) begins(r, 'silent', ['it is connected, but its program says nothing']);
+          if (t - Math.max(r.heard_at, r.online_at, lineSince) > SILENT_MS) begins(r, 'silent', ['it is connected, but its program says nothing']);
         }
         if (t - prunedAt < HOUR_MS) return;
         prunedAt = t;
         db.prepare('delete from box_presses where at < ?').run(t - KEEP_MS);
         db.prepare('delete from box_closings where heard < ?').run(t - KEEP_MS);
         db.prepare('delete from box_alerts where seen < ?').run(t - KEEP_MS);
-      } catch (e) { log(`boxes: ${e.message}`); }
+      } catch (e) { trouble(e); }
     },
     press,
 
     /** A new box. [sensor]: 'wired', 'bluetooth' or null; [button]: whether the gate has one of its own. */
     add({ id, name, step = false, sensor = null, button = false }) {
-      if (!/^[0-9a-f]{16}$/.test(id ?? '') || typeof name !== 'string' || !name || ![null, 'wired', 'bluetooth'].includes(sensor)) throw new Error('a box needs an id, a name and the kind of its sensor');
+      if (!/^[0-9a-f]{16}$/.test(id) || typeof name !== 'string' || !name || ![null, 'wired', 'bluetooth'].includes(sensor)) throw new Error('a box needs an id, a name and the kind of its sensor');
       q.add.run(id, name, step ? 1 : 0, sensor, button ? 1 : null, now());
       boxes.set(id, { ...db.prepare('select * from boxes where id = ?').get(id) });
     },
@@ -370,9 +364,10 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       return true;
     },
     /** Each box, with whether it is connected and since when, and its last status. */
-    list: () => [...boxes.values()].map((r) => ({ id: r.id, name: r.name, step: !!r.step, sensor: r.sensor, button: r.button === null ? null : !!r.button, ended: r.ended, connected: r.online === null ? null : !!r.online, since: r.online_at, on: r.ended === null && isOn(r), heard_at: r.heard_at, status: r.status === null ? null : JSON.parse(r.status) })),
-    presses: (id, limit = 100) => db.prepare('select * from box_presses where box = ? order by at desc limit ?').all(id, limit),
-    closings: (id, limit = 100) => db.prepare('select * from box_closings where box = ? order by rowid desc limit ?').all(id, limit),
+    list: () => [...boxes.values()].map((r) => ({ id: r.id, name: r.name, step: !!r.step, sensor: r.sensor, button: r.button === null ? null : !!r.button, ended: r.ended, connected: r.online === null ? null : !!r.online, since: r.online_at, on: r.ended === null && isOn(r), heard_at: r.heard_at, status: JSON.parse(r.status) })),
+    /** The presses of the last 30 days, and the closings, the newest first. */
+    presses: (id) => db.prepare('select * from box_presses where box = ? order by at desc').all(id),
+    closings: (id) => db.prepare('select * from box_closings where box = ? order by rowid desc').all(id),
     /** The alerts that nobody has marked seen. */
     alerts: () => q.open.all(),
     /** Marks the open ones of one kind as seen, exactly those that it returns. */
