@@ -52,6 +52,8 @@
   "number: 0 -> 1 (2)": "every number is as much higher"
  },
  "box.mjs": {
-  "left out: return false; -> (nothing)": "nothing is a no too"
+  "left out: return false; -> (nothing)": "nothing is a no too",
+  "left out:  ?? 0 -> (nothing)": "a clock that isn't set is longer ago than we keep, or no number at all: now, either way",
+  "number: 0 -> 1 (3)": "the same"
  }
 }
