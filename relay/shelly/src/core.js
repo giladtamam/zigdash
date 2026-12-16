@@ -1,4 +1,5 @@
 // Asking, pressing and the limits.
+// The limits belong with the hub's Engine and the server's box.mjs: one table of cases runs in the tests of all three (test/rules.json).
 let checked = false;                   // the settings were read since the start, and are right (settings.js)
 let last = null, count = 0;            // the last pass given: {n, pass, at, used}
 let mine = null;                       // the press that is closing the contact, for closings.js

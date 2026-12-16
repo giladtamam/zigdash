@@ -1,6 +1,7 @@
 // A gate on a Shelly with no hub ("a box"): what the server does for it, which for other gates the hub's Engine does. Who may press
 // is decided elsewhere (press.mjs); here: may the gate be pressed now, the press itself and what came of it, the list of the
 // contact's closings, and the alerts. The Shelly's programs are in relay/shelly, the messages in its README.
+// It belongs with the hub's Engine and the Shelly's program: one table of cases runs in the tests of all three (relay/shelly/test/rules.json).
 //
 // Nothing here knows of the network or waits by itself: boxlink.mjs brings the messages of zg/<id>/up/# and zg/<id>/online (up),
 // sends ours (send), and says whether our own line to the broker is up (line).
