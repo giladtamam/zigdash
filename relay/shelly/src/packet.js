@@ -1,32 +1,30 @@
-// Part of the first program: the check of a Bluetooth packet from the button's address (the plan's §6).
-// Stored as one value, so a restart changes nothing: the number of the last packet taken (n), and of the last press its
-// first number (at) and its id. null: not set up, or the store was wiped, and then the button doesn't count.
-let heard = null;
-try { heard = JSON.parse(Script.storage.getItem('heard')); } catch (e) { heard = null; }
-if (!heard || typeof heard.n !== 'number' || typeof heard.at !== 'number' || typeof heard.id !== 'number') heard = null;
-
-function keepHeard(h) {                // says whether it's in the store: a press that isn't doesn't count
-  let s = JSON.stringify(h);
-  heard = h;
-  Script.storage.setItem('heard', s);
-  return Script.storage.getItem('heard') === s;
-}
-function setUpButton() {               // at the gate only, with a newly made key
-  keepHeard({ n: -1, at: -1, id: -1 });
-}
-function newPress(d) {
-  if (!heard || typeof d !== 'string' || d.length < 10 || !(d.charCodeAt(0) & 1)) return false; // not encrypted
+// Only with a button or a Bluetooth sensor: listening, and the check of each packet (the plan's §6).
+function unsealed(d, from, newest) {   // what it says, {n, v}, if its number is above [newest] and it is sealed with the key of [from]
+  if (typeof d !== 'string' || d.length < 10 || !(d.charCodeAt(0) & 1)) return null; // not encrypted
   let k = d.length - 8, n = 0;
   for (let i = 3; i >= 0; i--) n = n * 256 + d.charCodeAt(k + i);
-  if (n <= heard.n) return false;      // heard before
-  let v = BTHome.parseData(d, BUTTON.addr, BUTTON.key);
-  if (!v) return false;                // changed on the way, or another key
-  let id = -1, single = false;
-  for (let i = 0; i < v.length; i++) {
-    if (v[i].objID === 0) id = v[i].val;
-    if (v[i].objID === 0x3a && v[i].val === 1) single = true;
-  }
-  // Ids go from 0 to 255 and start over, each on a packet of its own at least: the same id within 256 packets is the same press.
-  let fresh = single && id >= 0 && !(id === heard.id && n - heard.at < 256);
-  return keepHeard(fresh ? { n: n, at: n, id: id } : { n: n, at: heard.at, id: heard.id }) && fresh;
+  if (n <= newest) return null;        // heard before
+  let v = BTHome.parseData(d, from.addr, from.key);
+  return v ? { n: n, v: v } : null;    // null: changed on the way, or another key
+}
+function value(v, id) {                // of the first object with this id; undefined if there is none
+  for (let i = 0; i < v.length; i++) if (v[i].objID === id) return v[i].val;
+}
+function battery(whose, v) {
+  let b = value(v, 1);
+  if (typeof b === 'number') batteries[whose] = b;
+}
+function onPacket(r) {
+  if (!r || typeof r.addr !== 'string' || typeof r.advData !== 'string') return;
+  let from = r.addr.toLowerCase(), d = BLE.GAP.parseServiceData(r.advData, 'fcd2');
+  if (BUTTON && from === BUTTON.addr) onButton(d);
+  if (DOOR && from === SENSOR.addr) onDoor(d);
+}
+function onScan(event, r) { if (event === BLE.Scanner.SCAN_RESULT) handle(r, onPacket); }
+function listen() {                    // at the start, and again at a beat if it has ended
+  if (BLE.Scanner.isRunning()) return;
+  let addrs = [];
+  if (BUTTON) addrs.push(BUTTON.addr);
+  if (DOOR) addrs.push(SENSOR.addr);
+  if (!BLE.Scanner.start({ duration_ms: BLE.Scanner.INFINITE_SCAN, active: false, filters: [{ addrs: addrs }] })) failed('Bluetooth does not listen');
 }

@@ -1,9 +1,10 @@
-// node tool/shelly_sketch/run.mjs : the cases the plan's programs must pass.
+// node relay/shelly/test/run.mjs : the cases the Shelly's two programs must pass, as they are built.
 import assert from 'node:assert/strict';
-import { device, guarded, listener, lose, seal, single, status } from './fake.mjs';
+import { clean, device, guarded, listener, lose, seal, single, status } from './fake.mjs';
 
 let n = 0;
-const ok = (name, f) => { f(); n++; console.log('ok', name); };
+const only = process.argv[2];          // only the cases with this in their name
+const ok = (name, f) => { if (only && !name.includes(only)) return; f(); clean(); n++; console.log('ok', name); };
 // bthome.io's own example: these packets are sealed as the standard says.
 assert.equal(seal('02ca0903bf13', 0x00112233).toString('hex'), '41e445f3c9962b332211006c7c4519');
 
@@ -19,18 +20,18 @@ ok('a pass works once; a wrong one and an older one are late', () => {
 });
 ok('after a restart an old pass is nothing', () => { const a = device().ask('a'); const e = device(); assert.equal(e.press('a', a.pass).why, 'late'); assert.equal(e.ons, 0); });
 ok('settings not read or wrong: no pass, no press, no button', () => {
-  const d = device(); d.run('setChecked(false)'); assert.deepEqual(d.ask('a').bad, ['in_mode']); assert.equal(d.hear(single(1, 5)), 0); assert.equal(d.ons, 0);
+  const d = device(); d.settings(false); assert.deepEqual(d.ask('a').bad, ['switch:0.in_mode']); assert.equal(d.hear(single(1, 5)), 0); assert.equal(d.ons, 0);
 });
 ok('settings wrong in between: a pass given before is nothing, also once they are right again', () => {
-  const d = device(); const a = d.ask('a'); d.run('setChecked(false)'); assert.equal(d.press('a', a.pass).why, 'late');
-  const b = device(); const p = b.ask('a'); b.run('setChecked(false)'); b.run('setChecked(true)'); b.pass(1000); assert.equal(b.press('a', p.pass).why, 'late'); assert.equal(b.ons, 0);
+  const d = device(); const a = d.ask('a'); d.settings(false); assert.equal(d.press('a', a.pass).why, 'late');
+  const b = device(); const p = b.ask('a'); b.settings(false); b.settings(true); b.pass(1000); assert.equal(b.press('a', p.pass).why, 'late'); assert.equal(b.ons, 0);
 });
-ok('an ask or a press with no number of its own: nothing', () => { const d = device(); d.run("onAsk(''); onAsk(undefined); onPress('', 'x'); onPress(undefined, undefined)"); assert.equal(d.sent.length, 0); assert.equal(d.ons, 0); });
+ok('an ask or a press with no number of its own: nothing', () => { const d = device(); d.ask(''); d.ask(undefined); d.press('', 'x'); d.press(undefined, undefined); d.send('ask', 'null'); d.send('press', '7'); assert.equal(d.sent.length, 0); assert.equal(d.ons, 0); });
 ok('it opens by itself after 1 s', () => { const d = device(); d.press('a', d.ask('a').pass); d.pass(999); assert.equal(d.contact, true); d.pass(1); assert.equal(d.contact, false); });
 ok('the contact did not close: told as switch', () => { const d = device(); const a = d.ask('a'); d.broken = true; assert.equal(d.press('a', a.pass).why, 'switch'); });
 ok('the third OFF comes 3 s after a press, and never cuts the next one short', () => {
   const d = device({ layers: 1 }); d.press('a', d.ask('a').pass); d.pass(2999); assert.equal(d.contact, true); d.pass(1); assert.equal(d.contact, false);
-  d.press('b', d.ask('b').pass); assert.equal(d.contact, true); d.pass(2999); assert.equal(d.contact, true); d.pass(1); assert.equal(d.contact, false); assert.equal(d.timers.size, 0);
+  d.press('b', d.ask('b').pass); assert.equal(d.contact, true); d.pass(2999); assert.equal(d.contact, true); d.pass(1); assert.equal(d.contact, false); assert.equal(d.run('!jobs.contact'), true);
   d.press('c', d.ask('c').pass); d.move(false, 'x')(); d.t += 3000; d.press('e', d.ask('e').pass); d.pass(2999); assert.equal(d.contact, true, 'the timer of the press before was late'); d.pass(1); assert.equal(d.contact, false);
 });
 
@@ -80,10 +81,10 @@ ok('a press while it has to wait is used up, and the next one works', () => { co
 ok('its store wiped or spoiled: it does not count until it is set up again', () => { for (const v of [null, '', 'x', 'null', '7', '{}', '{"n":1}', '[]']) { const store = new Map(v === null ? [] : [['heard', v]]); const d = device({ store, setUp: false }); assert.equal(d.hear(single(1, 1)), 0); d.run('setUpButton()'); assert.equal(d.hear(single(2, 2)), 1); } });
 ok('a press with no id: nothing', () => { assert.equal(device().hear(seal('01643a01', 1)), 0); });
 ok('a press the Shelly never heard can be played once', () => { const d = device(); const p = single(3, 50); assert.equal(d.hear(p), 1); d.pass(9000); assert.equal(d.hear(p), 0); });
-ok('an empty answer: nothing', () => { const d = device(); d.run('onOk(); onOk(null)'); assert.equal(d.events.length, 0); });
+ok('an empty answer: nothing', () => { const d = device(); d.send('ok', 'null'); assert.equal(d.events.length, 0); });
 ok('switched off and on by the server, also through a restart; a press made while it was off stays used up', () => {
-  const store = new Map(); const d = device({ store }); d.run('onOk({ button: false })'); assert.equal(d.hear(single(1, 1)), 0); const e = device({ store }); assert.equal(e.hear(single(2, 2)), 0);
-  e.run('onOk({ button: true })'); assert.equal(e.hear(single(2, 3)), 0); assert.equal(e.hear(single(3, 4)), 1); e.run('onOk({})'); e.pass(3000); assert.equal(e.hear(single(4, 5)), 1); assert.deepEqual(e.events, ['zg_ok', 'zg_ok']);
+  const store = new Map(); const d = device({ store }); d.ok({ button: false }); assert.equal(d.hear(single(1, 1)), 0); const e = device({ store }); assert.equal(e.hear(single(2, 2)), 0);
+  e.ok({ button: true }); assert.equal(e.hear(single(2, 3)), 0); assert.equal(e.hear(single(3, 4)), 1); e.ok({}); e.pass(3000); assert.equal(e.hear(single(4, 5)), 1); assert.deepEqual(e.events, ['zg_ok', 'zg_ok']);
 });
 
 ok('an answer that says nothing of the button changes nothing: one switched off stays off', () => { const d = device(); d.ok({ button: false }); for (const m of [{}, { no: 3 }, { button: null }, { button: 'true' }, { button: 1 }]) d.ok(m); assert.equal(d.hear(single(1, 1)), 0); d.ok({ button: true }); assert.equal(d.hear(single(2, 2)), 1); });
@@ -115,7 +116,7 @@ ok('it closes more than half a second after the command: not confirmed, nobody\'
   const [d, s] = known({ lag: 501 }); const a = d.ask('a'); d.pass(5000); d.press('a', a.pass); d.pass(3000); assert.deepEqual(d.sent.at(-1), ['done', { n: 'a', why: 'switch' }]); s.hear(d.closings()); assert.deepEqual(rows(s).slice(1).map((r) => [r.by, r.ms]), [['other', 1000]]); assert.equal(told(s), 1);
 });
 ok('a contact that flaps for an hour doesn\'t fill the memory, and the waits still hold', () => {
-  const d = device(); for (let i = 0; i < 1800; i++) { d.strange(); d.pass(1000); } assert.ok(d.run('closes.length') <= 3); assert.equal(d.press('a', d.ask('a').pass).why, 'busy'); d.pass(3000); assert.equal(d.press('b', d.ask('b').pass).ok, true); assert.equal(d.kept().list.length, 8);
+  const d = device(); for (let i = 0; i < 1800; i++) { d.strange(); d.pass(1000); } assert.ok(d.run('presses.app.length + presses.button.length') <= 40); assert.equal(d.press('a', d.ask('a').pass).why, 'busy'); d.pass(3000); assert.equal(d.press('b', d.ask('b').pass).ok, true); assert.equal(d.kept().list.length, 8);
 });
 ok('something else holds it closed: no press, and the next closing is not claimed', () => {
   const d = device(); d.who = { by: 'other' }; d.move(true, 'WS_in')(); d.pass(4000); assert.equal(d.press('a', d.ask('a').pass).why, 'switch'); assert.equal(d.hear(single(1, 1)), 0);
@@ -130,7 +131,7 @@ ok('a strange name of the source doesn\'t keep a closing from being stored and t
   for (const source of ['caf\u00e9', '\u0001"\\\\', undefined, 7]) { const store = new Map(); let [d, s] = known({ store }); d.strange(source); d = device({ store }); s.hear(d.closings()); assert.equal(told(s), 1); assert.match(rows(s)[1].from, /^\w{1,20}$/); }
 });
 ok('a status that tells it to open does not leave the timer of the press before, which would cut the next one short', () => {
-  const d = device(); d.press('a', d.ask('a').pass); d.stuck = true; d.pass(2600); d.stuck = false; d.closings(); assert.equal(d.contact, false); d.pass(395); assert.equal([...d.timers.values()].filter((x) => x.its).length, 0);
+  const d = device(); d.press('a', d.ask('a').pass); d.stuck = true; d.pass(2600); d.stuck = false; d.closings(); assert.equal(d.contact, false); d.pass(395); assert.equal(d.run('!jobs.contact'), true);
 });
 ok('a power cut while it is closed: its length is not known, and that is told once', () => { const store = new Map(); let [d, s] = known({ store }); d.press('a', d.ask('a').pass); d.ok(s.hear(d.closings())); d = device({ store }); d.ok(s.hear(d.closings())); assert.equal(rows(s).at(-1).ms, null); assert.equal(told(s), 1); d = device({ store }); d.ok(s.hear(d.closings())); assert.equal(told(s), 1); });
 ok('closed already when the program starts: a closing like any other, told, with its length, and the waits count it', () => {
@@ -216,9 +217,9 @@ ok('the running time starts over in the middle of a press, or while nothing happ
   const e = device(), at = e.t, a = e.ask('a'); e.jump(1); e.closings(); e.pass(at + 999); assert.equal(e.press('a', a.pass).why, 'late', 'also when the old pass would look fresh again');
 });
 ok('a number that isn\'t one of ours: nothing, and what comes after it is noted as ever', () => {
-  for (const n of [N + 'w', '\u00e9'.repeat(22), '', 7, null, '"']) { const [d] = known(); d.run(`onAsk(${JSON.stringify(n)}); onPress(${JSON.stringify(n)}, 'x')`); assert.equal(d.sent.length, 0); d.strange(); assert.equal(d.closings().stored && list(d).length, 1); }
+  for (const n of [N + 'w', '\u00e9'.repeat(22), '', 7, null, '"']) { const [d] = known(); d.ask(n); d.press(n, 'x'); assert.equal(d.sent.length, 0); d.strange(); assert.equal(d.closings().stored && list(d).length, 1); }
 });
-ok('told twice, or of something else: not a closing', () => { const [d] = known(); d.run("onContact(); onContact({}); onContact({ component: 'switch:0' }); onContact({ component: 'switch:0', delta: { tC: 40 } }); onContact({ component: 'input:0', delta: { output: true } }); onContact({ component: 'switch:0', delta: { output: false } })"); assert.equal(list(d).length, 0); d.press('a', d.ask('a').pass); d.run("onContact({ component: 'switch:0', delta: { output: true } })"); assert.equal(list(d).length, 1); });
+ok('told twice, or of something else: not a closing', () => { const [d] = known(); d.run("onStatus(); onStatus({}); onStatus({ component: 'switch:0' })"); for (const [what, delta] of [['switch:0', { id: 0, temperature: { tC: 40 } }], ['input:0', { id: 0, output: true }], ['switch:0', { id: 0, output: false }]]) d.s.tell(what, delta); assert.equal(list(d).length, 0); d.press('a', d.ask('a').pass); d.s.tell('switch:0', { id: 0, output: true }); assert.equal(list(d).length, 1); });
 ok('its store spoiled: a new one, and that is told; an answer that makes no sense changes nothing', () => {
   for (const v of ['', 'x', '7', 'null', '{}', '{"list":[]}', '{"list":"abc","starts":1}', '{"starts":3}', '[]']) { const d = device({ store: new Map([['closings', v]]) }), s = listener(); d.strange(); for (const got of [undefined, null, 5, 'x', [], ['x'], {}]) d.ok({ got }); assert.equal(d.kept().list.length, 2); d.ok(s.hear(d.closings())); assert.equal(s.alerts.size, 2); assert.equal(d.kept().list.length, 0); }
 });
@@ -229,11 +230,11 @@ const H = 3600000, M = 60000;
 ok('guard: all well for a day: it does nothing', () => { const g = guarded(); g.pass(24 * H); assert.equal(g.boots + g.starts, 0); });
 ok('guard: a stopped program runs again within 35 seconds, every time it happens', () => { const g = guarded(); for (let i = 1; i <= 5; i++) { g.running = false; g.pass(35000); assert.equal(g.running, true); assert.equal(g.starts, i); g.pass(11 * M); } assert.equal(g.boots, 0); });
 ok('guard: one that crashed the Shelly is switched on and started once the Shelly has run for ten minutes', () => { const g = guarded(); g.fall(); g.pass(10 * M); assert.equal(g.starts, 0); g.pass(5000); assert.equal(g.running && g.enabled, true); });
-ok('guard: a program that always stops: three starts, then one an hour', () => { const g = guarded(); g.pass(H); g.first = 'stops'; g.running = false; g.pass(2 * M); assert.equal(g.starts, 3); g.pass(5 * H); const starts = g.log.filter(([k]) => k === 'start'); assert.ok(starts.length >= 6, String(starts.length)); for (let i = 3; i < starts.length; i++) assert.ok(starts[i][1] - starts[i - 1][1] >= H); });
+ok('guard: a program that always stops: three starts, then one an hour', () => { const g = guarded(); g.pass(H); g.first = 'stops'; g.running = false; g.pass(2 * M); assert.equal(g.starts, 3); g.pass(5 * H); const starts = g.started; assert.ok(starts.length >= 6, String(starts.length)); for (let i = 3; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= H); });
 ok('guard: one that crashes the Shelly each time: ten minutes apart, after three an hour; never into its Safe Mode, also if each crash takes the last write with it', () => {
   for (const loses of [false, true]) {
     const g = guarded({ first: 'crashes', loses }); g.fall(); g.pass(32 * M); assert.equal(g.starts, 3); g.pass(6 * H);
-    const starts = g.log.filter(([k]) => k === 'start').map(([, at]) => at); for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= (i < 3 ? 10 * M : H), String(starts)); assert.ok(starts.length >= 8); assert.equal(g.safe, false);
+    const starts = g.started; for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= (i < 3 ? 10 * M : H), String(starts)); assert.ok(starts.length >= 8); assert.equal(g.safe, false);
   }
 });
 ok('guard: a store that can\'t be written, with an error or without: one start and one restart an hour', () => {

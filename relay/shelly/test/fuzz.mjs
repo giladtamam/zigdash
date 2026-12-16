@@ -1,10 +1,12 @@
-// node tool/shelly_sketch/fuzz.mjs [seed] [rounds] : random days at a gate, with someone who records the button and plays it back.
+// node relay/shelly/test/fuzz.mjs [seed] [rounds] : random days at a gate, with someone who records the button and plays it back.
+// The first program runs as it is built, with its own statuses, beats and timers.
 // Besides presses: power cuts, also while the contact is closed and some so soon after a write that it didn't last; the program
 // stopping and started again while the Shelly goes on; a running time that starts over; settings going wrong; a command that
 // fails; changes of the contact that the Shelly doesn't tell; a contact that follows its command late, that sticks, or that
 // something else closes, also while the program is down; a Shelly with a count of its own, kept through a power cut, in part or
-// not at all, and one without; a store that is spoiled or can't be written; statuses and answers that get lost. Not in it: the
-// guard (run.mjs has its cases), and a lost write of the button's number (whether the store lasts is found out on the desk).
+// not at all, and one without; a store that is spoiled or can't be written; statuses and answers that get lost; a line that breaks
+// and comes back. What the docs leave open (subscriptions, timers) is one way or the other for each round. Not in it: the guard
+// (run.mjs has its cases), and a lost write of the button's number (whether the store lasts is found out on the desk).
 // Checked after every step, in real time:
 // - for the app the contact closes only by the last pass, once, within 5 s, after the waits, and on a step-by-step gate only
 //   while the sensor reads closed; at most 20 times an hour each since the last start;
@@ -13,7 +15,7 @@
 //   it went with the power before it got through; what came untold is found by the Shelly's own count; an alert is open for each
 //   that wasn't right, and for no other.
 import assert from 'node:assert/strict';
-import { device, listener, lose, seal, single, status as battery } from './fake.mjs';
+import { clean, device, listener, lose, seal, single, status as battery } from './fake.mjs';
 
 let x = Number(process.argv[2] || 1) | 0; // mulberry32: every seed its own days, none repeated
 const rnd = () => { x = (x + 0x6d2b79f5) | 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -22,12 +24,13 @@ const n = { steps: 0, app: 0, button: 0, other: 0, odd: 0, sums: 0, counted: 0, 
 
 for (let round = 0; round < Number(process.argv[3] || 300); round++) {
   const STEP = rnd() < 0.5, wait = STEP ? 60000 : 3000;
-  const told = pick(['before', 'after']), layers = pick([3, 3, 3, 1]), link = pick([0.5, 0.15, 0.01]); // link: how often a status gets through
+  const told = pick(['before', 'after']), layers = pick([3, 3, 2, 1]), link = pick([0.5, 0.15, 0.01]); // link: how often a status gets through
   const busy = rnd() < 0.3, waits = busy ? [100, 900, 3000, 3100, 5001, 20000] : [0, 1, 100, 900, 2000, 2999, 3000, 4999, 5001, 20000, 61000, 400000]; // busy: many presses, few restarts
   const forgets = pick([0, 0, 0.3, 1]); // how often the Shelly doesn't tell of a change of one of our own presses
   const lag = pick([0, 0, 0, 30, 400]);  // the contact closes this long after the command was answered
   const store = new Map(), book = { closings: [], made: [], sums: new Map() }, all = book.closings, own = pick([null, { n: 7, lasts: true }, { n: 0, lasts: false }, { n: 900, lasts: true, late: true }]); // late: a power cut can cost it its last few
-  const start = () => device({ STEP, store, book, own, settled: false, told, layers, lag, t: Math.floor(rnd() * 5000), drops: () => rnd() < forgets });
+  const open = { second: pick(['adds', 'replaces', 'refuses']), keeps: rnd() < 0.5, frees: pick(['before', 'after']), numbers: rnd() < 0.5 }; // what the docs leave open
+  const start = () => device({ STEP, store, book, own, settled: false, told, layers, lag, t: Math.floor(rnd() * 5000), drops: (on, who) => who.by !== 'other' && rnd() < forgets, ...open });
   let d = start();
   let real = 0, life = 0, number = 0, id = Math.floor(rnd() * 256), press = 0, off = false, right = true;
   let longer = -1e9; // a press may have to wait longer than it must, counted from then; never shorter
@@ -40,10 +43,11 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
   // ---- the closings: the real ones (all) against what the server has
   const chain = (r) => { const ids = [r.id]; for (const i of ids) for (const s of book.sums.get(i) || []) if (!ids.includes(s)) ids.push(s); return ids; }; // its entry, and the sums that went into
   const wrong = (r) => r.by === 'other' || r.found || (!r.doubt && (r.cut || r.ms > 2500)); // found: only as a number, by the Shelly's own count
-  const nearly = (r) => r.by !== 'other' && r.ms + lag > 2500; // a press counts from its command, so one of nearly 2.5 s may be told as over it
+  const look = layers === 2 ? 1000 : 500; // how long after an end that wasn't told the program looks: 0.5, 1.5 and 3 s after a press
+  const nearly = (r) => r.by !== 'other' && r.ms + (layers === 2 && r.dropped ? look : lag) > 2500; // a press counts from its command, so one of nearly 2.5 s may be told as over it
   const could = (r) => wrong(r) || nearly(r) || r.doubt;  // doubt: its end went with the power or a spoiled store, while the server knew of it, alone or in a sum
   const check = () => {
-    const rest = d.run('!isClosed && time() - moved >= 3000');
+    const rest = d.run('!isClosed && time() - when.moved >= 3000');
     const inRow = new Map(), news = new Map(); // row id: the real ones it stands for; how many new stores
     for (const m of book.made) if (!m.gone) { const ids = chain(m).filter((i) => server.rows.has(i)); assert.ok(ids.length, 'each new store'); for (const i of ids) news.set(i, (news.get(i) || 0) + 1); }
     for (const r of all) {
@@ -61,7 +65,7 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
       const [r] = rs; assert.equal(rs.length, 1, 'one row, one closing'); assert.equal(row.by, r.by); if (r.by === 'app') assert.equal(row.id, r.n);
       if (row.ms === undefined) assert.equal(r, all.findLast((c) => c.id), 'only the one going on has no length');
       else if (row.ms === null) assert.ok(r.cut || r.doubt || row.unknown, `no length, but its end was seen: ${JSON.stringify([row, r])}`);
-      else if (r.by !== 'other') assert.ok(row.ms >= r.ms && row.ms <= r.ms + 500, `the length of a press: ${JSON.stringify([row, r])}`);
+      else if (r.by !== 'other') assert.ok(row.ms >= r.ms && row.ms <= r.ms + look, `the length of a press: ${JSON.stringify([row, r])}`);
       else if (r.late) assert.ok(r.dropped || row.ms <= r.ms); else if (r.dropped) assert.ok(row.ms >= r.ms && row.ms <= Math.max(1500, r.ms + 500)); else assert.equal(row.ms, r.ms);
       if (!row.unknown && !(r.doubt && row.ms === null) && (wrong(r) || !nearly(r))) assert.equal(server.alerts.has(row.id), wrong(r) || row.ms > 2500, `an alert only for one that was not right: ${JSON.stringify([row, r])}`);
     }
@@ -84,14 +88,14 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
       else if (row && row.many === undefined && row.ms === undefined) { r.doubt = true; r.cut = false; }
     }
   };
-  const again = () => { life++; right = true; closings = [{ at: real, by: 'start' }]; counted = []; };
+  const again = () => { life++; closings = [{ at: real, by: 'start' }]; counted = []; };
   const restart = () => { // a power cut: the contact opens, and nobody sees when
     n.cuts++; d.stop(); d.contact = false; store.fails = null;
     if (rnd() < 0.5) lose(store, 'closings', d.now()); // what was written in the last second doesn't last
     left();
     if (own?.late) own.n -= Math.floor(rnd() * 4);
     if (!own || !own.lasts || own.late || !inStore()) for (const r of all) if (!r.id) r.gone = true; // nothing can be relied on to find these any more
-    d = start(); again();
+    d = start(); right = true; again(); // a new stand-in has the right settings
   };
 
   // ---- presses
@@ -170,13 +174,14 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
     }
     else if (what < 0.97) { d.stuck = true; pass(pick([4000, 70000])); if (rnd() < 0.5) d.closings(); d.stuck = false; d.closings(); pass(3000); if (d.contact) { d.closings(); } longer = real; }
     else if (what < 0.975) { store.fails = { k: 'closings', how: pick(['loud', 'silent']) }; } // until the next start
-    else if (what < 0.98) { right = !right; d.run(`setChecked(${right})`); }
+    else if (what < 0.977) { d.s.disconnect(); pass(pick([0, 100, 30000])); d.s.connect(); }
+    else if (what < 0.981) { right = !right; d.settings(right); }
     else if (what < 0.99) { off = !off; d.ok({ button: !off }); }
     else { const away = 200 + Math.floor(rnd() * 120); number += away; id = (id + away) & 255; pass(3600000); } // away for days
     if (rnd() < link) status();
     for (const by of ['app', 'button']) { const mine = closings.filter((c) => c.by === by && real - c.at < 3600000).length; assert.ok(mine <= 20, '20 an hour'); if (mine === 20) n.full++; }
   }
-  pass(10000); status(); pass(10000); status();
+  pass(10000); status(); pass(10000); status(); clean();
   n.odd += server.alerts.size; for (const r of server.rows.values()) { if (r.from === 'its own count') n.counted += r.many; else if (r.many > 1) n.sums++; }
 }
 console.log(`${n.steps} steps: ${n.app} closings by the app, ${n.button} by the button, ${n.other} by something else (${n.held} held through both kinds of press); ${n.odd} alerts, ${n.sums} sums, ${n.counted} found only by the Shelly's own count, ${n.lost} gone with the power; ${n.replays} replays, ${n.cuts} power cuts, ${n.starts} starts of the program alone, ${n.spoiled} spoiled stores, ${n.jumps} counters starting over; ${n.genuine} genuine presses that had to open; the 20 an hour reached at ${n.full} steps. No rule broken.`);
