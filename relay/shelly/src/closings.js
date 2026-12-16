@@ -1,12 +1,12 @@
 // Every closing of the contact, whoever caused it (the plan's appendix B). Those the server hasn't confirmed are in one stored
 // list, since the guard restarts a Shelly that has no 4G. Each has a name of its own (id): whatever happens to the store, a new
 // closing is never taken for one the server already has.
-let kept = load('closings'), stored = true;
+let kept = load('closings'), stored;   // stored: whether the list could be written the last time
 let isNew = !kept || !kept.list || !kept.list.push || typeof kept.starts !== 'number';
 if (isNew) kept = { list: [], starts: 0, own: null }; // starts: of this program; own: what the Shelly's own count should say
 let isClosed = false;                  // since when.closed
 
-function keepClosings() { stored = store('closings', kept); } // if it can't be stored, the list goes on in memory, and the status says so
+function keepClosings() { stored = store('closings', kept); } // if not, the list goes on in memory, and the status says so
 function name() { return kept.starts + '-' + seen + '-' + Math.floor(Math.random() * 1000000000); }
 function many(c) { return c.many === undefined ? 1 : c.many; } // how many closings an entry stands for
 function odd(c) {                      // how many of them weren't right: nobody asked for it, over 2.5 s, or its end wasn't seen
@@ -50,7 +50,7 @@ function look() {                      // the contact as it is now: today's firm
 }
 function compare() {                   // the Shelly's own count, if this model has one: closings that came and went untold
   let c = Shelly.getComponentStatus('switch', 0).counts;
-  if (!c || typeof c.switch_on !== 'number' || isClosed || time() - when.moved < 3000) return;
+  if (!c || isClosed || time() - when.moved < 3000) return;
   let was = kept.own, now = c.switch_on;
   if (now === was) return;
   kept.own = now;                      // the first time, or lower (it started over, or lost its last few with the power): only a new base
@@ -58,7 +58,6 @@ function compare() {                   // the Shelly's own count, if this model 
   keepClosings();
 }
 function watch() {                     // with each status, before it is made
-  time();                              // so a running time that starts over is seen within a minute
   look();
   if (isClosed && time() - when.closed > 2500) off();
   compare();
@@ -78,5 +77,5 @@ kept.starts++;
 let known = kept.own;
 look();                                // closed already: a closing like any other, and nobody asked for it
 kept.own = known;                      // it may be the one that went on when the program stopped, so it isn't counted here: the
-compare();                             // Shelly's own count may tell it a second time then, but never hides another one behind it
-keepClosings();
+compare();                             // Shelly's own count may tell it a second time then, but never hides another one behind it.
+keepClosings();                        // And a count that began again with the Shelly is known before the next closing

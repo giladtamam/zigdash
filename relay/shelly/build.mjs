@@ -37,6 +37,12 @@ export function readBox(b) {
   return { id, step, sensor: door ? radio(sensor, 'sensor') : sensor, door, locked, button: button && radio(button, 'button'), radio: door || !!button, ca, press, guard };
 }
 
+/** Whether [to] is in a git checkout: secrets don't belong there. */
+export function inCheckout(to) {
+  for (let d = to; d !== path.dirname(d); d = path.dirname(d)) if (fs.existsSync(path.join(d, '.git'))) return true;
+  return false;
+}
+
 /** The text in pieces: words and numbers, strings, signs, line ends. Comments are left out. */
 function pieces(text) {
   const out = [];
@@ -118,16 +124,16 @@ export function shortInside(code) {
 
 /** What the Shelly's JavaScript doesn't have, or what its docs warn of. */
 export function refuse(code) {
+  if (/[^\x00-\x7f]/.test(code)) throw new Error("the Shelly can't read a character that is not plain");
   const bare = code.replace(/'(?:\\.|[^'\\\n])*'/g, "''");
   const found = [
-    [/[^\x00-\x7f]/, 'a character that is not plain'], [/["`]/, 'a string that is not in single quotes'], [/=>/, 'an arrow function'],
+    [/["`]/, 'a string that is not in single quotes'], [/=>/, 'an arrow function'],
     [/\?\.|\?\?/, '?. or ??'], [/\.\.\./, '...'], [/\b(class|async|await|import|export|of|yield|eval|with|var)\b/, 'a word it does not know, or we do not use'],
     [/\b(let|const)\s*[[{]/, 'a name taken out of an object'], [/[(,=:]\s*\/[^/]/, 'a regular expression'], [/.\bfunction\b/, 'a function inside another one'],
-    [/(^|\n)\s*(Timer\.clear)\(/, 'Timer.clear outside stop()'],
     [/\.(splice|shift|unshift|join|charAt|lastIndexOf)\(|\bparseFloat\(/, 'a method that some firmware lacks (http-integrations/wienergy)'],
   ].find(([r]) => r.test(bare));
   if (found) throw new Error(`the Shelly can't read ${found[1]}: ${bare.match(found[0])[0]}`);
-  if ((bare.match(/Timer\.clear\(/g) ?? []).length > 1) throw new Error('only stop() may clear a timer');
+  if (bare.split('\n').some((line) => line.includes('Timer.clear') && !line.startsWith('function stop('))) throw new Error('only stop() may clear a timer'); // one that clears itself can crash 2.2.1
   return code;
 }
 
@@ -149,7 +155,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const [file, folder] = process.argv.slice(2);
   if (!file || !folder) { console.error('node relay/shelly/build.mjs <box.json> <folder>'); process.exit(2); }
   const to = path.resolve(folder);
-  for (let d = to; d !== path.dirname(d); d = path.dirname(d)) if (fs.existsSync(path.join(d, '.git'))) { console.error(`${to} is in a git checkout; the programs hold the button's key`); process.exit(1); }
+  if (inCheckout(to)) { console.error(`${to} is in a git checkout; the programs hold the button's key`); process.exit(1); }
   fs.mkdirSync(to, { recursive: true, mode: 0o700 });
   for (const [name, { code }] of Object.entries(build(JSON.parse(fs.readFileSync(file, 'utf8'))))) {
     fs.writeFileSync(path.join(to, `${name}.js`), code, { mode: 0o600 });

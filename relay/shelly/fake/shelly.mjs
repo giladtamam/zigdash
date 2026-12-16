@@ -29,17 +29,22 @@ export function handTime(t = 0) {
 }
 export const wallTime = { now: () => Math.floor(performance.now()), at: (ms, f) => setTimeout(f, ms), drop: (h) => clearTimeout(h) };
 
+const NAME = 'shelly1g4-0123456789ab';
 /** What a new Shelly is set to. */
 const factory = () => ({
   'switch:0': { id: 0, name: null, in_mode: 'follow', in_locked: false, initial_state: 'match_input', auto_on: false, auto_on_delay: 60, auto_off: false, auto_off_delay: 60 },
   'input:0': { id: 0, name: null, type: 'switch', enable: true, invert: false, factory_reset: true },
-  mqtt: { enable: false, server: null, client_id: 'shelly1g4-0123456789ab', user: null, ssl_ca: null, topic_prefix: 'shelly1g4-0123456789ab', rpc_ntf: true, status_ntf: false, use_client_cert: false, enable_rpc: true, enable_control: true },
+  mqtt: { enable: false, server: null, client_id: NAME, user: null, ssl_ca: null, topic_prefix: NAME, rpc_ntf: true, status_ntf: false, use_client_cert: false, enable_rpc: true, enable_control: true },
   ble: { enable: true, rpc: { enable: true } }, cloud: { enable: true, server: null }, matter: { enable: false }, modbus: { enable: true }, ws: { enable: false, server: null, ssl_ca: 'ca.pem' },
   wifi: { ap: { ssid: 'Shelly1G4-0123456789AB', is_open: true, enable: true, range_extender: { enable: false } }, sta: { ssid: null, is_open: true, enable: false, ipv4mode: 'dhcp', ip: null, netmask: null, gw: null, nameserver: null }, sta1: { ssid: null, is_open: true, enable: false, ipv4mode: 'dhcp', ip: null, netmask: null, gw: null, nameserver: null }, roam: { rssi_thr: -80, interval: 60 } },
   sys: { device: { name: null, mac: '0123456789AB', fw_id: '20251120-101010/2.2.1-g0123456', eco_mode: false, discoverable: true }, location: { tz: null, lat: null, lon: null }, debug: { mqtt: { enable: false }, websocket: { enable: false }, udp: { addr: null } }, ui_data: {}, rpc_udp: { dst_addr: null, listen_port: null }, sntp: { server: 'time.google.com' }, cfg_rev: 1 },
 });
 /** What outlives a restart: its settings and its programs {id, name, enable, code, store, errors}. */
-export const flash = () => ({ config: factory(), scripts: new Map(), auth: null, hooks: [], jobs: [], extra: [] });
+export const flash = () => ({ config: factory(), secrets: {}, ca: null, scripts: new Map(), auth: null, hooks: [], jobs: [], extra: [] });
+/** Settings that can be written and are never shown (docs). */
+const SECRET = ['mqtt.pass', 'wifi.ap.pass', 'wifi.sta.pass', 'wifi.sta1.pass'];
+/** What takes a restart before it counts (docs: their SetConfig says so). */
+const LATER = ['mqtt', 'ble', 'matter', 'modbus'];
 /** A program's place in it. */
 export const script = (id, name, code, enable = true, store = new Map()) => ({ id, name, code, enable, store, errors: [] });
 
@@ -70,13 +75,14 @@ export function shelly({
 } = {}) {
   const d = {
     clock, kept, log, own, out, told, lag, toggles, autoOff, drops, second, keeps, frees, says, off, numbers, online,
-    faults: [], uncaught: [], events: [], commands: 0, ons: 0, unixtime: null, sensor: null, tC: 41.3, rssi: -61, memory: 9600,
+    faults: [], uncaught: [], events: [], commands: 0, ons: 0, scans: 0, unixtime: null, sensor: null, tC: 41.3, rssi: -61, memory: 9600,
+    version: '2.2.1', bare: false, filters: true,        // bare: no temperature, signal or memory in its statuses; filters: it hears only whom it was told to
     broken: false, stuck: false, deaf: false, slow: 0, fails: new Set(), silent: new Set(), // what goes wrong on purpose
-    safe: false, falls: [], restarts: 0, who: {},                                            // who: what stands behind the next command
+    safe: false, falls: [], restarts: 0, askedAt: [], who: {}, // askedAt: when a program asked for a restart; who: what stands behind the next command
     running: new Map(), contact: false, source: 'init',
   };
   const fault = (what) => { d.faults.push(what); };
-  let bootedAt = 0, shift = 0, dead = false, inside = null, busy = false, news = false, closedAt = 0, closer = null, toggle = null, auto = null, heardOnAir = new Map();
+  let bootedAt = 0, shift = 0, dead = false, later = false, inside = null, busy = false, news = false, closedAt = 0, closer = null, toggle = null, auto = null, heardOnAir = new Map();
   const due = [];                      // what the Shelly does once the program's function has ended
   const flush = () => { if (busy || inside) return; busy = true; try { while (due.length) due.shift()(); } finally { busy = false; } };
   d.now = () => clock.now();
@@ -122,6 +128,8 @@ export function shelly({
     for (const s of [...d.running.values()]) for (const { f, u } of [...s.statusHandlers]) enter(s, () => { news = component === 'switch:0'; try { f({ component, id: 0, delta: copy(delta) }, u); } finally { news = false; } });
   };
   d.tell = (component, delta) => { tell(component, delta); flush(); };
+  /** An event of the Shelly's own, to every program that listens. */
+  d.event = (e) => { for (const s of [...d.running.values()]) for (const { f, u } of [...s.eventHandlers]) enter(s, () => f(copy(e), u)); flush(); };
   /** The wire on its input changes. */
   d.wire = (state) => { d.sensor = state; if (kept.config['input:0'].enable) d.tell('input:0', { id: 0, state }); };
 
@@ -169,9 +177,9 @@ export function shelly({
           need(typeof ms === 'number' && ms >= 0 && typeof repeat === 'boolean' && typeof f === 'function', 'Timer.set');
           limit(s.timers.size < 5, 'a sixth timer');
           let h = 1; while (s.timers.has(h)) h++; // the number of one that is over is given again
-          const x = { job: null, ms, repeat };
+          const x = { job: null, ms, repeat, at: clock.now() + ms };
           const run = () => {
-            if (repeat) x.job = clock.at(ms, run); else if (d.frees === 'before') s.timers.delete(h);
+            if (repeat) { x.job = clock.at(ms, run); x.at = clock.now() + ms; } else if (d.frees === 'before') s.timers.delete(h);
             x.firing = true;
             enter(s, () => f(u));
             x.firing = false;
@@ -185,6 +193,7 @@ export function shelly({
           const x = s.timers.get(h);
           if (!x) { fault(`${s.meta.name}: clears a timer that is over`); return undefined; }
           if (x.firing) { fault(`${s.meta.name}: clears the timer that is running (2.2.1 can crash)`); return false; }
+          if (clock.now() > x.at) return false; // it was due already, and waits only for what runs now: it still comes
           clock.drop(x.job); s.timers.delete(h);
           return true;
         },
@@ -199,13 +208,13 @@ export function shelly({
             limit(v.length <= 1024 && k.length <= 16 && k.length > 0, 'a value of more than 1,024 bytes');
             limit(store.size < 12 || store.has(k), 'a thirteenth value');
             store.log.push({ k, was: store.get(k), t: clock.now() }); if (store.log.length > 500) store.log.splice(0, 250);
-            store.set(k, v);
+            store.set(k, v); store.writes = (store.writes ?? 0) + 1;
           },
         },
       },
       Shelly: {
         getUptimeMs: () => d.up(),
-        getDeviceInfo: () => ({ name: null, id: 'shelly1g4-0123456789ab', mac: '0123456789AB', slot: 0, model: 'S4SW-001X16EU', gen: 4, fw_id: '20251120-101010/2.2.1-g0123456', ver: '2.2.1', app: 'S1G4', auth_en: !!kept.auth, auth_domain: kept.auth ? 'shelly1g4-0123456789ab' : null }),
+        getDeviceInfo: () => deviceInfo(),
         getComponentConfig: (type, id) => copy(kept.config[id === undefined ? type : `${type}:${id}`]) ?? null,
         getComponentStatus: (type, id) => status(id === undefined ? type : `${type}:${id}`),
         addStatusHandler(f, u) { need(typeof f === 'function', 'addStatusHandler'); limit(s.statusHandlers.length < 5, 'a sixth handler'); s.statusHandlers.push({ f, u }); },
@@ -235,7 +244,7 @@ export function shelly({
         isConnected: () => d.online,
         subscribe(topic, f, u) {
           need(typeof topic === 'string' && typeof f === 'function', 'MQTT.subscribe');
-          if (!kept.config.mqtt.enable) throw new Error('MQTT is disabled');
+          if (!kept.config.mqtt.enable || !d.online) throw new Error('MQTT is disabled');
           limit(s.subs.length < 10, 'an eleventh topic');
           if (s.subs.some((x) => x.topic === topic)) { if (d.second === 'refuses') throw new Error('already subscribed'); if (d.second === 'replaces') s.subs = s.subs.filter((x) => x.topic !== topic); }
           s.subs.push({ topic, f, u }); d.onSubs?.();
@@ -260,35 +269,45 @@ export function shelly({
           start(o) {
             need(o && typeof o === 'object' && typeof o.duration_ms === 'number', 'BLE.Scanner.start');
             if (!kept.config.ble.enable || d.fails.has('BLE')) return null;
-            s.scan = copy(o); due.push(() => enter(s, () => s.onScan?.f(0, null, s.onScan.u)));
+            s.scan = copy(o); d.scans++; due.push(() => enter(s, () => s.onScan?.f(0, null, s.onScan.u)));
             return copy(o);
           },
         },
-        GAP: { parseServiceData(adv, uuid) { need(typeof adv === 'string' && typeof uuid === 'string', 'parseServiceData'); return serviceData(adv, uuid); } },
+        GAP: { parseServiceData(adv, uuid) { need(typeof adv === 'string' && /^[0-9a-f]{4}$/i.test(uuid), 'parseServiceData'); return serviceData(adv, uuid); } },
       },
       BTHome: {
         parseData(data, addr, key) {
-          need(typeof data === 'string' && (addr === undefined || /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(addr)) && (key === undefined || /^[0-9a-f]{32}$/i.test(key)), 'parseData');
+          need(typeof data === 'string' && (addr === undefined || /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(addr)) && (key === undefined || /^[0-9a-f]{32}$/i.test(key)) && !(data.charCodeAt(0) & 1 && data.length < 10), 'parseData');
           return parse(data, addr, key, d.numbers);
         },
       },
     };
   }
 
+  const deviceInfo = () => ({ name: null, id: NAME, mac: '0123456789AB', slot: 0, model: 'S4SW-001X16EU', gen: 4, fw_id: '20251120-101010/2.2.1-g0123456', ver: d.version, app: 'S1G4', auth_en: !!kept.auth, auth_domain: kept.auth ? NAME : null });
   function status(what) {
+    if (d.bare && what !== 'switch:0' && what !== 'input:0' && what !== 'sys') return null;
     const s = /^script:(\d+)$/.exec(what)?.[1];
     if (s) { const meta = kept.scripts.get(+s); return meta ? scriptStatus(meta) : null; }
-    if (what === 'switch:0') return { id: 0, source: d.source, output: d.contact, temperature: { tC: d.tC, tF: d.tC * 1.8 + 32 }, ...(own && { counts: { switch_on: own.n } }) };
+    if (what === 'switch:0') return { id: 0, source: d.source, output: d.contact, ...(!d.bare && { temperature: { tC: d.tC, tF: d.tC * 1.8 + 32 } }), ...(own && { counts: { switch_on: own.n } }) };
     if (what === 'input:0') return { id: 0, state: kept.config['input:0'].enable ? d.sensor : null };
     if (what === 'wifi') return { sta_ip: '192.168.0.101', status: 'got ip', ssid: 'a-stick', rssi: d.rssi };
-    if (what === 'sys') return { mac: '0123456789AB', restart_required: false, time: d.unixtime === null ? null : '12:34', unixtime: d.unixtime, uptime: Math.floor(d.up() / 1000), ram_free: 146012, fs_free: 163840, reset_reason: 3 };
+    if (what === 'sys') return { mac: '0123456789AB', restart_required: later, time: d.unixtime === null ? null : '12:34', unixtime: d.unixtime, uptime: Math.floor(d.up() / 1000), ram_free: 146012, fs_free: 163840, reset_reason: 3 };
     if (what === 'mqtt') return { connected: d.online };
     return null;
   }
   const scriptStatus = (meta) => { const runs = d.running.has(meta.id), errors = d.says ? meta.errors : meta.errors.filter((e) => e !== 'crashed'); return { id: meta.id, running: runs, ...(runs && { mem_used: 25200 - d.memory, mem_peak: 21000, mem_free: d.memory, cpu: 1 }), ...(errors.length && { errors: [...errors], error_msg: '' }) }; };
 
   // ---- its commands, for the programs (Shelly.call) and for our installer (over HTTP on a real one)
-  const merge = (to, from) => { for (const [k, v] of Object.entries(from)) { if (!(k in to)) return false; if (v && typeof v === 'object' && !Array.isArray(v) && to[k] && typeof to[k] === 'object') { if (!merge(to[k], v)) return false; } else to[k] = v; } return true; };
+  const merge = (to, from, at) => {
+    for (const [k, v] of Object.entries(from)) {
+      if (SECRET.includes(`${at}.${k}`)) { secrets[`${at}.${k}`] = v; continue; }
+      if (!(k in to)) return false;
+      if (v && typeof v === 'object' && !Array.isArray(v) && to[k] && typeof to[k] === 'object') { if (!merge(to[k], v, `${at}.${k}`)) return false; } else to[k] = v;
+    }
+    return true;
+  };
+  let secrets = {};
   const NAMES = { Switch: 'switch:0', Input: 'input:0', Mqtt: 'mqtt', BLE: 'ble', Cloud: 'cloud', Matter: 'matter', Zigbee: 'zigbee', Modbus: 'modbus', Ws: 'ws', Wifi: 'wifi', Sys: 'sys' };
   function rpc(method, p = {}, source = 'HTTP_in', who = d.who) {
     const no = (code, message) => ({ code, message }), [part, what] = method.split('.'), meta = kept.scripts.get(p.id);
@@ -296,12 +315,26 @@ export function shelly({
     if (method === 'Switch.GetStatus') return { result: status('switch:0') };
     if (NAMES[part] && NAMES[part] in kept.config) {
       if (what === 'GetConfig') return { result: copy(kept.config[NAMES[part]]) };
-      if (what === 'SetConfig') { const next = copy(kept.config[NAMES[part]]); if (!p.config || !merge(next, p.config)) return no(-103, 'Invalid argument'); kept.config[NAMES[part]] = next; return { result: { restart_required: ['mqtt', 'ble', 'matter'].includes(NAMES[part]) } }; }
+      if (what === 'GetStatus') return { result: status(NAMES[part]) };
+      if (what === 'SetConfig') {
+        const name = NAMES[part], next = copy(kept.config[name]); secrets = {};
+        if (!p.config || !merge(next, p.config, name)) return no(-103, 'Invalid argument');
+        if (name === 'wifi' && p.config.sta?.ssid && !('wifi.sta.pass' in secrets) && !p.config.sta.is_open) return no(-103, 'a network with a password needs it'); // docs
+        const changed = JSON.stringify(next) !== JSON.stringify(kept.config[name]) || Object.entries(secrets).some(([k, v]) => kept.secrets[k] !== v);
+        if (changed && (LATER.includes(name) || p.config.rpc_udp)) later = true;
+        kept.config[name] = next; Object.assign(kept.secrets, secrets); d.onSettings?.(name);
+        return { result: { restart_required: later } };
+      }
     }
+    if (method === 'Shelly.GetDeviceInfo') return { result: deviceInfo() };
+    if (method === 'Shelly.ListMethods') return { result: { methods: Object.entries(NAMES).filter(([, name]) => name in kept.config).flatMap(([x]) => ['SetConfig', 'GetConfig', 'GetStatus'].map((m) => `${x}.${m}`)) } };
+    if (method === 'Shelly.PutUserCA') { kept.ca = p.data === null ? null : (p.append && kept.ca ? kept.ca : '') + p.data; return { result: { len: kept.ca?.length ?? 0 } }; }
+    const known = { 'Schedule.List': [], 'Webhook.List': [], 'Script.List': [], 'Shelly.GetComponents': ['dynamic_only', 'offset', 'include', 'keys'] }[method];
+    if (known && Object.keys(p).some((k) => !known.includes(k))) return no(-103, 'Invalid argument');
     if (method === 'Schedule.List') return { result: { jobs: copy(kept.jobs), rev: 1 } };
     if (method === 'Webhook.List') return { result: { hooks: copy(kept.hooks), rev: 1 } };
-    if (method === 'Shelly.GetComponents') return { result: { components: [...[...kept.scripts.keys()].map((id) => ({ key: `script:${id}` })), ...copy(kept.extra)], cfg_rev: 1, offset: 0, total: kept.scripts.size + kept.extra.length } };
-    if (method === 'Shelly.Reboot') { clock.at(Math.max(500, p.delay_ms ?? 1000), () => { if (!dead) d.reboot(); }); d.asked = (d.asked ?? 0) + 1; return { result: null }; }
+    if (method === 'Shelly.GetComponents') return { result: { components: [...(p.dynamic_only ? [] : Object.keys(kept.config).map((key) => ({ key }))), ...[...kept.scripts.keys()].map((id) => ({ key: `script:${id}` })), ...copy(kept.extra)], cfg_rev: 1, offset: 0, total: kept.scripts.size + kept.extra.length } };
+    if (method === 'Shelly.Reboot') { clock.at(Math.max(500, p.delay_ms ?? 1000), () => { if (!dead) d.reboot(); }); d.askedAt.push(clock.now()); return { result: null }; }
     if (method === 'Shelly.SetAuth') { if (p.user !== 'admin' || (p.ha1 !== null && !/^[0-9a-f]{64}$/.test(p.ha1))) return no(-103, 'Invalid argument'); kept.auth = p.ha1 && { ...p }; return { result: null }; }
     if (method === 'Script.List') return { result: { scripts: [...kept.scripts.values()].map(({ id, name, enable }) => ({ id, name, enable, running: d.running.has(id) })) } };
     if (method === 'Script.Create') { const id = Math.max(0, ...kept.scripts.keys()) + 1; kept.scripts.set(id, script(id, p.name ?? `script_${id}`, '', false)); return { result: { id } }; }
@@ -336,7 +369,7 @@ export function shelly({
     heardOnAir.set(addr + adv, clock.now());
     for (const s of [...d.running.values()]) {
       const only = (s.scan?.filters ?? []).flatMap((f) => f.addrs ?? []).map((a) => a.toLowerCase());
-      if (s.scan && s.onScan && (!only.length || only.includes(addr.toLowerCase()))) enter(s, () => s.onScan.f(2, { addr, addr_type: 1, advData: adv, scanRsp: '', rssi: -60 }, s.onScan.u));
+      if (s.scan && s.onScan && (!d.filters || !only.length || only.includes(addr.toLowerCase()))) enter(s, () => s.onScan.f(2, { addr, addr_type: 1, advData: adv, scanRsp: '', rssi: -60 }, s.onScan.u));
     }
     flush();
   };
@@ -352,7 +385,7 @@ export function shelly({
   d.boot = ({ up: from = 0, loses = [] } = {}) => {
     for (const [id, k] of loses) lose(kept.scripts.get(id).store, k, clock.now()); // [program, name]: what was written just before didn't last
     for (const meta of kept.scripts.values()) meta.store.log = [];
-    bootedAt = clock.now() - from; shift = 0; dead = false; d.source = 'init'; heardOnAir = new Map();
+    bootedAt = clock.now() - from; shift = 0; dead = false; later = false; d.source = 'init'; heardOnAir = new Map();
     if (own && !own.lasts) own.n = 0;
     if (d.safe) return;
     for (const meta of kept.scripts.values()) if (meta.enable) d.start(meta.id);

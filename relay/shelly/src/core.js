@@ -10,10 +10,9 @@ function blocked(by, t, gap) {         // in the hub's order: 20 of its own with
   if (l.length >= 20 && t - l[0] < 3600000) return 'limit';
   return t - when.closed < gap ? 'busy' : null;
 }
-function good(n) { return typeof n === 'string' && n !== '' && n === plain(n, 22); } // the server's 16 random bytes in plain characters
+function good(n) { return n !== '' && n === plain(n, 22); } // the server's 16 random bytes in plain characters
 function onAsk(n) {
   if (!good(n)) return;
-  last = null;
   if (!checked) return up('pass', { n: n, bad: bad || ['not read yet'] });
   let t = time();
   last = { n: n, pass: t + '-' + (++count), at: t };
@@ -24,7 +23,7 @@ function onPress(n, pass) {
   let t = time(), p = last, why = 'late';
   if (p && p.n === n && p.pass === pass) {
     last = null;                       // its own press: used up, whatever comes next
-    if (checked && t - p.at <= 5000) {
+    if (t - p.at <= 5000) {
       why = blocked('app', t, STEP ? 60000 : 3000);
       if (!why && STEP && (SENSOR !== 'wired' || sensor() !== 'closed')) why = 'may_be_open';
       if (!why && contactOn()) why = 'switch'; // held closed already: there is nothing to press

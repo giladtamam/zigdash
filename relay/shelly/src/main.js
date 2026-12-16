@@ -20,7 +20,7 @@ function subscribe() {                 // one subscription for all it hears. Whe
 function status() {
   watch();                             // in closings.js
   stop('tell');                        // one that waits has nothing more to say
-  when.told = time();
+  when.told = time();                  // a running time that starts over is seen here, so within a minute
   tells = { err: err, down: down };
   let b = {
     v: V, fw: Shelly.getDeviceInfo().ver, up: seen, from: from, starts: kept.starts, guard: !down, err: err,
@@ -37,22 +37,22 @@ function status() {
   up('alive', b);
 }
 function tell() {                      // a status soon: at most one in 2 s, and never from inside what the Shelly tells
-  if (jobs.tell) return;
   let ms = when.told + 2000 - time();
   after('tell', ms > 50 ? ms : 50, status);
 }
 function onStatus(s) {                 // each change of anything, as the Shelly tells it
   if (!s || !s.delta) return;
   if (s.component === 'switch:0' && typeof s.delta.output === 'boolean') { onContact(s); tell(); }
-  if (s.component === 'input:0' && SENSOR === 'wired' && s.delta.state !== undefined) tell();
+  if (s.component === 'input:0') tell(); // a wired sensor; with none the input is off
 }
 function onEvent(e) {                  // the guard has no way of its own to the server
-  if (e && e.info && e.info.event === 'zg_err') failed('guard: ' + e.info.data.text);
+  if (e.info && e.info.event === 'zg_err') failed('guard: ' + e.info.data.text);
 }
 function onConnect() {
   subscribe();
   tell();
 }
+function lookAfter() { Shelly.call('Script.GetStatus', { id: OTHER }, reply, found); } // the guard
 function beat() {                      // every 30 s. Each on its own, so that an error in one doesn't stop the others
   beats++;
   let hourly = beats % 120 === 0;

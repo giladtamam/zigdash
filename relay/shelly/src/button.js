@@ -2,7 +2,7 @@
 // (n), and of its last press the first number (at) and the id. null: not set up, or the store was wiped, and then the button
 // doesn't count.
 let heard = load('heard'), heardKept = true; // heardKept: the last one could be stored
-if (!heard || typeof heard.n !== 'number' || typeof heard.at !== 'number' || typeof heard.id !== 'number') heard = null;
+if (!heard || typeof heard.n !== 'number') heard = null;
 
 function keepHeard(n, at, id) {        // says whether it's in the store: a press that isn't doesn't count
   heard = { n: n, at: at, id: id };

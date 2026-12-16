@@ -15,12 +15,12 @@ function battery(whose, v) {
   if (typeof b === 'number') batteries[whose] = b;
 }
 function onPacket(r) {
-  if (!r || typeof r.addr !== 'string' || typeof r.advData !== 'string') return;
+  if (!r || typeof r.advData !== 'string') return; // the start or the end of listening
   let from = r.addr.toLowerCase(), d = BLE.GAP.parseServiceData(r.advData, 'fcd2');
   if (BUTTON && from === BUTTON.addr) onButton(d);
   if (DOOR && from === SENSOR.addr) onDoor(d);
 }
-function onScan(event, r) { if (event === BLE.Scanner.SCAN_RESULT) handle(r, onPacket); }
+function onScan(event, r) { handle(r, onPacket); }
 function listen() {                    // at the start, and again at a beat if it has ended
   if (BLE.Scanner.isRunning()) return;
   let addrs = [];

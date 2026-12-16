@@ -16,12 +16,9 @@ const LISTS = ['Schedule.List', 'Webhook.List', 'Script.List', 'Shelly.GetCompon
 function readSettings() {
   wrong = [];
   if (asked >= 0) { wrong.push(LISTS[asked]); return judge(); } // no answer since the last beat
-  let part = null, config = null;      // the component read last: each is read once
-  for (let a = 0, b = 0; a < WANT.length; a = b + 1) {
+  for (let a = 0, b; a < WANT.length; a = b + 1) {
     b = WANT.indexOf(',', a);
-    let want = WANT.slice(a, b).split('='), path = want[0].split('.');
-    if (path[0] !== part) { part = path[0]; config = Shelly.getComponentConfig(part); }
-    let v = config;
+    let want = WANT.slice(a, b).split('='), path = want[0].split('.'), v = Shelly.getComponentConfig(path[0]);
     for (let i = 1; i < path.length; i++) v = v === null || v === undefined ? undefined : v[path[i]];
     if (want.length > 1 ? '' + v !== want[1] : v) wrong.push(want[0]);
   }
@@ -33,10 +30,10 @@ function askNext() {
   if (asked >= LISTS.length) return judge();
   Shelly.call(LISTS[asked], asked === 3 ? { dynamic_only: true } : {}, reply, onList);
 }
-function onList(r, code) {
+function onList(r) {
   if (asked < 0) return;               // it came too late
-  let list = !code && r && (r.jobs || r.hooks || r.scripts || r.components);
-  if (!list || !list.push) wrong.push(LISTS[asked]);
+  let list = r && (r.jobs || r.hooks || r.scripts || r.components);
+  if (!list) wrong.push(LISTS[asked]);
   else for (let i = 0; i < list.length; i++) {
     let x = list[i];
     if (asked === 2 ? x.id !== Script.id && x.id !== OTHER && (x.enable || x.running) : ('' + x.key).indexOf('script:') !== 0) wrong.push(LISTS[asked] + ' ' + plain(x.key || x.id, 30));

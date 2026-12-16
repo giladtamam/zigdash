@@ -1,6 +1,7 @@
 // The stand-in for a Shelly (../fake/shelly.mjs) as the cases and the random days use it: the programs as they are built, driven
 // through their real ways in (a message, a packet on the air, a change the Shelly tells, a timer).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { build, readBox } from '../build.mjs';
 import { settings } from '../install.mjs';
 import { shelly, flash, script, lose } from '../fake/shelly.mjs';
@@ -11,12 +12,14 @@ export const ID = '0123456789abcdef';
 export const DOWN = `zg/${ID}/down/`, UP = `zg/${ID}/up/`;
 /** A gate with a button and a wired sensor, unless it says something else. */
 export const box = (o = {}) => ({ id: ID, step: false, sensor: 'wired', button: { addr: ADDR, key: KEY }, ...o });
+const broken = process.env.BROKEN ? JSON.parse(fs.readFileSync(process.env.BROKEN, 'utf8')) : null; // {file, text}: a fault that break.mjs puts in
+const read = broken && ((f) => (f === broken.file ? broken.text : fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')));
 const built = new Map();
 /** Its two programs, as they are built. With what tells the stand-in of each entry of the list: noted and summed. */
 export function programs(o = {}) {
   const b = box(o), key = JSON.stringify(b);
   if (!built.has(key)) {
-    const { press, guard } = build(b), add = press.short('add'), both = press.short('both');
+    const { press, guard } = build(b, read ?? undefined), add = press.short('add'), both = press.short('both');
     const code = press.code.replace(`\nfunction ${add}(c){`, `\nfunction ${add}(c){noted(c);`)
       .replace(`\nfunction ${both}(a,b){`, `\nfunction ${both}(a,b){let s=${both}0(a,b);summed(a.id,b.id,s.id);return s}\nfunction ${both}0(a,b){`);
     assert.equal(code.split(/noted\(c\)|summed\(a\.id/).length, 3);
@@ -27,7 +30,8 @@ export function programs(o = {}) {
 /** What outlives a restart, with the plan's settings and a password, and the two programs on it. */
 export function ready(o = {}, store = new Map()) {
   const p = programs(o), kept = flash(), s = shelly({ kept });
-  for (const [method, params] of settings(p.b)) s.rpc(method, params);
+  const { methods } = s.rpc('Shelly.ListMethods');
+  for (const [method, params] of settings(p.b)) if (methods.includes(method)) s.rpc(method, params);
   kept.auth = { user: 'admin' };
   kept.scripts.set(1, script(1, 'press', p.press.code, true, store)); kept.scripts.set(2, script(2, 'guard', p.guard.code));
   return kept;
@@ -38,7 +42,7 @@ export function clean() {
   for (const { s, d } of made.splice(0)) {
     assert.deepEqual(s.faults, [], 'what a program must not do');
     if (!d?.stops) assert.deepEqual(s.uncaught, [], 'an error that nobody caught');
-    if (d && !d.errs) assert.deepEqual(d.errors, [], 'an error that the program caught');
+    if (d && !d.errs) assert.deepEqual([...d.errors, d.run && s.running.has(1) ? d.run('err') : null], [null], 'an error that the program caught');
   }
 }
 
@@ -66,7 +70,10 @@ export function device({ STEP = false, sensor = 'closed', t = 1000, store = new 
   const hooks = { 1: { noted, summed: (a, b, sum) => { for (const i of [a, b]) book.sums.set(i, [...(book.sums.get(i) || []), sum]); } } };
   const out = (topic, text) => {
     const what = topic.slice(UP.length), m = JSON.parse(text);
-    if (what !== 'alive') { d.sent.push([what, m]); return; }
+    if (what !== 'alive') { // a pass or why there is none; a press that closed the contact or why not; with the number it answers
+      assert.ok(typeof m.n === 'string' && (what === 'pass' ? ('pass' in m) !== ('bad' in m) : what === 'done' && ('ok' in m) !== ('why' in m)), text);
+      d.sent.push([what, m]); return;
+    }
     d.alive = m; d.statuses++; if (m.err !== null) d.errors.push(m.err); d.heard?.(m);
   };
   if (setUp && !store.has('heard')) store.set('heard', '{"n":-1,"at":-1,"id":-1}');
@@ -157,7 +164,7 @@ export function guarded({ first = 'runs', server = true, loses = false, ...o } =
     first: { get: () => Object.keys(codes).find((k) => codes[k] === kept.scripts.get(1).code), set: (v) => { kept.scripts.get(1).code = codes[v]; } },
     running: { get: () => s.running.has(1), set: (v) => { assert.equal(v, false); s.stop(1); } },
     enabled: { get: () => kept.scripts.get(1).enable }, safe: { get: () => s.safe }, store: { get: () => kept.scripts.get(2).store },
-    starts: { get: () => g.started.length }, boots: { get: () => s.asked ?? 0 },
+    starts: { get: () => g.started.length }, boots: { get: () => s.askedAt.length }, restarted: { get: () => s.askedAt },
     started: { get: () => (s.starts ?? []).filter((x) => x.id === 1).map((x) => x.t) }, // when the guard started the first program
   });
   g.fall = () => s.crash(1);
