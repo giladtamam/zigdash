@@ -19,8 +19,8 @@
 // The closings. Each status carries those that the Shelly doesn't know to be written down. They are written down here, with an alert
 // for each that wasn't right, all or nothing, and then named in our answer. So nothing is lost, and nothing is told twice.
 //
-// Alerts: a row each, open until marked seen. closing and program: one for each time. The others are states: one row when it begins,
-// the next only after it has ended.
+// Alerts: a row each, open until marked seen. closing, program and firmware: one for each time. The others are states: one row when it
+// begins, the next only after it has ended.
 
 import crypto from 'node:crypto';
 
@@ -82,7 +82,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     counted: 'select count(*) as day, sum(at > ?) as hour from box_presses where box = ? and counts = 1 and at > ?',
     pressed: "select max(at) as at from box_presses where box = ? and counts = 1 and why is not 'hidden'",
     closed: "select max(heard) as at from box_closings where box = ? and by in ('button', 'other')",
-    sent: "select 1 from box_presses where n = ? and box = ? and (why is null or why not in ('hidden', 'offline'))",
+    may: "select 1 from box_presses where n = ? and box = ? and (why is null or why in ('ok', 'not_pressed'))", // sent, and not refused
     closing: 'select * from box_closings where box = ? and id = ?',
     going: 'select * from box_closings where box = ? and going = 1',
     unseen: 'update box_closings set going = 0, ms = null where box = ? and id = ?',
@@ -137,8 +137,8 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   // ---------- a press ----------
   /** One answer that says something about whether the gate is open: whether there is one left. */
   function spend(r) {
-    const t = now(), last = q.pressed.get(r.id).at;
-    if (t - last <= FREE_MS) return true;
+    const t = now(), since = t - q.pressed.get(r.id).at; // below 0: our clock was set back
+    if (since >= 0 && since <= FREE_MS) return true;
     const told = JSON.parse(r.told ?? '[]').filter((at) => t - at < DAY_MS);
     if (told.length >= TELL_PER_DAY || t - told.at(-1) < TELL_GAP_MS) return false;
     const text = JSON.stringify([...told, t]);
@@ -229,13 +229,14 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   }
 
   // ---------- a status ----------
-  /** Whether a closing wasn't right: nobody asked for it, it lasted too long, its end wasn't seen, or it's by a press we never sent. */
-  const odd = (r, c) => (c.many !== undefined ? c.odd > 0 : c.by === 'other' || c.ms === null || c.ms > LONG_MS || (c.by === 'app' && !q.sent.get(c.id, r.id)));
+  /** Whether a closing wasn't right: nobody asked for it, it lasted too long, its end wasn't seen, or it's by a press that we never sent
+   * or that the Shelly refused. */
+  const odd = (r, c) => (c.many !== undefined ? c.odd > 0 : c.by === 'other' || c.ms === null || c.ms > LONG_MS || (c.by === 'app' && !q.may.get(c.id, r.id)));
   function words(r, c) {
     if (c.by === 'store') return 'its program found no list of closings and began a new one';
     if (c.from === 'its own count') return `the Shelly's own count has ${c.many} more than we were told of`;
     if (c.many !== undefined) return `${c.odd} of ${c.many} closings weren't right, told only as a number`;
-    const who = c.by === 'button' ? 'the button' : c.by === 'app' ? (q.sent.get(c.id, r.id) ? 'a press from the app' : 'a press that we never sent') : `"${plain(c.from, 20)}", nobody asked for it`;
+    const who = c.by === 'button' ? 'the button' : c.by === 'app' ? (q.may.get(c.id, r.id) ? 'a press from the app' : 'a press that we never sent, or that it had refused') : `"${plain(c.from, 20)}", nobody asked for it`;
     return `closed by ${who}${typeof c.ms === 'number' ? `, for ${(c.ms / 1000).toFixed(1)} s` : c.ms === null ? ', and its end wasn\'t seen' : ', and still closed'}`;
   }
 
@@ -267,6 +268,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   function states(r, m, wrong) {
     const t = now(), last = JSON.parse(r.status);
     if (m.from > BY_GUARD_MS && (m.from !== last?.from || m.starts !== last?.starts)) once(r, 'program', 'its program had stopped and was started again');
+    if (last && m.fw !== last.fw) once(r, 'firmware', `its firmware is ${plain(m.fw)} now, and was ${plain(last.fw)}`); // it may have updated itself
     if (m.bad !== null) unread.delete(r.id); else if (!unread.has(r.id)) unread.set(r.id, t);
     const not = [
       ...wrong, ...(Array.isArray(m.bad) ? m.bad.map((x) => `setting ${plain(x)}`) : []), ...(t - unread.get(r.id) > SILENT_MS ? ['its settings can\'t be read'] : []),

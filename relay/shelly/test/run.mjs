@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { clean, device, guarded, listener, lose, seal, single, status } from './fake.mjs';
 
 let n = 0;
-const only = process.argv[2];          // only the cases with this in their name
+const M1 = 60000, only = process.argv[2]; // only the cases with this in their name
 const ok = (name, f) => { if (only && !name.includes(only)) return; f(); clean(); n++; console.log('ok', name); };
 // bthome.io's own example: these packets are sealed as the standard says.
 assert.equal(seal('02ca0903bf13', 0x00112233).toString('hex'), '41e445f3c9962b332211006c7c4519');
@@ -14,9 +14,16 @@ ok('5.0 s after its pass a press closes; after 5.001 s it is late', () => {
   d.pass(10000); a = d.ask('b'); d.pass(5001); assert.equal(d.press('b', a.pass).why, 'late'); assert.equal(d.ons, 1);
 });
 ok('a pass works once; a wrong one and an older one are late', () => {
-  const d = device(); const a = d.ask('a'); d.press('a', a.pass); assert.equal(d.press('a', a.pass).why, 'late');
+  const d = device(); const a = d.ask('a'); d.press('a', a.pass); const said = d.sent.length; d.press('a', a.pass); assert.equal(d.sent.length, said, 'the same again: it has its answer');
   const b = d.ask('b'), c = d.ask('c'); assert.equal(d.press('b', b.pass).why, 'late'); assert.equal(d.press('c', 'x').why, 'late');
   assert.equal(d.press('b', c.pass).why, 'late', 'the pass of another press'); d.pass(4000); assert.equal(d.press('c', c.pass).ok, true); assert.equal(d.ons, 2);
+});
+ok('each message comes twice: one pass, the contact closes once, and one answer, also to one that is refused', () => {
+  for (const lag of [0, 60]) {
+    const d = device({ twice: true, lag, STEP: true }), a = d.ask('a'); assert.deepEqual(d.sent, [['pass', a], ['pass', a]]); d.press('a', a.pass); d.pass(M1); assert.deepEqual(d.sent.slice(2), [['done', { n: 'a', ok: true }]]); assert.equal(d.ons, 1);
+    const b = d.ask('b'); d.sensor = 'open'; d.press('b', b.pass); assert.deepEqual(d.sent.slice(5), [['done', { n: 'b', why: 'may_be_open' }]]); d.sensor = 'closed'; d.press('b', b.pass); assert.equal(d.sent.length, 6, 'used up');
+    const c = d.ask('c'); d.pass(4000); assert.deepEqual(d.ask('c'), c); d.pass(1001); assert.equal(d.press('c', c.pass).why, 'late', 'its 5 s began with the first ask'); d.pass(3000); assert.equal(d.ons, 1);
+  }
 });
 ok('after a restart an old pass is nothing', () => { const a = device().ask('a'); const e = device(); assert.equal(e.press('a', a.pass).why, 'late'); assert.equal(e.ons, 0); });
 ok('settings not read or wrong: no pass, no press, no button', () => {
@@ -52,6 +59,7 @@ ok('limit before busy before may_be_open, as on the hub', () => {
 ok('20 an hour each, counted apart', () => {
   const d = device(); for (let i = 0; i < 21; i++) { d.pass(3000); const r = d.press('a' + i, d.ask('a' + i).pass); assert.equal(i < 20 ? r.ok : r.why, i < 20 ? true : 'limit'); }
   for (let i = 0; i < 21; i++) { d.pass(3000); assert.equal(d.hear(single(i, i + 1)), i < 20 ? 1 : 0); } d.pass(3400000); assert.equal(d.press('y', d.ask('y').pass).why, 'limit'); assert.equal(d.hear(single(50, 50)), 0); d.pass(200000); assert.equal(d.press('z', d.ask('z').pass).ok, true); assert.equal(d.run('presses.app.length'), 20);
+  const u = device(), from = u.t, one = (n) => { const r = u.press(n, u.ask(n).pass); return r.why ?? r.ok; }; assert.equal(one('a'), true); u.pass(600000); for (let i = 0; i < 19; i++) { assert.equal(one('b' + i), true); u.pass(4000); } u.pass(from + 3599999 - u.t); assert.equal(one('c'), 'limit'); u.pass(1); assert.equal(one('d'), true, 'the hour is that of the oldest of the 20'); assert.equal(one('e'), 'limit');
 });
 ok('a start counts as a closing: 3 s, and 60 s on a step-by-step gate', () => {
   const d = device({ settled: false }); assert.equal(d.hear(single(1, 1)), 0); d.pass(3000); assert.equal(d.hear(single(2, 2)), 1);
@@ -188,6 +196,11 @@ ok('an outage: one nobody asked for, then 14 presses of the button and two resta
   big((i) => { d.pass(4000); const n = N.slice(1) + i, a = d.ask(n); d.pass(4999); d.stuck = true; d.press(n, a.pass); d.pass(86400000); d.stuck = false; d.closings(); });
   d = device({ store, t: 99999999999 }); d.clock = at; big(() => { d.pass(4000); d.who = { by: 'other' }; d.move(true, 'x'.repeat(300))(); d.pass(86400000); d.move(false, 'x')(); });
   assert.ok(most <= 850, String(most)); // of 1,024 console.log(`   the biggest stored value: ${most} bytes`);
+});
+ok('in a sum: how many of them weren\'t right. One that lasted too long, one whose end nobody saw, one that nobody asked for', () => {
+  for (const [first, odd] of [[(d) => { d.hear(single(1, 1)); }, 0], [(d) => { d.stuck = true; d.hear(single(1, 1)); d.pass(2600); d.stuck = false; }, 1], [(d, store) => { d.hear(single(1, 1)); return device({ store }); }, 1], [(d) => { d.strange(); }, 1]]) {
+    const store = new Map(); let [d] = known({ store }); d = first(d, store) ?? d; for (let i = 2; i < 10; i++) { d.pass(4000); assert.equal(d.hear(single(i, i)), 1, String(i)); } const l = d.closings().list; assert.deepEqual([l.length, l[0].many, l[0].odd], [8, 2, odd], String(first));
+  }
 });
 ok('a status carries a closing until its length is written down; a lost status or answer loses nothing and doubles nothing', () => {
   const store = new Map(); let [d, s] = known({ store }); d.press('a', d.ask('a').pass); d.ok(s.hear(d.closings())); assert.equal(rows(s)[1].ms, undefined); d.pass(1000); d.ok(s.hear(d.closings())); assert.equal(rows(s)[1].ms, 1000); assert.equal(s.rows.size, 2);

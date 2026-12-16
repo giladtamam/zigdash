@@ -110,9 +110,10 @@ test('box: what tells whether it is open: free for a minute after a press, else 
   assert.deepEqual(g.boxes.presses(ID).map((p) => [p.why, p.counts]), [['hidden', 1]], 'one that hides it takes a place'); g.pass(M); for (let i = 0; i < 11; i++) { assert.equal(g.why({ ...open }), i % 2 ? 'refused' : 'may_be_open', String(i)); g.pass(i % 2 ? 10 * S : S); }
   const s = gate({ step: true }); s.why(); for (let i = 0; i < 29; i++) { s.clock.pass(2 * S); assert.equal(s.why(), 'busy', 'free for a minute'); }
   const b = gate(), state = () => b.boxes.svc.stateOf(ID, 'gate'); let told = 0; for (let i = 0; i < 100; i++) { if ((await state()).state) told++; b.pass(10 * S); } assert.equal(told, 50); b.make(); b.alive(); assert.deepEqual(await state(), { unavailable: true }, 'also after a restart'); b.pass(DAY - 1000 * S); assert.deepEqual(await state(), { state: 'closed' });
-  const f = gate(); f.why(); f.pass(M); for (let i = 0; i < 3; i++) assert.deepEqual(await f.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); f.pass(1); assert.deepEqual(await f.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); assert.deepEqual(await f.boxes.svc.stateOf(ID, 'gate'), { unavailable: true });
+  const f = gate(); f.why(); for (const wait of [0, 0, M]) { f.pass(wait); for (let i = 0; i < 3; i++) assert.deepEqual(await f.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); } f.pass(1); assert.deepEqual(await f.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); assert.deepEqual(await f.boxes.svc.stateOf(ID, 'gate'), { unavailable: true });
   const l = gate(), late = l.tap({ done: null }); l.clock.pass(DONE_MS); assert.deepEqual(late.answer, { why: 'not_pressed' }); l.clock.pass(M); l.alive(); l.up('done', { n: late.n, why: 'busy' }); assert.deepEqual(await l.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }, 'an answer after ours tells nobody anything');
   const o = gate(); assert.deepEqual(await o.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); for (const why of ['late', 'limit']) assert.equal(o.why({ done: { why } }), why, 'says nothing of the gate');
+  const back = gate(), { now } = back.clock; assert.equal(back.why(), 'ok'); back.clock.now = () => now() - H; back.make(); back.alive(); assert.deepEqual(await back.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); assert.deepEqual(await back.boxes.svc.stateOf(ID, 'gate'), { unavailable: true }, 'our clock was set back by an hour: not free for an hour');
   // The Shelly's own "busy" and "may be open" too.
   for (const why of ['busy', 'may_be_open']) { const k = gate(); assert.deepEqual(await k.boxes.svc.stateOf(ID, 'gate'), { state: 'closed' }); assert.equal(k.why({ done: { why } }), 'refused'); assert.deepEqual(k.boxes.presses(ID).map((p) => [p.why, p.counts]), [why === 'busy' ? ['busy', 0] : ['hidden', 1]]); } quiet(g);
 });
@@ -136,12 +137,14 @@ test('box: each closing once, with its alert or none, however often it is told, 
 
 test('box: which closings weren\'t right', () => {
   const g = gate(), t = g.tap(), u = gate(), other = u.tap().n; g.pass(M);
-  for (const [c, text] of [[{ id: t.n, by: 'app', ms: 2500 }, null], [{ id: 'a1', by: 'button', ms: 2500 }, null], [{ id: 'a2', by: 'button', ms: 2501 }, 'closed by the button, for 2.5 s'], [{ id: 'a3', by: 'button', ms: null }, "closed by the button, and its end wasn't seen"], [{ id: other, by: 'app', ms: 1000 }, 'closed by a press that we never sent, for 1.0 s'],
+  for (const [c, text] of [[{ id: t.n, by: 'app', ms: 2500 }, null], [{ id: 'a1', by: 'button', ms: 2500 }, null], [{ id: 'a2', by: 'button', ms: 2501 }, 'closed by the button, for 2.5 s'], [{ id: 'a3', by: 'button', ms: null }, "closed by the button, and its end wasn't seen"], [{ id: other, by: 'app', ms: 1000 }, 'closed by a press that we never sent, or that it had refused, for 1.0 s'],
     [{ id: t.n, by: 'app', ms: 2600 }, 'closed by a press from the app, for 2.6 s'], [{ id: 'a7', by: 'other', from: 'x'.repeat(30), ms: 1 }, `closed by "${'x'.repeat(20)}", nobody asked for it, for 0.0 s`],
     [{ id: 'a4', by: 'other', from: 'its own count', many: 3, odd: 3 }, "the Shelly's own count has 3 more than we were told of"], [{ id: 'a5', by: 'store', many: 0, odd: 1 }, 'its program found no list of closings and began a new one'], [{ id: 'a6', by: 'other', from: 'a "א"', ms: 5 }, 'closed by "a "_"", nobody asked for it, for 0.0 s']]) {
     const before = g.boxes.alerts().length; assert.deepEqual(g.alive({ list: [c] }).got, [c.id]); const now = g.boxes.alerts(); assert.deepEqual(now.slice(before).map((a) => a.text), text ? [text] : [], c.id);
   }
   assert.equal(g.boxes.closings(ID).find((c) => c.id === 'a7').source, 'x'.repeat(20));
+  // One that the Shelly says it refused, and that closed the contact all the same; and one that we only couldn't confirm.
+  for (const [why, kinds] of [['late', ['closing']], ['busy', ['closing']], ['may_be_open', ['closing']], ['limit', ['closing']], ['switch', []]]) { const r = gate(), p = r.tap({ done: { why } }); r.alive({ list: [{ id: p.n, by: 'app', ms: 1000 }] }); assert.deepEqual(r.kinds(), kinds, why); }
   // A press that was hidden, or couldn't be sent, was never sent.
   const h = gate({ step: true }); h.why({ reply: { pass: '1-1', sensor: 'open' } }); const hidden = h.tap({ reply: { pass: '1-1', sensor: 'open' } }); assert.deepEqual(hidden.answer, { why: 'refused' }); h.alive({ list: [{ id: hidden.n, by: 'app', ms: 1000 }] }); assert.deepEqual(h.kinds(), ['closing']); quiet(g);
 });
@@ -205,6 +208,10 @@ test('box: settings that aren\'t read: told after 3 minutes', () => { const g = 
 test('box: each start of its program by the guard', () => {
   const g = gate(); g.alive({ from: 20000, starts: 2 }); assert.deepEqual(g.kinds(), []); g.alive({ from: 20001, starts: 3 }); assert.deepEqual(g.boxes.alerts().map((a) => [a.kind, a.text]), [['program', 'its program had stopped and was started again']]); for (let i = 0; i < 3; i++) g.alive({ from: 20001, starts: 3 }); g.make(); g.alive({ from: 20001, starts: 3 }); assert.equal(g.kinds().length, 1); g.alive({ from: 20001, starts: 4 }); assert.equal(g.kinds().length, 2); g.alive({ from: 90000, starts: 4 }); assert.equal(g.kinds().length, 3); g.alive({ from: 900, starts: 5 }); assert.equal(g.kinds().length, 3);
   const first = gate({ on: false }); first.alive({ from: 50000 }); assert.deepEqual(first.kinds(), ['program']); quiet(g);
+});
+
+test('box: another firmware than before, also while we were away: told once', () => {
+  const g = gate(); g.alive({ fw: '2.2.2' }); g.make(); g.alive({ fw: '2.2.2' }); assert.deepEqual(g.boxes.alerts().map((a) => [a.kind, a.text]), [['firmware', 'its firmware is 2.2.2 now, and was 2.2.1']]); g.alive({ fw: '"x"\n' }); assert.deepEqual(g.boxes.alerts().map((a) => a.text).slice(1), ['its firmware is "x"_ now, and was 2.2.2']); quiet(g);
 });
 
 test('box: connected, but its program says nothing for 3 minutes; not while our own line was down', () => {

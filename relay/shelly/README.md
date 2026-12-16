@@ -38,7 +38,8 @@ own topics (`boxlink.mjs`).
 
 With no pass in 3 s nothing is ever sent for this tap. With no `done` 8.5 s after the
 ask the answer is "couldn't confirm". Once the server has answered, that tap can't
-close the contact any more.
+close the contact any more. A message may come twice: the same ask gets the same pass,
+and the same press does nothing more.
 
 The Shelly's own limits, whatever the server says: no pass until it has read its
 settings since its start and found them right; only the last pass, once; 20 presses
@@ -73,12 +74,13 @@ it, stored on the Shelly until the server has named it in an `ok`:
   lost.
 
 A closing isn't right if nobody asked for it, if it lasted over 2.5 s, if nobody saw
-its end, or if it is by a press that the server never sent.
+its end, or if it is by a press that the server never sent, or that was refused.
 
 ## The server's alerts
 
 `closing` (one for each that wasn't right), `program` (the guard started the first
-program again), and the states `silent` (connected, but no status for 3 minutes),
+program again), `firmware` (it is another than before: the Shelly may have updated
+itself), and the states `silent` (connected, but no status for 3 minutes),
 `settings` (a wrong setting, an error, a list that can't be stored, the guard stopped,
 the button to be set up again), `heat`, `battery` (under 20%) and `presses` (three in
 a row came to nothing though it was on). A state has one row while it lasts.
@@ -121,4 +123,5 @@ needed.** Those that change nothing that matters are in `same.json`, with the re
 
 `espruino.mjs` runs the built programs in the kind of interpreter a Shelly has, and in
 Node, with the same things happening to them, and compares every message, command and
-stored value. It needs an Espruino built for this computer.
+stored value. It needs an Espruino 2v24 built for this computer, with 4,000 blocks of
+memory: the test's own stage takes most of them.

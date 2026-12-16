@@ -38,7 +38,8 @@ const CHUNK = 1024;    // as Shelly's own tool uploads
 const NAMES = ['press', 'guard'];
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
-/** Commands to the Shelly at [address], with its password once it asks for one (a SHA-256 digest; docs, Authentication). */
+/** Commands to the Shelly at [address], with its password once it asks for one (a SHA-256 digest; docs, Authentication). An error has
+ * a code if the Shelly said no, and none if no answer came. */
 export function talk(address, password) {
   let ask = null, nc = 0;
   return async (method, params = {}) => {
@@ -49,8 +50,8 @@ export function talk(address, password) {
         const answer = sha(`${sha(`admin:${ask.realm}:${password}`)}:${ask.nonce}:${count}:${mine}:auth:${sha('POST:/rpc')}`);
         headers.authorization = `Digest username="admin", realm="${ask.realm}", nonce="${ask.nonce}", uri="/rpc", algorithm=SHA-256, qop=auth, nc=${count}, cnonce="${mine}", response="${answer}"`;
       }
-      const res = await fetch(`http://${address}/rpc`, { method: 'POST', headers, body: JSON.stringify({ id: 1, method, params }), signal: AbortSignal.timeout(15000) });
-      const text = await res.text();
+      let res, text;
+      try { res = await fetch(`http://${address}/rpc`, { method: 'POST', headers, body: JSON.stringify({ id: 1, method, params }), signal: AbortSignal.timeout(15000) }); text = await res.text(); } catch (e) { throw new Error(`${method}: no answer from ${address} (${e.cause?.code ?? e.name})`); }
       if (res.status === 401) {        // the first time, or its restart has made the last one worth nothing
         if (again || !password) throw Object.assign(new Error('the Shelly has a password, and the one in the box\'s file isn\'t it'), { code: 401 });
         const part = (k) => new RegExp(`${k}="([^"]*)"`).exec(res.headers.get('www-authenticate') ?? '')?.[1];
@@ -130,7 +131,7 @@ export async function check(call, box, { say = () => {}, wait = (ms) => new Prom
 }
 
 /** Writes all of it, restarts the Shelly, and looks. Returns what isn't right (nothing: all of it is). Throws if it stops halfway:
- * then no program of ours runs on it, and it can be run again. */
+ * then no program of ours runs on it (unless it was at the Wi-Fi, the last step), and it can be run again. */
 export async function install(call, box, { say = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => performance.now() } = {}) {
   const b = readBox(box), info = await call('Shelly.GetDeviceInfo');
   if (lower(info.ver, LEAST)) throw new Error(`its firmware is ${info.ver}; update it to ${LEAST} or later first`);
@@ -163,10 +164,12 @@ export async function install(call, box, { say = () => {}, wait = (ms) => new Pr
   say('programs written');
 
   await call('Shelly.SetAuth', { user: 'admin', realm: info.id, ha1: sha(`admin:${info.id}:${box.password}`) });
-  // The Wi-Fi last, its own network with it: from here on the Shelly may have another address.
-  await call('Wifi.SetConfig', { config: { ...(box.wifi && { sta: { ssid: box.wifi.ssid, pass: box.wifi.pass, enable: true } }), ap: { enable: false } } });
+  // The Wi-Fi last, its own network with it. It counts a second later (docs): from then on the Shelly may have another address, and
+  // whoever is connected over its own network is cut off. So the restart is asked for before; and if no answer comes, what it has is
+  // read afterwards.
   const asked = now();
-  await call('Shelly.Reboot', { delay_ms: 1000 });
+  await call('Shelly.Reboot', { delay_ms: 5000 });
+  try { await call('Wifi.SetConfig', { config: { ...(box.wifi && { sta: { ssid: box.wifi.ssid, pass: box.wifi.pass, enable: true } }), ap: { enable: false } } }); } catch (e) { if (e.code) throw e; }
   for (let up = false; !up;) {
     await wait(3000);
     if (now() - asked > 120000) throw new Error('it does not answer at this address after its restart. With another Wi-Fi it has another one: run "check" with that');

@@ -20,7 +20,7 @@ import { clean, device, listener, lose, seal, single, status as battery } from '
 let x = Number(process.argv[2] || 1) | 0; // mulberry32: every seed its own days, none repeated
 const rnd = () => { x = (x + 0x6d2b79f5) | 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pick = (a) => a[Math.floor(rnd() * a.length)];
-const n = { steps: 0, app: 0, button: 0, other: 0, odd: 0, sums: 0, counted: 0, lost: 0, replays: 0, cuts: 0, starts: 0, jumps: 0, spoiled: 0, genuine: 0, full: 0, held: 0 };
+const n = { steps: 0, app: 0, button: 0, other: 0, odd: 0, sums: 0, counted: 0, lost: 0, replays: 0, cuts: 0, starts: 0, jumps: 0, spoiled: 0, genuine: 0, full: 0, held: 0, again: 0 };
 
 for (let round = 0; round < Number(process.argv[3] || 300); round++) {
   const STEP = rnd() < 0.5, wait = STEP ? 60000 : 3000;
@@ -29,7 +29,7 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
   const forgets = pick([0, 0, 0.3, 1]); // how often the Shelly doesn't tell of a change of one of our own presses
   const lag = pick([0, 0, 0, 30, 400]);  // the contact closes this long after the command was answered
   const store = new Map(), book = { closings: [], made: [], sums: new Map() }, all = book.closings, own = pick([null, { n: 7, lasts: true }, { n: 0, lasts: false }, { n: 900, lasts: true, late: true }]); // late: a power cut can cost it its last few
-  const open = { second: pick(['adds', 'replaces', 'refuses']), keeps: rnd() < 0.5, frees: pick(['before', 'after']), numbers: rnd() < 0.5 }; // what the docs leave open
+  const open = { second: pick(['adds', 'replaces', 'refuses']), keeps: rnd() < 0.5, twice: rnd() < 0.3, frees: pick(['before', 'after']), numbers: rnd() < 0.5 }; // what the docs leave open
   const start = () => device({ STEP, store, book, own, settled: false, told, layers, lag, t: Math.floor(rnd() * 5000), drops: (on, who) => who.by !== 'other' && rnd() < forgets, ...open });
   let d = start();
   let real = 0, life = 0, number = 0, id = Math.floor(rnd() * 256), press = 0, off = false, right = true;
@@ -118,14 +118,14 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
     const what = rnd();
     if (what < 0.28) { const k = `n${step}`, p = d.ask(k).pass; if (right) passes.push({ n: k, pass: p, at: real, life }); else assert.equal(p, undefined); }
     else if (what < 0.5 && passes.length) {
-      const p = rnd() < 0.7 ? passes.at(-1) : pick(passes), before = sinceLast(), ons = d.ons, was = d.contact, at = real;
-      d.broken = rnd() < 0.03; d.press(p.n, p.pass); if (d.broken) longer = real; d.broken = false; settle(); const r = d.sent.at(-1)[1]; assert.equal(r.n, p.n);
-      if (d.ons > ons) {
+      const p = rnd() < 0.7 ? passes.at(-1) : pick(passes), before = sinceLast(), ons = d.ons, was = d.contact, at = real, from = d.sent.length;
+      d.broken = rnd() < 0.03; d.press(p.n, p.pass); if (d.broken) longer = real; d.broken = false; settle(); const r = d.sent.slice(from).at(-1)?.[1];
+      if (!r) { assert.ok(p.used && p === passes.at(-1) && p.life === life && d.ons === ons, 'only the same press again has no answer'); n.again++; } else if (d.ons > ons) {
         assert.equal(p, passes.at(-1), 'only the last pass'); assert.equal(p.life, life, 'a pass from before'); assert.ok(at - p.at <= 5000, 'fresh');
         assert.ok(!p.used, 'once'); p.used = true; assert.equal(r.ok, true); assert.ok(before >= wait, 'too soon for the app'); if (STEP) assert.equal(d.sensor, 'closed');
         assert.ok(right, 'wrong settings'); closed('app', at);
       } else assert.ok(r.why, was ? 'held closed: not pressed' : 'refused');
-      if (r.why) p.used = p === passes.at(-1) || p.used;
+      if (r) assert.equal(r.n, p.n); if (r?.why) p.used = p === passes.at(-1) || p.used;
     } else if (what < 0.73) { // a genuine press: 1 to 40 packets on the air within 1.5 s, each recorded by someone, some heard
       press++; id = (id + 1) & 255;
       const open = sinceLast() >= 3000 && real - longer >= 3000 && !d.contact && !off && right && counted.filter((c) => c.by === 'button' && real - c.at < 3600000).length < 20;
@@ -184,4 +184,4 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
   pass(10000); status(); pass(10000); status(); clean();
   n.odd += server.alerts.size; for (const r of server.rows.values()) { if (r.from === 'its own count') n.counted += r.many; else if (r.many > 1) n.sums++; }
 }
-console.log(`${n.steps} steps: ${n.app} closings by the app, ${n.button} by the button, ${n.other} by something else (${n.held} held through both kinds of press); ${n.odd} alerts, ${n.sums} sums, ${n.counted} found only by the Shelly's own count, ${n.lost} gone with the power; ${n.replays} replays, ${n.cuts} power cuts, ${n.starts} starts of the program alone, ${n.spoiled} spoiled stores, ${n.jumps} counters starting over; ${n.genuine} genuine presses that had to open; the 20 an hour reached at ${n.full} steps. No rule broken.`);
+console.log(`${n.steps} steps: ${n.app} closings by the app, ${n.button} by the button, ${n.other} by something else (${n.held} held through both kinds of press); ${n.odd} alerts, ${n.sums} sums, ${n.counted} found only by the Shelly's own count, ${n.lost} gone with the power; ${n.replays} replays, ${n.cuts} power cuts, ${n.starts} starts of the program alone, ${n.spoiled} spoiled stores, ${n.jumps} counters starting over; ${n.genuine} genuine presses that had to open; ${n.again} times the same press from the app again; the 20 an hour reached at ${n.full} steps. No rule broken.`);

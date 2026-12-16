@@ -6,6 +6,8 @@
 // The robot presses every 10 minutes, and every 20th time once more in between, with the link frozen at one of the four points of a
 // press: before the ask, right after it, right before the press, right after it. Each try is kept with its answer and how long it
 // took; what the server's part knows of it (box_presses) is found by the try's number, which stands in for the person.
+// What we do ourselves (a power cut, the button, its web page) is noted by `hand`: then the robot waits, and compare.mjs knows that it
+// was us. Whatever happens outside those times has to be explained by a press.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -23,7 +25,7 @@ const AFTER_MS = 25; // a message is past the link by then, and its answer isn't
 
 export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.0.0', db: file, everyMs = 600000, frozenEach = 20, limits = { hour: 12, day: Infinity }, lengths = LENGTHS, delay = 0, log = console.log }) {
   const db = new DatabaseSync(file);
-  db.exec('pragma busy_timeout = 2000; create table if not exists tries (id integer primary key, at integer, who text, frozen text, answer text, ms integer); create table if not exists lines (at integer, what text); create table if not exists kept (k text primary key, v text); create table if not exists days (day text primary key, statuses integer, cold real, warm real, mem integer, rssi integer, first integer, last integer)');
+  db.exec('pragma busy_timeout = 2000; create table if not exists tries (id integer primary key, at integer, who text, frozen text, answer text, ms integer); create table if not exists lines (at integer, what text); create table if not exists kept (k text primary key, v text); create table if not exists days (day text primary key, statuses integer, cold real, warm real, mem integer, rssi integer, first integer, last integer); create table if not exists hands (at integer, until integer, what text)');
   const keep = (k, v) => db.prepare('insert or replace into kept (k, v) values (?, ?)').run(k, JSON.stringify(v)), kept = (k, or) => { const r = db.prepare('select v from kept where k = ?').get(k); return r ? JSON.parse(r.v) : or; };
   const note = (what) => { db.prepare('insert into lines (at, what) values (?, ?)').run(Date.now(), what); log(new Date().toISOString(), what); };
 
@@ -71,9 +73,11 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
 
   // ---- the robot
   let turns = null, between = null;
+  const byUs = () => db.prepare('select 1 from hands where ? between at and until').get(Date.now()) !== undefined;
   const turn = () => {
+    if (byUs()) return;
     const n = kept('n', 0) + 1; keep('n', n); press('robot');
-    if (n % frozenEach === 0) { const i = n / frozenEach - 1; between = setTimeout(() => press('robot', { point: POINTS[i % POINTS.length], side: SIDES[i % SIDES.length], ms: lengths[i % lengths.length] * 1000 }), everyMs / 2); }
+    if (n % frozenEach === 0) { const i = n / frozenEach - 1; between = setTimeout(() => { if (!byUs()) press('robot', { point: POINTS[i % POINTS.length], side: SIDES[i % SIDES.length], ms: lengths[i % lengths.length] * 1000 }); }, everyMs / 2); }
   };
   const robot = (on) => { clearInterval(turns); clearTimeout(between); keep('robot', on); if (on) turns = setInterval(turn, everyMs); };
   robot(kept('robot', false));
@@ -87,6 +91,7 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
     if (before && s.starts !== before.starts) note(`its program has started ${s.starts} times, ${before.starts} when last heard; ${s.up < before.up ? 'the Shelly has started anew too' : 'the Shelly went on'}`);
   };
   let was = {}; const told = new Set(boxes.alerts().map((a) => a.id)), bytes = kept('bytes', { up: 0, down: 0, pieces: 0, connections: 0, since: Date.now() }), from = { ...bytes };
+  const countAnew = () => { for (const k of Object.keys(link.count)) { from[k] = -link.count[k]; bytes[k] = 0; } bytes.since = Date.now(); keep('bytes', bytes); };
   const look = setInterval(() => {
     const b = one(); for (const k of Object.keys(link.count)) bytes[k] = from[k] + link.count[k];
     if (b) { for (const [k, what] of [['connected', ['it is connected', 'it is not connected']], ['on', ['it is heard', 'it is not heard']]]) if (b[k] !== null && was[k] !== b[k]) note(what[b[k] ? 0 : 1]); if (b.status && b.heard_at !== was.heard_at) heard(b, was.status); was = b; } // null: never yet
@@ -108,22 +113,27 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
   };
   const ready = (async () => { for (;;) { try { await role(); return; } catch (e) { if (stopped) return; log(`trial: ${e.message}`); await new Promise((r) => setTimeout(r, 2000)); } } })();
 
-  const data = () => { const id = boxes.list()[0]?.id; return { now: Date.now(), everyMs, box: boxes.list()[0] ?? null, tries: db.prepare('select * from tries order by id').all(), presses: id ? boxes.presses(id) : [], closings: id ? boxes.closings(id) : [], alerts: id ? db.prepare('select * from box_alerts order by id').all() : [], lines: db.prepare('select * from lines order by at').all(), days: db.prepare('select * from days order by day').all(), bytes }; };
+  const data = () => { const id = boxes.list()[0]?.id; return { now: Date.now(), everyMs, box: boxes.list()[0] ?? null, tries: db.prepare('select * from tries order by id').all(), presses: id ? boxes.presses(id) : [], closings: id ? boxes.closings(id) : [], alerts: id ? db.prepare('select * from box_alerts order by id').all() : [], lines: db.prepare('select * from lines order by at').all(), days: db.prepare('select * from days order by day').all(), hands: db.prepare('select * from hands order by at').all(), bytes }; };
+  const time = (x) => { const t = x === 'now' ? Date.now() : Date.parse(/z$/i.test(x) ? x : `${x}Z`); if (!(t > 0)) throw new Error('now, or a time as the report writes it: 2026-12-21T14:05'); return t; };
   const COMMANDS = {
     box: ['box <name> [step] [wired|bluetooth] [button]   a new box: what its file for the installer needs', async (name, ...o) => { if (one()) throw new Error('there is one already: drop it first'); return boxlink.add({ name: name ?? 'desk', step: o.includes('step'), sensor: o.find((x) => x === 'wired' || x === 'bluetooth') ?? null, button: o.includes('button') }); }],
     owner: ['owner                        a new login for the owner\'s own tile (topics trial/press and trial/last)', async () => { const password = crypto.randomBytes(18).toString('base64url'); await settle([{ command: 'deleteClient', username: 'owner' }]); await settle([{ command: 'createClient', username: 'owner', password, roles: [{ rolename: 'trial-owner' }] }]); return { user: 'owner', password }; }],
     press: ['press                        one press, now', () => press('hand')],
-    robot: ['robot on|off', (x) => { if (!['on', 'off'].includes(x)) throw new Error('on or off'); robot(x === 'on'); note(`the robot is ${x}`); return x; }],
+    hand: ['hand now|<time> <minutes> <what>   what we do ourselves from then on, for so long: the robot waits. <time>: as the report writes it, 2026-12-21T14:05', (from, minutes, ...what) => {
+      const at = time(from), until = Math.round(at + Number(minutes) * 60000); if (!(until > at) || !what.length) throw new Error('the minutes, and what it is');
+      db.prepare('insert into hands (at, until, what) values (?, ?, ?)').run(at, until, what.join(' ')); return `by our hand from ${new Date(at).toISOString()} to ${new Date(until).toISOString()}: ${what.join(' ')}`;
+    }],
+    robot: ['robot on|off                 the bytes are counted anew from "on"', (x) => { if (!['on', 'off'].includes(x)) throw new Error('on or off'); robot(x === 'on'); if (x === 'on') countAnew(); note(`the robot is ${x}`); return x; }],
     freeze: ['freeze both|up|down <seconds>', (side, s) => { if (!SIDES.includes(side) || !(Number(s) > 0)) throw new Error('both, up or down, and the seconds'); link.freeze(side, Number(s) * 1000); note(`frozen by hand: ${side}, ${s} s`); return link.frozen(); }],
     frozen: ['frozen <point 1-4> both|up|down <seconds>   one press with the link frozen at that point', (i, side, s) => { if (!POINTS[i - 1] || !SIDES.includes(side) || !(Number(s) > 0)) throw new Error(`1 to 4 (${POINTS.join(', ')}), both, up or down, and the seconds`); return press('hand', { point: POINTS[i - 1], side, ms: Number(s) * 1000 }); }],
     button: ['button on|off                 whether the gate\'s own button counts', (x) => boxes.button(one()?.id, x === 'on')],
     alerts: ['alerts                       those that nobody has marked seen', () => boxes.alerts()],
     seen: ['seen <kind>', (kind) => boxes.seen(one()?.id, kind)],
     look: ['look                         the box, and its last status', () => one() ?? null],
-    report: ['report                       how it stands against the marks of the week', () => report(data()).text],
+    report: ['report [<time>]               how it stands against the marks of the week; from that time on', (from) => report(data(), from && time(from)).text],
     data: ['data                         all of it, for compare.mjs', data],
     renew: ['renew                        a new password for the box', () => boxlink.renew(one().id)],
-    drop: ['drop                         the box and its login go', async () => { await boxlink.drop(one().id); return 'gone'; }],
+    drop: ['drop                         the box and its login go, and all that was noted here', async () => { await boxlink.drop(one().id); db.exec('delete from tries; delete from lines; delete from days; delete from hands'); keep('n', 0); was = {}; told.clear(); return 'gone'; }],
   };
   return {
     port, link, boxlink, data, ready,

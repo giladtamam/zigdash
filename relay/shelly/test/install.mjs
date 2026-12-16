@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { button, check, install, talk } from '../install.mjs';
@@ -35,10 +36,14 @@ await ok('a new Shelly: afterwards all of it is right, and it gives a pass and c
     assert.deepEqual(await look(f, b), []); assert.deepEqual([d.faults, d.uncaught], [[], []]);
   }
 });
-await ok('its Wi-Fi only if the box\'s file has one, and as the last thing before its password is needed', async () => {
+await ok('its Wi-Fi only if the box\'s file has one, and as the last thing: the restart is asked for before, since that may cut us off', async () => {
   const f = fresh(), b = full({ wifi: { ssid: 'a stick', pass: 'its key' } }); assert.deepEqual(await go(f, b), []); assert.deepEqual([f.d.kept.config.wifi.sta.ssid, f.d.kept.config.wifi.sta.enable, f.d.kept.secrets['wifi.sta.pass']], ['a stick', true, 'its key']);
-  const order = f.d.asked.filter((m) => /SetConfig|SetAuth|Reboot/.test(m)); assert.deepEqual(order.slice(-3), ['Shelly.SetAuth', 'Wifi.SetConfig', 'Shelly.Reboot']); assert.equal(order.filter((m) => m === 'Wifi.SetConfig').length, 1);
+  const order = f.d.asked.filter((m) => /SetConfig|SetAuth|Reboot/.test(m)); assert.deepEqual(order.slice(-3), ['Shelly.SetAuth', 'Shelly.Reboot', 'Wifi.SetConfig']); assert.equal(order.filter((m) => m === 'Wifi.SetConfig').length, 1);
   f.d.kept.config.wifi.sta.ssid = 'another'; assert.deepEqual(await look(f, b), ['Wifi sta.ssid']); assert.equal(fresh().d.kept.config.wifi.sta.ssid, null);
+  // Cut off by it, with or without its having arrived: what it has is read after the restart. And a Shelly that says no to it.
+  const at = (arrives, error) => { const c = fresh(), { call } = c; c.call = async (m, p) => { if (m !== 'Wifi.SetConfig') return call(m, p); if (arrives) await call(m, p); throw error; }; return c; }, cut = new Error('no answer');
+  const one = at(true, cut); assert.deepEqual(await go(one, b), []); assert.deepEqual([one.d.restarts, one.d.running.size], [1, 2]); assert.deepEqual(await go(at(false, cut), b), ['Wifi ap.enable', 'Wifi sta.ssid', 'press finds wrong: wifi.ap.enable']);
+  await assert.rejects(go(at(false, Object.assign(new Error('invalid'), { code: -103 })), b), /invalid/);
 });
 await ok('again, with our programs running on it: they stop, and what they have stored stays', async () => {
   const f = fresh(); await go(f); await button(f.call, full()); const { d } = f; d.connect(); d.clock.pass(60000); d.unixtime = 1797366061; d.radio(ADDR, single(1, 77)); assert.equal(d.ons, 1); d.clock.pass(5000);
@@ -72,7 +77,7 @@ await ok('refused before anything is written: old firmware, or a box\'s file wit
   }
 });
 await ok('it stops halfway: an error, no program of ours runs, the contact stays open; and a second run mends it', async () => {
-  for (const method of ['Switch.SetConfig', 'Mqtt.SetConfig', 'Script.PutCode', 'Script.SetConfig', 'Shelly.SetAuth', 'Wifi.SetConfig', 'Shelly.Reboot']) {
+  for (const method of ['Switch.SetConfig', 'Mqtt.SetConfig', 'Script.PutCode', 'Script.SetConfig', 'Shelly.SetAuth', 'Shelly.Reboot']) {
     const f = fresh(); await go(f); const { d } = f, { call } = f; f.call = async (m, p) => { if (m === method) throw new Error('the line broke'); return call(m, p); };
     await assert.rejects(go(f), /the line broke/, method); assert.equal(d.running.size, 0, method); d.clock.pass(600000); assert.equal(d.running.size, 0, method); assert.equal(d.contact, false);
     f.call = call; assert.deepEqual(await go(f), [], method);
@@ -100,6 +105,10 @@ await ok('over HTTP: a new Shelly, then one with its password; a restart has mad
     f.call = talk(at, full().password); assert.deepEqual(await go(f), []); assert.deepEqual(await look(f), []); assert.deepEqual(await go(f), []);
     await assert.rejects(talk(at, 'another')('Sys.GetStatus'), /isn't it/); await assert.rejects(talk(at)('Sys.GetStatus'), /isn't it/); await assert.rejects(f.call('Switch.Set', { id: 3, on: true }), (e) => e.code === -103); await assert.rejects(f.call('No.Such'), (e) => e.code === 404);
   });
+});
+await ok('over HTTP: no answer, whether nobody is there or it breaks off, is told apart from a no', async () => {
+  const none = (e) => e.code === undefined && /^Sys.GetStatus: no answer from 127.0.0.1:\d+ \(\w+\)$/.test(e.message), server = http.createServer((q, s) => { if (q.url === '/rpc') { s.writeHead(200, { 'content-length': 100 }); s.write('{"id":1,'); setTimeout(() => s.destroy(), 20); } });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const at = `127.0.0.1:${server.address().port}`; await assert.rejects(talk(at)('Sys.GetStatus'), none); server.closeAllConnections(); await new Promise((r) => server.close(r)); await assert.rejects(talk(at)('Sys.GetStatus'), none);
 });
 await ok('from the command line: a box\'s file in a git checkout is refused, what is wrong is named, and nothing secret is shown', async () => {
   const f = fresh(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelly-box-')), file = path.join(dir, 'box.json'), tool = new URL('../install.mjs', import.meta.url).pathname; await go(f); f.d.kept.config.cloud.enable = true; fs.writeFileSync(file, JSON.stringify(full()));

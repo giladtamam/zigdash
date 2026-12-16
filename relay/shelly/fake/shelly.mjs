@@ -67,14 +67,14 @@ export function lose(store, k, t) {
  * [told]: whether it tells of its contact's change before or after it answers the command. [lag]: the contact follows a command
  * this much later. [toggles], [autoOff]: its first two layers work. [drops]: says of each change whether it forgets to tell it.
  * [second]: what a second subscription to a topic does: 'adds', 'replaces', 'refuses'. [keeps]: a subscription outlives a new
- * connection. [hold]: the caller starts it, by boot(). [frees]: a timer that runs once is free 'before' or 'after' its work. [says]: the status of a program that crashed
+ * connection. [twice]: each message comes twice, whatever makes it so. [hold]: the caller starts it, by boot(). [frees]: a timer that runs once is free 'before' or 'after' its work. [says]: the status of a program that crashed
  * the Shelly says so. [off]: and the Shelly has switched it off. [out](topic, text, {qos, retain}): what goes to the broker. */
 export function shelly({
   clock = handTime(), up = 1000, kept = flash(), log = [], own = null, out = () => {}, change = (code) => code, hooks = {},
-  told = 'before', lag = 0, toggles = true, autoOff = true, drops = () => false, second = 'adds', keeps = true, frees = 'after', says = true, off = true, numbers = false, online = true, hold = false,
+  told = 'before', lag = 0, toggles = true, autoOff = true, drops = () => false, second = 'adds', keeps = true, twice = false, frees = 'after', says = true, off = true, numbers = false, online = true, hold = false,
 } = {}) {
   const d = {
-    clock, kept, log, own, out, told, lag, toggles, autoOff, drops, second, keeps, frees, says, off, numbers, online,
+    clock, kept, log, own, out, told, lag, toggles, autoOff, drops, second, keeps, twice, frees, says, off, numbers, online,
     faults: [], uncaught: [], events: [], commands: 0, ons: 0, scans: 0, unixtime: null, sensor: null, tC: 41.3, rssi: -61, memory: 9600,
     version: '2.2.1', bare: false, filters: true,        // bare: no temperature, signal or memory in its statuses; filters: it hears only whom it was told to
     broken: false, stuck: false, deaf: false, slow: 0, fails: new Set(), silent: new Set(), // what goes wrong on purpose
@@ -356,7 +356,7 @@ export function shelly({
 
   // ---- the broker's side
   const fits = (filter, topic) => { const a = filter.split('/'), b = topic.split('/'); return a.at(-1) === '#' ? b.length >= a.length - 1 && a.slice(0, -1).every((x, i) => x === '+' || x === b[i]) : a.length === b.length && a.every((x, i) => x === '+' || x === b[i]); };
-  d.message = (topic, text) => { if (!d.online) return; for (const s of [...d.running.values()]) for (const { topic: t, f, u } of [...s.subs]) if (fits(t, topic)) enter(s, () => f(topic, text, u)); flush(); };
+  d.message = (topic, text) => { if (!d.online) return; for (let i = d.twice ? 2 : 1; i; i--) for (const s of [...d.running.values()]) for (const { topic: t, f, u } of [...s.subs]) if (fits(t, topic)) enter(s, () => f(topic, text, u)); flush(); };
   d.topics = () => [...new Set([...d.running.values()].flatMap((s) => s.subs.map((x) => x.topic)))];
   d.connect = () => { if (d.online) return; d.online = true; if (!d.keeps) for (const s of d.running.values()) s.subs = []; for (const s of [...d.running.values()]) if (s.onConnect) enter(s, () => s.onConnect.f(s.onConnect.u)); flush(); };
   d.disconnect = () => { d.online = false; };

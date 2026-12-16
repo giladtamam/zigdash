@@ -10,7 +10,7 @@ really did. What it is all about is in `../shelly/README.md`.
 | `trial.mjs` | the server's part as it is (`../verifier/box.mjs`, `boxlink.mjs`), the robot, the report, a few commands |
 | `link.mjs` | stands in front of the trial's broker: counts the bytes, and holds them back on command, as a mobile connection does that has frozen |
 | `witness.sh` | on a small computer with pins: writes down each time the contact closes and opens |
-| `compare.mjs` | holds the witness against the server's list, and both against the marks |
+| `compare.mjs` | the judge: holds the witness against the server's list, and both against the marks |
 | `docker-compose.yml`, `mosquitto.conf`, `Dockerfile` | a broker of its own beside the live one: same version, same settings, another port, other logins |
 | `probe.mjs` | the questions of the first hour, asked of the Shelly by small programs of their own |
 | `rehearse.mjs` | all of it on this computer with a simulated Shelly, in real time: `node relay/trial/rehearse.mjs 2` (about ten minutes; needs mosquitto and openssl) |
@@ -38,16 +38,22 @@ trial exec trial node trial.mjs help    # which commands there are
 
 Taken away again: `trial down`, then the directory, then the firewall's rule.
 
-The commands: `box` makes the box and says what its file for the installer needs;
-`robot on` starts a press every 10 minutes, and 50 a week more with the link frozen;
-`press`, `freeze` and `frozen` by hand; `report` says how it stands; `data` is
-everything, for `compare.mjs`; `alerts` and `seen`.
+The live relay renews its certificate every two months, and tells only its own broker.
+After that: `trial kill -s HUP mosquitto`, as the live one is told.
+
+The commands: `box` makes the box and prints its login for the installer's file, `owner`
+one for the owner's tile (both into a file, not onto the screen); `robot on` starts a
+press every 10 minutes, and 50 a week more with the link frozen; `press`, `freeze` and
+`frozen` by hand; `hand` notes what else we do ourselves (below); `report` says how it
+stands, `report <time>` from then on; `data` is everything, for `compare.mjs`; `alerts`
+and `seen`; `drop` takes the box away, with all that was noted of it.
 
 ## The witness
 
 Two wires: a pin of the small computer to one side of the Shelly's contact, its ground
-to the other. Nothing else is on them. Its clock and the server's set themselves over
-the internet; `compare.mjs` says how far apart they are.
+to the other. Nothing else is on them. Its power comes from another plug than the
+Shelly's and the router's: it has to see what their power cuts do. Its clock and the
+server's set themselves over the internet; `compare.mjs` says how far apart they are.
 
 ```sh
 crontab -e    # on the small computer: @reboot cd <its directory> && ./witness.sh GPIO17 >> contact.log 2>> witness.err
@@ -83,7 +89,9 @@ takes it away again. **Our programs hold either way unless it says otherwise.**
 6. On the trial's broker, `press`: do programs still get MQTT with `enable_rpc` off. **If
    not: stop, and think again.** In its log (`… logs mosquitto`) how the Shelly connects:
    its keep-alive (`k`) and whether it begins anew (`c1`); is `online` kept, and does the
-   will come. Does a refused subscription cut the connection.
+   will come. Does a refused subscription cut the connection. After `freeze both 60`: is
+   `zg/…/down/#` there once or twice (one that outlives a connection, and a second one:
+   each message may come twice then, which the program takes).
 7. The certificate: does the Shelly's own list accept our server, also right after a power
    cut, before it has the time. If not: `"ca": "user_ca.pem"` with the issuer's roots.
 8. With the link held, the contact closed ten times by hand: does a status with a full
@@ -99,12 +107,25 @@ the key be read without Shelly's cloud; does the number go on after a new batter
 
 ## The week
 
-On the firmware that goes to the gate. The robot runs, the witness writes, and once a
-day the two are held against each other. `compare.mjs` says NOT RIGHT, and ends with 1,
-where the two sides or their times don't fit. What it measured against a mark it only
-prints, since it can't know which outage was ours: those lines are read by a person.
-While we cause an outage ourselves the robot is off, so that its 98% says something
-about the link.
+With the box that goes to the gate: its kind, its sensor, its button, its firmware. If
+the gate isn't known yet, with the most that one can have: `box <name> step wired button`,
+the wire on its input closed. A gate with another box: a day on the desk with that one.
+
+The week begins with a new `contact.log`. The robot runs, the witness writes, and once a
+day the two are held against each other. On a desk nothing happens by itself. So
+`compare.mjs` says NOT RIGHT, and ends with 1, for each closing that isn't by a press of
+the app, for each outage of more than 15 minutes, each start of the program and each
+alert, and wherever the two sides or their times don't fit. Except what we have noted as
+ours:
+
+```sh
+trial exec trial node trial.mjs hand now 30 the power cut five times
+trial exec trial node trial.mjs hand 2026-12-21T14:05 10 the button, from 10 m    # afterwards; the time is UTC
+```
+
+A few minutes more than the thing itself takes, and not a day: what happens meanwhile is
+only listed, and read by a person. The robot waits by itself as long as a note lasts, so
+that its 98% says something about the link.
 
 **The marks, all of them:**
 
@@ -137,6 +158,6 @@ and one without encryption never close the contact, also after a restart and aft
 power cut a second after the press. *With a Bluetooth sensor:* 20 changes, each told
 within a minute.
 
-And two numbers for later: the data in a month (`report`), and how much warmer the
-Shelly says it is than a thermometer beside it: where that one would show 40 °C, the
-heat alert belongs (`HEAT` in `box.mjs`).
+And two numbers for later: the data in a month (`report`; counted since the last `robot
+on`), and how much warmer the Shelly says it is than a thermometer beside it: where that
+one would show 40 °C, the heat alert belongs (`HEAT` in `box.mjs`).

@@ -1,6 +1,6 @@
 // Asking, pressing and the limits.
 let checked = false;                   // the settings were read since the start, and are right (settings.js)
-let last = null, count = 0;            // the last pass given, until it's used
+let last = null, count = 0;            // the last pass given: {n, pass, at, used}
 let mine = null;                       // the press that is closing the contact, for closings.js
 let buttonOff = load('off') === 1;     // by the server: a lost button
 
@@ -15,14 +15,15 @@ function onAsk(n) {
   if (!good(n)) return;
   if (!checked) return up('pass', { n: n, bad: bad || ['not read yet'] });
   let t = time();
-  last = { n: n, pass: t + '-' + (++count), at: t };
+  if (!last || last.n !== n) last = { n: n, pass: t + '-' + (++count), at: t, used: false }; // the same ask again: its pass again
   up('pass', { n: n, pass: last.pass, sensor: sensor() });
 }
 function onPress(n, pass) {
   if (!good(n)) return;
   let t = time(), p = last, why = 'late';
   if (p && p.n === n && p.pass === pass) {
-    last = null;                       // its own press: used up, whatever comes next
+    if (p.used) return;                // the same message again: the first one has its answer, or will have it
+    p.used = true;                     // whatever comes next
     if (t - p.at <= 5000) {
       why = blocked('app', t, STEP ? 60000 : 3000);
       if (!why && STEP && (SENSOR !== 'wired' || sensor() !== 'closed')) why = 'may_be_open';

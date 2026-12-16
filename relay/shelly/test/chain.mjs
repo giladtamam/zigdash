@@ -132,7 +132,7 @@ const pick = (a) => a[Math.floor(rnd() * a.length)], count = { taps: 0, app: 0, 
 for (let round = 0; round < Number(process.argv[3] || 60); round++) {
   const STEP = rnd() < 0.4, limits = rnd() < 0.5 ? { hour: 12, day: 60 } : null, slow = pick([60, 300, 900]), lag = pick([0, 0, 30, 400]);
   const hold = pick([0, 0, 0.02]), allowedNow = { yes: true };
-  const g = gate({ STEP, limits, lag, told: pick(['before', 'after']), second: pick(['adds', 'replaces', 'refuses']), keeps: rnd() < 0.5, frees: pick(['before', 'after']), delay: () => 20 + Math.floor(rnd() * rnd() * 4 * slow), held: () => { if (rnd() >= hold) return 0; count.held++; return Math.floor(rnd() * 2600); } });
+  const g = gate({ STEP, limits, lag, told: pick(['before', 'after']), second: pick(['adds', 'replaces', 'refuses']), keeps: rnd() < 0.5, twice: rnd() < 0.3, frees: pick(['before', 'after']), delay: () => 20 + Math.floor(rnd() * rnd() * 4 * slow), held: () => { if (rnd() >= hold) return 0; count.held++; return Math.floor(rnd() * 2600); } });
   let number = 0, id = 0;
   for (let step = 0; step < 150; step++) {
     g.pass(pick([0, 30, 100, 400, 1500, 3000, 3100, 5000, 9000, 60000, 61000, 200000, 900000]));
