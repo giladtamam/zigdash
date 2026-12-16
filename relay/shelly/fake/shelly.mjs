@@ -97,7 +97,7 @@ export function shelly({
     toggle = drop(toggle);
     if (d.contact === on || (d.stuck && !on)) return () => {};
     auto = drop(auto);
-    d.contact = on; d.source = source;
+    d.contact = on; d.source = source; d.onContact?.(on);
     if (on) { closedAt = clock.now(); closer = { ...who }; log.push(closer); if (own) own.n++; } else closer.ms = clock.now() - closedAt;
     const lost = d.deaf || d.drops(on, closer);
     if (lost) closer.dropped = true;
@@ -379,7 +379,7 @@ export function shelly({
   d.halt = () => {                     // everything in it stops, and its contact opens
     for (const s of [...d.running.values()]) end(s);
     due.length = 0; toggle = drop(toggle); auto = drop(auto);
-    if (d.contact) { d.contact = false; closer.ms = clock.now() - closedAt; }
+    if (d.contact) { d.contact = false; d.onContact?.(false); closer.ms = clock.now() - closedAt; }
     dead = true;
   };
   d.boot = ({ up: from = 0, loses = [] } = {}) => {

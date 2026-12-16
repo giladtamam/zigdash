@@ -1,4 +1,4 @@
-// Every closing of the contact, whoever caused it (the plan's appendix B). Those the server hasn't confirmed are in one stored
+// Every closing of the contact, whoever caused it (../README.md). Those the server hasn't confirmed are in one stored
 // list, since the guard restarts a Shelly that has no 4G. Each has a name of its own (id): whatever happens to the store, a new
 // closing is never taken for one the server already has.
 let kept = load('closings'), stored;   // stored: whether the list could be written the last time

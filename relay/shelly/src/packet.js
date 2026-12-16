@@ -1,4 +1,4 @@
-// Only with a button or a Bluetooth sensor: listening, and the check of each packet (the plan's §6).
+// Only with a button or a Bluetooth sensor: listening, and the check of each packet.
 function unsealed(d, from, newest) {   // what it says, {n, v}, if its number is above [newest] and it is sealed with the key of [from]
   if (typeof d !== 'string' || d.length < 10 || !(d.charCodeAt(0) & 1)) return null; // not encrypted
   let k = d.length - 8, n = 0;

@@ -51,7 +51,7 @@ await ok('our programs on other numbers: each is built to look after the right o
 });
 await ok('each of these is named: a setting, the password, a program changed, switched off, stopped or gone, an error of its own', async () => {
   for (const [change, want] of [
-    [(d) => { d.kept.config['switch:0'].in_mode = 'follow'; }, ['Switch in_mode']], [(d) => { d.kept.config.mqtt.server = 'x'; }, ['Mqtt server']], [(d) => { d.kept.config.mqtt.user = 'x'; }, ['Mqtt user']], [(d) => { d.kept.config.sys.debug.udp.addr = '10.0.0.5:514'; }, ['Sys debug.udp.addr']],
+    [(d) => { d.kept.config['switch:0'].in_mode = 'follow'; }, ['Switch in_mode']], [(d) => { d.kept.config.mqtt.server = 'x'; }, ['Mqtt server']], [(d) => { d.kept.config.mqtt.user = 'x'; }, ['Mqtt user']], [(d) => { d.kept.config.sys.debug.udp.addr = '192.0.2.5:514'; }, ['Sys debug.udp.addr']],
     [(d) => { d.kept.auth = null; }, ['no password']], [(d) => { d.kept.scripts.get(1).code += '//'; }, ['press: not the program this makes']], [(d) => { d.kept.scripts.get(2).enable = false; }, ['guard: switched off']],
     [(d) => { d.stop(2); }, ['guard: not running']], [(d) => { d.kept.scripts.delete(2); d.running.delete(2); }, ['our programs aren\'t on it']], [(d) => { d.rpc('Mqtt.SetConfig', { config: { client_id: 'y' } }); }, ['it has settings that count only after a restart']],
     [(d) => { d.version = '2.1.9'; }, ['its firmware 2.1.9 is older than 2.2.0']], [(d) => { d.run(build({ ...full() }).press.short("err = 'TypeError: x'")); }, ['press: TypeError: x']],

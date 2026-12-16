@@ -175,7 +175,7 @@ ok('the Shelly\'s own count: one that came and went while the program was down, 
   }
   const own = { n: 5, lasts: true }, [f, v] = known({ own }); f.deaf = true; f.strange(); f.deaf = false; f.press('a', f.ask('a').pass); f.pass(500); f.stop(); f.start(); f.pass(70000); f.ok(v.hear(f.closings())); f.pass(5000); f.ok(v.hear(f.closings()));
   assert.equal(rows(v).filter((r) => r.from === 'its own count').reduce((sum, r) => sum + r.many, 0), 1, 'one that came untold is not hidden by one found closed at the start');
-  const [e, w] = known(); e.stop(); e.strange(); e.start(); e.ok(w.hear(e.closings())); assert.equal(told(w), 0, 'a model with no count of its own can\'t know (the plan says so)');
+  const [e, w] = known(); e.stop(); e.strange(); e.start(); e.ok(w.hear(e.closings())); assert.equal(told(w), 0, 'a model with no count of its own can\'t know');
   const c = device({ own: { n: 41, lasts: true }, settled: false }), u = listener(); c.stop(); c.store.delete('closings'); c.who = { by: 'other' }; c.move(true, 'x'); c.start(); c.pass(1000); c.move(false, 'x')(); c.pass(500); c.strange(); c.pass(M2); c.ok(u.hear(c.closings())); c.strange(); c.pass(M2); c.ok(u.hear(c.closings())); assert.equal(rows(u).filter((r) => r.many > 0).length, 0, 'closed already at its first start ever: the count it finds later isn\'t taken for closings');
   const odd = { n: 5, lasts: true }, [g, v2] = known({ own: odd }); odd.n = undefined; g.hear(single(1, 1)); g.pass(M2); g.ok(v2.hear(g.closings())); assert.equal(told(v2), 0, 'a count with no number in it'); assert.equal(g.ons, 1);
 });
@@ -222,7 +222,7 @@ ok('seen while it went on, then gone with the power, its entry too: told, as nob
 });
 ok('a list with things in it that aren\'t entries, or no list: those are not written and not named, the others are, and that is told', () => {
   const right = { id: 'a-1', by: 'button', at: null, ms: 1000 }, s = listener();
-  for (const junk of [null, 7, 'x', [], {}, { id: 7, by: 'app' }, { id: 'x'.repeat(41), by: 'app', ms: 5 }, { id: 'b', by: 'me', ms: 5 }, { id: 'b', by: 'app', ms: 'long' }, { id: 'b', many: 1e9, odd: 0 }, { id: 'b', many: 2, odd: -5 }, right]) { const before = s.settings; assert.deepEqual(s.hear({ starts: 1, stored: true, closed: 0, list: [right, junk] }).got, ['a-1']); assert.equal(s.settings, before + 1); }
+  for (const junk of [null, 7, 'x', [], {}, { id: 7, by: 'app' }, { id: 'x'.repeat(41), by: 'app', ms: 5 }, { id: 'b', by: 'me', ms: 5 }, { id: 'b', by: 'app', ms: 'long' }, { id: 'b', many: 1e20, odd: 0 }, { id: 'b', many: 2, odd: -5 }, right]) { const before = s.settings; assert.deepEqual(s.hear({ starts: 1, stored: true, closed: 0, list: [right, junk] }).got, ['a-1']); assert.equal(s.settings, before + 1); }
   for (const all of [undefined, null, 7, 'x', {}]) assert.deepEqual(s.hear({ starts: 1, stored: true, closed: 3000, list: all }).got, []); assert.equal(s.rows.size, 1); assert.equal(s.alerts.size, 0);
 });
 ok('seen while it went on, and in a sum by the next status: no false alarm', () => { const [d, s] = known(); d.hear(single(1, 1)); s.hear(d.closings()); for (let i = 2; i < 12; i++) { d.pass(4000); assert.equal(d.hear(single(i, i)), 1); } d.pass(4000); d.ok(s.hear(d.closings())); assert.equal(told(s), 0); assert.equal(s.alerts.size, 1); assert.equal(rows(s)[1].unknown, true); });

@@ -29,7 +29,7 @@ export function programs(o = {}) {
   }
   return built.get(key);
 }
-/** What outlives a restart, with the plan's settings and a password, and the two programs on it. */
+/** What outlives a restart, with the settings as they should be and a password, and the two programs on it. */
 export function ready(o = {}, store = new Map()) {
   const p = programs(o), kept = flash(), s = shelly({ kept });
   const { methods } = s.rpc('Shelly.ListMethods');

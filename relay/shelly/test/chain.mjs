@@ -1,7 +1,7 @@
 // node relay/shelly/test/chain.mjs [seed] [rounds] : the whole way of a press. The server's own part (../../verifier/box.mjs), the first
 // program as it is built, and between them a mobile link that is slow, freezes in one direction or both, breaks and comes back; a
 // server that restarts in the middle, or is held up by its database; people who lose their right meanwhile; a contact that follows
-// late, or not at all. First the cases of the plan's table, one by one, then random days.
+// late, or not at all. First the cases, one by one, then random days.
 // Checked against the real contact, in real time:
 // - one tap closes it once at most, and never later than 8 s after the ask (and the contact's own half second);
 // - after any answer but ok that tap can't close it any more; after offline, late, busy, may_be_open, limit or refused it never did;
@@ -71,6 +71,7 @@ function rules(g, { STEP = false, lag = 500, waits = true, limits = null } = {})
     for (const r of closed) { assert.ok(r.at - t.at <= 8000, `closed ${r.at - t.at} ms after the ask`); assert.ok(!STEP || r.sensor === true, 'the sensor read closed'); if (t.answeredAt !== undefined) assert.ok(r.at <= t.answeredAt + lag, 'nothing after the answer'); }
     if (!t.answer) continue;
     if (t.answer.ok) assert.equal(closed.length, 1, 'ok means closed'); else if (t.answer.why !== 'not_pressed') assert.equal(closed.length, 0, `it closed, and the answer was ${JSON.stringify(t.answer)}`);
+    if (t.answer.why === 'may_be_open') assert.ok(STEP, 'only a step-by-step gate may be open');
   }
   for (const r of mine) assert.ok(g.taps.some((t) => t.n === r.n), 'a press that nobody made');
   if (waits) for (const [i, r] of g.real.entries()) if (i && r.by === 'app') assert.ok(r.at - (g.real[i - 1].at ?? 0) >= wait, 'too soon');
@@ -156,7 +157,7 @@ for (let round = 0; round < Number(process.argv[3] || 60); round++) {
   for (const t of g.taps) { const k = t.answer ? (t.answer.ok ? 'ok' : t.answer.why ?? 'gone') : 'no answer (the server restarted)'; answers[k] = (answers[k] ?? 0) + 1; assert.ok(t.answer || t.gone, 'an answer'); if (!t.right) assert.ok(!g.real.some((r) => r.n === t.n), 'its right was gone'); }
   count.app += g.real.filter((r) => r.by === 'app').length;
   // The list: each real closing once, or in a sum.
-  const rows = g.boxes.closings(ID, 1e6), mine = rows.filter((r) => r.by === 'app'), sums = rows.filter((r) => r.many > 0).reduce((a, r) => a + r.many, 0);
+  const rows = g.boxes.closings(ID), mine = rows.filter((r) => r.by === 'app'), sums = rows.filter((r) => r.many > 0).reduce((a, r) => a + r.many, 0);
   for (const r of mine) assert.ok(g.real.some((c) => c.n === r.id), 'a closing that wasn\'t'); assert.ok(g.real.length >= rows.filter((r) => r.many === null).length); assert.ok(sums + rows.filter((r) => r.many === null).length >= g.real.length - g.s.restarts * 2, 'a closing that nobody was told of');
   for (const a of g.boxes.alerts().filter((a) => a.kind === 'closing')) { const r = rows.find((c) => c.id === a.closing); assert.ok(r.by !== 'app' || r.ms === null || r.ms > 2500 || g.s.restarts, `an alert for one that was right: ${JSON.stringify([a, r])}`); }
   assert.deepEqual(g.problems, []); assert.deepEqual(g.s.faults, []); assert.deepEqual(g.s.uncaught, []);

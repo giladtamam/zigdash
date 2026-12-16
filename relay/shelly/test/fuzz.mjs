@@ -158,7 +158,7 @@ for (let round = 0; round < Number(process.argv[3] || 300); round++) {
     else if (what < 0.955) { // its counter starts over (it takes weeks to fill); the program looks at it every minute
       if (d.t > 120000) { if (rnd() < 0.5) d.run('time()'); const gap = d.t - d.run('seen'); if (gap && d.run('isClosed')) continue; n.jumps++; life++; d.jump(Math.floor(rnd() * 50)); d.run('time()'); counted = counted.map((c) => ({ ...c, at: c.at + gap })); longer = real; }
     } else if (what < 0.965) { // something else closes it, for a second or for longer, and meanwhile both kinds of press come
-      if (!d.contact && !d.run('isClosed')) { // an end it wasn't told of and hasn't seen yet would hide this one (the plan says so)
+      if (!d.contact && !d.run('isClosed')) { // an end it wasn't told of and hasn't seen yet would hide this one, which is known
         const before = closings.length; closed('other');
         if (rnd() < 0.5) { d.strange(); real += 1000; } else {
           d.who = { by: 'other' }; d.deaf = rnd() < 0.3; d.move(true, 'HTTP_in')(); const unseen = d.deaf; pass(pick([100, 2600, 3100, 10000]));

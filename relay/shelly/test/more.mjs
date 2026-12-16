@@ -13,7 +13,7 @@ const S = 1000, M = 60 * S, H = 60 * M;
 const SENSOR = { addr: '54:48:e6:8f:80:a6', key: '00112233445566778899aabbccddeeff' };
 const opened = (o, id, n0) => doorPacket(o, id, n0, SENSOR);
 
-// ---- the settings. This list is the test's own, after the plan's §7: [component, path, what it has to be, what is wrong]
+// ---- the settings. This list is the test's own, not read from the code: [component, path, what it has to be, what is wrong]
 const WANT = [
   ['switch:0', 'in_mode', 'detached', ['follow', 'flip', 'momentary', 'activate', null]], ['switch:0', 'in_locked', false, [true]],
   ['switch:0', 'initial_state', 'off', ['on', 'restore_last', 'match_input']], ['switch:0', 'auto_on', false, [true]], ['switch:0', 'auto_off', true, [false]], ['switch:0', 'auto_off_delay', 2, [60, 1, 20, 0]],
@@ -21,7 +21,7 @@ const WANT = [
   ['mqtt', 'topic_prefix', `zg/${ID}`, ['zg/0123456789abcdee', 'shelly1g4', null]], ['mqtt', 'ssl_ca', 'ca.pem', [null, '*', 'user_ca.pem']],
   ['mqtt', 'enable_rpc', false, [true]], ['mqtt', 'enable_control', false, [true]], ['mqtt', 'rpc_ntf', false, [true]], ['mqtt', 'status_ntf', false, [true]],
   ['ble', 'rpc.enable', false, [true]], ['wifi', 'ap.enable', false, [true]], ['cloud', 'enable', false, [true]], ['matter', 'enable', false, [true]], ['modbus', 'enable', false, [true]], ['ws', 'enable', false, [true]],
-  ['sys', 'rpc_udp.listen_port', null, [1010]], ['sys', 'debug.mqtt.enable', false, [true]], ['sys', 'debug.websocket.enable', false, [true]], ['sys', 'debug.udp.addr', null, ['10.0.0.5:514']],
+  ['sys', 'rpc_udp.listen_port', null, [1010]], ['sys', 'debug.mqtt.enable', false, [true]], ['sys', 'debug.websocket.enable', false, [true]], ['sys', 'debug.udp.addr', null, ['192.0.2.5:514']],
 ];
 const at = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
 const put = (o, path, v) => { const k = path.split('.'), last = k.pop(); k.reduce((x, i) => x[i], o)[last] = v; };

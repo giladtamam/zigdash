@@ -1,4 +1,4 @@
-// The Shelly's own settings (the plan's §7), read at the start and each hour, and at each beat while something is wrong. While one
+// The Shelly's own settings, read at the start and each hour, and at each beat while something is wrong. While one
 // isn't as it should be there are no passes and no button, and each status names it.
 let bad = null;                        // the names of those that are wrong, at most 8; null: not read yet
 let wrong = [], asked = -1;            // of the reading that goes on now; asked: which of LISTS, -1: none goes on

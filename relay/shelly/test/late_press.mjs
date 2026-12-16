@@ -1,4 +1,4 @@
-// How late can a press reach a device when its link freezes? (docs/design/shelly-no-hub.md §4)
+// How late can a press reach a device when its link freezes? (why there is a pass: ../README.md)
 // A real Mosquitto with the relay's queue settings (relay/deploy/mosquitto.conf) and a TCP proxy
 // that freezes like a stalled 4G link. Needs `mosquitto` and the verifier's packages:
 //   MQTT_FROM="$PWD/relay/verifier/node_modules" node tool/late_press.mjs "$(mktemp -d)"

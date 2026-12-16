@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, inCheckout, readBox } from './build.mjs';
 
-/** The settings of the plan's §7, as the Shelly's own commands: [method, params, what is set only if this model knows it].
+/** What the Shelly has to be set to, as its own commands: [method, params, what is set only if this model knows it].
  * [b]: the box's file as readBox() gives it. */
 export function settings(b) {
   return [
