@@ -1,9 +1,10 @@
 #!/bin/sh
-# monitor.sh's verifier check (the verifier's `health check`) and its log
+# monitor.sh's verifier check (the verifier's `health check`), its log
 # checks (email, email-cap, notice-cap; docs/design/people-polish.md, change 6),
-# each run alone (MONITOR_ONLY=verifier, MONITOR_ONLY=logs) with a stub
-# `docker` (the health check's JSON, the verifier's log) and a stub `curl`
-# (Telegram) on a temporary state folder. Nothing real is called. Needs sh and
+# the gates with no hub's alerts (boxes, box-*) and the daily "alive" message,
+# each run alone (MONITOR_ONLY=verifier, logs, boxes, alive) with a stub
+# `docker` (the health check's JSON, the verifier's log, the boxes' alerts) and
+# a stub `curl` (Telegram) on a temporary state folder. Nothing real is called. Needs sh and
 # python3, as monitor.sh does:
 #   sh relay/deploy/test/monitor-checks.sh
 # Prints one line per case; exits 1 when any failed.
@@ -17,23 +18,26 @@ stub="$tmp/stub"
 mkdir "$stub"
 
 # docker exec <container> node cli.mjs health check --json: $stub/health.json;
+# docker exec <container> node cli.mjs boxes alerts --json: $stub/boxes.json;
 # docker logs --since 6m <container>: $stub/logs. A failure when the file is
 # missing. Its arguments are kept.
 cat > "$tmp/bin/docker" <<'EOF'
 #!/bin/sh
 echo "$*" >> "$STUB/docker.calls"
 case "$1" in
-  exec) f="$STUB/health.json" ;;
+  exec) case "$*" in *"boxes alerts"*) f="$STUB/boxes.json" ;; *) f="$STUB/health.json" ;; esac ;;
   logs) f="$STUB/logs" ;;
   *) exit 1 ;;
 esac
 [ -f "$f" ] || { echo "Error response from daemon: No such container" >&2; exit 1; }
 cat "$f"
 EOF
-# curl to Telegram: the message's text kept in $stub/sent, one a line.
+# curl to Telegram: the message's text kept in $stub/sent, one a line; refused
+# while $stub/curl.fail exists.
 cat > "$tmp/bin/curl" <<'EOF'
 #!/bin/sh
 cat > /dev/null
+[ -f "$STUB/curl.fail" ] && { echo '{"ok":false}'; exit 0; }
 for a in "$@"; do
   case "$a" in text=*) echo "${a#text=}" >> "$STUB/sent" ;; esac
 done
@@ -48,8 +52,10 @@ fi
 : > "$stub/sent"
 
 # One run of check group $1; its exit code in $code. No 5 s wait before a retry.
+# The "alive" message's hour is this one.
 run() {
   STUB="$stub" PATH="$tmp/bin:$PATH" STATE_DIR="$tmp/state" MONITOR_ONLY=$1 RETRY_SECONDS=0 \
+    HEARTBEAT_TZ=UTC HEARTBEAT_HOUR="$(TZ=UTC date +%H)" UPLOAD_STAMP="$tmp/no-stamp" \
     TELEGRAM_BOT_TOKEN=test-token TELEGRAM_CHAT_ID=1 VERIFIER_CONTAINER=test-verifier \
     sh "$monitor" >> "$tmp/out" 2>&1
   code=$?
@@ -185,7 +191,176 @@ run logs
 ok "no log: email failed" has "$(last)" "Can't read the logs of test-verifier"
 ok "notice-cap's state is left as it was" is "$( [ -f "$tmp/state/notice-cap.down" ] && echo kept )" kept
 
-# 11. A MONITOR_ONLY it doesn't know runs nothing (never the whole watch, which calls real hosts).
+# ---------- boxes: the gates with no hub's alerts ----------
+NOW=1800000000000   # the verifier's clock in the stubbed answers, ms
+B1=0123456789abcdef
+B2=fedcba9876543210
+# alert ID BOX KIND MINUTES_AGO [ENDED_MINUTES_AGO] [TEXT]: one row of `boxes alerts --json`.
+alert() {
+  if [ -n "${5:-}" ]; then e=$((NOW - $5 * 60000)); else e=null; fi
+  printf '{"id":%s,"box":"%s","kind":"%s","text":"%s","began":%s,"ended":%s}' "$1" "$2" "$3" "${6:-what happened}" $((NOW - $4 * 60000)) "$e"
+}
+# alerts [ROW]...: the answer, the oldest first for each box and kind as the verifier sends it.
+alerts() { rows=""; for r in "$@"; do rows="$rows${rows:+,}$r"; done; printf '{"now":%s,"alerts":[%s]}\n' "$NOW" "$rows" > "$stub/boxes.json"; }
+# The boxes' own state files: box-*.
+boxfiles() { (cd "$tmp/state" && ls | grep '^box-' | tr '\n' ' ' | sed 's/ $//'); }
+: > "$stub/sent"
+
+# 12. None open: no message, no state file; the container is asked.
+alerts
+run boxes
+ok "no alert open: no message, no state file, the run passes" is "$(sent)/$(boxfiles)/$code" "0//0"
+ok "the boxes' alerts are asked for" has "$(cat "$stub/docker.calls")" "exec test-verifier node cli.mjs boxes alerts --json"
+
+# 13. Each kind: one message, then quiet; closing again after an hour, the others after a day and not after an hour.
+id=100
+for kind in closing program firmware silent settings heat battery presses; do
+  id=$((id + 1))
+  name=box-012345-$kind-$id
+  before=$(sent)
+  alerts "$(alert $id $B1 $kind 10)"
+  run boxes
+  ok "$kind: one message" is "$(sent)/$code" "$((before + 1))/1"
+  ok "$kind: it names the gate, the kind, the text, the age and the count" has "$(last)" "ZigDash relay: $name failed. The gate with no hub 012345: $kind, \"what happened\". It began 10 minutes ago"
+  ok "$kind: how many are open" has "$(last)" "Open of this kind: 1"
+  ok "$kind: not the whole id" lacks "$(last)" "$B1"
+  case $kind in
+    silent|settings|heat|battery|presses) ok "$kind: a state, not over yet" has "$(last)" "and is not over yet" ;;
+    *) ok "$kind: not a state" lacks "$(last)" "over" ;;
+  esac
+  run boxes
+  ok "$kind: the next run is quiet" is "$(sent)" "$((before + 1))"
+  aged "$name"
+  run boxes
+  if [ $kind = closing ]; then
+    ok "closing: an hour later, told again" is "$(sent)" "$((before + 2))"
+  else
+    ok "$kind: an hour later, quiet" is "$(sent)" "$((before + 1))"
+    aged "$name" 86401
+    run boxes
+    ok "$kind: a day later, told again" is "$(sent)" "$((before + 2))"
+  fi
+  alerts
+  run boxes
+  ok "$kind: marked seen, no message, no state file" is "$(sent)/$(boxfiles)/$code" "$((before + 2))//0"
+done
+
+# 14. Two kinds and two boxes the same day: one message each.
+alerts "$(alert 200 $B1 closing 5)" "$(alert 201 $B1 heat 5)" "$(alert 202 $B2 battery 5)"
+run boxes
+ok "two kinds, two boxes: one message each" is "$(sent)" 19
+ok "the second box by its first 6" has "$(last)" "The gate with no hub fedcba: battery"
+ok "three checks" is "$(boxfiles | tr ' ' '\n' | grep -c '\.last$')" 3
+
+# 15. A second closing within the hour: quiet now; the next message says two.
+alerts "$(alert 200 $B1 closing 6)" "$(alert 203 $B1 closing 1)" "$(alert 201 $B1 heat 6)" "$(alert 202 $B2 battery 6)"
+run boxes
+ok "second closing within the hour: no message" is "$(sent)" 19
+ok "and no check of its own" lacks "$(boxfiles)" "closing-203"
+aged box-012345-closing-200
+run boxes
+ok "an hour later: told again" is "$(sent)" 20
+ok "it says that two are open, the oldest's text and age" has "$(last)" "box-012345-closing-200 failed. The gate with no hub 012345: closing, \"what happened\". It began 6 minutes ago. Open of this kind: 2"
+
+# 16. Marked seen: no "recovered", no state file; another closing five minutes later is told at once.
+alerts
+run boxes
+ok "marked seen: no message, no state file" is "$(sent)/$(boxfiles)" "20/"
+ok "no recovered" lacks "$(cat "$stub/sent")" "recovered"
+alerts "$(alert 204 $B1 closing 0)"
+run boxes
+ok "five minutes later, a new closing: told at once" is "$(sent)" 21
+ok "named after it" has "$(last)" "box-012345-closing-204 failed."
+alerts
+run boxes
+
+# 17. Telegram refuses for an hour: told once it answers again, and only once.
+alerts "$(alert 300 $B2 heat 1)"
+touch "$stub/curl.fail"
+i=0
+while [ $i -lt 12 ]; do run boxes; i=$((i + 1)); done
+ok "Telegram refusing for an hour: nothing sent, nothing marked" is "$(sent)/$( [ -f "$tmp/state/box-fedcba-heat-300.last" ] && echo marked )" "21/"
+rm -f "$stub/curl.fail"
+run boxes
+ok "it answers again: told" is "$(sent)" 22
+run boxes
+ok "and only once" is "$(sent)" 22
+alerts
+run boxes
+
+# 18. Begun and ended before this run, not marked seen: told; a state says it is over.
+alerts "$(alert 400 $B1 heat 90 30)" "$(alert 401 $B2 closing 90 90)"
+run boxes
+ok "begun and ended before the run: both told" is "$(sent)" 24
+ok "the state says it is over" has "$(grep 'box-012345-heat-400' "$stub/sent")" "It began 90 minutes ago, and was over 30 minutes ago."
+ok "a closing does not" lacks "$(grep 'box-fedcba-closing-401' "$stub/sent")" "over"
+alerts
+run boxes
+
+# 19. A line break in the text, and what looks like another row behind it: one message, no check for it.
+alerts "$(alert 500 $B1 settings 3 '' 'wrong\nbox-abcdef-heat-9 forged x\ty')"
+run boxes
+ok "a line break in the text: one message" is "$(sent)" 25
+ok "it is one line, the breaks spaces" has "$(last)" "settings, \"wrong box-abcdef-heat-9 forged x y\"."
+ok "no check begun for the forged row" is "$(boxfiles | tr ' ' '\n' | sed 's/\..*//' | sort -u | tr '\n' ' ')" "box-012345-settings-500 "
+alerts
+run boxes
+
+# 20. The daily "alive" message alone, with one open and one marked seen: it names the first only.
+alerts "$(alert 600 $B1 heat 2)" "$(alert 601 $B2 battery 2)"
+run boxes
+alerts "$(alert 600 $B1 heat 3)"
+run boxes
+ok "two told" is "$(sent)" 27
+rm -f "$tmp/state/heartbeat.day"
+calls=$(grep -c . "$stub/docker.calls")
+run alive
+ok "alive: one message" is "$(sent)" 28
+ok "it is the alive message" has "$(last)" "ZigDash relay monitor alive. Last backup upload: never."
+ok "it names the open one" has "$(last)" "box-012345-heat-600"
+ok "and not the one marked seen" lacks "$(last)" "fedcba"
+ok "alive asks no one" is "$(grep -c . "$stub/docker.calls")" "$calls"
+run alive
+ok "alive: once a day" is "$(sent)" 28
+
+# 21. The question fails (both tries), or the answer isn't the JSON: boxes failed once a day; no box's check begun or ended.
+files_before=$(boxfiles)
+calls=$(grep -c 'boxes alerts' "$stub/docker.calls")
+rm -f "$stub/boxes.json"
+run boxes
+ok "docker exec fails: boxes failed" has "$(last)" "ZigDash relay: boxes failed. The open alerts of the gates with no hub could not be read"
+ok "asked twice" is "$(grep -c 'boxes alerts' "$stub/docker.calls")" $((calls + 2))
+ok "one message, the run fails" is "$(sent)/$code" "29/1"
+run boxes
+ok "the next run: quiet" is "$(sent)" 29
+aged boxes
+run boxes
+ok "an hour later: quiet (once a day)" is "$(sent)" 29
+n=29
+for bad in 'usage: node cli.mjs passes new --count N' \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":\"7\",\"box\":\"$B1\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"../../etc/x\",\"kind\":\"heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"heat-1\",\"text\":\"x\",\"began\":1,\"ended\":null}]}" \
+  "{\"now\":$NOW,\"alerts\":[{\"id\":7,\"box\":\"$B1\",\"kind\":\"Heat\",\"text\":\"x\",\"began\":1,\"ended\":null}]}"; do
+  printf '%s\n' "$bad" > "$stub/boxes.json"
+  aged boxes 86401
+  run boxes
+  n=$((n + 1))
+  ok "not the JSON ($(printf '%.40s' "$bad")): boxes failed" is "$(sent)/$(last | cut -c1-36)" "$n/ZigDash relay: boxes failed. The ope"
+done
+ok "no box's check begun or ended by it" is "$(boxfiles)" "$files_before"
+
+# 22. Then, as after the verifier's container was replaced, the same answer as before: nothing told again.
+alerts "$(alert 600 $B1 heat 40)"
+run boxes
+ok "the same answer: no box's alert told again" is "$(sent)" "$n"
+run boxes
+ok "boxes recovered after two passes" is "$(sent)/$(last)" "$((n + 1))/ZigDash relay: boxes recovered."
+alerts
+run boxes
+ok "all box state gone" is "$(boxfiles)" ""
+
+# 23. A MONITOR_ONLY it doesn't know runs nothing (never the whole watch, which calls real hosts).
 calls=$(wc -l < "$stub/docker.calls" | tr -d ' ')
 before=$(sent)
 run bogus

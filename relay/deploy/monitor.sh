@@ -98,6 +98,7 @@ fail() { # fail NAME MESSAGE
   last=$(count "$1.last")
   case "$1" in
     health|mqtt|verifier) q=$quiet; realert=$realert_fails ;;
+    box-*-closing-*) q=$quiet; realert=999999 ;;   # a box's closing: every hour, no early re-alert
     *) q=$quiet_long; realert=999999 ;;   # slow checks: once a day, no early re-alert
   esac
   if [ $((now - last)) -ge "$q" ] || { [ -f "$state/$1.recovered" ] && [ "$fails" -ge "$realert" ]; }; then
@@ -327,13 +328,112 @@ logs_check() {
   fi
 }
 
+# (i) The gates with no hub's open alerts (verifier/boxhomes.mjs; `boxes alerts`
+# over its admin socket): {now, alerts: [{id, box, kind, text, began, ended}]},
+# the oldest first for each box and kind. A failed docker exec, or an answer
+# that isn't that JSON (tried twice), fails `boxes`, once a day, and begins or
+# ends no box's check. Otherwise each box and kind with something open is a
+# check of its own, named after its oldest open alert,
+#   box-<first 6 of the box's id>-<kind>-<that alert's id>
+# failing while that alert is open: a closing told every hour, the other kinds
+# once a day (fail's rule). A new name is a new check, so the first alert after
+# the owner marked the ones before seen (`boxes seen`) is told at once. Once its
+# alert is no longer the oldest open one, the check ends without a message and
+# its state files go. What a Shelly sent is never trusted to be one line: every
+# control character in it becomes a space. Defined here, run after (h).
+BOX_STATES='silent settings heat battery presses'   # kinds that are states: open until marked seen, with an end
+boxes_ask() {
+  json=$(timeout 20 docker exec "$verifier" node cli.mjs boxes alerts --json 2>/dev/null) || return 1
+  # "NAME MESSAGE" per box and kind with an open alert.
+  rows=$(printf '%s' "$json" | PYTHONIOENCODING=utf-8 BOX_STATES="$BOX_STATES" timeout 20 python3 -c '
+import json, os, re, sys, unicodedata
+d = json.load(sys.stdin)
+now, alerts = d["now"], d["alerts"]
+if type(now) is not int or type(alerts) is not list:
+    sys.exit(1)
+groups = {}
+for a in alerts:
+    if type(a) is not dict or type(a["id"]) is not int or a["id"] < 0 or type(a["text"]) is not str:
+        sys.exit(1)
+    if type(a["box"]) is not str or not re.fullmatch("[0-9a-f]{16}", a["box"]):
+        sys.exit(1)
+    if type(a["kind"]) is not str or not re.fullmatch("[a-z]+", a["kind"]):
+        sys.exit(1)
+    if type(a["began"]) is not int or (a["ended"] is not None and type(a["ended"]) is not int):
+        sys.exit(1)
+    groups.setdefault((a["box"], a["kind"]), []).append(a)
+def ago(t):
+    m = max(0, now - t) // 60000
+    if m < 120:
+        return "%d minute%s" % (m, "" if m == 1 else "s")
+    if m < 2880:
+        return "%d hours" % (m // 60)
+    return "%d days" % (m // 1440)
+def clean(s):
+    s = "".join(" " if unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") else c for c in s)
+    return re.sub(" +", " ", s).strip()
+states = os.environ["BOX_STATES"].split()
+for (box, kind), xs in sorted(groups.items()):
+    a = min(xs, key=lambda x: (x["began"], x["id"]))
+    when = "It began %s ago" % ago(a["began"])
+    if kind in states:
+        when += ", and is not over yet" if a["ended"] is None else ", and was over %s ago" % ago(a["ended"])
+    print("box-%s-%s-%d The gate with no hub %s: %s, \"%s\". %s. Open of this kind: %d (boxes show, then boxes seen)." % (
+        box[:6], kind, a["id"], box[:6], kind, clean(a["text"]), when, len(xs)))
+' 2>/dev/null)
+}
+boxes_check() {
+  if ! twice boxes_ask; then
+    fail boxes "The open alerts of the gates with no hub could not be read (docker exec $verifier node cli.mjs boxes alerts --json): none is told until they can."
+    return 0
+  fi
+  pass boxes
+  open=" "
+  while read -r name msg; do
+    [ -n "$name" ] || continue
+    open="$open$name "
+    fail "$name" "$msg"
+  done <<EOF
+$rows
+EOF
+  # Checks whose alert is no longer the oldest open one: ended quietly, every file gone.
+  for f in "$state"/box-*; do
+    [ -e "$f" ] || continue
+    name=${f##*/}
+    name=${name%%.*}
+    case "$open" in *" $name "*) continue ;; esac
+    pass "$name" norecover
+    rm -f "$state/$name".*
+  done
+  return 0
+}
+
+# Once a day, in the hour HEARTBEAT_HOUR (owner's time): alive, with the upload's
+# age and the checks failing now. Defined here, run last.
+alive_check() {
+  tz="${HEARTBEAT_TZ:-Asia/Jerusalem}"
+  want=$(printf '%s' "${HEARTBEAT_HOUR:-9}" | sed 's/^0*//')
+  if [ "$(TZ="$tz" date +%-H)" -eq "${want:-0}" ] && [ "$(cat "$state/heartbeat.day" 2>/dev/null)" != "$(TZ="$tz" date +%F)" ]; then
+    if up=$(stat -c %Y "$upload_stamp" 2>/dev/null); then
+      age="$(( ($(date +%s) - up) / 3600 )) h ago"
+    else
+      age="never"
+    fi
+    down=$(cd "$state" && ls -- *.failing 2>/dev/null | sed 's/\.failing$//' | tr '\n' ' ' | sed 's/ *$//')
+    send "ZigDash relay monitor alive. Last backup upload: $age.${down:+ Failing now: $down}" &&
+      TZ="$tz" date +%F > "$state/heartbeat.day"
+  fi
+}
+
 # A value it doesn't know runs nothing: never the whole watch by mistake.
 case "${MONITOR_ONLY:-}" in
   '') ;;
   presence) presence_check; exit "$failed" ;;
   verifier) verifier_run; exit "$failed" ;;
   logs) logs_check; exit "$failed" ;;
-  *) echo "MONITOR_ONLY is presence, verifier or logs, not '$MONITOR_ONLY'" >&2; exit 2 ;;
+  boxes) boxes_check; exit "$failed" ;;
+  alive) alive_check; exit "$failed" ;;
+  *) echo "MONITOR_ONLY is presence, verifier, logs, boxes or alive, not '$MONITOR_ONLY'" >&2; exit 2 ;;
 esac
 
 # (a) The verifier answers 200 through Caddy.
@@ -419,19 +519,11 @@ presence_check
 # (h) The verifier's health check: defined above.
 verifier_run
 
-# Once a day, in the hour HEARTBEAT_HOUR (owner's time): alive, with the upload's age.
-tz="${HEARTBEAT_TZ:-Asia/Jerusalem}"
-want=$(printf '%s' "${HEARTBEAT_HOUR:-9}" | sed 's/^0*//')
-if [ "$(TZ="$tz" date +%-H)" -eq "${want:-0}" ] && [ "$(cat "$state/heartbeat.day" 2>/dev/null)" != "$(TZ="$tz" date +%F)" ]; then
-  if up=$(stat -c %Y "$upload_stamp" 2>/dev/null); then
-    age="$(( ($(date +%s) - up) / 3600 )) h ago"
-  else
-    age="never"
-  fi
-  down=$(cd "$state" && ls -- *.failing 2>/dev/null | sed 's/\.failing$//' | tr '\n' ' ' | sed 's/ *$//')
-  send "ZigDash relay monitor alive. Last backup upload: $age.${down:+ Failing now: $down}" &&
-    TZ="$tz" date +%F > "$state/heartbeat.day"
-fi
+# (i) The gates with no hub's alerts: defined above.
+boxes_check
+
+# The daily "alive" message: defined above.
+alive_check
 
 # One "all ok" line in syslog an hour, so a quiet log still shows the runs.
 if [ "$failed" = 0 ] && [ -z "$(find "$state/ok.logged" -mmin -60 2>/dev/null)" ]; then
