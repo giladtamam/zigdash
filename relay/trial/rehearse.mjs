@@ -34,7 +34,7 @@ try {
     .replace('listener 1883 0.0.0.0', `listener ${plain} 127.0.0.1`).replace('listener 8883 0.0.0.0', `listener ${tls} 127.0.0.1`).replace('/certs/relay.zigdash.app.crt', `${dir}/server.crt`).replace('/certs/relay.zigdash.app.key', `${dir}/server.key`));
   const broker = async () => { const b = spawn('mosquitto', ['-c', path.join(dir, 'mosquitto.conf')], { stdio: ['ignore', 'inherit', 'inherit'] }); children.push(b); await until('the broker', () => new Promise((r) => { const s = net.connect(plain, '127.0.0.1', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); })); return b; };
   let b = await broker();
-  const linkPort = await port(), start = () => trial({ mqttUrl: `mqtt://127.0.0.1:${plain}`, admin, linkTo: { host: '127.0.0.1', port: tls }, linkPort, linkHost: '127.0.0.1', db: path.join(dir, 'trial.db'), everyMs: 12000, frozenEach: 1, lengths: [1.5, 3, 6, 10], delay: 60, limits: { hour: Infinity, day: Infinity }, log: (...a) => say(a.slice(1).join(' ') || a[0]) });
+  const limits = { hour: Infinity, day: Infinity }, linkPort = await port(), start = () => trial({ mqttUrl: `mqtt://127.0.0.1:${plain}`, admin, linkTo: { host: '127.0.0.1', port: tls }, linkPort, linkHost: '127.0.0.1', db: path.join(dir, 'trial.db'), everyMs: 12000, frozenEach: 1, lengths: [1.5, 3, 6, 10], delay: 60, limits, log: (...a) => say(a.slice(1).join(' ') || a[0]) });
   t = await start(); await until('our line', t.boxlink.isUp); await t.ready;
 
   const began = Date.now(), made = await t.command(['box', 'desk', 'wired', 'button']), file = path.join(dir, 'box.json');
@@ -74,6 +74,7 @@ try {
   // The robot by itself, for five turns, each with a frozen one in between. It waits while something is noted as ours.
   await cut(); say(await ours(began, 'putting it on the Shelly, and the rounds')); await t.command(['robot', 'on']); await sleep(65000); await t.command(['robot', 'off']); await sleep(14000); t.link.thaw(); await sleep(3000);
   const tried = () => t.data().tries.filter((x) => x.who === 'robot').length, before = tried(); await t.command(['hand', 'now', '0.25', 'nothing at all']); await t.command(['robot', 'on']); await sleep(13000); await t.command(['robot', 'off']); assert.equal(tried(), before, 'the robot waits');
+  await sleep(3000); limits.hour = 5; await t.command(['robot', 'on']); await sleep(13000); await t.command(['robot', 'off']); limits.hour = Infinity; assert.equal(tried(), before, 'the robot leaves its turn out when the hour is full');
   const look = () => { const data = t.data(), text = fs.readFileSync(path.join(dir, 'shelly/contact.log'), 'utf8'); return { data, seen: witnessed(text).closings, own: report(data), both: compare(data, text) }; };
   const { data, seen, own, both } = look(), state = await play({ do: 'look' }), [again, what] = await installer('check');
   console.log(`\n${own.text}\n\n${both.text}\n\n${what}\n${JSON.stringify(state)}`);

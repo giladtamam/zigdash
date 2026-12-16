@@ -65,11 +65,12 @@ one, `last`, which is the answer.
 3. "Add tile", "Custom MQTT tile", "Button": command topic `trial/press`; under
    "Advanced" QoS 0, and Retain stays off.
 4. "Add tile", "Custom MQTT tile", "Text Log": state topic `trial/last`. It shows
-   `ok 0.2 s`, or why not: `offline`, `late`, `not_pressed`, `limit` (12 an hour). A
-   "Reading" doesn't: it only takes numbers.
+   `ok 0.2 s`, or why not: `offline`, `late`, `not_pressed`, `limit` (12 an hour, and
+   the robot takes six or seven of them). A "Reading" doesn't: it only takes numbers.
 
 The tile goes through the link too: while that is held, its press waits, and comes when
-the link is free.
+the link is free. The new home is the current one at first: Settings, "Homes" leads back
+to the other. With the app from Google Play it counts as one more setup in our numbers.
 
 ## The witness
 
@@ -157,8 +158,8 @@ trial exec trial node trial.mjs hand 2026-12-21T14:05 10 the button, from 10 m  
 A few minutes more than the thing itself takes, and not a day: what happens meanwhile is
 only listed, and read by a person. With the link held or the power cut, until the Shelly
 has told it: a closing that comes only as a number has no time but that of its coming. The
-robot waits by itself as long as a note lasts, so that its 98% says something about the
-link.
+robot waits by itself as long as a note lasts, and leaves its turn out when the hour's 12
+presses are used up, by the tile for instance: so its 98% says something about the link.
 
 **The marks, all of them:**
 

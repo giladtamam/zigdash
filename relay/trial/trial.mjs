@@ -74,10 +74,13 @@ export async function trial({ mqttUrl, admin, linkTo, linkPort, linkHost = '0.0.
   // ---- the robot
   let turns = null, between = null;
   const byUs = () => db.prepare('select 1 from hands where ? between at and until').get(Date.now()) !== undefined;
+  // The owner's tile and our own presses take from the same 12 an hour. With none left the robot leaves its turn out: "limit" would
+  // say nothing of the link, and spoil its 98%.
+  const full = () => { const b = one(); return Boolean(b) && boxes.presses(b.id).filter((p) => p.counts && p.at > Date.now() - 3600000).length >= limits.hour; };
   const turn = () => {
-    if (byUs()) return;
+    if (byUs() || full()) return;
     const n = kept('n', 0) + 1; keep('n', n); press('robot');
-    if (n % frozenEach === 0) { const i = n / frozenEach - 1; between = setTimeout(() => { if (!byUs()) press('robot', { point: POINTS[i % POINTS.length], side: SIDES[i % SIDES.length], ms: lengths[i % lengths.length] * 1000 }); }, everyMs / 2); }
+    if (n % frozenEach === 0) { const i = n / frozenEach - 1; between = setTimeout(() => { if (!byUs() && !full()) press('robot', { point: POINTS[i % POINTS.length], side: SIDES[i % SIDES.length], ms: lengths[i % lengths.length] * 1000 }); }, everyMs / 2); }
   };
   const robot = (on) => { clearInterval(turns); clearTimeout(between); keep('robot', on); if (on) turns = setInterval(turn, everyMs); };
   robot(kept('robot', false));
