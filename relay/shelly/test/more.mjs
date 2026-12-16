@@ -107,7 +107,7 @@ ok('how the button stands: it counts, it is switched off, or it has to be set up
 });
 ok('an error that the program caught is told until the server has answered, and what comes after it goes on', () => {
   const d = device(); d.errs = true; d.run('fire(null)'); d.pass(M); const told = d.alive.err; assert.match(told, /^[\x20-\x7a]{5,80}$/); d.pass(M); assert.equal(d.alive.err, told); d.ok({}); d.pass(M); assert.equal(d.alive.err, null); assert.ok(d.ask('a').pass);
-  d.run("failed('caf\\u00e9 \\\\ \" {}' + 'x'.repeat(200))"); assert.match(d.closings().err, /^caf_ _ _ _+x+$/); assert.equal(d.alive.err.length, 80);
+  d.run("failed('caf\\u00e9 \\\\ \"\\u001f {}' + 'x'.repeat(200))"); assert.match(d.closings().err, /^caf_ _ __ _+x+$/); assert.equal(d.alive.err.length, 80);
   d.run("failed('one')"); d.closings(); d.run("failed('two')"); d.ok({}); assert.equal(d.closings().err, 'two', 'one that came after the status isn\'t told yet');
 });
 ok('an error in each way in is caught and told, and the program goes on: a change, an answer, a packet, a message, a connection, a timer', () => {
