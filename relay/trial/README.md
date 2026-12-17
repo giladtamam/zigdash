@@ -193,8 +193,9 @@ presses are used up, by the tile for instance: so its 98% says something about t
 three sittings; it opens with the router off; a new battery in it opens nothing; a
 packet played into the program again (`Script.Eval`), one it had missed, a changed one
 and one without encryption never close the contact, also after a restart and after a
-power cut a second after the press. *With a Bluetooth sensor:* 20 changes, each told
-within a minute.
+power cut a second after the press; and a minute after `button off` a press of it does
+nothing, also after a power cut with the router off, until a minute after `button on`.
+*With a Bluetooth sensor:* 20 changes, each told within a minute.
 
 And two numbers for later: the data in a month (`report`; counted since the last `robot
 on`), and how much warmer the Shelly says it is than a thermometer beside it: where that

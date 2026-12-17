@@ -1,51 +1,15 @@
-// The gates with no hub on a real Mosquitto with dynamic security, started here on a free local port (skipped when mosquitto isn't
-// installed): who reaches which topic, and our own line when the broker is away. Each box is an MQTT client of the test's.
+// The gates with no hub on a real Mosquitto with dynamic security (boxsetup.mjs; skipped when mosquitto isn't installed): who reaches
+// which topic, and our own line when the broker is away. Each box is an MQTT client of the test's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import net from 'node:net';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import mqtt from 'mqtt';
 import { BOX_ACLS, BOX_ROLE, boxAcls, createBoxLink } from '../boxlink.mjs';
+import { broker, skip, sleep, until } from './boxsetup.mjs';
 
-const have = (bin) => spawnSync('which', [bin]).status === 0;
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
-const plugin = ['/opt/homebrew/lib/mosquitto_dynamic_security.so', '/usr/lib/mosquitto_dynamic_security.so', '/usr/lib/x86_64-linux-gnu/mosquitto_dynamic_security.so'].find((p) => fs.existsSync(p));
-const skip = !have('mosquitto') || !have('mosquitto_ctrl') || !plugin ? 'mosquitto with dynamic security not installed' : false;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = async (what, f, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (await f()) return; assert.fail(`waited ${ms} ms for: ${what}`); };
-
-/** The broker, and its dynamic-security commands as server.mjs sends them. */
-async function broker(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-boxlink-')), port = await freePort(), password = crypto.randomBytes(12).toString('hex'), conf = path.join(dir, 'mosquitto.conf');
-  assert.equal(spawnSync('mosquitto_ctrl', ['dynsec', 'init', path.join(dir, 'dynsec.json'), 'admin', password]).status, 0);
-  fs.writeFileSync(conf, `listener ${port} 127.0.0.1\nallow_anonymous false\npersistence false\nplugin ${plugin}\nplugin_opt_config_file ${dir}/dynsec.json\n`);
-  const b = { port, url: `mqtt://127.0.0.1:${port}`, run: null };
-  b.start = async () => { b.run = spawn('mosquitto', ['-c', conf], { stdio: 'ignore' }); await until('the broker', () => new Promise((r) => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); })); };
-  b.stop = () => new Promise((r) => { b.run.once('exit', r); b.run.kill(); });
-  const clients = [];
-  b.connect = (username, pass, o = {}) => new Promise((resolve) => {
-    const c = mqtt.connect(b.url, { username, password: pass, clientId: `${username}-${clients.length}`, protocolVersion: 4, reconnectPeriod: 0, ...o }); clients.push(c); c.got = []; c.on('message', (topic, m, packet) => c.got.push([topic, m.toString(), packet.retain]));
-    c.once('connect', () => resolve(c)); c.once('error', (e) => { c.end(true); resolve({ error: e.code ?? e.message }); });
-  });
-  await b.start();
-  let admin = null; // connected again after a restart of the broker
-  b.control = async (commands) => {
-    if (!admin?.connected) { admin = await b.connect('admin', password, { protocolVersion: 5 }); if (admin.error) throw new Error('no broker'); await admin.subscribeAsync('$CONTROL/dynamic-security/v1/response'); }
-    const tag = crypto.randomBytes(6).toString('hex'), got = [];
-    return new Promise((resolve, reject) => {
-      const late = setTimeout(() => reject(new Error('no answer')), 3000), on = (_, p) => { got.push(...JSON.parse(p.toString()).responses.filter((r) => r.correlationData?.startsWith(tag))); if (got.length === commands.length) { clearTimeout(late); admin.off('message', on); resolve(got); } };
-      admin.on('message', on); admin.publish('$CONTROL/dynamic-security/v1', JSON.stringify({ commands: commands.map((c, i) => ({ ...c, correlationData: `${tag}-${i}` })) }));
-    });
-  };
-  b.settle = async (commands) => { const bad = (await b.control(commands)).filter((r) => r.error && !/already exists|not found/i.test(r.error)); if (bad.length) throw new Error(bad[0].error); };
-  t.after(async () => { for (const c of clients) c.end(true); if (b.run.exitCode === null) await b.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
-  return b;
-}
 const open = (t, b, o = {}) => { const logged = [], link = createBoxLink(o.db ?? new DatabaseSync(':memory:'), { mqttUrl: b.url, control: b.control, settle: b.settle, log: (e) => logged.push(e), retryMs: 50, ...o }); t.after(() => link.stop()); return Object.assign(link, { logged }); };
 /** A box on the broker: it answers as the Shelly's program does when all is well. */
 async function box(b, { id, user, pass }, o = {}) {
@@ -66,7 +30,7 @@ test('boxlink: a press through a real broker, and each box only on its own topic
   for (const topic of ['#', 'zg/#', 'zg/+/down/#', 'zg/+/up/#', `zg/${two.id}/down/#`, `zg/${two.id}/down/press`, `zg/${one.id}/up/#`, `zg/${one.id}/online`, `zg/${one.id}/#`, 'homes/#', '$SYS/#', '$CONTROL/#', '$CONTROL/dynamic-security/v1/response']) await assert.rejects(c1.subscribeAsync(topic), topic);
   await b.settle([{ command: 'createRole', rolename: 'sees', acls: ['subscribePattern', 'publishClientReceive', 'publishClientSend'].map((acltype) => ({ acltype, topic: '#', priority: 1, allow: true })) }, { command: 'createClient', username: 'sees', password: 'x', roles: [{ rolename: 'sees' }] }]);
   const sees = await b.connect('sees', 'x'); await sees.subscribeAsync('#'); sees.got.length = 0; const heard = async (c, topic) => { const before = sees.got.length, mark = crypto.randomBytes(4).toString('hex'); c.publish(topic, mark); await sleep(60); return sees.got.slice(before).some(([, m]) => m === mark); };
-  for (const topic of [`zg/${two.id}/up/pass`, `zg/${two.id}/up/alive`, `zg/${two.id}/online`, `zg/${one.id}/down/ask`, `zg/${two.id}/down/ask`, `zg/${one.id}/x`, 'homes/x/hub', 'x', '$CONTROL/dynamic-security/v1']) assert.equal(await heard(c1, topic), false, topic); assert.ok(c1.connected, 'a refused one doesn\'t throw it out'); assert.equal(await heard(c1, `zg/${one.id}/up/x`), true); assert.equal(await heard(c1, `zg/${one.id}/online`), true);
+  for (const topic of [`zg/${two.id}/up/pass`, `zg/${two.id}/up/alive`, `zg/${two.id}/online`, `zg/${one.id}/down/ask`, `zg/${two.id}/down/ask`, `zg/${one.id}/x`, `zg/${one.id}/up`, `zg/${one.id}/up/x`, `zg/${one.id}/up/alive/x`, 'homes/x/hub', 'x', '$CONTROL/dynamic-security/v1']) assert.equal(await heard(c1, topic), false, topic); assert.ok(c1.connected, 'a refused one doesn\'t throw it out'); for (const what of ['up/pass', 'up/done', 'up/alive', 'online']) assert.equal(await heard(c1, `zg/${one.id}/${what}`), true, what);
 
   // Nobody else's login reaches a box: a hub's here.
   await b.settle([{ command: 'createRole', rolename: 'home-x', acls: ['publishClientSend', 'publishClientReceive', 'subscribePattern', 'unsubscribePattern'].map((acltype) => ({ acltype, topic: 'homes/x/#', priority: 5, allow: true })) }, { command: 'createClient', username: 'hub-x', password: 'x', roles: [{ rolename: 'home-x' }] }]);
@@ -75,7 +39,7 @@ test('boxlink: a press through a real broker, and each box only on its own topic
   // Our own login: the boxes' topics, and nothing of the homes'.
   const ours = await (async () => { const pass = 'ours'; await b.settle([{ command: 'createClient', username: 'ours', password: pass, roles: [{ rolename: BOX_ROLE }] }]); return b.connect('ours', pass); })();
   for (const topic of ['#', 'homes/#', 'homes/+/hub', 'zg/#', 'zg/+/down/#', '$SYS/#', '$CONTROL/#']) await assert.rejects(ours.subscribeAsync(topic), topic); await ours.subscribeAsync(['zg/+/up/#', 'zg/+/online']); for (const topic of ['homes/x/hub', 'homes/x/svc/c', `zg/${one.id}/up/alive`, 'x']) assert.equal(await heard(ours, topic), false, topic); assert.equal(await heard(ours, `zg/${one.id}/down/ok`), true);
-  assert.deepEqual(link.logged, []); assert.equal(BOX_ACLS.filter((a) => a.allow).length, 8); assert.equal(boxAcls('x').filter((a) => a.allow).length, 5);
+  assert.deepEqual(link.logged, []); assert.equal(BOX_ACLS.filter((a) => a.allow).length, 8); assert.equal(boxAcls('x').filter((a) => a.allow).length, 7);
 });
 
 test('boxlink: connected or not, by its will; a second connection of the same box', { skip }, async (t) => {

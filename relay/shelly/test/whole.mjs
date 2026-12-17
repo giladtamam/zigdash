@@ -6,17 +6,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boxServer, keyPair, skip, sleep, until } from '../../verifier/test/boxsetup.mjs';
+import { boxServer, freePort, keyPair, skip, sleep, until } from '../../verifier/test/boxsetup.mjs';
 import { NOTICE } from '../../verifier/signin.mjs';
 import { ADDR, KEY } from '../fake/bthome.mjs';
 import { talk } from '../install.mjs';
 
 const at = (...p) => fileURLToPath(new URL(path.posix.join('../../', ...p), import.meta.url));
 const say = (...a) => console.log(new Date().toISOString().slice(11, 23), ...a);
-const port = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
 /** Runs [cmd]: {code, out}. */
 const run = (cmd, args, o = {}) => new Promise((ok) => { const p = spawn(cmd, args, o); let out = ''; for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { out += d; }); p.on('close', (code) => ok({ code, out: out.trim() })); });
 
@@ -24,7 +22,7 @@ test('the whole way', { skip }, async (t) => {
   const x = await boxServer(t), dir = fs.mkdtempSync('/tmp/zd-whole-'), socket = path.join(dir, 'admin.sock'); // a socket's path has to be short
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   // A listener with TLS beside the plain one, as on our server, with a certificate of our own making.
-  const ssl = (...a) => execFileSync('openssl', a, { cwd: dir, stdio: 'ignore' }), tls = await port(), key = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes'];
+  const ssl = (...a) => execFileSync('openssl', a, { cwd: dir, stdio: 'ignore' }), tls = await freePort(), key = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes'];
   ssl('req', '-x509', ...key, '-keyout', 'ca.key', '-out', 'ca.pem', '-days', '2', '-subj', '/CN=rehearsal');
   ssl('req', ...key, '-keyout', 'server.key', '-out', 'server.csr', '-subj', '/CN=localhost');
   fs.writeFileSync(path.join(dir, 'ext'), 'subjectAltName=DNS:localhost\n');
@@ -60,10 +58,10 @@ test('the whole way', { skip }, async (t) => {
   let r = await cli('boxes', 'add', 'owner@example.com', owner.phone.id, '--name', 'Parking gate', '--sensor', 'wired', '--button');
   assert.equal(r.code, 0, r.out);
   const copied = (out) => JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)), made = copied(r.out), home = made.id;
-  /** The box's file, from what the command printed. */
-  const file = path.join(dir, 'box.json'), write = (from) => fs.writeFileSync(file, JSON.stringify({ ...from, sensor: 'wired', button: { addr: ADDR, key: KEY }, ca: 'user_ca.pem', caFile: path.join(dir, 'ca.pem'), password: 'its own' }));
+  /** The box's file: what the command printed, with the button's own address and key filled in. */
+  const file = path.join(dir, 'box.json'), write = (from) => { assert.deepEqual([from.sensor, from.button], ['wired', { addr: '', key: '' }]); fs.writeFileSync(file, JSON.stringify({ ...from, button: { addr: ADDR, key: KEY }, ca: 'user_ca.pem', caFile: path.join(dir, 'ca.pem'), password: 'its own' })); };
   write(made);
-  const web = await port(), folder = path.join(dir, 'shelly'), shelly = spawn(process.execPath, [at('shelly/fake/live.mjs'), folder, String(web)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, KEEPALIVE: '20', SECURE: '1' } });
+  const web = await freePort(), folder = path.join(dir, 'shelly'), shelly = spawn(process.execPath, [at('shelly/fake/live.mjs'), folder, String(web)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, KEEPALIVE: '20', SECURE: '1' } });
   t.after(() => shelly.kill());
   shelly.stdout.on('data', (d) => say(`   the Shelly: ${d.toString().trim().replace(/^\S+Z /gm, '')}`));
   const play = async (o) => (await fetch(`http://127.0.0.1:${web}/play`, { method: 'POST', body: JSON.stringify(o) })).json();

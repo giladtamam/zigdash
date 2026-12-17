@@ -293,10 +293,10 @@ test('looking after a gate with no hub: homes status, a move with no hub to tell
     await until('said so', () => boxOf(two.home).connected === false);
     assert.equal((await status()).find((h) => h.home === two.home).state, 'offline', 'until it is set up with the new one');
     const { pass } = r.install.server;
-    assert.deepEqual(r, { home: two.home, name: 'Garage', install: { id: two.home, step: false, server: { host: 'relay.example:8883', user: `box-${two.home}`, pass } } });
+    assert.deepEqual(r, { home: two.home, name: 'Garage', install: { id: two.home, step: false, sensor: null, button: null, server: { host: 'relay.example:8883', user: `box-${two.home}`, pass } } });
     assert.notEqual(pass, two.install.server.pass);
     const text = format('boxes renew', r);
-    assert.ok(text.includes(JSON.stringify(r.install, null, 2)) && /Shown once, kept nowhere/.test(text) && /The old one no longer works/.test(text), text);
+    assert.ok(text.includes(JSON.stringify(r.install, null, 2)) && /Shown once, kept nowhere/.test(text) && /The old one no longer works/.test(text) && /Then run deploy\/backup-db\.sh/.test(text) && !/Bluetooth/.test(text), text);
     assert.ok((await b.connect(`box-${two.home}`, two.install.server.pass, { clientId: 'old-two' })).error, 'the old password is refused');
     const c = await b.connect(`box-${two.home}`, pass, { clientId: 'new-two' });
     assert.ok(!c.error, c.error);

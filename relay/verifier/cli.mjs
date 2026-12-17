@@ -246,8 +246,7 @@ export function format(op, r) {
       `Home ${r.home} "${r.name}": a gate with no hub, owned by ${r.owner} on phone ${r.phone}.`,
       `Its contact ${r.step ? 'opens, stops and closes it (--step)' : 'only opens it'}; sensor: ${r.sensor ?? 'none'}; button at the gate: ${r.button ? 'yes' : 'none'}.`,
       ...(r.people ? [] : ['The app can\'t open it: a step-by-step gate opens only with a wired sensor that reads it closed.']),
-      'For the box\'s file (relay/shelly/install.mjs). Shown once, kept nowhere: copy it now.',
-      JSON.stringify(r.install, null, 2),
+      ...fileLines(r.install),
     ].join('\n');
   }
   if (op.startsWith('boxes ')) return formatBox(op, r);
@@ -258,6 +257,13 @@ export function format(op, r) {
   return `${r.hash}  ${r.state}  ends ${day(r.expires_at)}  enter by ${day(r.redeem_by)}  home ${r.home || '-'}`;
 }
 
+/** What `boxes add` and `boxes renew` print for the box's file. */
+const fileLines = (install) => [
+  'For the box\'s file (relay/shelly/install.mjs). Shown once, kept nowhere: copy it now.',
+  JSON.stringify(install, null, 2),
+  ...([install.sensor, install.button].some((x) => x?.addr === '') ? ['The empty addr and key are the Bluetooth device\'s own: fill them in.'] : []),
+  'Then run deploy/backup-db.sh: until the next backup this login is only in the broker\'s own file.',
+];
 const yes = (x) => (x === null ? 'unknown' : x ? 'yes' : 'no');
 const buttonOf = (b) => (b === null ? 'none' : b ? 'on' : 'off');
 /** A value of a status, already made printable by the verifier. */
@@ -298,8 +304,7 @@ function formatBox(op, r) {
   if (op === 'boxes renew') {
     return [
       `box ${r.home} "${r.name}": a new password for its Shelly. The old one no longer works.`,
-      'For the box\'s file (relay/shelly/install.mjs). Shown once, kept nowhere: copy it now.',
-      JSON.stringify(r.install, null, 2),
+      ...fileLines(r.install),
     ].join('\n');
   }
   if (op === 'boxes alerts') return r.alerts.length ? alertsTable(r.alerts) : 'no open alerts';

@@ -72,8 +72,11 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     create table if not exists box_closings (box text, id text, since integer, heard integer, by text, source text, at integer, after integer, ms integer, going integer,
       many integer, odd integer, primary key (box, id));
     create index if not exists box_closings_box_heard on box_closings (box, heard);
+    create index if not exists box_closings_going on box_closings (box) where going = 1;
     create table if not exists box_alerts (id integer primary key, box text, kind text, closing text, text text, began integer, ended integer, seen integer);
-    create index if not exists box_alerts_box_kind on box_alerts (box, kind);
+    create index if not exists box_alerts_box_closing on box_alerts (box, closing);
+    create index if not exists box_alerts_box_began on box_alerts (box, began);
+    create index if not exists box_alerts_going on box_alerts (box, kind) where ended is null;
   `);
   const q = Object.fromEntries(Object.entries({
     add: 'insert into boxes (id, name, step, sensor, button, created) values (?, ?, ?, ?, ?, ?)',
@@ -108,7 +111,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
 
   const boxes = new Map(db.prepare('select * from boxes').all().map((r) => [r.id, { ...r }])); // as in the table; changed only once that is written
   const flying = new Map(); // id -> the press that has no answer yet
-  const failed = new Map(); // id -> how many presses in a row came to nothing though the gate was on
+  const failed = new Map(); // id -> how many presses in a row came to nothing though the gate was on, or came late
   const unread = new Map(); // id -> since when its program says that it hasn't read its settings
   const buckets = new Map(); // id -> {tokens, at}
   let lineSince = null; // our own line to the broker; null: it is down
@@ -125,10 +128,10 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   }
 
   // ---------- alerts ----------
-  /** A closing that wasn't right: one row, with what is known of it by now. */
+  /** A closing that wasn't right: one row, with what is known of it by now. Only of one that is written down, so it's 100 an hour at most. */
   function notRight(r, closing, text) {
     const had = q.alertOf.get(r.id, closing);
-    if (had) q.more.run(text, had.id); else q.alert.run(r.id, 'closing', closing, text, now(), now());
+    if (had) q.more.run(text, had.id); else if (q.closing.get(r.id, closing)) q.alert.run(r.id, 'closing', closing, text, now(), now());
   }
   /** A row of another kind: at most 100 an hour. Closings have a limit of their own. */
   function once(r, kind, text, ended = now()) {
@@ -140,6 +143,12 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     if (going) q.more.run(text, going.id); else once(r, kind, text, null);
   }
   function ends(r, kind) { const going = q.state.get(r.id, kind); if (going) q.over.run(now(), going.id); }
+  /** One more press that came to nothing though the gate was on, or a tap that came late: told from the third in a row on. */
+  function inVain(r, more = '') {
+    const n = (failed.get(r.id) ?? 0) + 1;
+    failed.set(r.id, n);
+    if (n >= 3) begins(r, 'presses', [`three presses in a row came to nothing${more}`]);
+  }
 
   // ---------- a press ----------
   /** One answer that says something about whether the gate is open: whether there is one left. */
@@ -170,11 +179,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     clock.drop(f.timer);
     try {
       if (well === true) { failed.delete(r.id); ends(r, 'presses'); }
-      if (well === false) {
-        const n = (failed.get(r.id) ?? 0) + 1;
-        failed.set(r.id, n);
-        if (n >= 3) begins(r, 'presses', ['three presses in a row came to nothing']);
-      }
+      if (well === false) inVain(r);
     } catch (e) { trouble(e); }
     f.done(answer);
   }
@@ -281,10 +286,13 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     if (m.from > BY_GUARD_MS && (m.from !== last?.from || m.starts !== last?.starts)) once(r, 'program', 'its program had stopped and was started again');
     if (last && m.fw !== last.fw) once(r, 'firmware', `its firmware is ${plain(m.fw)} now, and was ${plain(last.fw)}`); // it may have updated itself
     if (m.bad !== null) unread.delete(r.id); else if (!unread.has(r.id)) unread.set(r.id, t);
+    // What it has against what it was added with. Without the sensor that we count on, a step-by-step gate never opens from the app.
+    const other = ['sensor', 'button'].filter((x) => m[x] !== undefined && (m[x] === null) !== (r[x] === null))
+      .map((x) => `it has ${m[x] === null ? `no ${x}, and was added with one` : `a ${x}, and was added without one`}`);
     const not = [
       ...wrong, ...(Array.isArray(m.bad) ? m.bad.map((x) => `setting ${plain(x)}`) : []), ...(t - unread.get(r.id) > SILENT_MS ? ['its settings can\'t be read'] : []),
       ...(m.stored === false ? ['its list can\'t be stored'] : []), ...(m.guard === false ? ['its other program was found stopped'] : []),
-      ...(m.button === 'lost' && t - r.created >= NEW_MS ? ['its button has to be set up'] : []), ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
+      ...(m.button === 'lost' && t - r.created >= NEW_MS ? ['its button has to be set up'] : []), ...other, ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
     ];
     if (not.length) begins(r, 'settings', not); else ends(r, 'settings');
     if (m.tC > heat) begins(r, 'heat', [`${Math.round(m.tC)} degrees C inside the Shelly`]); else if (typeof m.tC === 'number' && m.tC < heat - 5) ends(r, 'heat');
@@ -371,9 +379,9 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     },
     /** A deleted person's presses stay, without the person and their name. */
     forgetPerson: (person) => { q.nobody.run(person); },
-    /** Switches the gate's own button on or off: it hears of it with our next answer. False: it has none. */
+    /** Switches the gate's own button on or off: it hears of it with our next answer. False: it has none, also by its own last status. */
     button(id, on) {
-      const r = live(id); if (!r || r.button === null) return false;
+      const r = live(id); if (!r || (r.button ?? JSON.parse(r.status)?.button ?? null) === null) return false;
       q.button.run(on ? 1 : 0, id);
       r.button = on ? 1 : 0;
       return true;
@@ -404,6 +412,11 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
         return { state: s === 'open' || s === 'closed' ? s : 'unknown' };
       },
       press: (home, { id, person, name }, allowed) => new Promise((done) => { press(home, { person, name, allowed }, (a) => done({ id, ...a })); }),
+      /** A tap that press.mjs refused as late when it came. Nothing goes to the gate; but if it's our clock that is off, nobody can open it. */
+      late(home) {
+        const r = live(home);
+        try { if (r) inVain(r, ', the last one as it came late: the phone\'s clock or ours may be off'); } catch (e) { trouble(e); }
+      },
     },
   };
   return it;

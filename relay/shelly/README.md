@@ -83,9 +83,9 @@ its end, or if it is by a press that the server never sent, or that was refused.
 program again), `firmware` (it is another than before: the Shelly may have updated
 itself), and the states `silent` (connected, but no status for 3 minutes),
 `settings` (a wrong setting, an error, a list that can't be stored, the guard stopped,
-the button not set up, for which a new gate has a day), `heat`, `battery` (under 20%)
-and `presses` (three in a row came to nothing though it was on). A state has one row
-while it lasts.
+the button not set up, for which a new gate has a day, a button or a sensor that it was
+added without), `heat`, `battery` (under 20%) and `presses` (three in a row came to
+nothing though it was on, or came late). A state has one row while it lasts.
 
 ## Putting it on a Shelly
 

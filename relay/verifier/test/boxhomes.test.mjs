@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { NOTICE } from '../signin.mjs';
 import { commandOf, format } from '../cli.mjs';
 import { brokerHost } from '../boxhomes.mjs';
+import { readBox } from '../../shelly/build.mjs';
 import { b64, boxServer, keyPair, openMsg, signMsg, skip, sleep, until } from './boxsetup.mjs';
 
 test('gates with no hub in the live server: added, used beside a hub, shut doors, deleted both ways', { skip }, async (t) => {
@@ -40,10 +41,13 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     assert.ok(pass.length >= 32);
     assert.deepEqual(one, {
       home: one.home, name: 'Parking gate', owner: owner.person.id, phone: owner.phone.id, step: false, sensor: 'wired', button: true, people: true,
-      install: { id: one.home, step: false, server: { host: 'relay.example:8883', user: `box-${one.home}`, pass } },
+      install: { id: one.home, step: false, sensor: 'wired', button: { addr: '', key: '' }, server: { host: 'relay.example:8883', user: `box-${one.home}`, pass } },
     });
+    // The installer takes it once its password and the button's own are in: readBox is install.mjs's check of the file.
+    assert.throws(() => readBox(one.install), /button needs addr/);
+    assert.deepEqual(readBox({ ...one.install, button: { addr: 'aa:bb:cc:dd:ee:ff', key: '0'.repeat(32) } }).sensor, 'wired');
     const printed = format('boxes add', one);
-    assert.ok(printed.includes(JSON.stringify(one.install, null, 2)) && /Shown once/.test(printed) && !/can't open/.test(printed), printed);
+    assert.ok(printed.includes(JSON.stringify(one.install, null, 2)) && /Shown once/.test(printed) && /Then run deploy\/backup-db\.sh/.test(printed) && /empty addr and key/.test(printed) && !/can't open/.test(printed), printed);
     assert.ok(printed.includes('Its contact only opens it; sensor: wired; button at the gate: yes.'), printed);
     assert.equal(brokerHost('mqtts://relay.example'), 'relay.example:8883', 'a HUB_URL with no port');
     assert.deepEqual({ ...v.db.prepare('select kind, token_hash from homes where id = ?').get(one.home) }, { kind: 'box', token_hash: null });
@@ -228,6 +232,17 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
     const lines = logged.slice(before).filter((l) => l.startsWith('press:'));
     assert.deepEqual(lines, ['press: a box\'s tap 6000 ms behind our clock: late', 'press: a box\'s tap 3000 ms ahead of our clock: late']);
     assert.ok(!lines.join().includes(five.home) && !lines.join().includes(member.person.id));
+    // The third in a row is told: our own clock may be off, and then nobody can open it. The next one that opens ends that.
+    const told = () => v.boxLink.boxes.alerts().filter((a) => a.box === five.home && a.kind === 'presses');
+    for (let i = 0; i < 3; i++) {
+      assert.deepEqual(told(), [], `${i} of them`);
+      assert.deepEqual(await press(member, five.home, 'gate', undefined, behindBy(6000)), { status: 200, body: { why: 'late' } });
+    }
+    assert.match(told()[0].text, /came late: the phone's clock or ours may be off$/);
+    advance(4000);
+    await fresh();
+    assert.deepEqual(await press(member, five.home), { status: 200, body: { ok: true } });
+    assert.deepEqual(told().map((a) => a.ended), [clock()]);
   });
 
   await t.test('a box: the same tap again, 30 s later, gets the first answer and no second press, also after a restart\'s cache', async () => {
@@ -366,16 +381,19 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   await t.test('deleting with the owner\'s account: the Home goes too; a deletion that rolls back leaves the box as it was', async () => {
     four = (await command('boxes add', { who: '+972500000031', phone: owner2.phone.id, name: 'Back door' }))[1].result;
     const c4 = await shelly(four.install);
+    assert.deepEqual(await press(owner2, four.home), { status: 200, body: { ok: true } });
     let fail = true;
     v.people.onDelete(() => { if (fail) { fail = false; throw new Error('the disk is full'); } });
     const [s, e] = await command('people delete', { who: owner2.person.id });
     assert.deepEqual([s, e], [400, { error: 'the disk is full' }]);
     assert.equal(boxOf(four.home).ended, null, 'the box as it was, in memory too');
+    assert.equal(v.press.logOf(four.home).length, 1);
     assert.deepEqual(boxHomes().filter((h) => h === four.home), [four.home]);
     const downs = c4.downs();
     assert.equal(v.people.deletePerson(owner2.person.id), 'deleted');
     assert.notEqual(boxOf(four.home).ended, null, 'ended right after the commit, before anything is awaited');
     assert.equal(v.db.prepare('select 1 from homes where id = ?').get(four.home), undefined);
+    assert.equal(v.press.logOf(four.home).length, 0, 'its press log went with it, as by homes delete');
     assert.notEqual(v.db.prepare('select notified_at from tombstones where home = ?').get(four.home).notified_at, null);
     await until('dropped', () => !boxOf(four.home));
     await until('out', () => !c4.connected);
@@ -429,12 +447,19 @@ test('gates with no hub in the live server: added, used beside a hub, shut doors
   await t.test('a restart: a box with no Home is ended, and no role is asked for a box\'s Home', async () => {
     const lost = await v.boxLink.add({ name: 'Lost' }); // the server stopped between the box and its Home
     assert.equal(boxOf(lost.id).ended, null);
+    // And one whose owner's account was deleted while an older server ran: it lets go of the people, and leaves the box and its Home.
+    const left = (await command('boxes add', { who: owner.person.id, phone: owner.phone.id, name: 'Left' }))[1].result.home;
+    v.people.dropHome(left);
     await v.stop();
     sent.length = 0;
     await x.start();
     v = x.v;
     assert.notEqual(boxOf(lost.id).ended, null);
+    assert.notEqual(boxOf(left).ended, null);
+    assert.ok(!boxHomes().includes(left));
+    assert.notEqual(v.db.prepare('select notified_at from tombstones where home = ?').get(left).notified_at, null);
     assert.equal(boxOf(three.home).ended, null, 'a box with its Home stays');
+    assert.ok(boxHomes().includes(three.home));
     assert.ok(sent.some((c) => c.command === 'getRole' && c.rolename === `home-${hubHome}`), 'the hub\'s Home role was looked at');
     assert.ok(!sent.some((c) => JSON.stringify(c).includes(`home-${three.home}`)), 'the box\'s wasn\'t');
     await until('the boxes\' line', () => v.boxLink.isUp());

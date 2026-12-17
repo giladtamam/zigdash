@@ -7,7 +7,8 @@
 // as told (the chat service never knew it); then, right after the commit and before anything is awaited, boxes.end, so no ask and
 // no press goes out to it any more; then boxLink.drop, which may fail while the broker is away (boxlink.mjs tries again each hour).
 // box.mjs's own transactions don't nest, so inside another one only boxes.end would be safe; it isn't called there either, so a
-// deletion that rolls back leaves the box as it was. At start, a box with no Home is ended: the server stopped between the two.
+// deletion that rolls back leaves the box as it was. At start, a box with no Home is ended (the server stopped between the two), and
+// so is one whose Home nobody owns (its owner's account was deleted while an older server ran, which knows nothing of boxes).
 //
 // The admin's other commands for a box (cli.mjs): its row in `homes status`, `boxes list`, `show`, `button`, `renew`, `alerts` and
 // `seen`. Only a box that is live: an unknown id, a Home on a hub or a box that has ended is an error in plain words. No person's
@@ -44,10 +45,9 @@ export function brokerHost(url) {
 /**
  * The boxes' Homes on [db]: [boxLink] is createBoxLink's, [svc] createSvc's, [people] createPeople's; [personOf] finds a person as
  * the `people …` commands do (support.mjs); [hubUrl] is the broker's address for hubs, which boxes use too. server.mjs's
- * [dropHomeRows](home, {told}) deletes a Home's rows as for any Home, and [bury](home, {told}) leaves its tombstone; both inside
- * the caller's transaction.
+ * [dropHomeRows](home, {told}) deletes a Home's rows as for any Home and leaves its tombstone, inside the caller's transaction.
  */
-export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now = Date.now, log = console.error, dropHomeRows, bury }) {
+export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now = Date.now, log = console.error, dropHomeRows }) {
   const kindOf = db.prepare('select kind from homes where id = ?');
   const isBox = (home) => kindOf.get(String(home))?.kind === 'box';
   let lineSince = null; // our own line to the broker, in [now]'s clock; null: it is down
@@ -128,7 +128,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
         throw new Error('its Home was deleted meanwhile: nothing to set up');
       }
       if (failed) throw new Error(`the broker can't be reached (${failed.message}): run it again (the old password may have stopped working)`);
-      return { home: b.id, name: b.name, install: { id: b.id, step: b.step, server: { host: brokerHost(hubUrl), user: made.user, pass: made.pass } } };
+      return { home: b.id, name: b.name, install: forFile(b, made) };
     },
     /** {now, alerts: [{id, box, kind, text, began, ended}]}: the open alerts of every live box. */
     alerts: () => ({ now: now(), alerts: openOf(new Set(live().map((b) => b.id))) }),
@@ -155,6 +155,12 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
   function tx(f) {
     db.exec('begin');
     try { const x = f(); db.exec('commit'); return x; } catch (e) { db.exec('rollback'); throw e; }
+  }
+  /** What the box's file for relay/shelly/install.mjs needs from here, so that the two agree. What only a Bluetooth button or sensor
+   * knows is left empty, and the installer refuses it so. */
+  function forFile({ id, step, sensor, button }, { user, pass }) {
+    const radio = { addr: '', key: '' };
+    return { id, step, sensor: sensor === 'bluetooth' ? radio : sensor, button: button === null ? null : radio, server: { host: brokerHost(hubUrl), user, pass } };
   }
   /** The phone [phoneId] of [person], not revoked; throws otherwise. */
   function phoneOf(person, phoneId) {
@@ -194,7 +200,7 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
     return {
       home: made.id, name: clean, owner: person.id, phone, step: !!step, sensor: sensor ?? null, button: !!button,
       people: !step || sensor === 'wired', // box.mjs: a step-by-step gate is opened only while a wired sensor reads it closed
-      install: { id: made.id, step: !!step, server: { host: brokerHost(hubUrl), user: made.user, pass: made.pass } },
+      install: forFile({ id: made.id, step: !!step, sensor: sensor ?? null, button: button ? true : null }, made),
     };
   }
 
@@ -218,24 +224,25 @@ export function createBoxHomes(db, { boxLink, svc, people, personOf, hubUrl, now
       return 'deleted';
     },
     /**
-     * people.onOwnedHomeGone, inside the deletion of the owner's account, after the hooks every Home gets: a box's Home goes too,
-     * and the box once that is committed.
+     * people.onOwnedHomeGone, inside the deletion of the owner's account, after the hooks every Home gets: a box's Home goes too, as
+     * by `homes delete`, and the box once that is committed.
      */
     ownerGone(home) {
       if (!isBox(home)) return undefined;
-      db.prepare('delete from homes where id = ?').run(home);
-      bury(home, { told: true });
+      dropHomeRows(home, { told: true });
       return () => end(home);
     },
-    /** At start: each box that has no Home is ended (boxlink.mjs drops it). */
+    /** At start: each box that has no Home, or whose Home nobody owns, is ended (boxlink.mjs drops it). */
     endLost() {
       for (const b of boxLink.boxes.list()) {
-        if (b.ended !== null || isBox(b.id)) continue;
+        const home = isBox(b.id);
+        if (b.ended !== null || (home && people.membersOf(b.id)[0]?.role === 'owner')) continue;
+        if (home) tx(() => dropHomeRows(b.id, { told: true }));
         boxLink.boxes.end(b.id);
-        log(`boxes: ${b.id} has no Home; ended`);
+        log(`boxes: ${b.id} has no Home${home ? ' that anybody owns' : ''}; ended`);
       }
     },
-    /** svc for gates.mjs and press.mjs: each call, with every argument it was given, to the box or to the hub; and isBox. */
-    svc: { ...Object.fromEntries(CALLS.map((f) => [f, (home, ...rest) => (isBox(home) ? boxLink.boxes.svc : svc)[f](home, ...rest)])), isBox },
+    /** svc for gates.mjs and press.mjs: each call, with every argument it was given, to the box or to the hub; and isBox, and late (a box's only). */
+    svc: { ...Object.fromEntries(CALLS.map((f) => [f, (home, ...rest) => (isBox(home) ? boxLink.boxes.svc : svc)[f](home, ...rest)])), isBox, late: boxLink.boxes.svc.late },
   };
 }

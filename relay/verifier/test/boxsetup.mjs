@@ -1,8 +1,8 @@
-// What the tests of gates with no hub in the live server share (boxhomes.test.mjs, boxadmin.test.mjs): a real Mosquitto with dynamic
-// security, started here on a free local port (the tests skip when it isn't installed); the verifier on it, with a clock the test
-// moves; and each box an MQTT client of the test's that answers as the Shelly's program does, as in boxlink.test.mjs. The verifier's
-// dynamic-security commands go through the test's own admin login, so that they can be read, and so that the broker can be stopped
-// in the middle of one.
+// What the tests of gates with no hub share: a real Mosquitto with dynamic security, started here on a free local port (the tests
+// skip when it isn't installed), also for boxlink.test.mjs; and for boxhomes.test.mjs, boxadmin.test.mjs and ../../shelly/test/whole.mjs
+// the verifier on it, with a clock the test moves, and each box an MQTT client of the test's that answers as the Shelly's program
+// does. The verifier's dynamic-security commands go through the test's own admin login, so that they can be read, and so that the
+// broker can be stopped in the middle of one.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,7 +17,13 @@ import { signedText } from '../people.mjs';
 import { fakeEmail, fakeSms } from '../signin.mjs';
 
 const have = (bin) => spawnSync('which', [bin]).status === 0;
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
+/** A free port below those that the system gives out by itself, so it's still free when the broker comes back after a stop. */
+export const freePort = async () => {
+  for (;;) {
+    const port = crypto.randomInt(20000, 32000);
+    if (await new Promise((r) => { const s = net.createServer().once('error', () => r(false)).listen(port, '127.0.0.1', () => s.close(() => r(true))); })) return port;
+  }
+};
 const plugin = ['/opt/homebrew/lib/mosquitto_dynamic_security.so', '/usr/lib/mosquitto_dynamic_security.so', '/usr/lib/x86_64-linux-gnu/mosquitto_dynamic_security.so'].find((p) => fs.existsSync(p));
 export const skip = !have('mosquitto') || !have('mosquitto_ctrl') || !plugin ? 'mosquitto with dynamic security not installed' : false;
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,9 +48,17 @@ export async function broker(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-boxhomes-')), port = await freePort(), password = crypto.randomBytes(12).toString('hex'), conf = path.join(dir, 'mosquitto.conf');
   assert.equal(spawnSync('mosquitto_ctrl', ['dynsec', 'init', path.join(dir, 'dynsec.json'), 'admin', password]).status, 0);
   fs.writeFileSync(conf, `listener ${port} 127.0.0.1\nallow_anonymous false\npersistence false\nplugin ${plugin}\nplugin_opt_config_file ${dir}/dynsec.json\n`);
-  const b = { dir, port, password, url: `mqtt://127.0.0.1:${port}`, run: null };
-  b.start = async () => { b.run = spawn('mosquitto', ['-c', conf], { stdio: 'ignore' }); await until('the broker', () => new Promise((r) => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); })); };
-  b.stop = () => new Promise((r) => { b.run.once('exit', r); b.run.kill(); });
+  const b = { dir, port, password, url: `mqtt://127.0.0.1:${port}` };
+  let run = null;
+  const gone = () => !run || run.exitCode !== null || run.signalCode !== null;
+  b.start = async () => {
+    run = spawn('mosquitto', ['-c', conf], { stdio: 'ignore' });
+    await until('the broker', () => {
+      assert.ok(!gone(), 'the broker stopped at once: is its port taken?');
+      return new Promise((r) => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+    });
+  };
+  b.stop = () => new Promise((r) => { if (gone()) return r(); run.once('exit', r); run.kill(); }); // one that has gone by itself says so no more
   const clients = [];
   b.connect = (username, pass, o = {}) => new Promise((resolve) => {
     const c = mqtt.connect(b.url, { username, password: pass, clientId: `${username}-${clients.length}`, protocolVersion: 4, reconnectPeriod: 0, ...o });
@@ -67,7 +81,9 @@ export async function broker(t) {
       admin.publish('$CONTROL/dynamic-security/v1', JSON.stringify({ commands: commands.map((c, i) => ({ ...c, correlationData: `${tag}-${i}` })) }));
     });
   };
-  t.after(async () => { for (const c of clients) c.end(true); if (b.run.exitCode === null) await b.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
+  /** As server.mjs sends them: what is there already, or isn't there any more, is done. */
+  b.settle = async (commands) => { const bad = (await b.control(commands)).filter((r) => r.error && !/already exists|not found/i.test(r.error)); if (bad.length) throw new Error(bad[0].error); };
+  t.after(async () => { for (const c of clients) c.end(true); await b.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
   return b;
 }
 

@@ -367,7 +367,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   // A box's Home (boxhomes.mjs): gates.mjs and press.mjs reach its gate through box.mjs, every other Home's through its hub.
   const boxHomes = createBoxHomes(db, {
     boxLink, svc, people, personOf: (ref) => support.personOf(ref), hubUrl: cfg.hubUrl, now, log,
-    dropHomeRows: (home, o) => dropHomeRows(home, o), bury: (home, o) => bury(home, o),
+    dropHomeRows: (home, o) => dropHomeRows(home, o),
   });
   const gates = createGates(people, boxHomes.svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
@@ -700,10 +700,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     support.dropHome(homeId);
     svc.dropHome(homeId);
     presence.dropHome(homeId);
-    bury(homeId, { told });
-  }
-  const bury = (homeId, { told = false } = {}) =>
     db.prepare('insert or replace into tombstones (home, deleted_at, notified_at) values (?, ?, ?)').run(homeId, now(), told ? now() : null);
+  }
   async function notifyDeleted(homeId) {
     if (!(await tellChat('/v1/internal/home-deleted', homeId))) return false;
     db.prepare('update tombstones set notified_at = ? where home = ?').run(now(), homeId);

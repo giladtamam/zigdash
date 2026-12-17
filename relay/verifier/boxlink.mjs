@@ -1,7 +1,8 @@
 // The way between the gates with no hub (box.mjs) and the broker. One login of our own (zigdash-box), which reaches every box's
 // topics and nothing else; and for each box a login and a role of its own (box-<id>), which reach only that box's topics:
 //
-//   zg/<id>/up/{pass,done,alive}   from the box: never kept by the broker, QoS 0
+//   zg/<id>/up/{pass,done,alive}   from the box: never kept by the broker, QoS 0. These three and no other: a login that was stolen
+//                                  could otherwise leave any number of kept messages there, in the memory that all hubs share
 //   zg/<id>/online                 "true", or "false" by its will: the one message that is kept
 //   zg/<id>/down/{ask,press,ok}    to the box: never kept, QoS 0, and never put in a queue here while our line is down, so that
 //                                  no press goes out later than it was asked for
@@ -22,7 +23,7 @@ const ELSE = ['publishClientSend', 'publishClientReceive', 'subscribePattern'].m
 /** What our own login may. It also writes `online`: an empty one takes a dropped box's away. */
 export const BOX_ACLS = [...may('zg/+/up/#', ...READ), ...may('zg/+/online', ...READ, 'publishClientSend'), ...may('zg/+/down/#', 'publishClientSend'), ...ELSE];
 /** What the box [id] may. */
-export const boxAcls = (id) => [...may(`zg/${id}/up/#`, 'publishClientSend'), ...may(`zg/${id}/online`, 'publishClientSend'), ...may(`zg/${id}/down/#`, ...READ), ...ELSE];
+export const boxAcls = (id) => [...['up/pass', 'up/done', 'up/alive', 'online'].flatMap((x) => may(`zg/${id}/${x}`, 'publishClientSend')), ...may(`zg/${id}/down/#`, ...READ), ...ELSE];
 
 /**
  * The boxes on [db], and their broker at [mqttUrl]. [control] and [settle] are server.mjs's dynamic-security calls: the answers to some

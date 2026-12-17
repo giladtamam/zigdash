@@ -33,8 +33,9 @@
 // checked by people.verify) more than 5 s behind our clock or 2 s ahead is
 // answered {why: late}. Looked at right after the repeat check, before the
 // limits and any write, so a tap refused there is kept nowhere (one line in
-// the server's log, how far it was off and nothing else) and the next tap is
-// a new one; and again right before svc.press, since a write may wait 2 s
+// the server's log, how far it was off and nothing else; and svc.late, so that
+// box.mjs tells us of three in a row: our own clock may be off) and the next tap
+// is a new one; and again right before svc.press, since a write may wait 2 s
 // (busy_timeout): logged 'late'. phone_off is how far off it was at the
 // first look (null for a hub and a link). svc.press is given `allowed`,
 // which box.mjs asks again after the Shelly's answer: if it isn't true
@@ -62,7 +63,7 @@ const OURS = new Set(['ok', 'pending', 'unknown', 'revoked', 'not a member', 'no
 
 /**
  * The press route on [people] (createPeople's) and [svc] (createSvc's).
- * [now] is the clock svc's lastPong is kept in. [svc] may also have isBox(home) (boxhomes.mjs's).
+ * [now] is the clock svc's lastPong is kept in. [svc] may also have isBox(home) and late(home) (boxhomes.mjs's).
  */
 export function createPress(db, people, svc, { now = Date.now, log = console.error } = {}) {
   const isBox = (home) => svc.isBox?.(home) === true;
@@ -209,6 +210,7 @@ export function createPress(db, people, svc, { now = Date.now, log = console.err
       const phoneOff = phoneAt == null ? null : now() - phoneAt;
       if (phoneOff != null && astray(phoneOff)) {
         log(`press: a box's tap ${phoneOff > 0 ? `${phoneOff} ms behind` : `${-phoneOff} ms ahead of`} our clock: late`);
+        svc.late?.(home);
         return send(res, 200, { why: 'late' });
       }
 
