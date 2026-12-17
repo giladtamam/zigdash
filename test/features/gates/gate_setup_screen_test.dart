@@ -1287,6 +1287,80 @@ void main() {
         expect(results, isEmpty);
       });
 
+      testWidgets('Save anyway, then the save sent back through the PIN '
+          'step: not asked again', (tester) async {
+        final calls = <(GateMarkKind, GateInput, String?)>[];
+        // The hub has a PIN this phone hadn't heard of.
+        final p = port()..markErrors.add(GateSetupError.pinExists);
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.sensor,
+          beforeMark: hook(calls, const GateMarkAskFirst('Gate')),
+        );
+        await learn(tester, p);
+        await _tap(tester, 'Save anyway');
+        expect(p.marks.single['pin'], isNull);
+        expect(find.text('Enter the gate PIN'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), '2468');
+        await tester.pump();
+        await _tap(tester, 'Next');
+        expect(find.text('Door sensor'), findsOneWidget);
+        await learn(tester, p);
+        expect(find.text(willStop), findsNothing);
+        expect(calls, hasLength(1));
+        expect(p.marks, hasLength(2));
+        expect(p.marks.last['pin'], '2468');
+        expect(results, [GateSetupResult.leftAsGate]);
+      });
+
+      testWidgets('once the line was shown, the sensor save asks nothing '
+          '(an Engine before 3.17.0 still lists the gate)', (tester) async {
+        final calls = <GateMarkKind>[];
+        final p = port();
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(input: GateInput.open),
+          beforeMark: (kind, {required input, required sensor, buttons}) {
+            calls.add(kind);
+            // What a stale People state would answer for the sensor save.
+            return kind == GateMarkKind.input
+                ? const GateMarkTellAfter('Gate')
+                : const GateMarkAskFirst('Gate');
+          },
+        );
+        await _pressTwice(tester);
+        await _tap(tester, 'Stopped or turned back');
+        await _tap(tester, 'Next');
+        await _tap(tester, 'OK');
+        await learn(tester, p);
+        expect(find.text(willStop), findsNothing);
+        expect(calls, [GateMarkKind.input]);
+        expect(p.marks, hasLength(2));
+        expect(results, [GateSetupResult.saved]);
+      });
+
+      testWidgets('Cancel tells nothing: the next Done asks again', (
+        tester,
+      ) async {
+        final calls = <(GateMarkKind, GateInput, String?)>[];
+        final p = port();
+        await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.sensor,
+          beforeMark: hook(calls, const GateMarkAskFirst('Gate')),
+        );
+        await learn(tester, p);
+        await _tap(tester, 'Cancel');
+        await _tap(tester, 'Done');
+        expect(find.text(willStop), findsOneWidget);
+        expect(calls, hasLength(2));
+      });
+
       testWidgets('Proceed: no line, no question', (tester) async {
         final calls = <(GateMarkKind, GateInput, String?)>[];
         final p = port();

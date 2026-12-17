@@ -539,6 +539,44 @@ void main() {
       expect(find.text('Not saved. Try again.'), findsNothing);
     });
 
+    testWidgets('Save anyway once: this screen asks no more (an Engine '
+        'before 3.17.0 still lists the gate in its People state)', (
+      tester,
+    ) async {
+      const second = '0x00124b0000000b02';
+      final calls = <(GateMarkKind, GateInput, GateSensor?, List<String>?)>[];
+      final port = _Port();
+      await tester.pumpWidget(
+        _app(
+          port,
+          FakeHub(),
+          gate: const Gate(
+            ieee: _gateIeee,
+            name: 'Gate relay',
+            sensor: sensor,
+            buttons: [_btn, second],
+          ),
+          beforeMark: hook(calls),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save anyway'));
+      await tester.pumpAndSettle();
+      expect(port.marks, [
+        [second],
+      ]);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(find.text(willStop), findsNothing);
+      expect(calls, hasLength(1));
+      expect(port.marks, [
+        [second],
+        <String>[],
+      ]);
+    });
+
     testWidgets('Proceed: saved with no question', (tester) async {
       final port = _Port();
       await tester.pumpWidget(

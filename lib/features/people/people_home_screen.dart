@@ -142,6 +142,13 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> with Widget
       children: [
         if (pending) ...[
           line(l10n.peopleHomePending, const Key('people-home-pending')),
+          // A Check again or a pull that wasn't answered says so (never an
+          // ask of its own): the line above is still the last word heard.
+          if (failed != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(failed, key: const Key('people-home-failed'), style: TextStyle(color: theme.colorScheme.error)),
+            ),
           check,
         ]
         // Gates already known stay on screen while it asks again.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,9 +83,19 @@ class _Verifier extends PeopleClient {
     return (accept, accept == PeopleAccept.accepted ? '0123456789abcdef' : null);
   }
 
+  /// Set: each ask for the Homes waits for its own completer in [holds],
+  /// and answers with what is listed once it is let go.
+  var holdHomes = false;
+  final holds = <Completer<void>>[];
+
   @override
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     calls.add('homes');
+    if (holdHomes) {
+      final hold = Completer<void>();
+      holds.add(hold);
+      await hold.future;
+    }
     if (homesAnswer != PeopleCall.ok) return (homesAnswer, const <PeopleHome>[], 0);
     return (PeopleCall.ok, has, waiting);
   }
@@ -491,6 +503,49 @@ void main() {
       await tester.pump(peopleWaitEvery * 4);
       await tester.pumpAndSettle();
       expect(homesAsked(), asked);
+    });
+
+    testWidgets('while the button asks, none of its own', (tester) async {
+      verifier
+        ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+        ..has = const []
+        ..waiting = 1;
+      await pump(tester, at: Routes.peopleSignIn);
+      verifier.holdHomes = true;
+      await tester.tap(find.byKey(const Key('people-invite-check')));
+      await tester.pump();
+      expect(verifier.holds, hasLength(1));
+      await tester.pump(peopleWaitEvery);
+      expect(verifier.holds, hasLength(1));
+      verifier.holds.single.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-invite-waiting')), findsOneWidget);
+    });
+
+    testWidgets("an answer of its own that comes after the button's changes nothing", (tester) async {
+      verifier
+        ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+        ..has = const []
+        ..waiting = 1;
+      await pump(tester, at: Routes.peopleSignIn);
+      verifier.holdHomes = true;
+      // An ask of its own, then the button's, both held.
+      await tester.pump(peopleWaitEvery);
+      expect(verifier.holds, hasLength(1));
+      await tester.tap(find.byKey(const Key('people-invite-check')));
+      await tester.pump();
+      expect(verifier.holds, hasLength(2));
+      // The button's answer: nothing shared any more.
+      verifier.waiting = 0;
+      verifier.holds[1].complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-invite-none')), findsOneWidget);
+      // Its own answer comes last and lists a Home: the screen stays as the button left it.
+      verifier.has = const [PeopleHome(home: '0123456789abcdef')];
+      verifier.holds[0].complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-invite-none')), findsOneWidget);
+      expect(find.text('people 0123456789abcdef'), findsNothing);
     });
   });
 

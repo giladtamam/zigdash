@@ -597,6 +597,48 @@ void main() {
       expect(stop, findsNothing, reason: 'a late empty answer changes nothing');
     });
 
+    for (final (name, gates) in [('a gate listed', listed), ('none listed', <PeopleGate>[])]) {
+      testWidgets('$name, another screen over People while it asks: nothing opens over it', (tester) async {
+        verifier.gateList = gates;
+        await open(tester, atHome: false);
+        verifier.hold = Completer<void>();
+        await tester.tap(invite);
+        await tester.pump();
+        expect(working, findsOneWidget);
+        unawaited(nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('elsewhere')))));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        verifier.hold!.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.text('elsewhere'), findsOneWidget);
+        expect(find.byType(PeopleAddScreen, skipOffstage: false), findsNothing);
+        expect(find.byKey(const Key('people-invite-no-gate'), skipOffstage: false), findsNothing);
+        nav.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(form, findsNothing);
+        expect(stop, findsNothing);
+        expect(working, findsNothing);
+      });
+    }
+
+    testWidgets('People left while it asks: nothing opens', (tester) async {
+      verifier.gateList = listed;
+      await open(tester, atHome: false);
+      verifier.hold = Completer<void>();
+      await tester.tap(invite);
+      await tester.pump();
+      unawaited(nav.currentState!.pushReplacement(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('elsewhere')))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(PeopleScreen, skipOffstage: false), findsNothing);
+      verifier.hold!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(PeopleAddScreen, skipOffstage: false), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the list kept on the phone never decides', (tester) async {
       // Kept: this Home with a gate. The verifier now: none.
       await prefs.setString('people_homes', jsonEncode([const PeopleHome(home: _home, role: 'owner', gates: listed).toJson()]));

@@ -643,6 +643,7 @@ void main() {
       };
       final gates = HomeGates()..apply(GateTopics.gate(ieee), jsonEncode(copy));
       final results = <GateSetupResult?>[];
+      late ProviderContainer container;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -684,7 +685,7 @@ void main() {
               builder: (context) => TextButton(
                 onPressed: () async => results.add(
                   await openGateSetup(
-                    container: ProviderScope.containerOf(context),
+                    container: container = ProviderScope.containerOf(context),
                     navigator: Navigator.of(context),
                     messenger: ScaffoldMessenger.of(context),
                     notSent: 'not sent',
@@ -703,6 +704,8 @@ void main() {
       await tester.tap(find.text('open'));
       await _run(tester, 40);
       expect(find.text('Door sensor'), findsOneWidget);
+      // Kept for the route's life (nothing else here watches it).
+      expect(container.exists(peopleStateProvider('c1')), isTrue);
       // Its sensor isn't listed any more: No sensor, then Done.
       await tester.tap(find.text('No sensor'));
       await _run(tester, 2);
@@ -719,6 +722,9 @@ void main() {
       await _run(tester, 20);
       expect((marks(hub).single['gate']! as Map)['sensor'], isNull);
       expect(results, [GateSetupResult.leftAsGate]);
+      // Let go once the setup has closed.
+      await _run(tester, 5);
+      expect(container.exists(peopleStateProvider('c1')), isFalse);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
     });

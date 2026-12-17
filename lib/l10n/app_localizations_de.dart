@@ -6811,12 +6811,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String gatePeopleStopped(String gate) {
-    return '$gate öffnet nicht mehr für People.';
+    return '$gate öffnet sich nicht mehr für People.';
   }
 
   @override
   String gatePeopleWillStop(String gate) {
-    return '$gate öffnet danach nicht mehr für People.';
+    return '$gate öffnet sich danach nicht mehr für People.';
   }
 
   @override

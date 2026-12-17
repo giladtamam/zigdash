@@ -58,6 +58,8 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
   StreamSubscription<MqttRxMessage>? _listen;
   String? _listenTopic;
   String? _pin;
+  // Save anyway answered to "will stop opening for People" ([_save]).
+  var _peopleTold = false;
 
   @override
   void dispose() {
@@ -100,10 +102,13 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
   }
 
   /// Saves [buttons]. When the save would take the gate off People, asks
-  /// first, once, before any PIN ([asked]: already answered, the retry
-  /// after a PIN this phone hadn't heard of); Cancel sends nothing.
+  /// first, before any PIN ([asked]: already answered, the retry after a
+  /// PIN this phone hadn't heard of); Cancel sends nothing. Once Save
+  /// anyway is answered, this screen asks no more: the hub's People state
+  /// may still list the gate (an Engine before 3.17.0 doesn't publish it
+  /// again after a change).
   Future<bool> _save(List<String> buttons, {bool asked = false}) async {
-    if (!asked) {
+    if (!asked && !_peopleTold) {
       final go =
           widget.beforeMark?.call(
             GateMarkKind.buttons,
@@ -112,9 +117,11 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
             buttons: buttons,
           ) ??
           const GateMarkProceed();
-      if (go is GateMarkAskFirst &&
-          (!await askGatePeopleWillStop(context, go.gate) || !mounted)) {
-        return false;
+      if (go is GateMarkAskFirst) {
+        if (!await askGatePeopleWillStop(context, go.gate) || !mounted) {
+          return false;
+        }
+        _peopleTold = true;
       }
     }
     if (widget.port.homeHasPin && _pin == null) {

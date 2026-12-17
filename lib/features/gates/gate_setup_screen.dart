@@ -393,20 +393,28 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
     open();
   }
 
+  // People was told in this run (the line shown, or Save anyway answered):
+  // nothing more is said. The hub's People state may still list the gate
+  // (an Engine before 3.17.0 doesn't publish it again after a change), and
+  // a save sent back through the PIN step would ask again.
+  var _peopleTold = false;
+
   /// What [GateSetupScreen.beforeMark] says about this mark (A3).
   GateMarkGo _people(
     GateMarkKind kind, {
     required GateInput input,
     required GateSensor? sensor,
-  }) =>
-      widget.beforeMark?.call(kind, input: input, sensor: sensor) ??
-      const GateMarkProceed();
+  }) => _peopleTold
+      ? const GateMarkProceed()
+      : widget.beforeMark?.call(kind, input: input, sensor: sensor) ??
+            const GateMarkProceed();
 
   /// Once [err] says the mark was stored, the line [go] asks for, if any:
   /// over the step that comes next (not awaited, so the step that sent the
   /// mark doesn't stay busy under it).
   void _tellAfter(GateMarkGo go, GateSetupError? err) {
     if (err != null || go is! GateMarkTellAfter || !mounted) return;
+    _peopleTold = true;
     unawaited(showGatePeopleStopped(context, go.gate));
   }
 
@@ -452,7 +460,11 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
   Future<bool> _sensorGo(GateSensor? sensor) async {
     final go = _people(GateMarkKind.sensor, input: _input!, sensor: sensor);
     if (go is! GateMarkAskFirst) return true;
-    return mounted && await askGatePeopleWillStop(context, go.gate);
+    if (!mounted || !await askGatePeopleWillStop(context, go.gate)) {
+      return false;
+    }
+    _peopleTold = true;
+    return true;
   }
 
   /// Step 1 asks for the Home's PIN only when it has one (set earlier),
@@ -1508,8 +1520,12 @@ class _SensorStepState extends State<_SensorStep> {
           );
     if (widget.before case final before?) {
       _asking = true;
-      final go = await before(gateSensor);
-      _asking = false;
+      final bool go;
+      try {
+        go = await before(gateSensor);
+      } finally {
+        _asking = false;
+      }
       if (!go || !mounted) return;
     }
     setState(() {

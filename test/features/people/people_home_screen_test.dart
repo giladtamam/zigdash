@@ -426,6 +426,31 @@ void main() {
       await end(tester);
     });
 
+    testWidgets('pending: a Check again not heard says so under the line; an ask of its own never does', (tester) async {
+      const waits = (PeopleCall.ok, [PeopleHome(home: _a, pending: true)], 0);
+      final failedLine = find.byKey(const Key('people-home-failed'));
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final verifier = _Verifier(waits);
+      await pump(tester, verifier);
+      verifier.answer = (PeopleCall.unreachable, const [], 0);
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(pendingLine, findsOneWidget);
+      expect(failedLine, findsNothing);
+      await tester.tap(check);
+      await settle(tester);
+      expect(pendingLine, findsOneWidget);
+      expect(failedLine, findsOneWidget);
+      expect(enabled(tester), isTrue);
+      // Heard again, still waiting: the failure goes.
+      verifier.answer = waits;
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(pendingLine, findsOneWidget);
+      expect(failedLine, findsNothing);
+      await end(tester);
+    });
+
     testWidgets('no gate ready: asks again by itself, and stops once gates show', (tester) async {
       await start(const [PeopleHome(home: _a)]);
       final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a)], 0));
