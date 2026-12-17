@@ -52,6 +52,10 @@ class _Verifier extends PeopleClient {
   var gateList = const <PeopleGate>[];
   var asked = 0;
 
+  /// How the Homes come back; [offline]: this Home's hub not heard.
+  var homesCall = PeopleCall.ok;
+  var offline = false;
+
   /// While set and not completed, the Homes aren't answered.
   Completer<void>? hold;
 
@@ -59,7 +63,8 @@ class _Verifier extends PeopleClient {
   Future<(PeopleCall, List<PeopleHome>, int)> homes() async {
     asked++;
     await hold?.future;
-    return (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', gates: gateList)], 0);
+    if (homesCall != PeopleCall.ok) return (homesCall, const <PeopleHome>[], 0);
+    return (PeopleCall.ok, [PeopleHome(home: _home, role: 'owner', gates: gateList, offline: offline)], 0);
   }
 
   @override
@@ -493,7 +498,124 @@ void main() {
     }
   });
 
+  group('Invite asks the verifier at the tap (people-invite-simple.md A2)', () {
+    const listed = [PeopleGate(key: _front, name: 'Front')];
+
+    Future<void> tapAndWait(WidgetTester tester) async {
+      await tester.tap(invite);
+      await tester.pump();
+      await tester.pump(peopleInviteAskAgain);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('away, the verifier lists no gate: "No gate can be shared yet", asked once', (tester) async {
+      await open(tester, atHome: false, gates: Stream.value(_view([_gate(_front, input: GateInput.open)])));
+      final before = verifier.asked;
+      await tapAndWait(tester);
+      expect(said('No gate can be shared yet.'), findsOneWidget);
+      expect(ok, findsOneWidget);
+      expect(form, findsNothing);
+      expect(verifier.asked, before + 1, reason: 'the phone not saying Can: no second ask');
+    });
+
+    testWidgets('away, the verifier lists a gate: the form', (tester) async {
+      verifier.gateList = listed;
+      await open(tester, atHome: false);
+      await expectForm(tester);
+    });
+
+    testWidgets('the hub says Can, the verifier lists none: asked again after 2 s, then the stop', (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front, input: GateInput.open)])));
+      final before = verifier.asked;
+      await tester.tap(invite);
+      await tester.pump();
+      expect(verifier.asked, before + 1);
+      expect(working, findsOneWidget, reason: '+ busy while it asks');
+      expect(stop, findsNothing);
+      await tester.pump(peopleInviteAskAgain);
+      await tester.pumpAndSettle();
+      expect(verifier.asked, before + 2);
+      expect(said('No gate can be shared yet.'), findsOneWidget);
+      expect(form, findsNothing);
+      expect(working, findsNothing);
+    });
+
+    testWidgets("the hub says Can, the verifier's second answer lists it: the form", (tester) async {
+      await open(tester, gates: Stream.value(_view([_gate(_front, input: GateInput.open)])));
+      await tester.tap(invite);
+      await tester.pump();
+      verifier.gateList = listed; // the hub's push came within the 2 s
+      await tester.pump(peopleInviteAskAgain);
+      await tester.pumpAndSettle();
+      expect(stop, findsNothing);
+      expect(form, findsOneWidget);
+    });
+
+    testWidgets("the hub's own None stops at once: the verifier isn't asked", (tester) async {
+      verifier.gateList = listed;
+      await open(tester, gates: Stream.value(_view([_gate(_front)])));
+      final before = verifier.asked;
+      await tapInvite(tester);
+      expect(said('No gate can be shared yet. Set up Front.'), findsOneWidget);
+      expect(verifier.asked, before);
+    });
+
+    for (final (name, call, offline) in [
+      ('not reached', PeopleCall.unreachable, false),
+      ('signed out', PeopleCall.signedOut, false),
+      ("the home's hub offline", PeopleCall.ok, true),
+    ]) {
+      testWidgets('$name: the hub\'s list decides, and away the form opens', (tester) async {
+        verifier
+          ..homesCall = call
+          ..offline = offline;
+        await open(tester, gates: Stream.value(_view([_gate(_front, input: GateInput.open)])));
+        await expectForm(tester);
+        Navigator.of(tester.element(form)).pop();
+        await tester.pumpAndSettle();
+        await open(tester, atHome: false);
+        await expectForm(tester);
+      });
+    }
+
+    testWidgets('8 s with no answer: the hub\'s list decides', (tester) async {
+      verifier.hold = Completer<void>();
+      await open(tester, atHome: false);
+      verifier.hold = Completer<void>(); // the tap's ask is held
+      await tester.tap(invite);
+      await tester.pump();
+      expect(working, findsOneWidget);
+      await tester.tap(invite, warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(peopleInviteCheckCap - const Duration(milliseconds: 1));
+      expect(form, findsNothing, reason: 'still asking');
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+      expect(form, findsOneWidget);
+      verifier.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(stop, findsNothing, reason: 'a late empty answer changes nothing');
+    });
+
+    testWidgets('the list kept on the phone never decides', (tester) async {
+      // Kept: this Home with a gate. The verifier now: none.
+      await prefs.setString('people_homes', jsonEncode([const PeopleHome(home: _home, role: 'owner', gates: listed).toJson()]));
+      await open(tester, atHome: false);
+      await tapAndWait(tester);
+      expect(said('No gate can be shared yet.'), findsOneWidget);
+      // Kept: none. The verifier not reached: the form, as before.
+      await tester.tap(ok);
+      await tester.pumpAndSettle();
+      await prefs.setString('people_homes', jsonEncode([const PeopleHome(home: _home, role: 'owner').toJson()]));
+      verifier.homesCall = PeopleCall.unreachable;
+      await expectForm(tester);
+    });
+  });
+
   group('Invite opens the form, as before', () {
+    // The verifier lists a gate for People: only the hub's own list can stop Invite here (people-invite-simple.md, step A2).
+    setUp(() => verifier.gateList = const [PeopleGate(key: _front, name: 'Front')]);
+
     testWidgets('a gate with an Open input', (tester) async {
       await open(tester, gates: Stream.value(_view([_gate(_front, input: GateInput.open), _gate(_back)])));
       await expectForm(tester);
@@ -547,6 +669,9 @@ void main() {
   });
 
   group("the hub's own gates decide", () {
+    // The verifier lists a gate for People: only the hub's own list can stop Invite here (people-invite-simple.md, step A2).
+    setUp(() => verifier.gateList = const [PeopleGate(key: _front, name: 'Front')]);
+
     testWidgets('a removed gate next to one bare relay gate: Set up', (tester) async {
       const gone = GateEntry(ieee: _back, status: GateStatus.removed, rev: 4);
       await open(tester, gates: Stream.value(_view([gone, _gate(_front)])));
@@ -760,6 +885,8 @@ void main() {
   });
 
   testWidgets('the line shows exactly when Invite stops', (tester) async {
+    // The verifier lists a gate: only the hub's own list stops Invite here.
+    verifier.gateList = const [PeopleGate(key: _front, name: 'Front')];
     const newer = GateEntry(ieee: _back, status: GateStatus.unknownVersion, rev: 9);
     const gone = GateEntry(ieee: _back, status: GateStatus.removed, rev: 4);
     const on = PeopleHubState(on: true);
@@ -798,6 +925,9 @@ void main() {
   // quiet time. Nobody asks the guard for its list here: it starts each
   // connection's wait itself.
   group('with a real guard', () {
+    // The verifier lists a gate for People: only the hub's own list can stop Invite here (people-invite-simple.md, step A2).
+    setUp(() => verifier.gateList = const [PeopleGate(key: _front, name: 'Front')]);
+
     Future<void> keep(String copy) => prefs.setString(
           homeGatesKey('c1'),
           (HomeGates()..apply(GateTopics.gate(_front), copy)).encode(),

@@ -150,6 +150,52 @@ PeopleShare peopleShare({required bool atHome, required PeopleHubState? state, r
   return PeopleShareNone(bare.length == 1 ? PeopleNoGateSetUp(bare.single.$1, bare.single.$2) : const PeopleNoGateNone());
 }
 
+/// How long Invite's tap waits for the verifier at most, its second ask
+/// included ([peopleInviteCheck]).
+const peopleInviteCheckCap = Duration(seconds: 8);
+
+/// When Invite asks the verifier again after an empty list while this phone
+/// says a gate can be shared: the hub may hold a change's push that long.
+const peopleInviteAskAgain = Duration(seconds: 2);
+
+/// Invite's answer at the tap (people-invite-simple.md, step A2), at home
+/// and away. [local] is [peopleShare]'s live answer; a [PeopleShareNone]
+/// stops at once, with its own form. Otherwise [ask] gets the verifier's
+/// gates for this Home now: null when it gave none for it (not heard,
+/// signed out, offline, pending, not listed), never the list kept on the
+/// phone. A list with a gate goes. An empty one stops with "No gate can be
+/// shared yet" ([PeopleNoGateNone]), after one more ask [peopleInviteAskAgain]
+/// later when [local] says a gate can be shared. No answer leaves it to
+/// [local]: not known goes ahead, as before. All within [cap]: run out
+/// before the first answer, [local] decides; during the second ask, the
+/// empty list stands.
+Future<PeopleShare> peopleInviteCheck({
+  required PeopleShare local,
+  required Future<List<PeopleGate>?> Function() ask,
+  Duration cap = peopleInviteCheckCap,
+  Duration again = peopleInviteAskAgain,
+}) async {
+  if (local is PeopleShareNone) return local;
+  const none = PeopleShareNone(PeopleNoGateNone());
+  var heardEmpty = false;
+  Future<PeopleShare> check() async {
+    final gates = await ask();
+    if (gates == null) return local;
+    if (gates.isNotEmpty) return const PeopleShareCan();
+    heardEmpty = true;
+    if (local is! PeopleShareCan) return none;
+    await Future<void>.delayed(again);
+    final later = await ask();
+    return later != null && later.isNotEmpty ? const PeopleShareCan() : none;
+  }
+
+  try {
+    return await check().timeout(cap);
+  } catch (_) {
+    return heardEmpty ? none : local;
+  }
+}
+
 /// The People list offers a search past this many rows: waiting phones,
 /// invites, links and people (people-polish.md, change 1).
 const peopleSearchFrom = 10;
@@ -556,18 +602,40 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
   }
 
-  /// Invite: the form, unless the hub's own list says no gate can be
-  /// shared (the person would join a home with nothing in it). Decided at
-  /// the tap from what the first line is drawn from, with no wait: any
-  /// doubt opens the form.
+  /// Invite: the form, unless no gate can be shared (the person would join
+  /// a home with nothing in it). The hub's own list, as the first line is
+  /// drawn from, stops at once; otherwise the verifier is asked for this
+  /// Home's gates, + busy meanwhile ([peopleInviteCheck], at most 8 s), and
+  /// no answer leaves it to the hub's list: any doubt opens the form.
   Future<void> _add() async {
-    if (_working) return;
-    switch (_share(listen: false)) {
+    if (_working || _inviting) return;
+    var share = _share(listen: false);
+    if (share is! PeopleShareNone) {
+      setState(() => _inviting = true);
+      try {
+        share = await peopleInviteCheck(local: share, ask: _verifierGates);
+      } finally {
+        if (mounted) setState(() => _inviting = false);
+      }
+      // Not over another screen, if this one was left meanwhile.
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    }
+    switch (share) {
       case PeopleShareNone(:final form):
         await _noGateStop(form);
       case PeopleShareCan() || PeopleShareNotKnown():
         await _invite();
     }
+  }
+
+  /// The gates the verifier offers People in this Home now, or null when it
+  /// gave none for it (not heard, offline, pending). Never the kept list.
+  Future<List<PeopleGate>?> _verifierGates() async {
+    final (r, homes, _) = await _client.homes();
+    if (r != PeopleCall.ok) return null;
+    final home = homes.where((h) => h.home == widget.home).firstOrNull;
+    if (home == null || home.offline || home.pending) return null;
+    return home.gates;
   }
 
   Future<void> _invite() async {
