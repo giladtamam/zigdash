@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.1 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.2 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -37,6 +37,14 @@ Scoring history:
 
   It also takes the nits: the shared fixture moves to `test/fixtures/` and
   holds cases, other offline Homes in A1's cost, and lost confirmations.
+- **Rev 3.1 scored 8.5/10** with no blockers. One should-fix was left: A4's
+  depth counter must come back down in a `finally`.
+- **Rev 3.2 adds that, with a test.** It also takes the nits:
+  - the PIN case carries R0 → R1;
+  - the hook's `cancelled` is mapped to `GateSetupError.cancelled`;
+  - Buttons asks before the PIN;
+  - A2's whole check takes at most 8 s;
+  - one line reference is corrected.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -164,7 +172,7 @@ those 10 minutes, about 4 a minute. The verifier's limit is 30 signed
 requests a minute per phone (`people.mjs:64` `PHONE_PER_MINUTE`).
 - For a Home that answers, the verifier pings it at most once a minute
   (`PONG_FRESH_MS`).
-- `/home` asks for all of the person's Homes at once (`gates.mjs:81`). So
+- `/home` asks for all of the person's Homes at once (`gates.mjs:86`). So
   a poll also pings any other Home of theirs that is offline: at most 40
   pings in the 10 minutes, each a wait of up to 5 s on the verifier.
 
@@ -189,8 +197,13 @@ ahead. At home it can be wrong, because of hub bug 2 above.
    `PeopleShareNone`, Invite stops with its form (Ask, SetUp or None), as
    3.14.2 does today. A local None is live. Hub bug 2 only ever makes a
    false Can, never a false None.
-2. **Otherwise the app refreshes `GET /v1/people/home`** and waits up to
-   6 s. The button shows it's busy.
+2. **Otherwise the app refreshes `GET /v1/people/home`.** The button shows
+   it's busy.
+   - The whole check takes **at most 8 s**, the re-ask below included.
+     When the 8 s run out, the local answer decides, as in "No answer"
+     below.
+   - An owner's other offline Home can make `/home` take up to 5 s
+     (`gates.mjs:49, :86`).
    - The verifier answered for this Home (not offline, not pending) with
      an empty `gates` list: stop with `PeopleNoGateNone()` ("No gate can
      be shared yet.").
@@ -254,16 +267,21 @@ port would mean copying its whole interface.
   - `tellAfter(line)`: send, then show the line.
 
   `_markInput` only ever gets `proceed` or `tellAfter`; the sensor save and
-  Buttons get `proceed` or a question whose Cancel becomes `cancelled`.
+  Buttons get `proceed` or a question whose Cancel becomes `cancelled`. The
+  hook's result is its own type. Each call site maps `cancelled` to
+  `GateSetupError.cancelled` (below).
 - **Files changed:** `gate_setup_entry.dart`, `gate_setup_screen.dart`,
   `gate_buttons_screen.dart`, `gate_setup_port.dart` (one getter, below),
   and the new `gate_people_guard.dart`.
-- **Buttons asks once.** The Buttons save calls itself again after asking
-  for a PIN (`gate_buttons_screen.dart:113-118`). The hook runs once,
-  before that retry, so "Save anyway" is never asked twice.
+- **Buttons asks once, and first.** The hook runs once, at the start of
+  the save, before both PIN paths: the ask when the Home has a PIN
+  (`gate_buttons_screen.dart:97-99`), and the save calling itself again
+  after a PIN it hadn't heard of (:113-118). So Cancel costs no PIN, and
+  "Save anyway" is never asked twice.
 
 **A new `GateSetupError.cancelled`** (the enum at `gate_setup_screen.dart:30`).
-- The hook returns it when the owner taps Cancel.
+- The call site maps the hook's `cancelled` to it when the owner taps
+  Cancel.
 - The mark is not sent.
 - The sensor step and the Buttons screen stay where they are, saying
   nothing. Today the sensor step treats null as saved and pops
@@ -389,10 +407,15 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 **Re-entry: only the outermost call runs steps 3–6.** The base's
 `publishGates(false)` can call the wrapper again for a pending rename
 (`gates.js:546-560`).
-- A depth counter on the Engine marks the nested call. It runs only its
-  base.
-- The outermost call compares its own old `Map` with the final one. So a
-  PIN set with a rename pending carries R0 → R2.
+- A depth counter on the Engine marks the nested call. It is raised before
+  the base and **lowered in a `finally`**. The nested rename's commit sits
+  in a try/catch that swallows its throw (`gates.js:552-561`), so without
+  the `finally` one failed write would leave every later commit "nested"
+  for good: no carry, no republish, no verifier push. A nested call runs
+  only its base.
+- The outermost call compares its own old `Map` with the final one. A PIN
+  set only sets `s.pin` (`gates.js:803`), so with a rename pending only the
+  nested rename moves the rev, and the confirmation carries R0 → R1.
 - A put-right bump with a rename pending (`gates.js:669-686`) also carries
   R0 → R2. A nested carry would have missed it: the inner call sees R1
   while the confirmation is at R0.
@@ -426,6 +449,8 @@ wrapper. `gatesAdopt` doesn't go through it (below).
   - a PIN set with a rename pending keeps the confirmation;
   - a put-right bump with a rename pending keeps it too, and the verifier
     gets one push, never a `people: false` in between;
+- a nested rename whose file write fails: the next rename still carries,
+  republishes and pushes (the counter came back to 0);
 - `peoplePublishState` throwing doesn't turn a saved change into "not
   saved";
 - a throw in `publishGates` after the swap still carries;
@@ -632,7 +657,7 @@ services").
 - **A1's polling adds load.** It is bounded at about 4 calls a minute for
   at most 10 minutes per waiting screen, with no polling while a Home is
   offline.
-- **A2 adds a wait** of up to 6 s at Invite's tap. On no answer it falls
+- **A2 adds a wait** of at most 8 s at Invite's tap. On no answer it falls
   back to today's behaviour.
 - **A3 speaks on saves that don't need it** if its rule is wrong. Tests
   cover the cases that must stay quiet.
