@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.2 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.3 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -45,6 +45,15 @@ Scoring history:
   - Buttons asks before the PIN;
   - A2's whole check takes at most 8 s;
   - one line reference is corrected.
+- **Rev 3.2 scored 8.5/10** with no blockers. Its edits had made two
+  contradictions: a test that expected a republish step 5 rules out, and
+  an 8 s cap that let a stale Can through.
+- **Rev 3.3 fixes both:**
+  - the test now expects a push but no republish;
+  - a cap that runs out during the re-ask keeps the first (empty) answer;
+  - the Buttons retry skips the hook;
+  - `GateSetupError.cancelled` is for the sensor step only;
+  - the line references are corrected.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -199,11 +208,13 @@ ahead. At home it can be wrong, because of hub bug 2 above.
    false Can, never a false None.
 2. **Otherwise the app refreshes `GET /v1/people/home`.** The button shows
    it's busy.
-   - The whole check takes **at most 8 s**, the re-ask below included.
-     When the 8 s run out, the local answer decides, as in "No answer"
-     below.
-   - An owner's other offline Home can make `/home` take up to 5 s
-     (`gates.mjs:49, :86`).
+   - The whole check takes **at most 8 s**, the re-ask below included. An
+     owner's other offline Home can make each `/home` take up to 5 s
+     (`gates.mjs:48, :86`), so the 8 s can run out:
+     - before the first answer: the local answer decides, as in "No
+       answer" below;
+     - during the re-ask: the first answer (empty) stands, and Invite
+       stops.
    - The verifier answered for this Home (not offline, not pending) with
      an empty `gates` list: stop with `PeopleNoGateNone()` ("No gate can
      be shared yet.").
@@ -242,6 +253,8 @@ work. Try again." for an error they don't know (`people_client.dart`
 - a known local None stops without asking the verifier;
 - the verifier's list is empty: stop, after one more ask 2 s later when
   the local answer is Can;
+- the 8 s run out during that re-ask: stop;
+- the 8 s run out before the first answer: the local answer;
 - it isn't empty: go (unless rule 1 stopped first);
 - offline, failed or timed out: the local answer;
 - the kept list alone never decides.
@@ -254,12 +267,13 @@ port would mean copying its whole interface.
 - `openGateSetup` and `openGateButtons` (`gate_setup_entry.dart`) hold the
   `ProviderContainer` and the navigator. They build a `beforeMark` hook and
   pass it to `GateSetupScreen` and `GateButtonsScreen`.
-- Every `port.mark` calls the hook first. There are four of them, and
-  nothing else in `lib/` sends a mark:
+- The hook runs before each of the four places that send a mark. Nothing
+  else in `lib/` sends one:
   - `_markStep` (`gate_setup_screen.dart:307`);
   - `_markInput` (:325-336);
   - the sensor step's `onSave` (:440);
-  - the Buttons save (`gate_buttons_screen.dart:106`).
+  - the Buttons save (`gate_buttons_screen.dart:106`), once per save (see
+    "Buttons asks once" below).
 - **The hook's result**, from the new pure `gate_people_guard.dart`, is
   one of three:
   - `proceed`: send, say nothing;
@@ -268,25 +282,29 @@ port would mean copying its whole interface.
 
   `_markInput` only ever gets `proceed` or `tellAfter`; the sensor save and
   Buttons get `proceed` or a question whose Cancel becomes `cancelled`. The
-  hook's result is its own type. Each call site maps `cancelled` to
-  `GateSetupError.cancelled` (below).
+  hook's result is its own type.
 - **Files changed:** `gate_setup_entry.dart`, `gate_setup_screen.dart`,
   `gate_buttons_screen.dart`, `gate_setup_port.dart` (one getter, below),
   and the new `gate_people_guard.dart`.
-- **Buttons asks once, and first.** The hook runs once, at the start of
-  the save, before both PIN paths: the ask when the Home has a PIN
-  (`gate_buttons_screen.dart:97-99`), and the save calling itself again
-  after a PIN it hadn't heard of (:113-118). So Cancel costs no PIN, and
-  "Save anyway" is never asked twice.
+- **Buttons asks once, and first.**
+  - The hook runs once, at the start of the save, before both PIN paths:
+    the ask when the Home has a PIN (`gate_buttons_screen.dart:97-99`), and
+    the save calling itself again after a PIN it hadn't heard of
+    (:114-119).
+  - That retry passes a parameter that skips the hook.
+  - So Cancel costs no PIN, and "Save anyway" is never asked twice.
+  - On Cancel, `_save` returns false before any mark (it returns a bool),
+    and the screen stays as it is, with no error.
 
-**A new `GateSetupError.cancelled`** (the enum at `gate_setup_screen.dart:30`).
-- The call site maps the hook's `cancelled` to it when the owner taps
-  Cancel.
-- The mark is not sent.
-- The sensor step and the Buttons screen stay where they are, saying
-  nothing. Today the sensor step treats null as saved and pops
-  (:1394-1397), and Buttons treats an unknown error as "not saved"
-  (:119-125). Both get a `cancelled` case.
+**A new `GateSetupError.cancelled`** (the enum at
+`gate_setup_screen.dart:30`), for the sensor step only.
+- The sensor step's `onSave` (:440) returns it, without sending, when the
+  hook's answer is `cancelled`.
+- The sensor step then stays where it is, saying nothing. Today it treats
+  null as saved and pops (:1394-1397), and shows anything else as an error,
+  so it gets a `cancelled` case.
+- `_markStep` and `_markInput` never get `cancelled`, and Buttons doesn't
+  need the enum (above).
 
 **What the hook reads.**
 - **The old gate:** the port's live copy of this gate, read just before
@@ -449,8 +467,10 @@ wrapper. `gatesAdopt` doesn't go through it (below).
   - a PIN set with a rename pending keeps the confirmation;
   - a put-right bump with a rename pending keeps it too, and the verifier
     gets one push, never a `people: false` in between;
-- a nested rename whose file write fails: the next rename still carries,
-  republishes and pushes (the counter came back to 0);
+- a nested rename whose file write fails: the next rename still carries
+  and pushes to the verifier (the counter came back to 0); the retained
+  state is not republished, because the list of confirmations that hold
+  is the same;
 - `peoplePublishState` throwing doesn't turn a saved change into "not
   saved";
 - a throw in `publishGates` after the swap still carries;
