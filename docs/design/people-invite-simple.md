@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.3 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.4 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -54,6 +54,12 @@ Scoring history:
   - the Buttons retry skips the hook;
   - `GateSetupError.cancelled` is for the sensor step only;
   - the line references are corrected.
+- **Rev 3.3 scored 9/10** (no blockers, no should-fixes). Rev 3.4 takes its
+  nits with no design change:
+  - two more "What's left" lines for A2;
+  - the Buttons Add path's Cancel goes back to the list;
+  - step 5's wording;
+  - line references.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -101,7 +107,7 @@ page. It isn't there.
      the gate only while the rev stays the same (`people.js:646-648`).
    - Several things set a new rev with no change that matters for safety:
      - a rename in Zigbee2MQTT (`gates.js:546-557`);
-     - both put-right paths for the retained copy (`gates.js:669-686`);
+     - both put-right paths for the retained copy (`gates.js:668-688`);
      - a Buttons save, which sends the same input and sensor
        (`gate_buttons_screen.dart:106`);
      - any other save from a phone.
@@ -148,7 +154,7 @@ so always waits for the owner.
   no-gate-ready lines, and the failed line.
 - **The sign-in screen's waiting step** (`people_invite_screen.dart`
   `_Step.waiting`, :434-441). This is where a phone that is pending
-  everywhere starts (`app_router.dart:87-91`). It already has a button and
+  everywhere starts (`lib/core/router/app_router.dart:87-91`). It already has a button and
   a check on resume, but no polling.
 
 **One small shared poller (new file `people_wait_poll.dart`) gives both:**
@@ -161,7 +167,7 @@ so always waits for the owner.
 - **Silent polls.** A poll calls the provider's refresh without the
   spinner, so the line and the button never blink. Only a pull or the
   button shows the spinner (today's `_refreshing`, `people_home_screen.dart`
-  :66, :111-112).
+  :66, :112-113).
 - **On the sign-in screen,** the poll calls a variant of `_openHomes` that
   skips `_run` (`people_invite_screen.dart:148-156`). It doesn't set
   `_busy`, doesn't clear `_error`, and doesn't disable the button. A poll
@@ -233,9 +239,16 @@ ahead. At home it can be wrong, because of hub bug 2 above.
   - Invite may wrongly say "No gate can be shared yet". A later tap works.
   - Or, away from home only, Invite may wrongly go ahead. At home, rule 1
     catches that.
-- **On an Engine older than A4** with a stale local Can, the stop says "No
-  gate can be shared yet." with nothing to tap. This is rare, because the
-  app updates the Engine at home.
+- **An owner with another Home offline.** Each `/home` waits up to 5 s for
+  that Home (`svc.mjs:56`, `gates.mjs:86`), so the re-ask can't finish
+  within the 8 s, and a fresh empty answer always stops. That's the safe
+  side, and a later tap works.
+- **On an Engine older than A4** with a stale local Can:
+  - when the verifier answers empty, the stop says "No gate can be shared
+    yet." with nothing to tap;
+  - when the verifier doesn't answer, Invite goes ahead, as today.
+
+  Both are rare, because the app updates the Engine at home.
 
 The verifier's list is the hub's live `peopleGates()`. It comes from a pong
 at most a minute old, and the hub pushes it unasked after a change
@@ -288,13 +301,15 @@ port would mean copying its whole interface.
   and the new `gate_people_guard.dart`.
 - **Buttons asks once, and first.**
   - The hook runs once, at the start of the save, before both PIN paths:
-    the ask when the Home has a PIN (`gate_buttons_screen.dart:97-99`), and
+    the ask when the Home has a PIN (`gate_buttons_screen.dart:98-101`), and
     the save calling itself again after a PIN it hadn't heard of
     (:114-119).
   - That retry passes a parameter that skips the hook.
   - So Cancel costs no PIN, and "Save anyway" is never asked twice.
-  - On Cancel, `_save` returns false before any mark (it returns a bool),
-    and the screen stays as it is, with no error.
+  - On Cancel, `_save` returns false before any mark (it returns a bool).
+    The Add path then goes back to the list, as it does today after a
+    cancelled PIN (`gate_buttons_screen.dart:303-310`): no button added,
+    no error.
 
 **A new `GateSetupError.cancelled`** (the enum at
 `gate_setup_screen.dart:30`), for the sensor step only.
@@ -379,6 +394,8 @@ line.
 - opened with nothing else watching the People state, the hook still sees
   it (the route's listener);
 - Buttons with a PIN asked midway asks "Save anyway" once;
+- Cancel on the Buttons Add path goes back to the list with no button
+  added and no error;
 - the Dart guard passes every case in `test/fixtures/people_carry.json`.
 
 ### A4. The hub keeps "closes by itself" when nothing about safety changed, and republishes People's state (Engine)
@@ -392,8 +409,9 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 1. Before the base runs, keep the current gates `Map`, and the list of
    confirmations that hold. The base builds new copies and swaps them in,
    so the old `Map` stays intact.
-2. Run the base. Steps 3–6 run (in the outermost call only, see Re-entry) in a `finally` whenever the `Map` was
-   swapped (`gatesState(this).gates !== old`). The base swaps the maps and
+2. Run the base. Steps 3–6 run in a `finally` (in the outermost call
+   only, see Re-entry) whenever the `Map` was swapped
+   (`gatesState(this).gates !== old`). The base swaps the maps and
    then runs `publishGates` and `gatesRecheckRules` (`gates.js:404-408`),
    which can throw after the change is in. If the base threw before the
    swap, nothing changed and nothing runs.
@@ -418,7 +436,8 @@ wrapper. `gatesAdopt` doesn't go through it (below).
    confirmations that hold (`people.js:659`'s filter) differs from step 1's.
    It runs in a try/catch, as at `people.js:351` and `:451`, so a throw
    there never reaches `gatesMark` or the rename path as "not saved". This
-   fixes hub bug 2 for every gate change: drops, carries, removals.
+   fixes hub bug 2 for every gate change that changes the list: drops and
+   removals. After a carry the list is unchanged, so nothing is sent.
 6. `peopleGatesChanged(before)`, as today, so the verifier's list includes
    the carry.
 
@@ -434,7 +453,7 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 - The outermost call compares its own old `Map` with the final one. A PIN
   set only sets `s.pin` (`gates.js:803`), so with a rename pending only the
   nested rename moves the rev, and the confirmation carries R0 → R1.
-- A put-right bump with a rename pending (`gates.js:669-686`) also carries
+- A put-right bump with a rename pending (`gates.js:668-688`) also carries
   R0 → R2. A nested carry would have missed it: the inner call sees R1
   while the confirmation is at R0.
 - The verifier gets one push with the final list. A nested step 6 would
@@ -457,7 +476,7 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 - both put-right paths keep the confirmation;
 - a Buttons-only save keeps it;
 - a change to `pressSeconds`, the sensor or `input` drops it. `endpoint`
-  can't change through `mark`, which refuses it (`gates.js:848`), so a
+  can't change through `mark`, which refuses it (`gates.js:849`), so a
   unit test of the comparison covers it;
 - a removed gate drops it;
 - a carried confirmation survives an Engine restart;
@@ -515,7 +534,7 @@ happens when all three hold:
   with no look, which is #52's own case. Deployment is email-only today
   (`relay/deploy/docker-compose.yml:64`), so this only matters later.
 - **This assumes one contact per person.** `accept()` matches any of the
-  person's contacts (`invites.mjs:186`), and nothing in the verifier adds a
+  person's contacts (`invites.mjs:183`), and nothing in the verifier adds a
   second contact to a person today. If that ever changes, this condition
   must also require that the person has no number.
 
@@ -552,7 +571,7 @@ fresh "first phone". It stays blocked because:
   the person, and an invite approves one Home;
 - open invites die with a deleted account (`invites.mjs` `onDelete`).
 
-**Also.** Sign-in's `pending` answer (`signin.mjs:509`) reads the phone
+**Also.** Sign-in's `pending` answer (`signin.mjs:511`) reads the phone
 from before the callbacks, and only the all-Homes flag. Today's apps
 ignore it: `people_client.dart:660-662` keeps the phone and person, and
 `GET /home` decides per Home. The change reads it again after the
