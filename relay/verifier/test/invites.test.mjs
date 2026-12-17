@@ -1173,6 +1173,22 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     const moved = await signIn('moved@example.com');
     assert.deepEqual(homesOf(moved.person), [], 'its sender no longer owns the Home');
     assert.equal(invited(inv.id).used_at, null);
+    // Nor its link.
+    assert.deepEqual(await as(moved, 'POST', '/v1/people/invites/accept', { token: inv.token }), gone);
+    assert.deepEqual(homesOf(moved.person), []);
+    assert.equal(invited(inv.id).used_at, null);
+  });
+
+  await t.test('a phone the Home rejected stays rejected when an invite there is accepted on it', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    await signIn('rae@example.com'); // the first phone
+    const pad = await signIn('rae@example.com'); // a later one
+    people.rejectPhone(pad.phone, home);
+    const inv = await invite(owner, home, 'rae@example.com', 'Rae');
+    assert.deepEqual(await as(pad, 'POST', '/v1/people/invites/accept', { token: inv.token }), { status: 200, body: { home, role: 'member' } });
+    assert.deepEqual(homesOf(pad.person), [{ home, role: 'member' }]);
+    assert.equal(phoneIn(pad, home), 'rejected', 'an invite doesn\'t undo a rejection');
   });
 
   await t.test('an address deleted in the last 30 days, invited after: joins, and the invite lets its phone in there only', async () => {

@@ -4369,12 +4369,23 @@ ZigDashEngine.prototype.gatesCommit = function (mutate, how = {}) {
   const p = peopleState(this);
   const g = gatesState(this);
   const outer = p.commitDepth === 0;
-  if (how && how.setup != null) p.commitMarked.add(how.setup);
   const old = g.gates;
-  const before = outer ? this.peopleGatesKey() : null;
-  const held = outer ? this.peopleHeld() : null;
+  let before = null, held = null;
   p.commitDepth += 1;
   try {
+    if (how && how.setup != null) p.commitMarked.add(how.setup);
+    if (outer) {
+      // People's own reads never stop a gate commit: unread, both are told
+      // again after it (undefined never matches peopleGatesKey's text or null).
+      try {
+        before = this.peopleGatesKey();
+        held = this.peopleHeld();
+      } catch (e) {
+        before = undefined;
+        held = null;
+        this.log('warning', `people: gates: ${e && e.message}`);
+      }
+    }
     return peopleBase.gatesCommit.call(this, mutate, how);
   } finally {
     // Lowered whatever happened: a nested rename's throw is swallowed by publishGates.
@@ -4583,24 +4594,31 @@ Object.assign(ZigDashEngine.prototype, {
    * After the outermost gate commit (docs/design/people-invite-simple.md step
    * A4): [old] is the gates Map before it, [marked] the gates a setup step
    * marked or removed in it, [before] and [held] peopleGatesKey's and
-   * peopleHeld's from before it. A confirmation pointing at a gate's old rev
-   * moves to its new one when peopleCarries says so, while People is off too
-   * (off keeps the confirmations); a failed save leaves the old rev on disk,
-   * not shared after a restart. Never throws.
+   * peopleHeld's from before it (undefined and null when unread). A
+   * confirmation stays only while it holds: one at a gate's old rev moves to
+   * the new one when peopleCarries says so, while People is off too (off
+   * keeps the confirmations); any other goes (the gate gone, new in this
+   * commit, set up again or changed, or at a rev it no longer has), so a
+   * gate set up from scratch whose rev comes round to the same number is
+   * never taken as confirmed. A failed save leaves the file as it was.
+   * Never throws.
    */
   peopleAfterCommit(old, marked, before, held) {
     const p = peopleState(this);
     try {
       const now = gatesState(this).gates;
-      let carried = false;
+      let changed = false;
       for (const [key, rev] of Object.entries(p.autoClose)) {
         const was = old.get(key), is = now.get(key);
-        if (!was || !is || was.rev === is.rev || rev !== was.rev || !Number.isInteger(is.rev)) continue;
-        if (!peopleCarries(was, is, marked.has(key))) continue;
-        p.autoClose[key] = is.rev;
-        carried = true;
+        if (was && is && !marked.has(key) && was.rev === is.rev && rev === is.rev) continue;
+        if (was && is && rev === was.rev && was.rev !== is.rev && Number.isInteger(is.rev) && peopleCarries(was, is, marked.has(key))) {
+          p.autoClose[key] = is.rev;
+        } else {
+          delete p.autoClose[key];
+        }
+        changed = true;
       }
-      if (carried) {
+      if (changed) {
         try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
       }
       if (p.servicePub && JSON.stringify(this.peopleHeld()) !== JSON.stringify(held)) {
