@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/core/router/first_run_redirect.dart';
 import 'package:zigdash/core/router/routes.dart';
+import 'package:zigdash/data/database/database.dart' show Connection;
 import 'package:zigdash/data/repositories/connection_repo.dart' show connectionsStreamProvider;
 import 'package:zigdash/features/onboarding/setup/ha_link.dart';
 import 'package:zigdash/features/people/people_client.dart';
@@ -115,12 +116,13 @@ void main() {
     verifier = _Verifier();
   });
 
-  Future<ProviderContainer> pump(WidgetTester tester, {String at = '/i/tok1'}) async {
+  /// [connections]: this phone's connections, none by default.
+  Future<ProviderContainer> pump(WidgetTester tester, {String at = '/i/tok1', Stream<List<Connection>>? connections}) async {
     final container = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       peopleClientProvider.overrideWithValue(verifier),
       // No hub on this phone: the sign-in opens what it did before (people-polish.md, change 4).
-      connectionsStreamProvider.overrideWith((ref) => Stream.value(const [])),
+      connectionsStreamProvider.overrideWith((ref) => connections ?? Stream.value(const [])),
     ]);
     addTearDown(container.dispose);
     final router = GoRouter(
@@ -546,6 +548,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('people-invite-none')), findsOneWidget);
       expect(find.text('people 0123456789abcdef'), findsNothing);
+    });
+
+    testWidgets("its own ask stands down when the button's starts while it reads this phone's hubs", (tester) async {
+      verifier
+        ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+        ..has = const []
+        ..waiting = 1;
+      // This phone's connections never come: each ask waits its 2 s for them.
+      await pump(tester, at: Routes.peopleSignIn, connections: StreamController<List<Connection>>().stream);
+      expect(find.byKey(const Key('people-invite-waiting')), findsOneWidget);
+      // Its own ask hears a Home, then waits for the connections.
+      verifier
+        ..has = const [PeopleHome(home: '0123456789abcdef')]
+        ..waiting = 0;
+      await tester.pump(peopleWaitEvery);
+      expect(find.byKey(const Key('people-invite-waiting')), findsOneWidget, reason: 'still reading them');
+      // The button's ask starts meanwhile, and is held.
+      verifier.holdHomes = true;
+      await tester.tap(find.byKey(const Key('people-invite-check')));
+      await tester.pump();
+      expect(verifier.holds, hasLength(1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('people 0123456789abcdef'), findsNothing, reason: 'its own ask opens nothing while the button asks');
+      // The button's answer: nothing shared any more.
+      verifier
+        ..has = const []
+        ..waiting = 0;
+      verifier.holds.single.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-invite-none')), findsOneWidget);
+      expect(find.text('people 0123456789abcdef'), findsNothing);
+    });
+
+    testWidgets('in the background: no asks of its own; back in the app: one at once', (tester) async {
+      verifier
+        ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+        ..has = const []
+        ..waiting = 1;
+      await pump(tester, at: Routes.peopleSignIn);
+      final first = homesAsked();
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pump(peopleWaitEvery * 4);
+      await tester.pumpAndSettle();
+      expect(homesAsked(), first, reason: 'in the background');
+      verifier
+        ..has = const [PeopleHome(home: '0123456789abcdef')]
+        ..waiting = 0;
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pumpAndSettle();
+      expect(homesAsked(), first + 1);
+      expect(find.text('people 0123456789abcdef'), findsOneWidget);
     });
   });
 

@@ -1342,6 +1342,65 @@ void main() {
         expect(results, [GateSetupResult.saved]);
       });
 
+      testWidgets('two taps on Done ask once', (tester) async {
+        final calls = <(GateMarkKind, GateInput, String?)>[];
+        final p = port();
+        await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.sensor,
+          beforeMark: hook(calls, const GateMarkAskFirst('Gate')),
+        );
+        p.sensorNow = true;
+        await _tap(tester, "It's fully closed");
+        p.sensorFeed.add(false);
+        await tester.pump();
+        await tester.pump();
+        await _tap(tester, "It's closed again");
+        await tester.tap(find.text('Done'));
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        expect(find.text(willStop), findsOneWidget);
+        expect(calls, hasLength(1));
+      });
+
+      testWidgets('a question that fails leaves Done working', (tester) async {
+        var first = true;
+        final p = port();
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.sensor,
+          beforeMark: (kind, {required input, required sensor, buttons}) {
+            if (first) {
+              first = false;
+              throw StateError('no People state');
+            }
+            return const GateMarkProceed();
+          },
+        );
+        p.sensorNow = true;
+        await _tap(tester, "It's fully closed");
+        p.sensorFeed.add(false);
+        await tester.pump();
+        await tester.pump();
+        await _tap(tester, "It's closed again");
+        // The save's own Future fails: caught here, not by the test.
+        Object? failed;
+        await runZonedGuarded(
+          () => tester.tap(find.text('Done')),
+          (e, _) => failed ??= e,
+        );
+        await tester.pumpAndSettle();
+        expect(failed, isA<StateError>());
+        expect(p.marks, isEmpty);
+        await _tap(tester, 'Done');
+        expect(p.marks, hasLength(1));
+        expect(results, [GateSetupResult.leftAsGate]);
+      });
+
       testWidgets('Cancel tells nothing: the next Done asks again', (
         tester,
       ) async {
