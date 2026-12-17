@@ -40,6 +40,7 @@ import 'package:zigdash/features/gates/gate_tile.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
+import 'package:zigdash/features/panels/screens/add_tile_screen.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
 import 'package:zigdash/features/people/people_client.dart';
@@ -166,6 +167,7 @@ List<Override> _overrides({
   Set<String> missing = const {},
   DateTime Function()? now,
   bool? brokerOpen,
+  List<Z2mDevice>? devices,
 }) => [
   if (now != null) gateNowProvider.overrideWithValue(now),
   peopleBrokerCheckProvider.overrideWithValue(
@@ -177,20 +179,23 @@ List<Override> _overrides({
   connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
   baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
   bridgeDevicesStreamProvider.overrideWith(
-    (ref, _) => Stream.value(const [
-      Z2mDevice(
-        friendlyName: 'Gate relay',
-        type: 'Router',
-        ieeeAddress: _ieee,
-        rawExposes: _relayExposes,
-      ),
-      Z2mDevice(
-        friendlyName: 'Gate door',
-        type: 'EndDevice',
-        ieeeAddress: _door,
-        rawExposes: [],
-      ),
-    ]),
+    (ref, _) => Stream.value(
+      devices ??
+          const [
+            Z2mDevice(
+              friendlyName: 'Gate relay',
+              type: 'Router',
+              ieeeAddress: _ieee,
+              rawExposes: _relayExposes,
+            ),
+            Z2mDevice(
+              friendlyName: 'Gate door',
+              type: 'EndDevice',
+              ieeeAddress: _door,
+              rawExposes: [],
+            ),
+          ],
+    ),
   ),
   homeGatesProvider.overrideWith(
     (ref, _) => Stream.value(HomeGatesView(gates, missing)),
@@ -361,6 +366,7 @@ void main() {
     double textScale = 1,
     bool? brokerOpen,
     List<Override> extra = const [],
+    List<Z2mDevice>? devices,
   }) async {
     addTearDown(hub.dispose);
     await tester.pumpWidget(
@@ -374,6 +380,7 @@ void main() {
             missing: missing,
             now: () => now,
             brokerOpen: brokerOpen,
+            devices: devices,
           ),
           ...extra,
         ],
@@ -1170,22 +1177,104 @@ void main() {
       await _done(tester);
     });
 
-    testWidgets('a gate or garage controller: no gear, no Door sensor', (
-      tester,
-    ) async {
+    testWidgets('a gate or garage controller: no Gate setup, no Door '
+        'sensor; the gear holds only Add to a dashboard', (tester) async {
       await show(tester, _gates(kind: 'trigger'), withHub: false);
-      expect(find.byTooltip('Gate settings'), findsNothing);
       expect(find.text('Door sensor'), findsNothing);
+      await gear(tester);
+      expect(find.text('Add to a dashboard'), findsOneWidget);
+      expect(find.text('Gate setup'), findsNothing);
+      expect(find.text('Door sensor'), findsNothing);
+      expect(find.text('Buttons'), findsNothing);
       await _done(tester);
     });
 
-    testWidgets('a gate copy from a newer Engine: Update ZigDash, no gear, '
-        "the relay's own name as the title", (tester) async {
+    testWidgets('a controller whose device the list lacks: no gear', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        _gates(kind: 'trigger'),
+        withHub: false,
+        devices: const [],
+      );
+      expect(find.byTooltip('Gate settings'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a gate copy from a newer Engine: Update ZigDash, the gear '
+        "holds only Add to a dashboard, the relay's own name as the title", (
+      tester,
+    ) async {
       await show(tester, _gates(v: 2), withHub: false);
       expect(find.text('Update ZigDash'), findsOneWidget);
-      expect(find.byTooltip('Gate settings'), findsNothing);
       expect(find.text('Door sensor'), findsNothing);
       expect(find.text('Gate relay'), findsOneWidget);
+      await gear(tester);
+      expect(find.text('Add to a dashboard'), findsOneWidget);
+      expect(find.text('Gate setup'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('the gear scrolls: at text size 2, with why on top, every '
+        'row is reachable', (tester) async {
+      await show(
+        tester,
+        _gates(sensor: true),
+        withHub: false,
+        phase: HubEnginePhase.notInstalled,
+        textScale: 2,
+        extra: [
+          dashboardsForConnectionProvider.overrideWith(
+            (ref, _) => Stream.value(const []),
+          ),
+        ],
+      );
+      await gear(tester);
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('Add to a dashboard'),
+        50,
+        scrollable: find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.text('Add to a dashboard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AddDeviceSheet), findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('Add to a dashboard (people-invite-simple.md A5): last in '
+        "the gear, it opens the Devices menu's sheet for the relay", (
+      tester,
+    ) async {
+      await show(
+        tester,
+        _gates(sensor: true),
+        withHub: false,
+        extra: [
+          dashboardsForConnectionProvider.overrideWith(
+            (ref, _) => Stream.value(const []),
+          ),
+        ],
+      );
+      await gear(tester);
+      final rows = tester
+          .widgetList<ListTile>(find.byType(ListTile))
+          .map((t) => (t.title! as Text).data)
+          .toList();
+      expect(rows.last, 'Add to a dashboard');
+      await tester.tap(find.text('Add to a dashboard'));
+      await tester.pumpAndSettle();
+      final sheet = tester.widget<AddDeviceSheet>(find.byType(AddDeviceSheet));
+      expect(sheet.connectionId, 'c1');
+      expect(sheet.device.ieeeAddress, _ieee);
+      expect(sheet.device.friendlyName, 'Gate relay');
+      expect(sheet.dashboardId, isNull, reason: "as the Devices tab's menu");
       await _done(tester);
     });
 

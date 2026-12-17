@@ -27,6 +27,7 @@ import '../people/people_account.dart' show peopleSessionProvider;
 import '../people/people_gate_row.dart';
 import '../people/people_hub.dart' show peopleBrokerOpenProvider, peopleOnProvider;
 import '../people/people_on_screen.dart';
+import '../panels/screens/add_tile_screen.dart' show showAddDeviceSheet;
 import '../../remote/remote_setup.dart' show atHomeProvider;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
@@ -220,7 +221,8 @@ class _GatePageState extends ConsumerState<GatePage> {
       appBar: AppBar(
         title: Text(title),
         actions: [
-          if (settable != null || cause != null || logMissing)
+          // Also for Add to a dashboard alone, whenever the device is known.
+          if (settable != null || cause != null || logMissing || device != null)
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: l10n.gatePageSettings,
@@ -230,6 +232,7 @@ class _GatePageState extends ConsumerState<GatePage> {
                 cause,
                 sensorName,
                 logMissing: logMissing,
+                device: device,
               ),
             ),
         ],
@@ -361,11 +364,13 @@ class _GatePageState extends ConsumerState<GatePage> {
     GateCause? cause,
     String? sensorName, {
     required bool logMissing,
+    Z2mDevice? device,
   }) async {
     final l10n = context.l10n;
     final sensor = settable?.sensor;
     const toAutomations = #automations;
     const toButtons = #buttons;
+    const toDashboard = #dashboard;
     final automations = !ref.read(kioskProvider).on;
     final shown = cause ?? (logMissing ? GateCause.hubOutdated : null);
     final Object? fix = switch (shown) {
@@ -379,50 +384,70 @@ class _GatePageState extends ConsumerState<GatePage> {
     final choice = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
+      // Scrolls: why, three setup rows and Add to a dashboard may not fit a
+      // short screen or a large text size.
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (shown != null)
-              _CauseRow(
-                shown,
-                onFix: fix == null ? null : () => Navigator.pop(ctx, fix),
-              ),
-            if (settable != null) ...[
-              ListTile(
-                leading: const Icon(Icons.tune),
-                title: Text(l10n.gatePageSetup),
-                onTap: () => Navigator.pop(ctx, GateSetupStart.input),
-              ),
-              ListTile(
-                leading: const Icon(Icons.sensor_door_outlined),
-                title: Text(l10n.gateSetupSensorTitle),
-                subtitle: sensor == null
-                    ? Text(l10n.gateChipNoSensor)
-                    : sensorName == null
-                    ? null
-                    : Text(sensorName),
-                onTap: () => Navigator.pop(ctx, GateSetupStart.sensor),
-              ),
-              // B1: Zigbee buttons, a backup to the phone.
-              ListTile(
-                leading: const Icon(Icons.radio_button_checked),
-                title: Text(l10n.gateButtonsTitle),
-                subtitle: Text(
-                  (settable.buttons ?? const []).isEmpty
-                      ? l10n.gateButtonsNone
-                      : l10n.gateButtonsCount(
-                          (settable.buttons ?? const []).length,
-                        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (shown != null)
+                _CauseRow(
+                  shown,
+                  onFix: fix == null ? null : () => Navigator.pop(ctx, fix),
                 ),
-                onTap: () => Navigator.pop(ctx, toButtons),
-              ),
+              if (settable != null) ...[
+                ListTile(
+                  leading: const Icon(Icons.tune),
+                  title: Text(l10n.gatePageSetup),
+                  onTap: () => Navigator.pop(ctx, GateSetupStart.input),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.sensor_door_outlined),
+                  title: Text(l10n.gateSetupSensorTitle),
+                  subtitle: sensor == null
+                      ? Text(l10n.gateChipNoSensor)
+                      : sensorName == null
+                      ? null
+                      : Text(sensorName),
+                  onTap: () => Navigator.pop(ctx, GateSetupStart.sensor),
+                ),
+                // B1: Zigbee buttons, a backup to the phone.
+                ListTile(
+                  leading: const Icon(Icons.radio_button_checked),
+                  title: Text(l10n.gateButtonsTitle),
+                  subtitle: Text(
+                    (settable.buttons ?? const []).isEmpty
+                        ? l10n.gateButtonsNone
+                        : l10n.gateButtonsCount(
+                            (settable.buttons ?? const []).length,
+                          ),
+                  ),
+                  onTap: () => Navigator.pop(ctx, toButtons),
+                ),
+              ],
+              // The Devices tab's long-press row, for the gate's relay
+              // (people-invite-simple.md A5).
+              if (device != null)
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: Text(l10n.deviceAddToDashboard),
+                  onTap: () => Navigator.pop(ctx, toDashboard),
+                ),
             ],
-          ],
+          ),
         ),
       ),
     );
     if (!mounted) return;
+    if (choice == toDashboard && device != null) {
+      await showAddDeviceSheet(
+        context,
+        connectionId: widget.connectionId,
+        device: device,
+      );
+      return;
+    }
     if (choice == toAutomations) {
       // Automations is a tab of the home's shell; this page is outside it.
       context.go(Routes.homeAutomations(widget.connectionId));
