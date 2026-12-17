@@ -1502,15 +1502,232 @@ test('peopleUp: two ups in the same millisecond get strictly increasing `at`', a
   assert.ok(ats[0] < ats[1] && ats[1] < ats[2], `increasing: ${ats}`);
 });
 
-// docs/design/people-invite-simple.md step A4: a rename in Zigbee2MQTT changes nothing People rely on.
-test('gates: a step gate with a sensor, auto-close confirmed, stays People\'s after a rename in Zigbee2MQTT', { todo: 'people-invite-simple A4: auto-close tied to the rev' }, async (t) => {
-  const { z } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) } });
+// docs/design/people-invite-simple.md step A4: the owner's "closes by itself" confirmation moves
+// with a gate whose rev changed while nothing it rests on did; a setup step asks it again.
+
+const SENSOR2 = { ieee: '0xdoor2', property: 'contact', closedValue: true };
+const CARRY = JSON.parse(fs.readFileSync(path.join(__dirname, '../../test/fixtures/people_carry.json'), 'utf8'));
+/** A gate confirmed as closing by itself, People on: {z, relay, pub}. */
+async function confirmed(t, gates = { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) }, keys = ['0xgate']) {
+  const { z, relay } = await ready(t, { gates });
   turnOn(z);
-  setting(z, { autoClose: { gate: '0xgate', on: true } });
-  assert.equal(z.engine.peopleGates()[0].people, true, 'confirmed: People may take it');
+  for (const gate of keys) setting(z, { autoClose: { gate, on: true } });
+  for (const key of keys) assert.equal(z.engine.peopleGates().find((g) => g.key === key).people, true, `${key} confirmed`);
+  return { z, relay, pub: enginePubOf(z) };
+}
+/** zigdash/gate/<ieee>/mark at home; resolves with the answer once it is given. */
+async function markGate(z, ieee, body) {
+  const id = crypto.randomUUID();
+  z.mqttIn(`zigdash/gate/${ieee}/mark`, JSON.stringify({ id, ...body }));
+  await z.engine.gates.queue;
+  return JSON.parse(z.at(`zigdash/gate/${ieee}/result`));
+}
+const peopleOf = (z, key) => z.engine.peopleGates().find((g) => g.key === key)?.people;
+const revOf = (z, key) => z.engine.gates.gates.get(key).rev;
+const stateList = (z) => JSON.parse(z.at('zigdash/people/state')).autoClose;
+const keptAutoClose = (z) => JSON.parse(fs.readFileSync(path.join(z.dir, P.PEOPLE_FILE), 'utf8')).autoClose;
+
+test('carry: peopleCarries answers every case in test/fixtures/people_carry.json', () => {
+  assert.ok(CARRY.cases.length >= 15);
+  for (const c of CARRY.cases) assert.equal(P.peopleCarries(c.old, c.new, c.setup), c.carries, c.why);
+});
+
+test('carry: a step gate with a sensor, auto-close confirmed, stays People\'s after a rename in Zigbee2MQTT', async (t) => {
+  const { z, relay, pub } = await confirmed(t);
+  const states = z.all('zigdash/people/state').length;
+  const pushed = pushes(relay, pub).length;
   z.devices['0xgate'].name = 'Front gate';
   t.mock.timers.tick(30000); // publishGates' 30 s pass takes the new name
   const [gate] = z.engine.peopleGates();
   assert.equal(gate.name, 'Front gate', 'the rename reached the gate');
   assert.equal(gate.people, true, 'still People\'s after the rename');
+  assert.equal(z.engine.people.autoClose['0xgate'], revOf(z, '0xgate'), 'moved to the new rev');
+  assert.equal(keptAutoClose(z)['0xgate'], revOf(z, '0xgate'), 'and kept in the file');
+  assert.deepEqual(stateList(z), ['0xgate']);
+  assert.equal(z.all('zigdash/people/state').length, states, 'the same list: the retained state isn\'t sent again');
+  const after = pushes(relay, pub).slice(pushed);
+  assert.equal(after.length, 1, 'the verifier hears the new name once');
+  assert.deepEqual(after[0].b.gates, [{ key: '0xgate', name: 'Front gate', input: 'step', autoClose: true, people: true }]);
+});
+
+test('carry: both put-rights of a gate\'s copy keep it', async (t) => {
+  const { z } = await confirmed(t);
+  const copy = () => JSON.parse(z.at('zigdash/gates/0xgate'));
+  // Different: ours again, with a rev above all seen.
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ ...copy(), rev: 9, input: 'open' }));
+  assert.equal(copy().rev, 10);
+  assert.equal(copy().input, 'step');
+  assert.equal(peopleOf(z, '0xgate'), true, 'put right: still People\'s');
+  // The same content, a higher rev: taken.
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ ...copy(), rev: 20 }));
+  assert.equal(copy().rev, 20);
+  assert.equal(peopleOf(z, '0xgate'), true, 'taken: still People\'s');
+  assert.equal(keptAutoClose(z)['0xgate'], 20);
+});
+
+test('carry: a Buttons save keeps it; a setup step\'s mark, with the same answers too, asks again', async (t) => {
+  const { z } = await confirmed(t);
+  const r0 = revOf(z, '0xgate');
+  assert.equal((await markGate(z, '0xgate', { gate: { input: 'step', sensor: SENSOR, pressSeconds: 1, buttons: [] } })).ok, true);
+  assert.ok(revOf(z, '0xgate') > r0, 'a new rev');
+  assert.equal(peopleOf(z, '0xgate'), true, 'a mark that names buttons: still People\'s');
+  assert.deepEqual(stateList(z), ['0xgate']);
+  assert.equal((await markGate(z, '0xgate', { gate: { input: 'step', sensor: SENSOR, pressSeconds: 1 } })).ok, true);
+  assert.equal(peopleOf(z, '0xgate'), false, 'set up again: the owner confirms again');
+  assert.deepEqual(stateList(z), [], 'the retained state no longer lists it');
+});
+
+test('carry: a mark that names buttons but changes the press, the sensor, or OPEN to step drops it', async (t) => {
+  const { z } = await confirmed(t, {
+    '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }),
+    '0xside': gateRow('0xside', 'Side gate', { sensor: SENSOR2 }),
+    '0xback': gateRow('0xback', 'Back gate', { input: 'open', sensor: SENSOR2 }),
+  }, ['0xgate', '0xside', '0xback']);
+  z.devices['0xback'] = { name: 'Back gate', ieeeAddr: '0xback', isDevice: () => true, isGroup: () => false };
+  assert.deepEqual(stateList(z), ['0xgate', '0xside', '0xback']);
+  assert.equal((await markGate(z, '0xgate', { gate: { input: 'step', sensor: SENSOR, pressSeconds: 2, buttons: [] } })).ok, true);
+  assert.equal(peopleOf(z, '0xgate'), false, 'a longer press');
+  assert.equal((await markGate(z, '0xside', { gate: { input: 'step', sensor: { ...SENSOR2, closedValue: false }, pressSeconds: 1, buttons: [] } })).ok, true);
+  assert.equal(peopleOf(z, '0xside'), false, 'the sensor read the other way');
+  assert.equal((await markGate(z, '0xback', { gate: { input: 'step', sensor: SENSOR2, pressSeconds: 1, buttons: [] } })).ok, true);
+  assert.equal(peopleOf(z, '0xback'), false, 'OPEN to step-by-step');
+  assert.deepEqual(stateList(z), []);
+});
+
+test('carry: a setup step\'s mark of one gate while another has a rename pending: the marked one asks again, the other keeps it', async (t) => {
+  const { z } = await confirmed(t, {
+    '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }),
+    '0xside': gateRow('0xside', 'Side gate', { sensor: SENSOR2 }),
+  }, ['0xgate', '0xside']);
+  z.devices['0xside'].name = 'Back gate'; // pending until the next publish
+  assert.equal((await markGate(z, '0xgate', { gate: { input: 'step', sensor: SENSOR, pressSeconds: 1 } })).ok, true);
+  assert.equal(z.engine.gates.gates.get('0xside').name, 'Back gate', 'the rename went in with the mark');
+  assert.equal(peopleOf(z, '0xgate'), false, 'the marked gate asks again');
+  assert.equal(peopleOf(z, '0xside'), true, 'the renamed one keeps it');
+  assert.deepEqual(stateList(z), ['0xside']);
+  assert.equal(z.engine.people.commitDepth, 0);
+  assert.equal(z.engine.people.commitMarked.size, 0);
+});
+
+test('carry: a removed gate drops it; the retained state no longer lists it', async (t) => {
+  const { z } = await confirmed(t);
+  assert.equal((await markGate(z, '0xgate', { removed: true })).ok, true);
+  assert.equal(z.engine.gates.gates.has('0xgate'), false);
+  assert.deepEqual(stateList(z), []);
+  assert.deepEqual(z.engine.peopleGates(), []);
+});
+
+test('carry: kept across an Engine restart', async (t) => {
+  const { z } = await confirmed(t);
+  z.devices['0xgate'].name = 'Front gate';
+  t.mock.timers.tick(30000);
+  const rev = revOf(z, '0xgate');
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.devices['0xgate'].name = 'Front gate';
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  assert.equal(z2.engine.people.autoClose['0xgate'], rev);
+  assert.equal(peopleOf(z2, '0xgate'), true);
+  assert.deepEqual(stateList(z2), ['0xgate']);
+});
+
+test('carry: a rename while People is off keeps it for when People is on again', async (t) => {
+  const { z } = await confirmed(t);
+  turnOff(z);
+  z.devices['0xgate'].name = 'Front gate';
+  t.mock.timers.tick(30000);
+  assert.equal(z.engine.gates.gates.get('0xgate').name, 'Front gate');
+  assert.equal(z.engine.people.autoClose['0xgate'], revOf(z, '0xgate'), 'carried while off');
+  turnOn(z);
+  assert.equal(peopleOf(z, '0xgate'), true);
+  assert.deepEqual(stateList(z), ['0xgate']);
+});
+
+test('carry: a PIN set with a rename pending keeps it (the rename commits inside the PIN\'s)', async (t) => {
+  const { z } = await confirmed(t);
+  const r0 = revOf(z, '0xgate');
+  z.devices['0xgate'].name = 'Front gate';
+  z.engine.gatesCommit((s) => { s.pin = { salt: 'c2FsdA==', iter: 1000, hash: 'aGFzaA==' }; });
+  assert.ok(revOf(z, '0xgate') > r0, 'renamed inside');
+  assert.equal(z.engine.gates.gates.get('0xgate').name, 'Front gate');
+  assert.equal(peopleOf(z, '0xgate'), true);
+  assert.equal(z.engine.people.commitDepth, 0);
+});
+
+test('carry: a put-right with a rename pending keeps it, and the verifier gets one push, never people: false', async (t) => {
+  const { z, relay, pub } = await confirmed(t);
+  t.mock.timers.tick(2000); // past the confirmation's push
+  const pushed = pushes(relay, pub).length;
+  const copy = () => JSON.parse(z.at('zigdash/gates/0xgate'));
+  z.devices['0xgate'].name = 'Front gate';
+  z.mqttIn('zigdash/gates/0xgate', JSON.stringify({ ...copy(), rev: 9, pressSeconds: 3 }));
+  assert.equal(z.engine.gates.gates.get('0xgate').name, 'Front gate');
+  assert.equal(z.engine.gates.gates.get('0xgate').pressSeconds, 1, 'put right');
+  assert.equal(peopleOf(z, '0xgate'), true);
+  t.mock.timers.tick(5000);
+  const after = pushes(relay, pub).slice(pushed);
+  assert.equal(after.length, 1);
+  assert.deepEqual(after[0].b.gates, [{ key: '0xgate', name: 'Front gate', input: 'step', autoClose: true, people: true }]);
+});
+
+test('carry: a nested rename whose write fails leaves the depth at 0; the next rename carries and goes up', async (t) => {
+  const { z, relay, pub } = await confirmed(t);
+  t.mock.timers.tick(2000);
+  const pushed = pushes(relay, pub).length;
+  const write = z.engine.gatesWriteFile;
+  let writes = 0;
+  z.engine.gatesWriteFile = function (next) {
+    writes += 1;
+    if (writes === 2) throw new Error('disk full'); // the nested rename's
+    return write.call(this, next);
+  };
+  z.devices['0xgate'].name = 'Front gate';
+  z.engine.gatesCommit((s) => { s.pin = { salt: 'c2FsdA==', iter: 1000, hash: 'aGFzaA==' }; });
+  assert.equal(writes, 2);
+  assert.equal(z.engine.gates.gates.get('0xgate').name, 'Gate', 'the rename wasn\'t saved');
+  assert.equal(z.engine.people.commitDepth, 0, 'back to 0');
+  const states = z.all('zigdash/people/state').length;
+  t.mock.timers.tick(30000); // the 30 s pass tries the rename again
+  assert.equal(z.engine.gates.gates.get('0xgate').name, 'Front gate');
+  assert.equal(peopleOf(z, '0xgate'), true, 'carried');
+  assert.equal(z.all('zigdash/people/state').length, states, 'the same list: not republished');
+  const after = pushes(relay, pub).slice(pushed);
+  assert.equal(after.length, 1);
+  assert.equal(after[0].b.gates[0].name, 'Front gate');
+});
+
+test('carry: peoplePublishState throwing doesn\'t turn a saved mark into a failed one', async (t) => {
+  const { z } = await confirmed(t);
+  z.engine.peoplePublishState = () => { throw new Error('boom'); };
+  const answer = await markGate(z, '0xgate', { removed: true });
+  assert.equal(answer.ok, true);
+  assert.equal(z.engine.gates.gates.has('0xgate'), false);
+  assert.ok(z.logs.some((l) => /people: state: boom/.test(l)));
+});
+
+test('carry: a throw in publishGates after the swap still carries', async (t) => {
+  const { z } = await confirmed(t);
+  const publish = z.engine.publishGates;
+  z.engine.publishGates = () => { throw new Error('boom'); };
+  assert.throws(() => z.engine.gatesCommit((s) => { const g = s.gates.get('0xgate'); g.name = 'Front gate'; g.rev += 1; }), /boom/);
+  z.engine.publishGates = publish;
+  assert.equal(z.engine.people.autoClose['0xgate'], revOf(z, '0xgate'));
+  assert.equal(peopleOf(z, '0xgate'), true);
+  assert.equal(z.engine.people.commitDepth, 0);
+});
+
+test('carry: a commit that throws before the swap changes nothing and tells nobody', async (t) => {
+  const { z, relay, pub } = await confirmed(t);
+  t.mock.timers.tick(2000);
+  const pushed = pushes(relay, pub).length;
+  const states = z.all('zigdash/people/state').length;
+  z.engine.gatesWriteFile = () => { throw new Error('disk full'); };
+  assert.throws(() => z.engine.gatesCommit((s) => { s.gates.delete('0xgate'); }), /disk full/);
+  assert.equal(peopleOf(z, '0xgate'), true);
+  assert.equal(z.all('zigdash/people/state').length, states);
+  t.mock.timers.tick(5000);
+  assert.equal(pushes(relay, pub).length, pushed);
+  assert.equal(z.engine.people.commitDepth, 0);
 });
