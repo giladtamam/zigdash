@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.5 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.6 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -68,6 +68,15 @@ Scoring history:
   - A3's texts are listed.
   - Effort is about 10 evenings.
   - A3 ships with or after A4.
+- **Rev 3.5 scored 8.5/10**: the setup flag was per commit, so a setup of
+  one gate could drop another gate's confirmation when that gate's rename
+  was pending.
+- **Rev 3.6 fixes it:**
+  - `gatesMark` passes the marked gate, and only that gate is refused the
+    carry;
+  - the A4 tests no longer let the setup rule hide the field rule;
+  - "Save anyway" reuses `connSaveAnyway`;
+  - Risks names the same-answer setup ask.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -384,8 +393,9 @@ check out the whole repo and run from the root.
 - The fixture holds cases, not just field names: an old gate, a new gate,
   whether the change is a setup step, and whether the confirmation
   carries.
-- The hub test runs A4's comparison on each case, and the Dart test runs
-  the guard's.
+- The hub test runs A4's carry decision on each case, and the Dart test
+  runs the guard's carry function (the guard speaks when the input isn't
+  OPEN and the confirmation won't carry).
 - So a new hub field the Dart guard doesn't model fails a case.
 
 **What it says.**
@@ -406,9 +416,10 @@ fine):
 |---|---|---|
 | `gatePeopleStopped` | "{gate} no longer opens for People." | "{gate} כבר לא נפתח דרך People." |
 | `gatePeopleWillStop` | "{gate} will stop opening for People." | "{gate} יפסיק להיפתח דרך People." |
-| `gatePeopleSaveAnyway` | "Save anyway" | "לשמור בכל זאת" |
 
-"OK" and "Cancel" are the existing ones. "People" stays as the feature's
+
+"Save anyway" reuses `connSaveAnyway` (same words in English and Hebrew),
+and "OK" and "Cancel" are the existing ones. "People" stays as the feature's
 name in Hebrew too, as `peopleTitle` does.
 
 That day's change from OPEN to step-by-step would have shown the first
@@ -457,13 +468,22 @@ wrapper. `gatesAdopt` doesn't go through it (below).
    - the gate is in both the old and new `Map`;
    - its rev changed;
    - the confirmation points at the old rev;
-   - **the commit isn't a setup step.** A mark that doesn't name `buttons`
-     is a setup step: `_markStep`, `_markInput` and the sensor save never
-     send them (`Gate.toJson`, `'buttons': ?buttons`, `gate.dart`). Only the
-     Buttons save does (`gate_buttons_screen.dart:106`). A setup step never
-     carries, so a gate set up again needs the owner's confirmation again,
-     as today (`people.js:620-621`). `gatesMark` (`gates.js:809`) tells the
-     wrapper which kind of mark it is.
+   - **this gate isn't the one a setup step just marked.**
+     - A mark that doesn't name `buttons` is a setup step. `_markStep`,
+       `_markInput` and the sensor save never send them (`Gate.toJson`,
+       `'buttons': ?buttons`, `gate.dart:141`); only the Buttons save does
+       (`gate_buttons_screen.dart:106`). `buttons: []` counts as naming
+       them.
+     - `gatesMark` (`gates.js:809`) passes the marked gate to the wrapper
+       as an argument: `gatesCommit(mutate, { setup: ieee })` for a setup
+       step, and for a remove.
+     - Only that gate is refused the carry, so a gate set up again needs
+       the owner's confirmation again, as today (`people.js:620-621`). The
+       stored gates alone can't tell a same-list Buttons save from a
+       same-answer setup mark, which is why it's an argument.
+     - Other gates in the same commit still follow the field rule. A mark
+       of gate A applies gate B's pending rename as a nested commit
+       (`gates.js:407`), and B must still carry.
    - **everything but `name`, `buttons`, `by`, `at` and `rev` is the same.**
      That list names what may differ, so a field added later is compared,
      and a change to it drops the confirmation. The comparison is deep and
@@ -519,9 +539,13 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 - both put-right paths keep the confirmation;
 - a Buttons-only save (a mark that names `buttons`) keeps it;
 - a setup mark (no `buttons`) with the same answers drops it, as today;
-- a change to `pressSeconds`, the sensor or `input` drops it. `endpoint`
-  can't change through `mark`, which refuses it (`gates.js:849`), so a
-  unit test of the comparison covers it;
+- a setup mark of gate A while gate B has a rename pending: A's
+  confirmation drops and B's carries;
+- a change to `pressSeconds`, the sensor or `input`, sent in a mark that
+  names `buttons` (so the field rule is what drops it, not the setup
+  rule), drops it. `endpoint` can't change through `mark`, which refuses
+  it (`gates.js:849`), so the comparison's unit test and the fixture
+  cover it;
 - a removed gate drops it;
 - a carried confirmation survives an Engine restart;
 - a rename while People is off keeps the confirmation for when it's on
@@ -744,6 +768,9 @@ services").
   back to today's behaviour.
 - **A3 speaks on saves that don't need it** if its rule is wrong. Tests
   cover the cases that must stay quiet.
+  - A same-answer setup save on a confirmed gate with a sensor asks on
+    purpose, including "Change the sensor" (`gate_page.dart:405`). Such a
+    save needs the owner's confirmation again (A4).
 - **A4 carries a confirmation over a change that matters.** The rule lists
   what may differ, not what must match, so anything new is compared.
 - **A6 removes the owner's look** in cases (a), (b) and (d). This is stated
