@@ -1501,3 +1501,16 @@ test('peopleUp: two ups in the same millisecond get strictly increasing `at`', a
   assert.ok(ats[0] >= Date.now(), 'not before the clock');
   assert.ok(ats[0] < ats[1] && ats[1] < ats[2], `increasing: ${ats}`);
 });
+
+// docs/design/people-invite-simple.md step A5: a rename in Zigbee2MQTT changes nothing People rely on.
+test('gates: a step gate with a sensor, auto-close confirmed, stays People\'s after a rename in Zigbee2MQTT', { todo: 'people-invite-simple A5: auto-close tied to the rev' }, async (t) => {
+  const { z } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) } });
+  turnOn(z);
+  setting(z, { autoClose: { gate: '0xgate', on: true } });
+  assert.equal(z.engine.peopleGates()[0].people, true, 'confirmed: People may take it');
+  z.devices['0xgate'].name = 'Front gate';
+  t.mock.timers.tick(30000); // publishGates' 30 s pass takes the new name
+  const [gate] = z.engine.peopleGates();
+  assert.equal(gate.name, 'Front gate', 'the rename reached the gate');
+  assert.equal(gate.people, true, 'still People\'s after the rename');
+});
