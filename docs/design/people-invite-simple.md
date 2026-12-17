@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.6.1 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.6.2 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -83,6 +83,10 @@ Scoring history:
   - the `input` test goes OPEN → step;
   - the marked gates are kept in a set cleared with the depth counter, so
     a nested mark could never carry.
+- **Rev 3.6.2** (facts only, no design change):
+  - the day was replayed from the hub copy read that day: the sensor was
+    taken off a confirmed gate after the accept;
+  - the rename and Buttons part of A4 became owner decision D3.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -112,13 +116,17 @@ One invitee, on a tablet, hit three stops in a row.
    `people_home_screen.dart` asks again only when it opens or is pulled
    down. There is no button and no check on resume.
 3. **Then "No gate is ready yet".**
-   - The only gate had just been set to step-by-step with no sensor (the
-     owner was trying "Press with one tap", which exists only for that
-     kind).
+   - The gate was People's when the invite went out: step-by-step, with a
+     sensor and the owner's "closes by itself". The 3.14.2 stop at Invite
+     rightly let the invite through.
+   - About ten minutes after the accept, the gate setup took its sensor
+     off (the hub's copy: rev 25, step-by-step, no sensor). The owner was
+     trying "Press with one tap", which exists only for that kind.
    - People can never take that kind (hub `people.js` `peopleCan`: an OPEN
-     input, or a sensor plus "closes by itself").
-   - The stop at Invite (3.14.2) works only at home. Nothing warned when
-     the setup took the gate away from People.
+     input, or a sensor plus "closes by itself"). Nothing warned that the
+     change took the gate away from People.
+   - Hub bug 2 below was visible that day. After the change, the hub's
+     retained People state still listed the gate as confirmed.
 
 Also that day, the owner looked for "Add to a dashboard" on the gate's
 page. It isn't there.
@@ -140,7 +148,12 @@ page. It isn't there.
      - a Buttons save, which sends the same input and sensor
        (`gate_buttons_screen.dart:106`).
 
-     Losing the answer to these was never the intent.
+     This plan's view: none of them changes how the gate closes, so they
+     shouldn't lose the answer.
+     - The put-right bumps change nothing at all.
+     - Renames and Buttons saves are the owner's call (D3). The hub's
+       comment says "set up again or changed", and Buttons came after that
+       review.
    - The new test at the end of `hub/test/people.test.js` (`todo`) shows the
      rename case. After a rename the gate is named right, but `people` is
      false. The file still passes: 79 pass, 1 todo.
@@ -428,8 +441,9 @@ fine):
 and "OK" and "Cancel" are the existing ones. "People" stays as the feature's
 name in Hebrew too, as `peopleTitle` does.
 
-That day's change from OPEN to step-by-step would have shown the first
-line.
+That day's change took the sensor off a confirmed gate, so A3 would have
+asked at the sensor save. A change from OPEN to step-by-step shows the
+line instead.
 
 **Tests (widget):**
 - the guided presses return step on an OPEN People gate: the mark is sent,
@@ -748,9 +762,18 @@ services").
 ## Decisions for the owner
 
 - **D1 (A6):** should accepting an invite let that phone in at once, for
-  that Home only, in cases (a), (b) and (d) too? Recommended: yes. It is
-  what "invite → accept → done" means. What it gives up is listed under A6.
+  that Home only, in cases (a), (b) and (d) too?
+  - A brand-new invitee already gets in at once today. D1 changes only
+    those three cases: a second phone, an address deleted in the last 30
+    days, and an ownership move.
+  - Recommended: yes. What it gives up is listed under A6.
 - **D2 (Part B):** later, only when a building says yes.
+- **D3 (A4):** after a rename in Zigbee2MQTT or a new button, should a gate
+  stay open to People without the owner confirming "closes by itself"
+  again?
+  - Recommended: yes. Neither changes how the gate closes.
+  - If no, A4 carries only across the put-right bumps (no change at all),
+    and A3 asks at a Buttons save too. A setup run asks again either way.
 
 ## Release
 
