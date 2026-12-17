@@ -19,10 +19,13 @@ import '../devices/device_profile.dart';
 import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
 import '../kiosk/kiosk.dart';
+import '../people/people_hub.dart'
+    show PeopleHubState, peopleHeard, peopleStateProvider;
 import '../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 import '../settings/providers/settings_controller.dart';
 import 'gate.dart';
 import 'gate_buttons_screen.dart';
+import 'gate_people_guard.dart';
 import 'gate_phone.dart';
 import 'gate_setup_port.dart';
 import 'gate_setup_screen.dart';
@@ -92,27 +95,34 @@ Future<GateSetupResult?> openGateSetup({
   final automations = router == null || container.read(kioskProvider).on
       ? null
       : () => router.go(Routes.homeAutomations(connectionId));
-  final result = await navigator.push<GateSetupResult>(
-    MaterialPageRoute(
-      builder: (_) => _GateSetupOpening(
-        onOpenAutomations: automations,
-        existing: existing,
-        start: start,
-        openUnconfirmed: openUnconfirmed,
-        open: () => _openPort(
-          container,
-          connectionId,
-          ieee,
-          // The Engine refuses another gang for a gate.
-          existing == null ? endpoint : existing.endpoint,
-          expectName: expectName,
-          pressSeconds: existing?.pressSeconds ?? 1,
+  final people = _GatePeopleReads(container, connectionId);
+  final GateSetupResult? result;
+  try {
+    result = await navigator.push<GateSetupResult>(
+      MaterialPageRoute(
+        builder: (_) => _GateSetupOpening(
+          onOpenAutomations: automations,
+          existing: existing,
+          start: start,
+          openUnconfirmed: openUnconfirmed,
+          open: () => _openPort(
+            container,
+            connectionId,
+            ieee,
+            // The Engine refuses another gang for a gate.
+            existing == null ? endpoint : existing.endpoint,
+            expectName: expectName,
+            pressSeconds: existing?.pressSeconds ?? 1,
+          ),
+          beforeMark: people.beforeMark,
+          onFailed: () => failed = true,
+          onOpened: (port) => opened = port,
         ),
-        onFailed: () => failed = true,
-        onOpened: (port) => opened = port,
       ),
-    ),
-  );
+    );
+  } finally {
+    people.close();
+  }
   if (failed) {
     messenger.showSnackBar(SnackBar(content: Text(notSent)));
     return null;
@@ -249,6 +259,32 @@ Future<MqttGateSetupPort?> _openPort(
   }
 }
 
+/// A3 (docs/design/people-invite-simple.md): the hub's People state and the
+/// Engine's report for a gate setup or Buttons route, kept alive until
+/// [close] (both providers are autoDispose: a bare read would see only
+/// "loading"), and the route's [beforeMark] built from them.
+class _GatePeopleReads {
+  _GatePeopleReads(ProviderContainer container, String connectionId)
+    : _people = container.listen(peopleStateProvider(connectionId), (_, _) {}),
+      _engine = container.listen(engineViewProvider(connectionId), (_, _) {});
+
+  final ProviderSubscription<AsyncValue<PeopleHubState?>> _people;
+  final ProviderSubscription<AsyncValue<EngineView>> _engine;
+
+  GateBeforeMark beforeMark(MqttGateSetupPort port) => gatePeopleBeforeMark(
+    atHome: () => port.atHome,
+    state: () => peopleHeard(_people.read()),
+    engineVersion: () => _engine.read().valueOrNull?.report?.version,
+    old: () => port.gateCopyNow,
+    next: port.markGate,
+  );
+
+  void close() {
+    _people.close();
+    _engine.close();
+  }
+}
+
 /// How long setup waits for the Engine's phase to leave checking: past the
 /// relay's 15.1 s (automation-reliability.md 1.3).
 const engineSettleWait = Duration(seconds: 16);
@@ -273,9 +309,13 @@ class _GateSetupOpening extends StatefulWidget {
     this.existing,
     this.start = GateSetupStart.input,
     this.openUnconfirmed = false,
+    this.beforeMark,
   });
 
   final Future<MqttGateSetupPort?> Function() open;
+
+  /// The setup's [GateSetupScreen.beforeMark], for the port once open.
+  final GateBeforeMark Function(MqttGateSetupPort port)? beforeMark;
   final Gate? existing;
   final GateSetupStart start;
   final bool openUnconfirmed;
@@ -333,6 +373,7 @@ class _GateSetupOpeningState extends State<_GateSetupOpening> {
       start: widget.start,
       openUnconfirmed: widget.openUnconfirmed,
       pressSeconds: widget.existing?.pressSeconds ?? 1,
+      beforeMark: widget.beforeMark?.call(port),
     );
   }
 }
@@ -379,31 +420,38 @@ Future<void> openGateButtons({
   required String connectionId,
   required Gate gate,
 }) async {
-  final base = await homeBaseTopicFrom(container.read, connectionId);
-  final port = base == null
-      ? null
-      : await _openPort(
-          container,
-          connectionId,
-          gate.ieee,
-          gate.endpoint,
-          pressSeconds: gate.pressSeconds,
-        );
-  if (port == null || base == null) {
-    messenger.showSnackBar(SnackBar(content: Text(notSent)));
-    return;
-  }
-  final mgr = await container.read(mqttManagerProvider(connectionId).future);
-  await navigator.push<void>(
-    MaterialPageRoute(
-      builder: (_) => GateButtonsScreen(
-        port: port,
-        mgr: mgr,
-        connectionId: connectionId,
-        base: base,
-        gate: gate,
+  // From the start: the state has the port's opening to arrive in.
+  final people = _GatePeopleReads(container, connectionId);
+  try {
+    final base = await homeBaseTopicFrom(container.read, connectionId);
+    final port = base == null
+        ? null
+        : await _openPort(
+            container,
+            connectionId,
+            gate.ieee,
+            gate.endpoint,
+            pressSeconds: gate.pressSeconds,
+          );
+    if (port == null || base == null) {
+      messenger.showSnackBar(SnackBar(content: Text(notSent)));
+      return;
+    }
+    final mgr = await container.read(mqttManagerProvider(connectionId).future);
+    await navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => GateButtonsScreen(
+          port: port,
+          mgr: mgr,
+          connectionId: connectionId,
+          base: base,
+          gate: gate,
+          beforeMark: people.beforeMark(port),
+        ),
       ),
-    ),
-  );
-  port.dispose();
+    );
+    port.dispose();
+  } finally {
+    people.close();
+  }
 }

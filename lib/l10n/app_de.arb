@@ -2027,6 +2027,8 @@
   "gateButtonsLater": "Später",
   "gateButtonsAtHome": "Taster werden zu Hause im Heim-WLAN eingerichtet.",
   "gateButtonsNotSaved": "Nicht gespeichert. Noch einmal versuchen.",
+  "gatePeopleStopped": "{gate} öffnet sich nicht mehr für People.",
+  "gatePeopleWillStop": "{gate} öffnet sich danach nicht mehr für People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Ihr Broker wird geprüft…",
   "peopleBrokerNoAnswer": "Ihr Broker hat nicht geantwortet. Versuchen Sie es zu Hause erneut.",

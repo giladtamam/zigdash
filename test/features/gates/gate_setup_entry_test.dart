@@ -21,6 +21,7 @@ import 'package:zigdash/features/devices/devices_providers.dart'
     show baseTopicOverrideProvider;
 import 'package:zigdash/features/gates/gate_guard.dart';
 import 'package:zigdash/features/gates/gates_providers.dart';
+import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
@@ -460,6 +461,287 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  group('A3 through the real entry: Buttons asks from the hub\'s People '
+      'state and the Engine\'s version', () {
+    const ieee = '0x00124b0012345678';
+    const button = '0x00124b0000000b01';
+    final copy = {
+      'v': 1,
+      'rev': 3,
+      'ieee': ieee,
+      'name': 'Gate relay',
+      'input': 'step',
+      'kind': 'relay',
+      'sensor': {
+        'ieee': '0x00124b0000000d01',
+        'property': 'contact',
+        'closedValue': true,
+      },
+      'pressSeconds': 1,
+      'buttons': [button],
+      'by': null,
+      'at': '2026-12-17T10:00:00.000Z',
+    };
+    const willStop = 'Gate relay will stop opening for People.';
+
+    /// Opens the gate's Buttons screen through [openGateButtons] on a hub
+    /// whose Engine is [engine] and whose People state is [people] (one
+    /// value, then nothing: only a listener keeps it).
+    Future<(FakeHub, ProviderContainer)> open(
+      WidgetTester tester, {
+      required String engine,
+      PeopleHubState? people = const PeopleHubState(
+        on: true,
+        autoClose: [ieee],
+      ),
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final hub = FakeHub()..retained[GateTopics.gate(ieee)] = jsonEncode(copy);
+      addTearDown(hub.dispose);
+      hub.onPublish = (topic, body) {
+        if (topic == GateTopics.mark(ieee)) {
+          hub.send(GateTopics.result(ieee), {'id': body['id'], 'ok': true});
+        }
+      };
+      final gate = GateEntry.parse(ieee, jsonEncode(copy))!.gate!;
+      late ProviderContainer container;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            mqttManagerProvider.overrideWith((ref, _) async => hub),
+            connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
+            baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
+            bridgeDevicesStreamProvider.overrideWith(
+              (ref, _) => Stream.value(const [
+                Z2mDevice(
+                  friendlyName: 'Gate relay',
+                  type: 'Router',
+                  ieeeAddress: ieee,
+                ),
+                Z2mDevice(
+                  friendlyName: 'Car button',
+                  type: 'EndDevice',
+                  ieeeAddress: button,
+                  model: 'SNZB-01P',
+                ),
+              ]),
+            ),
+            engineViewProvider.overrideWith(
+              (ref, _) => Stream.value(
+                EngineView(
+                  phase: HubEnginePhase.running,
+                  report: EngineReport.decode('{"engine":"$engine","gates":1}'),
+                ),
+              ),
+            ),
+            peopleStateProvider.overrideWith((ref, _) => Stream.value(people)),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) {
+                container = ProviderScope.containerOf(context);
+                return TextButton(
+                  onPressed: () => openGateButtons(
+                    container: container,
+                    navigator: Navigator.of(context),
+                    messenger: ScaffoldMessenger.of(context),
+                    notSent: 'not sent',
+                    connectionId: 'c1',
+                    gate: gate,
+                  ),
+                  child: const Text('open'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await _run(tester, 40);
+      expect(find.text('Car button'), findsOneWidget);
+      return (hub, container);
+    }
+
+    List<Map<String, Object?>> marks(FakeHub hub) => [
+      for (final (t, b) in hub.published)
+        if (t == GateTopics.mark(ieee)) b,
+    ];
+
+    testWidgets('an Engine before A4: asked; Cancel publishes nothing, Save '
+        'anyway one mark', (tester) async {
+      final (hub, _) = await open(tester, engine: '3.16.2');
+      await tester.tap(find.text('Remove'));
+      await _run(tester, 5);
+      expect(find.text(willStop), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await _run(tester, 5);
+      expect(marks(hub), isEmpty);
+      await tester.tap(find.text('Remove'));
+      await _run(tester, 5);
+      await tester.tap(find.text('Save anyway'));
+      await _run(tester, 10);
+      expect((marks(hub).single['gate']! as Map)['buttons'], isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('an Engine with A4: no question, the mark goes', (
+      tester,
+    ) async {
+      final (hub, _) = await open(tester, engine: '3.17.0');
+      await tester.tap(find.text('Remove'));
+      await _run(tester, 10);
+      expect(find.text(willStop), findsNothing);
+      expect(marks(hub), hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a gate not confirmed: no question, even on an older Engine', (
+      tester,
+    ) async {
+      final (hub, _) = await open(
+        tester,
+        engine: '3.16.2',
+        people: const PeopleHubState(on: true),
+      );
+      await tester.tap(find.text('Remove'));
+      await _run(tester, 10);
+      expect(find.text(willStop), findsNothing);
+      expect(marks(hub), hasLength(1));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('setup through openGateSetup: the sensor save on a People '
+        'gate asks first', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final hub = FakeHub()
+        ..retained[GateTopics.gate(ieee)] = jsonEncode(copy)
+        ..retained['zigbee2mqtt/bridge/devices'] = jsonEncode([
+          {
+            'friendly_name': 'Gate relay',
+            'ieee_address': ieee,
+            'type': 'Router',
+            'supported': true,
+            'definition': {
+              'exposes': [_switch('switch')],
+            },
+          },
+        ])
+        ..retained['zigbee2mqtt/bridge/groups'] = '[]';
+      addTearDown(hub.dispose);
+      hub.onPublish = (topic, body) {
+        if (topic == GateTopics.mark(ieee)) {
+          hub.send(GateTopics.result(ieee), {'id': body['id'], 'ok': true});
+        }
+      };
+      final gates = HomeGates()..apply(GateTopics.gate(ieee), jsonEncode(copy));
+      final results = <GateSetupResult?>[];
+      late ProviderContainer container;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            mqttManagerProvider.overrideWith((ref, _) async => hub),
+            connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
+            baseTopicOverrideProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
+            bridgeDevicesStreamProvider.overrideWith(
+              (ref, _) => Stream.value([
+                Z2mDevice(
+                  friendlyName: 'Gate relay',
+                  type: 'Router',
+                  ieeeAddress: ieee,
+                  rawExposes: [_switch('switch')],
+                ),
+              ]),
+            ),
+            homeGateGuardProvider.overrideWith(
+              (ref, _) async => HomeGateGuard.fixed(gates),
+            ),
+            engineViewProvider.overrideWith(
+              (ref, _) => Stream.value(
+                EngineView(
+                  phase: HubEnginePhase.running,
+                  report: EngineReport.decode('{"engine":"3.17.0","gates":1}'),
+                ),
+              ),
+            ),
+            peopleStateProvider.overrideWith(
+              (ref, _) => Stream.value(
+                const PeopleHubState(on: true, autoClose: [ieee]),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => results.add(
+                  await openGateSetup(
+                    container: container = ProviderScope.containerOf(context),
+                    navigator: Navigator.of(context),
+                    messenger: ScaffoldMessenger.of(context),
+                    notSent: 'not sent',
+                    connectionId: 'c1',
+                    ieee: ieee,
+                    existing: gates[ieee]!.gate,
+                    start: GateSetupStart.sensor,
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await _run(tester, 40);
+      expect(find.text('Door sensor'), findsOneWidget);
+      // Kept for the route's life (nothing else here watches it).
+      expect(container.exists(peopleStateProvider('c1')), isTrue);
+      // Its sensor isn't listed any more: No sensor, then Done.
+      await tester.tap(find.text('No sensor'));
+      await _run(tester, 2);
+      await tester.tap(find.text('Done'));
+      await _run(tester, 5);
+      expect(find.text(willStop), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await _run(tester, 5);
+      expect(marks(hub), isEmpty);
+      expect(find.text('Door sensor'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await _run(tester, 5);
+      await tester.tap(find.text('Save anyway'));
+      await _run(tester, 20);
+      expect((marks(hub).single['gate']! as Map)['sensor'], isNull);
+      expect(results, [GateSetupResult.leftAsGate]);
+      // Let go once the setup has closed.
+      await _run(tester, 5);
+      expect(container.exists(peopleStateProvider('c1')), isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('the People state is let go when the screen closes', (
+      tester,
+    ) async {
+      final (_, container) = await open(tester, engine: '3.17.0');
+      expect(container.exists(peopleStateProvider('c1')), isTrue);
+      await tester.pageBack();
+      await _run(tester, 10);
+      expect(container.exists(peopleStateProvider('c1')), isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
+
   test('left before any copy was heard: held until saved', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -538,4 +820,13 @@ void main() {
       );
     });
   });
+}
+
+/// Fake time for the port's waits, and a real turn now and then: a stream's
+/// `first` completes on its cancel, a root-zone future.
+Future<void> _run(WidgetTester tester, int steps) async {
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+  }
 }

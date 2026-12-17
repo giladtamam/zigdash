@@ -31,6 +31,7 @@ class GateButtonsScreen extends ConsumerStatefulWidget {
     required this.connectionId,
     required this.base,
     required this.gate,
+    this.beforeMark,
   });
 
   final GateSetupPort port;
@@ -38,6 +39,10 @@ class GateButtonsScreen extends ConsumerStatefulWidget {
   final String connectionId;
   final String base;
   final Gate gate;
+
+  /// Asked before each save whether it takes the gate off People; null:
+  /// never (A3).
+  final GateBeforeMark? beforeMark;
 
   @override
   ConsumerState<GateButtonsScreen> createState() => _GateButtonsScreenState();
@@ -53,6 +58,8 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
   StreamSubscription<MqttRxMessage>? _listen;
   String? _listenTopic;
   String? _pin;
+  // Save anyway answered to "will stop opening for People" ([_save]).
+  var _peopleTold = false;
 
   @override
   void dispose() {
@@ -94,7 +101,29 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
     return pin == null || pin.isEmpty ? null : pin;
   }
 
-  Future<bool> _save(List<String> buttons) async {
+  /// Saves [buttons]. When the save would take the gate off People, asks
+  /// first, before any PIN ([asked]: already answered, the retry after a
+  /// PIN this phone hadn't heard of); Cancel sends nothing. Once Save
+  /// anyway is answered, this screen asks no more: the hub's People state
+  /// may still list the gate (an Engine before 3.17.0 doesn't publish it
+  /// again after a change).
+  Future<bool> _save(List<String> buttons, {bool asked = false}) async {
+    if (!asked && !_peopleTold) {
+      final go =
+          widget.beforeMark?.call(
+            GateMarkKind.buttons,
+            input: widget.gate.input,
+            sensor: widget.gate.sensor,
+            buttons: buttons,
+          ) ??
+          const GateMarkProceed();
+      if (go is GateMarkAskFirst) {
+        if (!await askGatePeopleWillStop(context, go.gate) || !mounted) {
+          return false;
+        }
+        _peopleTold = true;
+      }
+    }
     if (widget.port.homeHasPin && _pin == null) {
       _pin = await _askPin();
       if (!mounted || _pin == null) return false;
@@ -115,7 +144,7 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
       setState(() => _saving = false);
       _pin = await _askPin();
       if (!mounted || _pin == null) return false;
-      return _save(buttons);
+      return _save(buttons, asked: true);
     }
     if (err == GateSetupError.wrongPin) _pin = null;
     setState(() {

@@ -6751,6 +6751,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gateButtonsNotSaved => 'Not saved. Try again.';
 
   @override
+  String gatePeopleStopped(String gate) {
+    return '$gate no longer opens for People.';
+  }
+
+  @override
+  String gatePeopleWillStop(String gate) {
+    return '$gate will stop opening for People.';
+  }
+
+  @override
   String get peopleTitle => 'People';
 
   @override

@@ -9,7 +9,9 @@
 // revoked person (the same one too), any on a contact deleted in the last
 // 30 days (people.mjs's deletedLately), and the first of a person already in a
 // Home (an ownership move made them owner before they had a phone), waits for
-// approval. A Home whose ownership moved to the contact (support.mjs) approves
+// approval (but for a Home whose invite to an email address it accepts, which
+// lets it in there unless support revoked the person: invites.mjs's join).
+// A Home whose ownership moved to the contact (support.mjs) approves
 // the next phone signed in on it within 7 days for that Home only (people.mjs's
 // takePreapproved): after them, a swapped SIM on the number gets nothing.
 // A new phone left waiting in a Home is a phone_waiting notice to its owner
@@ -37,7 +39,9 @@
 //                                  apart), 409 device in use | device revoked, 400 contact | bad body.
 //                                  Last, the onSignedIn callbacks run: invites.mjs joins the open
 //                                  invites to the email address the code proved, unless the code
-//                                  was started with a Home's login (an owner turning People on).
+//                                  was started with a Home's login (an owner turning People on),
+//                                  which may let the phone into those Homes. pending: approved in
+//                                  none of the person's Homes after that, and none preapproved.
 //
 // Contacts: exactly one of email and number, of a kind PEOPLE_CONTACTS lets in
 // (else 400 contact). Emails: lower-cased and trimmed, then people.mjs's
@@ -508,7 +512,10 @@ export function createSignin(db, people, {
         log(`verifier: after sign-in: ${e?.name || 'error'}`);
       }
     }
-    return [200, { phone: phone.id, person: person.id, pending: !phone.approved && !moved.length }];
+    // Read again: a callback may have let the phone into a Home (an invite's join, invites.mjs).
+    const after = people.phone(phone.id);
+    const inAny = after.approved || people.homesOf(person.id).some((h) => people.phoneIn(after, h.home) === 'approved');
+    return [200, { phone: phone.id, person: person.id, pending: !inAny && !moved.length }];
   }
 
   return {

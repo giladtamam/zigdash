@@ -2022,6 +2022,8 @@
   "gateButtonsLater": "Позже",
   "gateButtonsAtHome": "Кнопки настраиваются дома, в домашней сети Wi-Fi.",
   "gateButtonsNotSaved": "Не сохранено. Попробуйте ещё раз.",
+  "gatePeopleStopped": "People больше не открывает {gate}.",
+  "gatePeopleWillStop": "People перестанет открывать {gate}.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Проверка брокера…",
   "peopleBrokerNoAnswer": "Ваш брокер не ответил. Попробуйте снова дома.",

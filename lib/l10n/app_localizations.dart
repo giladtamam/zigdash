@@ -11766,6 +11766,18 @@ abstract class AppLocalizations {
   /// **'Not saved. Try again.'**
   String get gateButtonsNotSaved;
 
+  /// Gate setup (people-invite-simple.md A3): after a saved change took the gate off People; the owner confirms "closes by itself" again on the People screen. One OK button.
+  ///
+  /// In en, this message translates to:
+  /// **'{gate} no longer opens for People.'**
+  String gatePeopleStopped(String gate);
+
+  /// Gate setup and Buttons (A3): asked before a save that would take the gate off People. Buttons: Save anyway (connSaveAnyway) and Cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'{gate} will stop opening for People.'**
+  String gatePeopleWillStop(String gate);
+
   /// Row on the Remote control page and title of the screen that turns ZigGate People on: people who open the gate with their own phone number.
   ///
   /// In en, this message translates to:

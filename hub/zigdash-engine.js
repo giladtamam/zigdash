@@ -55,7 +55,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.15.0';
+const ENGINE_VERSION = '3.17.0';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
@@ -1957,7 +1957,9 @@ Object.assign(ZigDashEngine.prototype, {
   /**
    * One change: [mutate] works on a copy, the copy is written, and only then
    * becomes the Engine's; then what changed is published. Throws (nothing
-   * changed) when the file can't be written.
+   * changed) when the file can't be written. A second argument ({setup:
+   * ieee} when a setup step marks or removes that gate) is for people.js's
+   * wrapper; the gates themselves don't read it.
    */
   gatesCommit(mutate) {
     const g = gatesState(this);
@@ -2396,7 +2398,7 @@ Object.assign(ZigDashEngine.prototype, {
           const rev = this.gatesNextRev(ieee, s); // before the delete: above the gate's own rev
           s.gates.delete(ieee);
           s.removed.set(ieee, rev);
-        });
+        }, { setup: ieee });
         g.checks.delete(ieee);
         // The press waiting for an answer gets not_pressed now (the pair
         // is gone anyway); its OFF still fires (always the safe direction).
@@ -2448,7 +2450,9 @@ Object.assign(ZigDashEngine.prototype, {
         at: this.clock().toISOString(),
       });
       s.removed.delete(ieee);
-    });
+      // A mark that doesn't name buttons is a setup step (the app's Buttons save names them, [] too):
+      // People's "closes by itself" is asked again for it (people.js).
+    }, asked.buttons == null ? { setup: ieee } : {});
     if (reset) {
       try { this.gatesResetHistory(ieee); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
     }
@@ -4033,6 +4037,7 @@ const peopleBase = {
   gatesNotice: ZigDashEngine.prototype.gatesNotice,
   gatesPressRecord: ZigDashEngine.prototype.gatesPressRecord,
   gatesCommit: ZigDashEngine.prototype.gatesCommit,
+  gatesAdopt: ZigDashEngine.prototype.gatesAdopt,
   onTick: ZigDashEngine.prototype.onTick,
 };
 
@@ -4072,9 +4077,35 @@ function peopleState(engine) {
       pushAt: 0, // when the last gates push went up
       pushTimer: null, // the push waiting for the end of the 2 s
       pushStopped: false, // stop() began: no push timer is armed any more
+      commitDepth: 0, // gatesCommit calls in progress: only the outermost carries and tells (peopleAfterCommit)
+      commitMarked: new Set(), // the gates a setup step marked or removed in the commit in progress
     };
   }
   return engine.people;
+}
+
+// What may change under the owner's "closes by itself" confirmation without
+// asking it again (docs/design/people-invite-simple.md step A4): a rename in
+// Zigbee2MQTT, a put-right's rev, a Buttons save. Anything else, a field added
+// later too, is compared.
+const PEOPLE_CARRY_FREE = ['name', 'buttons', 'by', 'at', 'rev'];
+
+/** A gate's fields the confirmation rests on, as text to compare: all but PEOPLE_CARRY_FREE, deep and canonical. */
+function peopleCarryKey(gate) {
+  const rest = {};
+  for (const [k, v] of Object.entries(gate)) if (!PEOPLE_CARRY_FREE.includes(k)) rest[k] = v;
+  return JSON.stringify(gateCanonical(rest));
+}
+
+/**
+ * Whether the owner's confirmation for the gate as [was] still holds for it as
+ * [is] after a commit: never for a gate a setup step marked in it ([setup],
+ * which asks again, as before), else when nothing but PEOPLE_CARRY_FREE changed.
+ * The cases are test/fixtures/people_carry.json, shared with the app's warning.
+ */
+function peopleCarries(was, is, setup) {
+  if (setup || !was || !is || typeof was !== 'object' || typeof is !== 'object') return false;
+  return peopleCarryKey(was) === peopleCarryKey(is);
 }
 
 /** Which move a queue entry is (or cancels): an owner move by its masked number and day, an owner-phone move by its day. */
@@ -4211,6 +4242,17 @@ ZigDashEngine.prototype.start = async function () {
     p.moveTold = peopleToldIn(kept.moveTold);
     p.cancelTold = peopleToldIn(kept.cancelTold);
   }
+  // A rev a confirmation was given at is one its gate had: every rev from
+  // this start on comes above it, whatever the gates file or the broker
+  // lost (a no-file adopt, a gate set up from scratch) and whether or not a
+  // later People save lands, so no confirmation meets a rev it wasn't given
+  // for (docs/design/people-invite-simple.md step A4). Only revs that +1
+  // keeps counting, as for the broker's copies.
+  const seen = gatesState(this).seenRev;
+  for (const [key, rev] of Object.entries(p.autoClose)) {
+    const topic = `${ROOT}/gates/${key}`;
+    if (gateRevOk(rev)) seen.set(topic, Math.max(seen.get(topic) || 0, rev));
+  }
   p.startedAt = Date.now();
   p.pushStopped = false;
   await peopleBase.start.call(this);
@@ -4326,13 +4368,62 @@ ZigDashEngine.prototype.gatesHistoryChanged = function (write) {
 };
 
 // Every gate change (add, update, remove, rename, a rev bump, a late adopt)
-// comes through here: the gates People may be offered are pushed when they
-// changed. A commit that throws changed nothing and pushes nothing.
-ZigDashEngine.prototype.gatesCommit = function (mutate) {
-  const before = this.peopleGatesKey();
-  const out = peopleBase.gatesCommit.call(this, mutate);
-  this.peopleGatesChanged(before);
-  return out;
+// comes through here ([how].setup: the gate a setup step marks or removes,
+// from gatesMark). After it, in peopleAfterCommit: the owner's "closes by
+// itself" confirmation moves to a gate's new rev when nothing it rests on
+// changed, People's retained state goes up again when the gates it lists
+// changed, and the gates People may be offered are pushed when they changed.
+// Only the outermost call does that: the base's publishGates commits a
+// pending rename from inside it. A commit that throws before the gates are
+// swapped in changed nothing and does nothing here; one that throws after
+// (publishGates, gatesRecheckRules) still does it.
+ZigDashEngine.prototype.gatesCommit = function (mutate, how = {}) {
+  const p = peopleState(this);
+  const g = gatesState(this);
+  const outer = p.commitDepth === 0;
+  const old = g.gates;
+  let before = null, held = null;
+  p.commitDepth += 1;
+  try {
+    if (how && how.setup != null) p.commitMarked.add(how.setup);
+    if (outer) {
+      // People's own reads never stop a gate commit: unread, both are told
+      // again after it (undefined never matches peopleGatesKey's text or null).
+      try {
+        before = this.peopleGatesKey();
+        held = this.peopleHeld();
+      } catch (e) {
+        before = undefined;
+        held = null;
+        this.log('warning', `people: gates: ${e && e.message}`);
+      }
+    }
+    return peopleBase.gatesCommit.call(this, mutate, how);
+  } finally {
+    // Lowered whatever happened: a nested rename's throw is swallowed by publishGates.
+    p.commitDepth -= 1;
+    if (outer) {
+      const marked = p.commitMarked;
+      p.commitMarked = new Set();
+      if (g.gates !== old) this.peopleAfterCommit(old, marked, before, held);
+    }
+  }
+};
+
+// The no-file settle (gates.js gatesAdopt) swaps every gate in at once, as a
+// step-by-step copy from the broker, outside gatesCommit. The owner's "closes
+// by itself" confirmations were for gates as they were set up, not for these
+// copies, whose revs can come round to a confirmed one: all of them go
+// (docs/design/people-invite-simple.md step A4), as a late adopt's do in
+// peopleAfterCommit.
+ZigDashEngine.prototype.gatesAdopt = function () {
+  const g = gatesState(this);
+  const was = g.ready;
+  try {
+    return peopleBase.gatesAdopt.call(this);
+  } finally {
+    if (!was && g.ready) this.peopleAfterAdopt();
+  }
 };
 
 // The daily digest and waiting ownership moves ride on the Engine's clock
@@ -4490,7 +4581,8 @@ Object.assign(ZigDashEngine.prototype, {
     if (caps) p.caps = caps;
     if (mute) { if (mute.on) p.muted.add(mute.person); else p.muted.delete(mute.person); }
     // The confirmation holds for the gate as it was marked (its rev): a gate
-    // set up again or changed needs the owner's confirmation again.
+    // set up again or changed needs the owner's confirmation again (a rename,
+    // a put-right or a Buttons save moves it to the new rev: peopleAfterCommit).
     if (auto) { if (auto.on) p.autoClose[auto.gate] = auto.rev; else delete p.autoClose[auto.gate]; }
     p.settingsAt = msg.at;
     this.peopleSave();
@@ -4520,6 +4612,63 @@ Object.assign(ZigDashEngine.prototype, {
     return gate.input === 'open' || (gateHasSensor(gate) && Number.isInteger(gate.rev) && peopleState(this).autoClose[key] === gate.rev);
   },
 
+  /** The confirmed gates People may take now: the state's autoClose list. */
+  peopleHeld() {
+    const gates = gatesState(this).gates;
+    return Object.keys(peopleState(this).autoClose).filter((k) => this.peopleCan(k, gates.get(k)));
+  },
+
+  /**
+   * After the outermost gate commit (docs/design/people-invite-simple.md step
+   * A4): [old] is the gates Map before it, [marked] the gates a setup step
+   * marked or removed in it, [before] and [held] peopleGatesKey's and
+   * peopleHeld's from before it (undefined and null when unread). A
+   * confirmation stays only while it holds: one at a gate's old rev moves to
+   * the new one when peopleCarries says so, while People is off too (off
+   * keeps the confirmations); any other goes (the gate gone, new in this
+   * commit, set up again or changed, or at a rev it no longer has), so a
+   * gate set up from scratch whose rev comes round to the same number is
+   * never taken as confirmed (the no-file adopt: peopleAfterAdopt). A failed
+   * save leaves the file as it was. Never throws.
+   */
+  peopleAfterCommit(old, marked, before, held) {
+    const p = peopleState(this);
+    try {
+      const now = gatesState(this).gates;
+      let changed = false;
+      for (const [key, rev] of Object.entries(p.autoClose)) {
+        const was = old.get(key), is = now.get(key);
+        if (was && is && !marked.has(key) && was.rev === is.rev && rev === is.rev) continue;
+        if (was && is && rev === was.rev && was.rev !== is.rev && Number.isInteger(is.rev) && peopleCarries(was, is, marked.has(key))) {
+          p.autoClose[key] = is.rev;
+        } else {
+          delete p.autoClose[key];
+        }
+        changed = true;
+      }
+      if (changed) {
+        try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+      }
+      if (p.servicePub && JSON.stringify(this.peopleHeld()) !== JSON.stringify(held)) {
+        try { this.peoplePublishState(); } catch (e) { this.log('warning', `people: state: ${e && e.message}`); }
+      }
+    } catch (e) { this.log('warning', `people: gates: ${e && e.message}`); }
+    this.peopleGatesChanged(before);
+  },
+
+  /** After the no-file adopt: every confirmation goes (gatesAdopt above), saved and told. Never throws. */
+  peopleAfterAdopt() {
+    const p = peopleState(this);
+    try {
+      if (!Object.keys(p.autoClose).length) return;
+      p.autoClose = {};
+      try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+      if (p.servicePub) {
+        try { this.peoplePublishState(); } catch (e) { this.log('warning', `people: state: ${e && e.message}`); }
+      }
+    } catch (e) { this.log('warning', `people: gates: ${e && e.message}`); }
+  },
+
   peoplePublishState() {
     const p = peopleState(this);
     const r = this.remote;
@@ -4528,7 +4677,7 @@ Object.assign(ZigDashEngine.prototype, {
       const enginePub = this.peoplePair().pub;
       const phones = this.peoplePhones();
       p.phonesSent = JSON.stringify(phones);
-      body = { v: 1, on: true, enginePub, caps: p.caps, autoClose: Object.keys(p.autoClose).filter((k) => this.peopleCan(k, gatesState(this).gates.get(k))), phones };
+      body = { v: 1, on: true, enginePub, caps: p.caps, autoClose: this.peopleHeld(), phones };
       if (r && r.key) body.sealed = seal(r.key, { enginePub, at: Date.now(), dir: 's' }).toString('base64');
     }
     this.publishFull(PEOPLE_STATE, JSON.stringify(body), true, false);
@@ -4939,7 +5088,7 @@ Object.assign(ZigDashEngine.prototype, {
   },
 });
 
-ZigDashEngine.people = { PEOPLE_FILE, PEOPLE_KEY_FILE, PEOPLE_SPKI, peopleSign, peopleOpen, peoplePublicKey, peopleHomeHash };
+ZigDashEngine.people = { PEOPLE_FILE, PEOPLE_KEY_FILE, PEOPLE_SPKI, peopleSign, peopleOpen, peoplePublicKey, peopleHomeHash, peopleCarries };
 
 // ---------- ZigDash Chat (release Engine, 3.7.0; dormant until linked) ----------
 //

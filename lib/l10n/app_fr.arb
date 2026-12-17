@@ -1954,6 +1954,8 @@
   "gateButtonsLater": "Plus tard",
   "gateButtonsAtHome": "Les boutons se règlent à la maison, sur le Wi-Fi de la maison.",
   "gateButtonsNotSaved": "Non enregistré. Réessayez.",
+  "gatePeopleStopped": "{gate} ne s'ouvre plus pour People.",
+  "gatePeopleWillStop": "{gate} ne s'ouvrira plus pour People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Vérification de votre broker…",
   "peopleBrokerNoAnswer": "Votre broker n'a pas répondu. Réessayez chez vous.",

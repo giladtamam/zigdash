@@ -6761,6 +6761,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get gateButtonsNotSaved => 'Neuloženo. Zkuste to znovu.';
 
   @override
+  String gatePeopleStopped(String gate) {
+    return '$gate se už pro People neotevírá.';
+  }
+
+  @override
+  String gatePeopleWillStop(String gate) {
+    return '$gate se pro People přestane otevírat.';
+  }
+
+  @override
   String get peopleTitle => 'People';
 
   @override

@@ -15,6 +15,7 @@ import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_gate_state.dart';
 import 'package:zigdash/features/people/people_home_screen.dart';
 import 'package:zigdash/features/people/people_homes.dart';
+import 'package:zigdash/features/people/people_wait_poll.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
@@ -356,6 +357,213 @@ void main() {
       expect(failed, findsNothing, reason: "the older refresh's answer is dropped");
       expect(noGates, findsOneWidget);
       await end(tester);
+    });
+  });
+
+  group('a screen that waits asks again by itself (people-invite-simple.md A1)', () {
+    final spinner = find.byType(CircularProgressIndicator);
+    final check = find.byKey(const Key('people-home-check'));
+    final pendingLine = find.byKey(const Key('people-home-pending'));
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    bool enabled(WidgetTester tester) => tester.widget<FilledButton>(check).onPressed != null;
+
+    testWidgets('pending: every 15 s, with no spinner, 40 times at most', (tester) async {
+      const waits = (PeopleCall.ok, [PeopleHome(home: _a, pending: true)], 0);
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final verifier = _Verifier(waits);
+      await pump(tester, verifier);
+      expect(pendingLine, findsOneWidget);
+      expect(check, findsOneWidget);
+      final first = verifier.asked;
+      final hold = Completer<void>();
+      verifier.held.add((hold, waits));
+      await tester.pump(peopleWaitEvery);
+      expect(verifier.asked, first + 1);
+      // Silent: the line and the button stay as they are while it asks.
+      expect(spinner, findsNothing);
+      expect(pendingLine, findsOneWidget);
+      expect(enabled(tester), isTrue);
+      hold.complete();
+      await settle(tester);
+      for (var i = 1; i < peopleWaitPolls; i++) {
+        await tester.pump(peopleWaitEvery);
+        await settle(tester);
+      }
+      expect(verifier.asked, first + peopleWaitPolls);
+      await tester.pump(peopleWaitEvery * 4);
+      await settle(tester);
+      expect(verifier.asked, first + peopleWaitPolls, reason: 'after 10 minutes, only the button or a pull');
+      expect(pendingLine, findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('pending: Check again asks, and is off while it asks', (tester) async {
+      const waits = (PeopleCall.ok, [PeopleHome(home: _a, pending: true)], 0);
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final verifier = _Verifier(waits);
+      await pump(tester, verifier);
+      final first = verifier.asked;
+      final hold = Completer<void>();
+      verifier.held.add((hold, waits));
+      await tester.tap(check);
+      await tester.pump();
+      expect(verifier.asked, first + 1);
+      expect(pendingLine, findsOneWidget);
+      expect(enabled(tester), isFalse);
+      // No ask of its own on top of it.
+      await tester.pump(peopleWaitEvery);
+      expect(verifier.asked, first + 1);
+      hold.complete();
+      await settle(tester);
+      expect(enabled(tester), isTrue);
+      await end(tester);
+    });
+
+    testWidgets('pending: a Check again not heard says so under the line; an ask of its own never does', (tester) async {
+      const waits = (PeopleCall.ok, [PeopleHome(home: _a, pending: true)], 0);
+      final failedLine = find.byKey(const Key('people-home-failed'));
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final verifier = _Verifier(waits);
+      await pump(tester, verifier);
+      verifier.answer = (PeopleCall.unreachable, const [], 0);
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(pendingLine, findsOneWidget);
+      expect(failedLine, findsNothing);
+      await tester.tap(check);
+      await settle(tester);
+      expect(pendingLine, findsOneWidget);
+      expect(failedLine, findsOneWidget);
+      expect(enabled(tester), isTrue);
+      // Heard again, still waiting: the failure goes.
+      verifier.answer = waits;
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(pendingLine, findsOneWidget);
+      expect(failedLine, findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('no gate ready: asks again by itself, and stops once gates show', (tester) async {
+      await start(const [PeopleHome(home: _a)]);
+      final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a)], 0));
+      await pump(tester, verifier);
+      expect(find.byKey(const Key('people-home-no-gates')), findsOneWidget);
+      expect(check, findsOneWidget);
+      final first = verifier.asked;
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(verifier.asked, first + 1);
+      expect(find.byKey(const Key('people-home-no-gates')), findsOneWidget);
+      // The owner readied the gate.
+      verifier.answer = (PeopleCall.ok, const [PeopleHome(home: _a, gates: _gates)], 0);
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(find.text('Front'), findsOneWidget);
+      expect(check, findsNothing);
+      final shown = verifier.asked;
+      await tester.pump(peopleWaitEvery * 4);
+      await settle(tester);
+      expect(verifier.asked, shown, reason: 'gates show: no more asks');
+      await end(tester);
+    });
+
+    testWidgets('approved: the pending line gives way to the gates by itself', (tester) async {
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a, pending: true)], 0));
+      await pump(tester, verifier);
+      expect(pendingLine, findsOneWidget);
+      verifier.answer = (PeopleCall.ok, const [PeopleHome(home: _a, gates: _gates)], 0);
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(pendingLine, findsNothing);
+      expect(find.text('Front'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('offline: never asks by itself; Check again does', (tester) async {
+      await start(const [PeopleHome(home: _a)]);
+      final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a, offline: true)], 0));
+      await pump(tester, verifier);
+      expect(find.byKey(const Key('people-home-offline')), findsOneWidget);
+      final first = verifier.asked;
+      await tester.pump(peopleWaitEvery * 4);
+      await settle(tester);
+      expect(verifier.asked, first);
+      verifier.answer = (PeopleCall.ok, const [PeopleHome(home: _a, gates: _gates)], 0);
+      await tester.tap(check);
+      await settle(tester);
+      expect(verifier.asked, first + 1);
+      expect(find.text('Front'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('not reached: Check again under the failure; a failed ask of its own changes nothing', (tester) async {
+      await start(const [PeopleHome(home: _a)]);
+      final verifier = _Verifier((PeopleCall.unreachable, const [], 0));
+      await pump(tester, verifier);
+      expect(find.byKey(const Key('people-home-failed')), findsOneWidget);
+      final first = verifier.asked;
+      await tester.pump(peopleWaitEvery * 4);
+      await settle(tester);
+      expect(verifier.asked, first, reason: 'a failure is not a line that waits');
+      verifier.answer = (PeopleCall.ok, const [PeopleHome(home: _a)], 0);
+      await tester.tap(check);
+      await settle(tester);
+      expect(find.byKey(const Key('people-home-no-gates')), findsOneWidget);
+      // Waiting again: an ask of its own that isn't heard leaves the line as it is.
+      verifier.answer = (PeopleCall.unreachable, const [], 0);
+      await tester.pump(peopleWaitEvery);
+      await settle(tester);
+      expect(find.byKey(const Key('people-home-failed')), findsNothing);
+      expect(find.byKey(const Key('people-home-no-gates')), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('back in the app: asks at once; nothing while away', (tester) async {
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a, pending: true)], 0));
+      await pump(tester, verifier);
+      final first = verifier.asked;
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pump(peopleWaitEvery * 4);
+      await settle(tester);
+      expect(verifier.asked, first, reason: 'in the background');
+      verifier.answer = (PeopleCall.ok, const [PeopleHome(home: _a, gates: _gates)], 0);
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await settle(tester);
+      expect(verifier.asked, greaterThan(first));
+      expect(spinner, findsNothing);
+      expect(find.text('Front'), findsOneWidget);
+      await end(tester);
+    });
+
+    testWidgets('an answer that comes after the screen is gone changes nothing', (tester) async {
+      const waits = (PeopleCall.ok, [PeopleHome(home: _a, pending: true)], 0);
+      await start(const [PeopleHome(home: _a, pending: true)]);
+      final verifier = _Verifier(waits);
+      await pump(tester, verifier);
+      final hold = Completer<void>();
+      verifier.held.add((hold, (PeopleCall.signedOut, const [], 0)));
+      await tester.pump(peopleWaitEvery);
+      final asked = verifier.asked;
+      await end(tester);
+      hold.complete();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      await tester.pump(peopleWaitEvery * 4);
+      expect(verifier.asked, asked, reason: 'gone: no more asks');
     });
   });
 }

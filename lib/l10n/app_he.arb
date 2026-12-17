@@ -2091,6 +2091,8 @@
   "gateButtonsLater": "אחר כך",
   "gateButtonsAtHome": "לחצנים מגדירים בבית, ברשת ה-Wi-Fi של הבית.",
   "gateButtonsNotSaved": "לא נשמר. לנסות שוב.",
+  "gatePeopleStopped": "{gate} כבר לא נפתח דרך People.",
+  "gatePeopleWillStop": "{gate} יפסיק להיפתח דרך People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "בודק את הברוקר שלכם…",
   "peopleBrokerNoAnswer": "הברוקר שלכם לא ענה. נסו שוב מהבית.",

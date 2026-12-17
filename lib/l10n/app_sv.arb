@@ -2027,6 +2027,8 @@
   "gateButtonsLater": "Senare",
   "gateButtonsAtHome": "Knappar ställs in hemma, på hemmets wifi.",
   "gateButtonsNotSaved": "Inte sparat. Försök igen.",
+  "gatePeopleStopped": "{gate} öppnas inte längre för People.",
+  "gatePeopleWillStop": "{gate} slutar öppnas för People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Kontrollerar din broker…",
   "peopleBrokerNoAnswer": "Din broker svarade inte. Försök igen hemma.",

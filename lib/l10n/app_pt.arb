@@ -1988,6 +1988,8 @@
   "gateButtonsLater": "Mais tarde",
   "gateButtonsAtHome": "Os botões são configurados em casa, no Wi-Fi de casa.",
   "gateButtonsNotSaved": "Não guardado. Tente novamente.",
+  "gatePeopleStopped": "{gate} não abre mais para People.",
+  "gatePeopleWillStop": "{gate} vai deixar de abrir para People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Verificando seu broker…",
   "peopleBrokerNoAnswer": "Seu broker não respondeu. Tente de novo em casa.",

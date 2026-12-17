@@ -1,0 +1,597 @@
+{
+  "about": "Whether the owner's \"closes by itself\" confirmation for a gate still holds after a change (docs/design/people-invite-simple.md steps A3 and A4). old and new are the gate as the Engine stores it; setup is true for a setup step's mark or a removal (a mark that doesn't name buttons). Read by hub/test/people.test.js (peopleCarries) and the app's test/features/gates/gate_people_guard_test.dart.",
+  "free": [
+    "name",
+    "buttons",
+    "by",
+    "at",
+    "rev"
+  ],
+  "cases": [
+    {
+      "why": "a rename in Zigbee2MQTT",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Front gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": true
+    },
+    {
+      "why": "a put-right: only the rev",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 9,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": true
+    },
+    {
+      "why": "a Buttons save adds a button",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": "phone-2",
+        "at": "2026-12-02T10:00:00.000Z",
+        "buttons": [
+          "0x00124b0000000b01"
+        ]
+      },
+      "setup": false,
+      "carries": true
+    },
+    {
+      "why": "a Buttons save removes the last button",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z",
+        "buttons": [
+          "0x00124b0000000b01"
+        ]
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": true
+    },
+    {
+      "why": "the sensor's keys in another order",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "closedValue": true,
+          "property": "contact",
+          "ieee": "0x00124b0000000d01"
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": true
+    },
+    {
+      "why": "a setup step with the same answers",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": true,
+      "carries": false
+    },
+    {
+      "why": "a setup step that also renames",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Front gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": true,
+      "carries": false
+    },
+    {
+      "why": "a longer press",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 2,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "the sensor reads closed the other way",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": false
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "another sensor",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d02",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "the sensor taken off",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": null,
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "OPEN to step-by-step",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "open",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "step-by-step to OPEN",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "open",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "another gang (endpoint)",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z",
+        "endpoint": "l2"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "another kind",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "trigger",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "a field the Engine adds later",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": {
+        "rev": 5,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z",
+        "holdSeconds": 2
+      },
+      "setup": false,
+      "carries": false
+    },
+    {
+      "why": "the gate removed",
+      "old": {
+        "rev": 4,
+        "ieee": "0x00124b0000000a01",
+        "name": "Gate",
+        "input": "step",
+        "kind": "relay",
+        "sensor": {
+          "ieee": "0x00124b0000000d01",
+          "property": "contact",
+          "closedValue": true
+        },
+        "pressSeconds": 1,
+        "by": null,
+        "at": "2026-12-01T10:00:00.000Z"
+      },
+      "new": null,
+      "setup": true,
+      "carries": false
+    }
+  ]
+}
