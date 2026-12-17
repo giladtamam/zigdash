@@ -12,6 +12,8 @@ test('phone logins', async (t) => {
   let clock = Date.UTC(2026, 11, 1);
   const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  // Idle connections stay open: making 80 logins blocks this process for seconds, and one closed meanwhile would fail the next fetch.
+  server.keepAliveTimeout = 0;
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
   const port = server.address().port;
