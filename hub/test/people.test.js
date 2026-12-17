@@ -1502,8 +1502,8 @@ test('peopleUp: two ups in the same millisecond get strictly increasing `at`', a
   assert.ok(ats[0] < ats[1] && ats[1] < ats[2], `increasing: ${ats}`);
 });
 
-// docs/design/people-invite-simple.md step A5: a rename in Zigbee2MQTT changes nothing People rely on.
-test('gates: a step gate with a sensor, auto-close confirmed, stays People\'s after a rename in Zigbee2MQTT', { todo: 'people-invite-simple A5: auto-close tied to the rev' }, async (t) => {
+// docs/design/people-invite-simple.md step A4: a rename in Zigbee2MQTT changes nothing People rely on.
+test('gates: a step gate with a sensor, auto-close confirmed, stays People\'s after a rename in Zigbee2MQTT', { todo: 'people-invite-simple A4: auto-close tied to the rev' }, async (t) => {
   const { z } = await ready(t, { gates: { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR }) } });
   turnOn(z);
   setting(z, { autoClose: { gate: '0xgate', on: true } });

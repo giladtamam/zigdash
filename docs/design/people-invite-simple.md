@@ -1,202 +1,289 @@
 # People: invite → accept → done
 
-Status: plan, rev 1 (2026-12-17). Unscored. Nothing built except one test,
-marked `todo`, that proves a bug (A4).
+Status: plan, rev 2 (2026-12-17). Nothing built except one test, marked
+`todo`, that proves a bug (A4).
 
+Scoring history:
+- **Rev 1 scored 7/10** (independent review). It found these problems:
+  - A3 hooked the wrong save: the input check is sent at step 2, before the
+    sensor step.
+  - The hub never republishes People's state after a gate change, so the
+    app's local answer that A2 and A3 relied on can be stale.
+  - A4 sat in the wrong place.
+  - A1 missed the sign-in screen's waiting step, and its polls would blink.
+  - Two claims about load were wrong, and so were several numbers in
+    Part B.
+- **Rev 2 fixes all of them, with one exception.** The review asked for
+  "Cancel sends nothing" on the input check. That would let an OPEN outlive
+  a step-by-step answer, which the setup forbids for safety. So the input
+  check tells the owner instead (A3).
+
+**Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
   Engine, verifier). Each step can ship on its own.
 - **Part B** is design only, for a building of about 100 invitees. It is not
-  built and it is gated like the buildings plan (committees say yes first).
+  built, and it is gated like the buildings plan: committees say yes first.
 
-The owner's words (2026-12-17), after inviting a family member: "all the
-invite flow is complicated and very hard should be very simple, invite =>
-accept => done". Then: "also multi invite, think about a building with 100
-invites".
+The owner's words (2026-12-17), after inviting a family member:
+- "all the invite flow is complicated and very hard should be very simple,
+  invite => accept => done";
+- then: "also multi invite, think about a building with 100 invites".
 
 ## What happened (2026-12-17)
 
 One invitee, on a tablet, hit three stops in a row.
 
 1. **The tablet waited for the owner's approval after accepting.**
-   - The cause, read on the verifier: the invited address had **deleted its
-     ZigDash account four minutes before the invite was sent**.
+   - The cause, read on the verifier: the invited address had deleted its
+     ZigDash account four minutes before the invite was sent.
    - A contact deleted in the last 30 days never gets an approved "first
-     phone" (signin.mjs:489-492, people.mjs `deletedLately`). This came from
-     the P7 security review (#52, below).
-   - A brand-new address is approved at once today. The wait was this hold,
-     not the normal path.
+     phone" (signin.mjs:489-492, people.mjs `deletedLately`, from the P7
+     security review, #52).
+   - A brand-new address is approved at once today. The wait was this
+     hold, not the normal path.
 2. **The waiting screen didn't move on after the owner approved.**
    `people_home_screen.dart` asks again only when it opens or is pulled
    down. There is no button and no check on resume.
 3. **Then "No gate is ready yet".**
-   - The only gate had just been set to step-by-step with no sensor. The
-     owner was trying "Press with one tap", which exists only for that kind.
+   - The only gate had just been set to step-by-step with no sensor (the
+     owner was trying "Press with one tap", which exists only for that
+     kind).
    - People can never take that kind (hub `people.js` `peopleCan`: an OPEN
      input, or a sensor plus "closes by itself").
-   - The stop at Invite (3.14.2) works only at home. Nothing warned when the
-     gate change took the gate away from People.
+   - The stop at Invite (3.14.2) works only at home. Nothing warned when
+     the setup took the gate away from People.
 
-Also that day, the owner looked for "Add to a dashboard" on the gate's page.
-It isn't there.
+Also that day, the owner looked for "Add to a dashboard" on the gate's
+page. It isn't there.
 
-### Found while reading: a rename takes a gate away from People
+### Found while reading: two hub bugs
 
-The hub keeps the owner's "closes by itself" answer as the gate's rev at
-that moment (`people.js` `autoClose`: key → rev). People may take the gate
-only while the rev stays the same (`people.js:646-648`). These all set a new
-rev:
-
-- a save from a phone (`gates.js` ~868-871), Buttons saves included;
-- a rename in Zigbee2MQTT (`gates.js:546-557`);
-- both put-right paths for the retained copy (`gates.js:669-686`), with no
-  content change at all.
-
-Each of them silently un-shares a gate with a sensor. The new test in
-`hub/test/people.test.js` (the last one, `todo`) shows the rename case. The
-gate is People's after the confirmation; after a rename in Zigbee2MQTT it is
-named right, but `people` is false. The whole file still passes: 79 pass,
-1 todo.
+1. **A rename takes a gate away from People.**
+   - The hub keeps the owner's "closes by itself" answer as the gate's rev
+     at that moment (`people.js` `autoClose`: key → rev). People may take
+     the gate only while the rev stays the same (`people.js:646-648`).
+   - Several things set a new rev with no change that matters for safety:
+     - a rename in Zigbee2MQTT (`gates.js:546-557`);
+     - both put-right paths for the retained copy (`gates.js:669-686`);
+     - a Buttons save, which sends the same input and sensor
+       (`gate_buttons_screen.dart:106`);
+     - any other save from a phone.
+   - The new test at the end of `hub/test/people.test.js` (`todo`) shows the
+     rename case. After a rename the gate is named right, but `people` is
+     false. The file still passes: 79 pass, 1 todo.
+2. **People's retained state goes stale after a gate change.**
+   - `zigdash/people/state` lists the confirmations that hold
+     (`people.js:659`). It is republished only from `people.js:351, 451,
+     553, 568, 626`, never after a gate commit (the wrapper at
+     `people.js:459-464` only pushes the gate list to the verifier).
+   - After a rename it still lists the gate, while the hub's own
+     `peopleGates()` says `people: false`.
+   - The app's `peopleCanTake` (`people_screen.dart:72-74`) reads that list.
+     So the owner's People screen can say a gate is shared when it isn't,
+     and the 3.14.2 stop at Invite then lets the invite through.
 
 ## The goal
 
 **Invite → accept → done.**
 
 - **The owner** sends one invite and has nothing to approve after it.
-- **The invitee** taps the link, signs in with the emailed code, and sees the
-  gate.
-- **When something still has to happen** (the hub is away, the gate isn't
-  ready, a phone waits), the screen moves on by itself once it's done.
+- **The invitee** taps the link, signs in with the emailed code, and sees
+  the gate.
+- **When something still has to happen** (a gate not ready, a phone
+  waiting), the screen moves on by itself once it's done.
 
-What stays: the People safety rule (a gate People open must be OPEN input or
-have a sensor and close by itself). This plan doesn't touch it, gates per
-person, or other devices.
+**What stays:** the People safety rule. A gate People open must be OPEN
+input, or have a sensor and close by itself. This plan doesn't touch that
+rule, gates per person, or other devices.
 
 ## Part A: the fixes
 
 Ordered by how many people each one helps.
 
-### A1. The waiting screen checks by itself (app)
+### A1. Waiting screens check by itself (app)
 
-This helps every wait: approval, a gate not ready, a hub away. That includes
-an existing member's new phone, which can't be invited again (409 member)
-and so always waits for the owner.
+This helps every wait: approval, a gate not ready. That includes an
+existing member's new phone, which can't be invited again (409 member) and
+so always waits for the owner.
 
-`PeopleHomeScreen` (`lib/features/people/people_home_screen.dart`) changes
-in three ways:
+**Two screens wait.**
+- **`PeopleHomeScreen`** (`people_home_screen.dart`): its `pending` and
+  no-gate-ready lines, and the failed line.
+- **The sign-in screen's waiting step** (`people_invite_screen.dart`
+  `_Step.waiting`, :434-441). This is where a phone that is pending
+  everywhere starts (`app_router.dart:87-91`). It already has a button and
+  a check on resume, but no polling.
 
-- **On resume** it refreshes, as the invite screen's waiting step already
-  does (`people_invite_screen.dart:142-145`).
-- **While it shows a waiting line** (`pending`, `offline`, or no gate ready)
-  and is on screen, it refreshes every 15 s.
-  - This lasts at most 10 minutes from when the line first showed. After
-    that, only resume, a pull, or the button refresh it.
-  - It stops when gates show, when the screen goes, and while the app is in
-    the background.
-- **A "Check again" button** sits under the line. It uses the text the
-  invite screen's waiting step already has (`peopleBrokerCheckAgain`), so
-  there is nothing new to translate. Its key is `people-home-check`. It is
-  disabled while a refresh runs.
+**One small shared poller (new file `people_wait_poll.dart`) gives both:**
+- **On resume:** a refresh. `PeopleHomeScreen` gets a lifecycle observer,
+  as the invite screen has (:142-145).
+- **While a waiting line shows** (pending or no gate ready, on screen, app
+  in the foreground): a refresh every 15 s. This lasts at most 10 minutes
+  from when the line first showed. It stops once gates show or the screen
+  goes.
+- **Silent polls.** A poll calls the provider's refresh without the
+  spinner, so the line and the button never blink. Only a pull or the
+  button shows the spinner (today's `_refreshing`, `people_home_screen.dart`
+  :66, :111-112).
+- **"Check again"** under the waiting lines and the failed line on
+  `PeopleHomeScreen`. It uses the text the sign-in screen's waiting step
+  already has (`peopleBrokerCheckAgain`), so there is nothing new to
+  translate. Its key is `people-home-check`, and it is disabled while a
+  refresh runs.
+- **No polling while the Home is offline.** The verifier pings an away hub
+  on every ask and waits up to 5 s (`gates.mjs:46-50`). Offline gets
+  resume and the button only.
 
-**Cost.** At most 40 `GET /v1/people/home` calls in those 10 minutes. The
-verifier asks the hub at most once a minute per Home (`gates.mjs`
-`PONG_FRESH_MS`), so the hub sees at most 10 pings. `/home` has no
-per-person limit today, and this stays far below where one would matter.
+**Cost.** At most 40 `GET /v1/people/home` calls per waiting screen in
+those 10 minutes, about 4 a minute. The verifier's limit is 30 signed
+requests a minute per phone (`people.mjs:64` `PHONE_PER_MINUTE`). For a
+Home that answers, the verifier pings it at most once a minute
+(`PONG_FRESH_MS`).
 
 **Tests (widget):**
 - resume refreshes;
-- while pending, a refresh comes every 15 s and stops after 10 minutes;
-- no polling while gates show;
+- while pending or no gate ready, a silent refresh comes every 15 s (no
+  spinner) and stops after 10 minutes;
+- no polling while offline or while gates show;
 - the button refreshes and is disabled during a refresh;
+- the sign-in waiting step polls the same way;
 - an answer that lands after the screen is gone changes nothing.
 
-### A2. Invite stops away from home too (app)
+### A2. Invite asks the verifier at the tap, at home and away (app)
 
-**Today.** `peopleShare` (`people_screen.dart:131`) says "not known" away
-from home, and then Invite goes ahead even when no gate can be shared.
+**Today.** `peopleShare` (`people_screen.dart:131`) decides from the hub's
+retained topics. It says "not known" away from home, and then Invite goes
+ahead. At home it can be wrong, because of hub bug 2 above.
 
-**Change.** When the local answer is "not known", the app uses the
-verifier's answer for this Home from `GET /v1/people/home`. The People
-screen already refreshes it when it opens.
+**Change: one rule, at home and away.** At Invite's tap, the app refreshes
+`GET /v1/people/home` and waits up to 6 s. The button shows it's busy.
 
-- If the owner's Home there is not `offline` and not `pending`, and its
-  `gates` list is empty, the answer is `PeopleShareNone(PeopleNoGateNone())`.
-  That is the same stop and text as at home: "No gate can be shared yet."
-- If the Home is offline or pending, the call failed, or no answer has come
-  yet, the answer stays "not known" and nothing is stopped (as today).
-- A known local answer (at home) always wins.
+- **The verifier answered for this Home** (not offline, not pending):
+  - its `gates` list is empty: stop. Show the local `peopleShare` form when
+    that is a known None (Ask or SetUp); otherwise show
+    `PeopleNoGateNone()` ("No gate can be shared yet.");
+  - its list isn't empty: go.
+- **No answer for this Home** (failed, timed out, offline, pending): the
+  local answer as today. "Not known" means go.
 
-The verifier's list is the hub's own answer, at most a minute old
-(`gates.mjs` `gatesOf`).
+The verifier's list is the hub's live `peopleGates()`. It comes from a pong
+at most a minute old, and the hub pushes it unasked after a change
+(`people.js:459-464`). So it beats a stale local "Can" from an Engine that
+doesn't republish yet.
+
+Only this tap's answer counts. `peopleHomesProvider` starts from the kept
+list (`people_homes.dart:122-135`), and the decision never reads that list.
 
 **No refusal in `invite()` on the server.** Today's apps show "That didn't
 work. Try again." for an error they don't know (`people_client.dart`
-`invite()` maps it to `PeopleInvited.refused`). That is worse than no stop.
+`invite()` maps it to `PeopleInvited.refused`).
 
-**Tests:** for the pure decision function:
-- local "not known" and the server's list empty (not offline) gives None;
-- local "not known" and the Home offline gives "not known";
-- local "not known" and the server's list not empty gives Can;
-- a known local answer wins over the server's.
+**Tests (the pure decision function, then a widget test of the tap):**
+- the verifier's list is empty: stop, whatever the local answer;
+- it isn't empty: go, whatever the local answer;
+- offline, failed or timed out: the local answer;
+- the kept list alone never decides.
 
-### A3. A gate change that takes a gate from People asks first (app)
+### A3. The setup says when a gate stops being People's (app)
 
-**Where:** the setup's save (`gate_setup_screen.dart` `_save` → `onSave`)
-and the Buttons save (`gate_buttons_screen.dart`). The check runs before
-anything is sent.
+**Where.** In `openGateSetup` and `openGateButtons`
+(`gate_setup_entry.dart`). They hold the `ProviderContainer` and the
+navigator. They wrap the port they hand to the screens in a guard that
+every `port.mark` goes through:
+- `_markStep` (:307);
+- `_markInput` (:325-336);
+- the sensor step's `onSave` (:440);
+- the Buttons save (`gate_buttons_screen.dart:106`).
 
-**When all of these hold:**
-- People is on (the hub's People state);
-- the gate is People's now (`peopleCanTake(old, state)`);
-- it won't be after the save. That means the new input isn't OPEN, and
-  either it has no sensor or A4's rule won't carry the confirmation over.
-  On a hub whose Engine predates A4 (the app knows the Engine's version: it already says when an Engine is too old),
-  any save of a People gate with a sensor counts.
+**What the guard knows.**
+- The hub's People state and gates for the connection: the same providers
+  the People screen reads.
+- The Engine's version, which the app already reads for "Engine too old".
+- `peopleKeepsConfirmationFrom`: a new constant, the first Engine version
+  with A4.
 
-**What it shows:** one dialog, "{gate} will stop opening for People.", with
-"Save anyway" and "Cancel". Nothing more, per the simple-design rule.
+**When it speaks.** People is on, the gate is People's now
+(`peopleCanTake(old, state)`), and it won't be after this mark. "Won't be"
+means:
+- the new input isn't OPEN;
+- and either there's no sensor, or the Engine predates
+  `peopleKeepsConfirmationFrom`, or a field A4 compares changes.
 
-That day's switch from OPEN to step-by-step would have shown this dialog.
+**What it says.**
+- **The input check's answer (`_markInput`) is always sent.** The setup's
+  rule is that an OPEN never outlives a step-by-step answer (:322-324,
+  §3.2); the gate really toggles. After it's stored, one line with one
+  button: "{gate} no longer opens for People." / "OK".
+- **The sensor step's save and the Buttons save ask first:** "{gate} will
+  stop opening for People." with "Save anyway" and "Cancel". Cancel sends
+  nothing.
+- **`_markStep`** (a new gate's test press) passes through. A new gate isn't
+  People's, so the guard never speaks there.
+
+That day's change from OPEN to step-by-step would have shown the first
+line.
 
 **Tests (widget):**
-- OPEN → step with no sensor asks;
-- a confirmed gate with a sensor that loses its sensor asks;
-- a rename-only or Buttons-only save doesn't ask, on an A4 Engine;
-- with People off, nothing asks;
-- for a gate that isn't People's, nothing asks;
-- Cancel sends nothing.
+- the guided presses return step on an OPEN People gate: the mark is sent,
+  then the line shows;
+- a confirmed gate with a sensor that loses its sensor asks, and Cancel
+  sends nothing;
+- a Buttons-only save doesn't ask on an A4 Engine, and asks on an older
+  one;
+- with People off, or for a gate that isn't People's, nothing shows.
 
-### A4. "Closes by itself" survives saves that change nothing about safety (Engine)
+### A4. The hub keeps "closes by itself" when nothing about safety changed, and republishes People's state (Engine)
 
-**Change.** The change goes in `gatesCommit` (`gates.js:395`), the one path
-every gate change takes, right after `mutate`. For each gate whose rev
-changed, the confirmation moves from the old rev to the new rev when both
-hold:
-- the confirmation pointed at the old rev;
-- **everything but `name`, `buttons`, `by`, `at` and `rev` is the same.**
+**Where.** The `gatesCommit` wrapper in `people.js` (:459-464), not the
+base in `gates.js:395`, which knows nothing of People. Every
+`this.gatesCommit` call (renames and put-rights included) resolves to this
+wrapper.
 
-The list names what may differ, not what must match. So a field added later
-is compared, and a change to it drops the confirmation.
+**Steps, in order:**
+1. Before the base runs, keep the current gates `Map`. The base builds new
+   copies and swaps them in, so the old one stays intact.
+2. Run the base. If it throws, nothing changed and nothing carries.
+3. **Carry.** A confirmation moves from the old rev to the new rev when all
+   of these hold:
+   - the gate is in both the old and new `Map`;
+   - its rev changed;
+   - the confirmation pointed at the old rev;
+   - **everything but `name`, `buttons`, `by`, `at` and `rev` is the same.**
+     That list names what may differ, so a field added later is compared,
+     and a change to it drops the confirmation.
+4. If anything carried, run `peopleSave()` in a try/catch. A failed save
+   leaves the old rev on disk, so after a restart the gate is not shared
+   (fails closed). The gates file is already written by then, so a crash
+   between the two also fails closed.
+5. **Republish People's state** (`peoplePublishState()`) when the list of
+   confirmations that hold (`people.js:659`'s filter) differs from before
+   the commit. This fixes hub bug 2 for every gate change: drops,
+   carries, removals.
+6. `peopleGatesChanged(before)`, as today, so the verifier's list includes
+   the carry.
 
-**Details:**
-- **Format:** the stored value stays an integer rev. `people.js:306-308`
-  keeps only integers on load, so there is no format change, and an older
-  Engine reads it as before. Rollback is safe.
-- **Fails closed:** anything unexpected leaves the confirmation where it
-  was. The gate then stops being People's, as today.
-- **Removed gates:** a removed gate (a tombstone) never carries.
-- **Write order:** People's state is saved after the gates file. A crash
-  between the two leaves the old rev, so the gate shows as not shared (fails
-  closed). The People state and the gates push go out after a change, as
-  today.
+**Format and edge cases:**
+- The stored value stays an integer rev. `people.js:306-308` keeps only
+  integers on load, so there is no format change, an older Engine reads it
+  as before, and rollback is safe.
+- `gatesAdopt` (`gates.js:457-470`) sets revs without `gatesCommit`. It
+  never carries (fails closed), and a confirmation for an adopted gate is
+  asked again.
+- A removed gate (a tombstone) never carries.
 
 **Tests (hub):**
 - the `todo` test becomes a real test;
 - both put-right paths keep the confirmation;
 - a Buttons-only save keeps it;
-- a change to `pressSeconds`, the sensor, `input` or `endpoint` drops it;
+- a change to `pressSeconds`, the sensor or `input` drops it. `endpoint`
+  can't change through `mark`, which refuses it (`gates.js:848`), so a
+  unit test of the comparison covers it;
 - a removed gate drops it;
 - a carried confirmation survives an Engine restart;
-- the whole `people.test.js` and `gates.test.js` pass.
+- after a drop, the retained `zigdash/people/state` no longer lists the
+  gate. After a carry it still does, and nothing is republished when the
+  list is the same;
+- the whole of `people.test.js` and `gates.test.js` pass.
 
 ### A5. "Add to a dashboard" on the gate's page (app)
 
@@ -205,14 +292,15 @@ device page. Only the row's long-press menu
 (`lib/features/devices/screens/devices_screen.dart`) offers "Add to a
 dashboard".
 
-**Change.** Add the same row to the gate page's menu, calling the same code.
+**Change.** Add the same row to the gate page's menu, calling the same
+code. It has nothing to do with inviting and can ship in any release.
 
 **Tests:** the menu shows the row, and it opens the same picker.
 
-### A6. Accepting an invite lets that phone in (verifier), owner decision D1
+### A6. Accepting an invite lets that phone in (verifier): owner decision D1
 
-**Today.** A brand-new invitee is approved at once: their first phone,
-at sign-in. A phone that accepts an invite waits for the owner only when
+**Today.** A brand-new invitee is approved at once (their first phone, at
+sign-in). A phone that accepts an invite waits for the owner only when
 something holds it:
 - (a) the person already has another phone;
 - (b) the address deleted an account in the last 30 days (that day's case);
@@ -221,57 +309,66 @@ something holds it:
 
 **Change, if the owner says yes.** In `join()` (`invites.mjs`), inside the
 same transaction as the membership, the joining phone is approved for the
-invite's Home only, with `people.approvePhone(phone.id, row.home)`. That
+invite's Home only (`people.approvePhone(phone.id, row.home)`). That
 happens when both hold:
 - the phone is `pending` for that Home;
-- support hasn't revoked the person (`revoked_at` is null).
+- support hasn't revoked the person: `revoked_at` is read at the join, so
+  an invite sent before a revoke is caught too.
 
 Both ways in end in `join()`: the link's accept, and the join at sign-in.
-People's `tx` runs inside an outer transaction (`db.isTransaction`), so the
-nested call is safe.
+Nesting is safe this way round. Invites' `tx` begins, and people's joins
+it (`people.mjs:187-188`, `db.isTransaction`).
 
 **What doesn't change:**
-- The all-Homes flag. The person's other Homes still decide for themselves.
-- A phone rejected for the Home stays rejected. This can't happen at a join,
+- The all-Homes flag. The person's other Homes decide for themselves.
+- A phone rejected for the Home stays rejected. It can't happen at a join,
   because `removeFromHome` clears those decisions, but it is checked anyway.
-- A revoked person still waits. Support's revoke means something was wrong
-  with the account.
+- A revoked person still waits.
 - The owner still gets "accepted" (`invite_accepted`). There is no "phone
   waiting" for that Home.
 
-**What it gives up.** In (a), (b) and (d), the owner no longer looks at the
-phone before it can open their gate. That look is weak (the owner sees only
-a model name), and the invite already was the owner's consent for whoever
-holds the address.
+**What the owner gives up (for D1):**
+1. In (a), (b) and (d), the owner no longer looks at the phone before it
+   can open their gate. That look is weak (only a model name), and the
+   invite was the owner's consent for whoever holds the address.
+2. #52's 30-day hold no longer applies to an address the owner invites
+   after the deletion. It still applies everywhere else: the all-Homes flag
+   and other Homes.
+3. Whichever device completes the emailed code first on an invited,
+   not-yet-joined address gets in with no look. Today that is already true
+   for a brand-new address.
+4. A person whose only Home is the invite's becomes `whole`
+   (`people.mjs:590`) and can delete the account. That isn't new: an
+   owner's manual approval does the same today.
 
-**The P7 attack (#52) stays closed.** That attack was a takeover of a
-contact, then an attacker's own Home approving the phone, then a deleted
-account, then a fresh "first phone". It stays blocked because:
-- `DELETE /v1/people/me` needs the phone approved in **every** Home of the
-  person, and an invite approves one Home;
-- open invites die with a deleted account, so an invite that lifts the
-  30-day hold was sent after the deletion, by an owner who chose that
-  address.
+**#52's attack chain stays closed.** The chain: take over a contact, have
+an attacker's own Home approve the phone, delete the account, then get a
+fresh "first phone". It stays blocked because:
+- `DELETE /v1/people/me` still needs the phone approved in every Home of
+  the person, and an invite approves one Home;
+- open invites die with a deleted account (`invites.mjs` `onDelete`).
 
-**Also.** Sign-in's answer `pending` (signin.mjs, the end of verify) reads
-the phone from before the callbacks and only the all-Homes flag. Today's
-apps don't read it: `people_client.dart` keeps the phone and person, and
-`GET /home` decides per Home. The change reads it again after the callbacks,
-and answers `pending` only when the phone is approved in no Home and nothing
-was preapproved.
+**Also.** Sign-in's `pending` answer (`signin.mjs:509`) reads the phone
+from before the callbacks, and only the all-Homes flag. Today's apps
+ignore it: `people_client.dart:660-662` keeps the phone and person, and
+`GET /home` decides per Home. The change reads it again after the
+callbacks, and answers `pending` only when the phone is approved in no
+Home and nothing was preapproved.
 
 **Tests (`relay/verifier/test/invites.test.mjs`):**
 - an address deleted lately accepts: approved for that Home, no
   `phone_waiting`, the all-Homes flag still 0;
 - a later phone accepts: approved in that Home, still pending in the
   person's other Home;
-- a revoked person accepts: pending and `phone_waiting`, as today;
+- a person revoked before or after the invite was sent accepts: pending and
+  `phone_waiting`, as today;
 - the join at sign-in does the same as the link's accept;
 - the #52 attack-chain test still fails at every step;
 - existing tests change only where the new rule requires.
 
-**Shipping.** Server only: a verifier deploy, no app release. If the owner
-says no, A1 still moves the invitee on by itself once the owner approves.
+**Shipping and fallback.** Server only: a verifier deploy, no app release.
+If the owner says no, A1 still moves the invitee on by itself once the
+owner approves.
 
 ## Part B: a building of 100 (design only, not built)
 
@@ -282,52 +379,64 @@ say yes (B0.5 there).
 
 All of this is from the code.
 
-1. **Email.**
-   - Invites: at most 20 a day per Home, 30 per owner, and 45 a day across
-     the whole service (half of `PEOPLE_EMAIL_PER_DAY` 90).
-   - Sign-in codes: at most 60 a day across the service (two thirds of it).
-   - So 100 residents need at least 5 days of invites. On those days the
-     building takes the whole service's invite budget, and its 100 sign-ins
-     take every other Home's sign-in codes for about two days. Other owners
-     and invitees get "try later" meanwhile.
+1. **Email.** The provider caps are 30 an hour and 90 a day in all
+   (`server.mjs`). Within them:
+   - **invites:** at most 15 an hour and 45 a day across the whole service
+     (half), 20 a day per Home, 30 a day per owner, and 10 an hour per
+     client address (`signin.mjs:92`);
+   - **sign-in codes:** at most 20 an hour and 60 a day across the service
+     (two thirds, `signin.mjs:304-305`).
+
+   So 100 residents need at least 5 days of invites, each day taking 20 of
+   the whole service's 45. Their 100 sign-ins take every Home's sign-in
+   codes for about two days, and other owners and invitees get "try later"
+   meanwhile.
 2. **Expiry.** An invite lasts 48 h. One that expires before the resident
    gets to it gets no code and no message.
 3. **One at a time.** The app sends one invite at a time (a name, then an
    email).
-4. **Gate caps.** At most 60 presses an hour and 500 a day per gate (hub
-   `people.js:133-134`), shared by every People press and link. 100 flats in
-   the morning rush can pass 60 an hour.
-5. **Owner notices.** At most 30 a day per phone; the rest are dropped. 100
-   "accepted" notices lose 70.
+4. **Gate caps.** By default 12 presses an hour and 60 a day per gate; the
+   owner can raise them to at most 60 and 500 (`hub/src/people.js:133-134`).
+   They are shared by every People press and link, so a building hits the
+   default on its first morning.
+5. **Owner notices.** At most 30 a day per phone; the rest are dropped.
+   Invites at 20 a day can't reach that, but B1 below can (many joins in
+   one day).
 6. **No member cap in code.** The People list offers search from 10 rows.
 
 ### Options
 
 - **B1 (recommended): an expected list, no invite emails.**
-  - The owner pastes "name, email" lines. Each line becomes an open invite
-    that sends no email and lives longer (30 days).
+  - The owner pastes "name, email" lines. Each becomes an open invite that
+    sends no email and lives 30 days.
   - The committee tells residents in its own way (a lobby notice, a group
     message): "Install ZigDash and sign in with the email you gave."
   - Sign-in proves the address and joins (`joinWaiting`, already live).
-  - Each resident costs one email (the code), and the load spreads over
-    days by itself. Identity stays the mailbox.
+    Each resident costs one email (the code), spread over days by itself.
+    Identity stays the mailbox.
+  - Notes:
+    - The listed addresses are "expected" for codes for 30 days
+      (`signin.mjs:384-391`). Anyone can ask for a code to them, but the
+      per-mailbox limits still hold.
+    - A typo admits whoever owns the mistyped address, and no email warns
+      anyone. The list screen shows each address back to the owner, and a
+      "joined" mark per line.
   - Needs:
     - a list route with a per-Home cap;
-    - a sign-in code share per Home's list, so one building can't take the
-      whole service's codes;
-    - a "37 of 100 joined" count on the owner's screen.
+    - a share of sign-in codes per Home's list, so one building can't take
+      the whole service's codes;
+    - a "37 of 100 joined" count;
+    - one daily summary to the owner instead of a notice per join.
 - **B2: the same list, with invite emails sent at a pace under the caps.**
   Each invite's 48 h counts from its own send. Simpler for residents, but
   two emails each, and it still takes days.
 - **B3 (not recommended): a building link or join code with no email.**
   Whoever has the link joins, so a forwarded link lets anyone in. Keeping
-  that safe means the owner approves each phone, which is 100 approvals
-  again.
+  that safe means the owner approves each phone: 100 approvals again.
 
-Any option also needs:
-- one daily summary to the owner instead of a notice per accept;
-- a per-gate cap a building can raise (240 an hour / 2000 a day was only a
-  proposal, `people-polish.md` D3).
+**Any option also needs gate caps a building can live with.** The ceiling
+of 60 an hour and 500 a day may be too low for 100 flats. 240 an hour and
+2000 a day was only a proposal (`people-polish.md` D3).
 
 **Owner decision D2**, only when a building says yes: roll out over days
 within the free email plan, or pay for an email plan (against "no paid
@@ -336,37 +445,43 @@ services").
 ## Decisions for the owner
 
 - **D1 (A6):** should accepting an invite let that phone in at once, for
-  that Home only, also in cases (a), (b) and (d)? Recommended: yes. It is
-  what "invite → accept → done" means, and the look it replaces is weak.
+  that Home only, in cases (a), (b) and (d) too? Recommended: yes. It is
+  what "invite → accept → done" means. What it gives up is listed under A6.
 - **D2 (Part B):** later, only when a building says yes.
 
 ## Release
 
 - **A6 (if D1 is yes):** verifier only. Deploy after the owner's OK on the
-  PR. Rollback: revert. Approvals already made stay, and the owner can remove
-  the person.
-- **A1, A2, A3, A5 and the Engine with A4:** one app release (Android and
-  iOS). Before asking for an upload: emulator screenshots of the new UI.
-  Rollback of A4 is safe, because the stored value stays an integer rev.
-- **Effort:** A1 one evening, A2 one, A3 one to two, A4 two, A5 half, A6
-  one. About 7 evenings.
+  PR. Rollback: revert. Approvals already made stay, and the owner can
+  remove the person.
+- **A1, A2, A3 and the Engine with A4:** one app release (Android and iOS).
+  - Emulator screenshots of the new UI come before asking for an upload.
+  - A4's rollback is safe: the stored value stays an integer rev.
+  - A hub still on an older Engine gets A3's older-Engine rule until it
+    updates.
+- **A5:** any release.
+- **Effort:** A1 one evening, A2 one, A3 two, A4 two, A5 half, A6 one.
+  About 7.5 evenings.
 - **The "no new gate features before the first installs" rule:** these are
   fixes to existing invite and gate flows, found in the owner's own trial,
   not new features.
 
 ## Risks
 
-- **A1's polling adds load.** It is bounded: 40 calls in 10 minutes per
-  waiting screen, at most 10 hub pings.
-- **A3 could ask on saves that don't need it** if its rule is wrong. Tests
-  cover the cases that must not ask.
-- **A4 could carry a confirmation over a change that matters.** The rule
-  lists what may differ, not what must match, so anything new is compared.
+- **A1's polling adds load.** It is bounded at about 4 calls a minute for
+  at most 10 minutes per waiting screen, with no polling while a Home is
+  offline.
+- **A2 adds a wait** of up to 6 s at Invite's tap. On no answer it falls
+  back to today's behaviour.
+- **A3 speaks on saves that don't need it** if its rule is wrong. Tests
+  cover the cases that must stay quiet.
+- **A4 carries a confirmation over a change that matters.** The rule lists
+  what may differ, not what must match, so anything new is compared.
 - **A6 removes the owner's look** in cases (a), (b) and (d). This is stated
-  above and is the owner's call (D1).
+  under A6 and is the owner's call (D1).
 
 ## Not in this plan
 
 - Gates per person, other devices, or dropping the People safety rule.
-- A refusal in the server's `invite()` (today's apps can't show it).
+- A refusal in the server's `invite()`: today's apps can't show it.
 - Building Part B.
