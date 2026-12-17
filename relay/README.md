@@ -280,11 +280,14 @@ can't tell when its button was pressed.
 
 Its alerts (`verifier/box.mjs`). `closing`, `program` and `firmware` are one
 for each time; the others are states, open from when they begin until marked
-seen (their `ended` says when they stopped). A state marked seen while it still
-goes on stays quiet until it has ended and begun again, or until something new
-goes wrong in it: that is another alert, with all that is wrong by then. And what
-still goes on 30 days after it was marked seen is told once more, as its row goes
-then.
+seen (their `ended` says when they stopped, or another took over). What goes
+wrong in a state later is added to its alert, until that is marked seen or has no
+room for it (300 characters). From then on what goes wrong in it, and wasn't
+wrong a status before, for the first time or again, is another alert, with all
+that is wrong by then; what just goes on stays quiet. And what still goes on 30
+days after it was marked seen is told once more, as its row goes then. An alert
+that begins with more than it has room for is cut at its end (`...`), where
+`boxes show` has the rest: the settings' names and the error.
 
 | kind | what it means | what to do |
 | --- | --- | --- |
@@ -308,9 +311,10 @@ mosquitto_pub --tls-use-os-certs -h <broker> -p 8883 -u box-<home id> -P '<passw
 ```
 
 The Shelly's own next one, within a minute, ends `settings` and `heat`, and brings
-`firmware` once more; `battery` ends once its button was pressed, as the Shelly
-knows the battery only from the button. (For a gate with no button leave
-`batteries` out: nothing would end it.) Then `boxes seen` for each kind.
+`firmware` once more (and `program`, if its program was started by the guard or by
+hand); `battery` ends once its button was pressed, as the Shelly knows the battery
+only from the button. (For a gate with no button leave `batteries` out: nothing
+would end it.) Then `boxes seen` for each kind.
 
 The monitor (`deploy/monitor.sh`) tells the owner of them; nothing else does.
 Its check `boxes` asks `boxes alerts --json` every 5 minutes: if it can't
@@ -320,8 +324,8 @@ open is a check of its own, named after its oldest open alert, `box-<first 6 of
 the box's id>-<kind>-<id of that alert>`: told every hour for `closing`, once a
 day for the others, with the gate (its first 6), the kind, that alert's text (a
 line break or any other control character in it a space; 300 characters at
-most), how long ago it began, for a state whether it is over, and how many of
-that kind are open. Once `boxes seen` has marked them, the check ends without a
+most), how long ago it began, for a state whether it is over (not while a later
+one goes on), and how many of that kind are open. Once `boxes seen` has marked them, the check ends without a
 message and its files go, so the next alert of that kind is a new check and is
 told at once, whatever was told earlier that day. A message Telegram didn't
 take is sent in the next run. A box offline for over 30 minutes is told once,
@@ -343,48 +347,58 @@ the third in a row is an alert (`presses`). A hub's gate is not affected: its
 Engine makes its own checks.
 
 **Before a new version of this goes up:** `node relay/shelly/test/whole.mjs` on
-it, here (shelly/README.md). Then on the host, from `deploy/`. First what runs
-now gets a name, for going back: the container's own image, since `latest` may be
-one that was built and never ran.
+it, here (shelly/README.md). Then on the host, from `deploy/`, block by block. Each
+stops at the first line that fails, and then its last words are missing. First,
+before the new files are there, what runs now gets a name, for going back: the
+container's own image, since `latest` may be one that was built and never ran.
 
 ```sh
-B=before-$(date +%Y%m%d-%H%M); echo $B                              # note it
-docker tag "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" zigdash-relay-verifier:$B
-tar -C .. -czf /root/verifier.$B.tgz --exclude=node_modules verifier && cp -p monitor.sh /root/monitor.sh.$B
+B=before-$(date +%Y%m%d-%H%M) &&
+docker tag "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" zigdash-relay-verifier:$B &&
+tar -C .. --exclude=node_modules -czf /root/verifier.$B.tgz verifier && cp -p monitor.sh /root/monitor.sh.$B &&
+echo "to go back: $B"
 ```
 
 Then a backup (step 8), the new files of `../verifier` (`monitor.sh` not yet), and
-the new image once on a copy of the database, with no network, so that it can
-reach nothing:
+the new image. It meets a copy of the database first, with no network, so that it
+can reach nothing:
 
 ```sh
-docker compose build verifier                                       # the old one goes on running
-mkdir -m 700 /root/try && sqlite3 verifier-data/verifier.db ".timeout 5000" ".backup /root/try/verifier.db" && chown -R 1000:1000 /root/try
+docker compose build verifier &&                                    # the old one goes on running
+mkdir -m 700 /root/try && sqlite3 verifier-data/verifier.db ".timeout 5000" ".backup /root/try/verifier.db" && chown -R 1000:1000 /root/try &&
 docker run --rm --network none -v /root/try:/data -e DB=/data/verifier.db zigdash-relay-verifier \
   node -e "import('./server.mjs').then(({ createVerifier }) => { const { db } = createVerifier(); console.log(db.prepare('pragma integrity_check').get().integrity_check, JSON.stringify(db.prepare('select kind, count(*) as n from homes group by kind').all())); })"
-rm -r /root/try
+rm -rf /root/try                                                    # the copy doesn't stay, whatever happened
 ```
 
 It says `ok` and the number of Homes of each kind, and nothing else. Then the
 verifier alone: never a bare `up`, `down` or `restart`, since the broker holds
-every hub. The new `monitor.sh` goes up once the health check says `ok`:
+every hub. (A client away for less than 30 s counts as connected, so the health
+check waits for 40.)
 
 ```sh
-docker compose up -d --no-deps --no-build verifier
-sleep 40; docker compose exec -T verifier node cli.mjs health check # a client away for less than 30 s counts as connected
+docker compose up -d --no-deps --no-build verifier &&
+[ "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" = "$(docker image inspect --format '{{.Id}}' zigdash-relay-verifier)" ] &&
+sleep 40 && docker compose exec -T verifier node cli.mjs health check && echo "the new one runs"
 ```
 
-**Going back** to the version before, the old `monitor.sh` first (step 8). It was
-never needed, so nobody has run these lines as they stand here:
+With its `ok`, the new `monitor.sh` goes up too.
+
+**Going back** to the version before, the old `monitor.sh` first (step 8). Where the
+image or the old files aren't there it stops before it has changed anything. It was
+never needed, so nobody has run these lines on the host; what they hang on, the
+image's name and the `up` after it, is tried on the trial (trial/README.md).
 
 ```sh
-B=before-20270101-1200                                              # the one you noted
-install -m 755 /root/monitor.sh.$B monitor.old && mv monitor.old monitor.sh
-rm -f /var/lib/zigdash-monitor/boxes.* /var/lib/zigdash-monitor/box-*
-tar -C .. -xzf /root/verifier.$B.tgz                                # or the next build brings the new one back
-docker tag zigdash-relay-verifier:$B zigdash-relay-verifier:latest
-docker compose up -d --no-deps --no-build verifier
-sleep 40; docker compose exec -T verifier node cli.mjs health check
+B=before-20270101-1200 &&                                           # the one it said
+docker image inspect --format '{{.Id}}' zigdash-relay-verifier:$B && tar -tzf /root/verifier.$B.tgz > /dev/null &&
+install -m 755 /root/monitor.sh.$B monitor.old && mv monitor.old monitor.sh &&
+flock /run/zigdash-monitor.lock sh -c 'rm -f /var/lib/zigdash-monitor/boxes.* /var/lib/zigdash-monitor/box-*' &&
+tar -C .. -xzf /root/verifier.$B.tgz &&                             # or the next build brings the new one back
+docker tag zigdash-relay-verifier:$B zigdash-relay-verifier:latest &&
+docker compose up -d --no-deps --no-build verifier &&
+[ "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" = "$(docker image inspect --format '{{.Id}}' zigdash-relay-verifier:$B)" ] &&
+sleep 40 && docker compose exec -T verifier node cli.mjs health check && echo "it went back"
 ```
 
 A version without these gates leaves their rows and logins alone. In the app such a

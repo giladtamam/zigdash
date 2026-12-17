@@ -87,8 +87,8 @@ itself), and the states `silent` (connected, but no status for 3 minutes),
 the button not set up, for which a new gate has a day, a button or a sensor that it was
 added without, step-by-step on one side only), `heat`, `battery` (under 20%) and
 `presses` (three in a row came to nothing though it was on, or came late). A state has
-one row while it lasts; something new that goes wrong after that was marked seen begins
-another.
+one row while it lasts; what goes wrong in it once that was marked seen, or is full, for
+the first time or again, begins another.
 
 ## Putting it on a Shelly
 
@@ -134,7 +134,7 @@ then run many seeds:
 the server and from the Shelly. The tests of all three run it, so a limit or a wait
 changed in one of them fails there until the others are looked at too.
 
-`whole.mjs` goes the whole way in real time on this computer, in about six minutes: a
+`whole.mjs` goes the whole way in real time on this computer, in about five minutes: a
 phone's signed tap, the live server, a real broker over TLS, a simulated Shelly set up
 by the real installer, the admin's commands and the relay's watch; with a power cut, the
 broker and the server away, a new password and the hour's limit. GitHub doesn't run it:

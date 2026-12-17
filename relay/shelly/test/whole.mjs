@@ -1,4 +1,4 @@
-// node relay/shelly/test/whole.mjs : the whole way on this computer, in real time, in about six minutes: a phone's signed tap, the live
+// node relay/shelly/test/whole.mjs : the whole way on this computer, in real time, in about five minutes: a phone's signed tap, the live
 // server as it is (../../verifier), a real broker over TLS, and a simulated Shelly (../fake/live.mjs) with its own two programs, put
 // on it by the real installer. With the admin's commands as they are typed, and the relay's watch (../../deploy/monitor.sh) on stubs
 // that send nothing. By hand, not in GitHub's checks: before any of it goes to the real server. Needs mosquitto with its mosquitto_pub,

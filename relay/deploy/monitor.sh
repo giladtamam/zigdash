@@ -412,8 +412,9 @@ states = os.environ["BOX_STATES"].split()
 for (box, kind), xs in sorted(groups.items()):
     a = min(xs, key=lambda x: x["id"])   # not by `began`: the server may have set its clock back since
     when = "It began %s ago" % ago(a["began"])
-    if kind in states:
-        when += ", and is not over yet" if a["ended"] is None else ", and was over %s ago" % ago(a["ended"])
+    if kind in states:   # each is a piece of the same state: it goes on while one of them does
+        ends = [x["ended"] for x in xs]
+        when += ", and is not over yet" if None in ends else ", and was over %s ago" % ago(max(ends))
     print("box-%s-%s-%d The gate with no hub %s: %s, \"%s\". %s. %d of this kind open (boxes show, then boxes seen)." % (
         box[:6], kind, a["id"], box[:6], kind, clean(a["text"]), when, len(xs)))
 ' 2>/dev/null)

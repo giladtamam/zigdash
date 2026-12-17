@@ -22,7 +22,8 @@
 // has all that there is to tell, so what is new in one has happened since the one before it (since).
 //
 // Alerts: a row each, open until marked seen. closing, program and firmware: one for each time. The others are states: one row when it
-// begins, the next only after it has ended, or when something new goes wrong after we have marked it seen.
+// begins, the next only after it has ended, or when something goes wrong in it, for the first time or again, after we have marked it seen
+// or where its text has no room for it.
 
 import crypto from 'node:crypto';
 
@@ -41,6 +42,7 @@ const FREE_MS = 60000, TELL_GAP_MS = 10000, TELL_PER_DAY = 50;
 const UP_PER_S = 20, UP_MAX_BYTES = 4096;
 const NEW_PER_HOUR = 100;
 const TEXT = 300; // the characters of an alert
+const UNREAD = 'its settings can\'t be read', LOW = { button: 'the battery of its button is low', sensor: 'the battery of its sensor is low' };
 const HOUR_MS = 3600000, DAY_MS = 24 * HOUR_MS, KEEP_MS = 30 * DAY_MS;
 const UP_RE = /^zg\/([0-9a-f]{16})\/(online|up\/pass|up\/done|up\/alive)$/;
 const NAME_RE = /^[\w-]{1,40}$/;
@@ -134,18 +136,30 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     const had = q.alertOf.get(r.id, closing);
     if (had) q.more.run(text, had.id); else if (q.closing.get(r.id, closing)) q.alert.run(r.id, 'closing', closing, text, now(), now());
   }
-  /** A row of another kind: at most 100 an hour. Closings have a limit of their own. */
+  /** A row of another kind, if there is place: at most 100 an hour. Closings have a limit of their own. */
   function once(r, kind, text, ended = now()) {
-    if (q.others.get(r.id, now() - HOUR_MS).n < NEW_PER_HOUR) q.alert.run(r.id, kind, null, text, now(), ended);
+    const place = q.others.get(r.id, now() - HOUR_MS).n < NEW_PER_HOUR;
+    if (place) q.alert.run(r.id, kind, null, text, now(), ended);
+    return place;
   }
-  /** A state that goes on: one row, to which each new cause is added. One that comes after we have marked the row seen would be hidden in
-   * it, so it begins another row, with all that is wrong by then. */
-  function begins(r, kind, causes) {
-    const going = q.state.get(r.id, kind), told = going ? `; ${going.text}; ` : '', fresh = causes.filter((x) => !told.includes(`; ${x}; `));
-    if (!fresh.length || going?.text.length === TEXT) return; // it says so already, or has no room for more
-    if (going?.seen === null) return q.more.run([going.text, ...fresh].join('; ').slice(0, TEXT), going.id);
-    if (going) q.over.run(now(), going.id);
-    once(r, kind, causes.join('; ').slice(0, TEXT), null);
+  /** What an alert says of [causes] when it begins: as much as has room. */
+  const said = (causes) => { const text = causes.join('; '); return text.length > TEXT ? `${text.slice(0, TEXT - 4)} ...` : text; };
+  /**
+   * A state that goes on, with all its [causes] as they are now; [before]: those that it had when we last heard of it. It has one row, to
+   * which each cause is added. Once that has no room, or we have marked it seen and nobody looks at it any more, a cause that is new, or is
+   * back, begins another row, with all that is wrong by then. Returns the causes that are told: without a new one that had no place.
+   */
+  function begins(r, kind, causes, before = causes) {
+    const going = q.state.get(r.id, kind), known = causes.filter((x) => before.includes(x));
+    if (going?.seen === null) {
+      const text = [going.text, ...causes.filter((x) => !`; ${going.text}; `.includes(`; ${x}; `))].join('; ');
+      if (text.length <= TEXT) { q.more.run(text, going.id); return causes; }
+    }
+    if (!going || known.length < causes.length) {
+      if (!once(r, kind, said(causes), null)) return known;
+      if (going) q.over.run(now(), going.id);
+    }
+    return causes;
   }
   function ends(r, kind) { const going = q.state.get(r.id, kind); if (going) q.over.run(now(), going.id); }
   /** One more press that came to nothing though the gate was on, or a tap that came late: told from the third in a row on. */
@@ -289,8 +303,9 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     return { got, wrong };
   }
 
+  /** The states, and what has happened once. Returns what is wrong in those that can have more than one cause, which is kept with the status. */
   function states(r, m, wrong) {
-    const t = now(), last = JSON.parse(r.status);
+    const t = now(), last = JSON.parse(r.status), had = last?.causes ?? { settings: [], battery: [] };
     if (m.from > BY_GUARD_MS && (m.from !== last?.from || m.starts !== last?.starts)) once(r, 'program', 'its program had stopped and was started again');
     if (last && m.fw !== last.fw) once(r, 'firmware', `its firmware is ${plain(m.fw)} now, and was ${plain(last.fw)}`); // it may have updated itself
     if (m.bad !== null) unread.delete(r.id); else if (!unread.has(r.id)) unread.set(r.id, t);
@@ -298,24 +313,29 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     // where only one of the two knows that it is step-by-step, only that one keeps it from being closed when it's open.
     const other = ['sensor', 'button'].filter((x) => m[x] !== undefined && (m[x] === null) !== (r[x] === null))
       .map((x) => `it has ${m[x] === null ? `no ${x}, and was added with one` : `a ${x}, and was added without one`}`);
-    if (typeof m.step === 'boolean' && m.step !== !!r.step) other.push(`it is ${m.step ? '' : 'not '}set up as step-by-step, and was added ${m.step ? 'without' : 'with'} --step`);
-    const not = [
-      ...wrong, ...(Array.isArray(m.bad) ? m.bad.map((x) => `setting ${plain(x)}`) : []), ...(t - unread.get(r.id) > SILENT_MS ? ['its settings can\'t be read'] : []),
-      ...(m.stored === false ? ['its list can\'t be stored'] : []), ...(m.guard === false ? ['its other program was found stopped'] : []),
-      ...(m.button === 'lost' && t - r.created >= NEW_MS ? ['its button has to be set up'] : []), ...other, ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
-    ];
-    if (not.length) begins(r, 'settings', not); else ends(r, 'settings');
+    const causes = {
+      // Last what `boxes show` has in full, as a long text is cut: the settings' names, and the error.
+      settings: [
+        ...(typeof m.step === 'boolean' && m.step !== !!r.step ? [`it is ${m.step ? '' : 'not '}set up as step-by-step, and was added ${m.step ? 'without' : 'with'} --step`] : []), ...other,
+        ...(m.guard === false ? ['its other program was found stopped'] : []), ...(m.stored === false ? ['its list can\'t be stored'] : []),
+        ...(m.bad === null && (t - unread.get(r.id) > SILENT_MS || had.settings.includes(UNREAD)) ? [UNREAD] : []), ...wrong,
+        ...(m.button === 'lost' && t - r.created >= NEW_MS ? ['its button has to be set up'] : []),
+        ...(Array.isArray(m.bad) ? m.bad.slice(0, 8).map((x) => `setting ${plain(x)}`) : []), ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
+      ],
+      // Low is under 20, until it is over 30; one that isn't told is as it was.
+      battery: Object.keys(LOW).filter((k) => { const v = m.batteries?.[k], was = had.battery.includes(LOW[k]); return typeof v !== 'number' ? was : was ? v <= 30 : v < 20; }).map((k) => LOW[k]),
+    };
+    for (const kind in causes) if (causes[kind].length) causes[kind] = begins(r, kind, causes[kind], had[kind]); else ends(r, kind);
     if (m.tC > heat) begins(r, 'heat', [`over ${heat} degrees C inside the Shelly`]); else if (typeof m.tC === 'number' && m.tC < heat - 5) ends(r, 'heat');
-    const left = Object.entries(m.batteries ?? {}).filter(([, v]) => typeof v === 'number'), low = left.filter(([, v]) => v < 20);
-    if (low.length) begins(r, 'battery', low.map(([k]) => `the battery of its ${plain(k)} is low`)); else if (left.length && left.every(([, v]) => v > 30)) ends(r, 'battery');
     ends(r, 'silent');
+    return causes;
   }
 
   function onAlive(r, m) {
     let got = [];
     try {
-      const t = now(), { list, ...rest } = m, status = JSON.stringify(rest); // the list is in its own table
-      got = all(() => { const c = closings(r, m); states(r, m, c.wrong); q.heard.run(t, status, r.id); return c.got; });
+      const t = now(), { list, ...rest } = m; let status; // the list is in its own table
+      got = all(() => { const c = closings(r, m); status = JSON.stringify({ ...rest, causes: states(r, m, c.wrong) }); q.heard.run(t, status, r.id); return c.got; });
       Object.assign(r, { heard_at: t, status });
     } catch (e) { trouble(e); } // nothing was written, so nothing is named: it all comes again
     send(r.id, 'ok', { ...(r.button !== null && { button: !!r.button }), got });

@@ -482,7 +482,19 @@ ok "a day later: told again" is "$(sent)" $((before + 2))
 alerts
 run boxes
 
-# 29. The whole watch, which no test runs, is read instead: each check that can run alone is in it, once.
+# 29. Two open ones of a state, as it came back, or as the text of the first was full: over once the later one is.
+alerts "$(alert 920 $B1 settings 90 30)" "$(alert 921 $B1 settings 20)"
+run boxes
+ok "a state that goes on in a later alert isn't over" has "$(last)" "box-012345-settings-920 failed."
+ok "it says so, from its beginning" has "$(last)" "It began 90 minutes ago, and is not over yet. 2 of this kind open"
+alerts "$(alert 920 $B1 settings 90 30)" "$(alert 921 $B1 settings 20 5)"
+aged box-012345-settings-920 86401
+run boxes
+ok "over once the later one is" has "$(last)" "It began 90 minutes ago, and was over 5 minutes ago. 2 of this kind open"
+alerts
+run boxes
+
+# 30. The whole watch, which no test runs, is read instead: each check that can run alone is in it, once.
 whole=$(sed '1,/^esac$/d' "$monitor" | grep -E '^(logs_check|presence_check|verifier_run|boxes_check|alive_check)$' | tr '\n' ' ')
 ok "the whole watch runs each check once" is "$whole" "logs_check presence_check verifier_run boxes_check alive_check "
 

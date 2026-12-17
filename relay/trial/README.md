@@ -43,15 +43,17 @@ Between two trials: `trial stop`, and `trial start` brings it back with all it h
 Taken away for good: `trial down`, then the directory.
 
 New files for a trial that is there already. Nothing hangs on it, so this is also where
-the lines for the live one (`../README.md`, going up and going back) are tried first:
+the live one's way up and back is tried (`../README.md`): what runs gets a name, the new
+image runs, the name brings the old one back.
 
 ```sh
-trial start && docker tag "$(docker inspect --format '{{.Image}}' "$(trial ps -q trial)")" zigdash-trial-trial:before
+trial start
+docker tag "$(docker inspect --format '{{.Image}}' "$(trial ps -q trial)")" zigdash-trial-trial:before
+runs() { [ "$(docker inspect --format '{{.Image}}' "$(trial ps -q trial)")" = "$(docker image inspect --format '{{.Id}}' "zigdash-trial-trial:$1")" ] && echo "$1 runs" || echo "$1 does not run"; }
 # here, from relay/: the rsync above
-trial build && trial up -d --no-deps --no-build trial               # the new one
-docker tag zigdash-trial-trial:before zigdash-trial-trial:latest && trial up -d --no-deps --no-build trial
-docker inspect --format '{{.Image}}' "$(trial ps -q trial)"; docker image inspect --format '{{.Id}}' zigdash-trial-trial:before  # twice the same: it went back
-trial build && trial up -d --no-deps --no-build trial               # and the new one again
+trial build && trial up -d --no-deps --no-build trial; runs latest; runs before     # the new one runs, and the old one doesn't
+docker tag zigdash-trial-trial:before zigdash-trial-trial:latest && trial up -d --no-deps --no-build trial; runs before    # it went back
+trial build && trial up -d --no-deps --no-build trial; runs latest                  # and the new one again
 ```
 
 The live relay renews its certificate every two months, and tells only its own broker.

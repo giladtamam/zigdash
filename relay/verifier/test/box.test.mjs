@@ -239,20 +239,68 @@ test('box: a new gate has no list of closings yet, and a day to get its button s
   const other = gate({ on: false }); other.alive({ list: [{ id: 'o', by: 'other', from: 'HTTP_in', ms: 1000 }] }); assert.deepEqual(other.kinds(), ['closing'], 'a closing is told of a new gate too');
 });
 
-test('box: more to say of a state that goes on is added to its row', () => { const g = gate(), text = () => g.boxes.alerts()[0].text; g.alive({ bad: ['a'] }); g.alive({ bad: ['a', 'b'], err: 'x' }); assert.equal(text(), 'setting a; setting b; error: x'); g.alive({ bad: ['b'] }); assert.equal(text(), 'setting a; setting b; error: x'); for (let i = 0; i < 40; i++) g.alive({ bad: [`more ${i}`] }), g.clock.pass(S); assert.equal(text().length, 300); assert.ok(text().startsWith('setting a; setting b; error: x; setting more 0; setting more 1;')); assert.equal(g.boxes.alerts().length, 1); });
+const GUARD = 'its other program was found stopped', STORE = 'its list can\'t be stored', STEP = 'it is not set up as step-by-step, and was added with --step', [BUTTON, SENSOR] = ['button', 'sensor'].map((x) => `the battery of its ${x} is low`), WARM = `over ${HEAT} degrees C inside the Shelly`;
+/** What is told of a status, once what was told before it has been marked seen. */
+const news = (g, m) => { for (const kind of ['settings', 'heat', 'battery']) g.boxes.seen(ID, kind); g.alive(m); return g.boxes.alerts().map((a) => a.text); };
+/** How many states go on, seen or not. */
+const going = (g) => g.db.prepare('select count(*) as n from box_alerts where ended is null').get().n;
 
-test('box: something new that goes wrong after its row was marked seen: another row, with all that is wrong by then', () => {
-  const g = gate(), open = () => g.boxes.alerts().map((a) => [a.kind, a.text, a.ended]), seen = (kind) => g.boxes.seen(ID, kind).length; g.alive({ bad: ['a', 'b'] }); assert.equal(seen('settings'), 1); g.alive({ bad: ['b', 'a'] }); g.alive({ bad: ['b'] }); assert.deepEqual(open(), [], 'nothing new');
-  for (let i = 0; i < 3; i++) { g.alive({ bad: ['b'], guard: false }); if (i === 1) g.make(); assert.deepEqual(open(), [['settings', 'setting b; its other program was found stopped', null]]); g.clock.pass(S); } assert.equal(g.db.prepare('select count(*) as n from box_alerts where ended is null').get().n, 1, 'the first one is over'); assert.equal(seen('settings'), 1); g.alive({ bad: ['b'], guard: false }); assert.deepEqual(open(), []); g.alive({ bad: ['b'], guard: false, err: 'x' }); assert.equal(open()[0][1], 'setting b; its other program was found stopped; error: x'); g.alive(); assert.equal(open()[0][2], g.clock.now());
-  g.alive({ tC: HEAT + 1 }); assert.equal(seen('heat'), 1); g.alive({ tC: HEAT + 2 }); assert.equal(open().length, 1, 'a degree more is nothing new'); g.alive({ batteries: { button: 5 } }); assert.equal(seen('battery'), 1); g.alive({ batteries: { button: 5, sensor: 5 } }); assert.equal(open()[0][1], 'the battery of its button is low; the battery of its sensor is low'); quiet(g);
-  const near = gate(), news = (m) => { near.alive(m); return near.boxes.seen(ID, 'settings').map((a) => a.text); }, first = { bad: ['switch:0.auto_off_delay'], err: 'a; b' }; assert.deepEqual(news(first), ['setting switch:0.auto_off_delay; error: a; b']); assert.deepEqual(news(first), [], 'an error with the mark in it that stands between two');
-  assert.deepEqual(news({ bad: ['switch:0.auto_off'] }), ['setting switch:0.auto_off'], 'another name begins like it'); assert.deepEqual(news({ err: 'no setting x' }), ['error: no setting x']); assert.deepEqual(news({ bad: ['x'] }), ['setting x'], 'an error ends like it'); quiet(near);
-  const long = gate(), still = () => { long.alive({ bad: ['a'] }); long.boxes.tick(); return long.kinds(); }; still(); long.boxes.seen(ID, 'settings'); long.clock.pass(30 * 24 * H); assert.deepEqual(still(), []); long.clock.pass(H + 1); still(); assert.deepEqual(still(), ['settings'], 'its row has gone, so it is told once more'); quiet(long);
-  const full = gate(), all = Array.from({ length: 40 }, (_, i) => `more ${i}`); full.alive({ bad: all }); assert.equal(full.boxes.seen(ID, 'settings')[0].text.length, 300); for (let i = 0; i < 3; i++) full.alive({ bad: all }); assert.deepEqual(full.kinds(), [], 'what had no room in its row is nothing new'); quiet(full);
-  const many = gate(); for (let i = 0; i < 100; i++) { many.alive({ bad: [`n${i}`] }); assert.equal(many.boxes.seen(ID, 'settings').length, 1); many.clock.pass(S); } many.alive({ bad: ['one more'] }); assert.deepEqual(many.kinds(), [], 'over the 100 an hour'); many.clock.pass(H); many.alive({ bad: ['one more'] }); assert.deepEqual(many.boxes.alerts().map((a) => a.text), ['setting one more'], 'told once there is place again'); quiet(many);
+test('box: until its row was marked seen or is full, each cause is added to it, once', () => {
+  const g = gate(), text = () => g.boxes.alerts()[0].text; g.alive({ bad: ['a'] }); g.alive({ bad: ['a', 'b'], err: 'x' }); assert.equal(text(), 'setting a; setting b; error: x'); g.alive({ bad: ['b'] }); g.make(); g.alive({ bad: ['b', 'a'], guard: false }); assert.equal(text(), `setting a; setting b; error: x; ${GUARD}`); g.alive({ guard: false }); assert.equal(text(), `setting a; setting b; error: x; ${GUARD}`);
+  for (let i = 0; i < 40; i++) { g.alive({ bad: [`more ${i}`] }); g.clock.pass(S); } const rows = g.boxes.alerts(); assert.deepEqual(rows.flatMap((a) => a.text.split('; ')), ['setting a', 'setting b', 'error: x', GUARD, ...Array.from({ length: 40 }, (_, i) => `setting more ${i}`)], 'and goes on in the next one'); assert.deepEqual(rows.map((a) => [a.kind, a.text.length > 280 && a.text.length <= 300, a.ended === null]), [['settings', true, false], ['settings', true, false], ['settings', false, true]]);
+  for (const [more, told] of [[22, 1], [23, 2]]) { const h = gate(), bad = ['a', 'b', 'c'].map((x) => x.repeat(80)); h.alive({ bad }); h.alive({ bad: [...bad, 'd'.repeat(more)] }); assert.equal(h.kinds().length, told); h.alive({ bad: [...bad, 'd'.repeat(more)] }); assert.equal(h.kinds().length, told, 'the same again'); quiet(h); }
+  const near = gate(), all = (m) => { near.alive(m); return near.boxes.alerts()[0].text; }; all({ bad: ['switch:0.auto_off_delay'] }); assert.equal(all({ bad: ['switch:0.auto_off'] }), 'setting switch:0.auto_off_delay; setting switch:0.auto_off', 'another name begins like it'); assert.match(all({ err: 'no setting x' }), /; error: no setting x$/); assert.match(all({ bad: ['x'] }), /; error: no setting x; setting x$/, 'an error ends like it'); quiet(g); quiet(near);
 });
 
-test('box: settings that aren\'t read: told after 3 minutes', () => { const g = gate(); for (let i = 0; i < 4; i++) { g.alive({ bad: null }); assert.deepEqual(g.kinds(), []); g.clock.pass(M); } g.alive({ bad: null }); assert.deepEqual(g.boxes.alerts().map((a) => a.text), ["its settings can't be read"]); const h = gate(); for (let i = 0; i < 9; i++) { h.alive({ bad: i % 3 ? null : [] }); h.clock.pass(90 * S); } assert.deepEqual(h.kinds(), []); });
+test('box: after its row was marked seen, what is new or back begins another row, with all that is wrong by then; what goes on does not', () => {
+  const g = gate();
+  for (const [m, told, what] of [
+    [{ bad: ['a', 'b'] }, ['setting a; setting b'], 'it begins'], [{ bad: ['b', 'a'] }, [], 'the same'], [{ bad: ['b'] }, [], 'one less'], [{ bad: ['b'], guard: false }, [`${GUARD}; setting b`], 'a new one'], [{ bad: ['b'], guard: false }, [], 'it goes on'],
+    [{ bad: ['b'] }, [], 'gone again'], [{ bad: ['b'], guard: false }, [`${GUARD}; setting b`], 'and back'], [{ bad: ['b'], err: 'x; y' }, ['setting b; error: x; y'], 'one for another'], [{ bad: ['b'], err: 'x; y' }, [], 'it goes on'], [{ bad: ['b'], err: 'x' }, ['setting b; error: x'], 'the same but shorter'],
+    [{}, [], 'all well'], [{ bad: ['b'] }, ['setting b'], 'it begins again'], [{}, [], 'all well'],
+    [{ batteries: { button: 19 } }, [BUTTON]], [{ batteries: { button: 5, sensor: 5 } }, [`${BUTTON}; ${SENSOR}`], 'the other one too'], [{ batteries: { button: 100, sensor: 5 } }, [], 'a new battery'], [{ batteries: { button: 5, sensor: 5 } }, [`${BUTTON}; ${SENSOR}`], 'which is low soon'],
+    [{ batteries: {} }, [], 'not told: as it was'], [{ batteries: { button: 5, sensor: 5 } }, [], 'and told again'], [{ batteries: { button: 30, sensor: 30 } }, [], 'a little more'], [{ batteries: { button: 19, sensor: 19 } }, [], 'and less'], [{ batteries: { button: 31 } }, [], 'one is well'], [{ batteries: { sensor: 31 } }, [], 'and the other'], [{ batteries: { button: 20 } }, [], 'not low yet'], [{ batteries: { button: 19 } }, [BUTTON], 'low'], [{ batteries: { button: 31 } }, []],
+    [{ tC: HEAT + 1 }, [WARM]], [{ tC: HEAT + 2 }, [], 'a degree more'], [{ tC: HEAT - 5 }, []], [{ tC: HEAT + 1 }, [], 'not 5 degrees less in between'], [{ tC: HEAT - 6 }, []], [{ tC: HEAT + 1 }, [WARM]],
+  ]) { assert.deepEqual(news(g, m), told, `${what}: ${JSON.stringify(m)}`); g.clock.pass(S); g.make(); assert.ok(going(g) <= 1); }
+  quiet(g);
+});
+
+test('box: a long text is cut where `boxes show` has the rest, and what is new is told all the same', () => {
+  const g = gate({ step: true }), names = Array.from({ length: 9 }, (_, i) => `Shelly.GetComponents component:${i}`), all = { step: false, sensor: null, bad: names, err: 'x' }, [text] = news(g, all); assert.equal(text.length, 300); assert.ok(text.startsWith(`${STEP}; it has no sensor, and was added with one; setting ${names[0]}; `) && text.endsWith(' ...'), text);
+  assert.deepEqual(news(g, all), [], 'the same'); const [more] = news(g, { ...all, stored: false, guard: false }); assert.ok(more.startsWith(`${STEP}; it has no sensor, and was added with one; ${GUARD}; ${STORE}; setting `) && more.length === 300, more); assert.deepEqual(news(g, { ...all, stored: false, guard: false }), []); quiet(g);
+  const eight = gate(); assert.deepEqual(news(eight, { bad: Array.from({ length: 40 }, (_, i) => `n${i}`) }), ['setting n0; setting n1; setting n2; setting n3; setting n4; setting n5; setting n6; setting n7'], 'its program names 8 at most'); assert.deepEqual(news(gate(), { bad: ['y'.repeat(292)] }), [`setting ${'y'.repeat(80)}`]);
+  const fits = gate(); assert.equal(news(fits, { bad: ['a'.repeat(80), 'b'.repeat(80), 'c'.repeat(80), 'd'.repeat(22)] })[0].length, 300); assert.ok(fits.boxes.alerts()[0].text.endsWith('d')); assert.ok(news(fits, { bad: ['a'.repeat(80), 'b'.repeat(80), 'c'.repeat(80), 'd'.repeat(23)] })[0].endsWith('ddd ...'));
+});
+
+test('box: on random days: what begins to go wrong, or is back, is in an alert that nobody has seen yet; what just goes on makes none', () => {
+  let seed = 7, was = [], last = 0; const dice = (n) => (seed = seed * 48271 % 2147483647) % n, g = gate({ on: false }), newest = () => g.db.prepare('select max(id) as id from box_alerts').get().id; g.clock.pass(DAY);
+  const faults = [[{ step: true }, 'it is set up as step-by-step, and was added without --step'], [{ sensor: null }, 'it has no sensor, and was added with one'], [{ guard: false }, GUARD], [{ stored: false }, STORE], [{ list: [5] }, 'an entry of its list has the wrong shape'], [{ button: 'lost' }, 'its button has to be set up']];
+  for (let i = 0; i < 1500; i++) {
+    const its = faults.filter(() => dice(6) === 0), bad = Array.from({ length: 12 }, (_, n) => `n${n}${'y'.repeat(7 * n)}`).filter(() => dice(8) === 0).slice(0, 8), err = dice(5) ? null : 'z'.repeat(1 + 20 * dice(4)), rest = [...bad.map((x) => `setting ${x}`), ...(err ? [`error: ${err}`] : [])], is = [...its.map(([, text]) => text), ...rest];
+    if (dice(4) === 0) g.boxes.seen(ID, 'settings'); if (dice(9) === 0) g.make(); g.alive(Object.assign({ bad, err }, ...its.map(([m]) => m)));
+    const open = g.boxes.alerts().map((a) => `; ${a.text}; `), begun = is.filter((x) => !was.includes(x)); for (const x of begun) assert.ok(open.some((t) => t.includes(`; ${x}; `) || (rest.includes(x) && t.endsWith(' ...; '))), `${i}: "${x}" is told nowhere`);
+    if (!begun.length) assert.equal(newest(), last, `${i}: nothing new, and one more alert`); assert.ok(going(g) <= 1); last = newest(); was = is; g.clock.pass(M);
+  }
+  assert.ok(last > 300); quiet(g);
+});
+
+test('box: what there was no place for in the hour is told once there is', () => {
+  const g = gate(); for (let i = 0; i < 100; i++) { assert.deepEqual(news(g, { bad: [`n${i}`] }), [`setting n${i}`]); g.clock.pass(S); }
+  for (let i = 0; i < 3; i++) { assert.deepEqual(news(g, { bad: ['n99', 'one more'], tC: HEAT + 1 }), [], 'over the 100'); assert.equal(going(g), 1, 'the one before goes on'); g.clock.pass(M); g.make(); } g.clock.pass(H); assert.deepEqual(news(g, { bad: ['n99', 'one more'], tC: HEAT + 1 }), [WARM, 'setting n99; setting one more']); assert.deepEqual(news(g, { bad: ['n99', 'one more'], tC: HEAT + 1 }), []); quiet(g);
+});
+
+test('box: a state that still goes on 30 days after it was marked seen is told once more, as its row goes then', () => {
+  const g = gate(), still = () => { const told = news(g, { bad: ['a'] }); g.boxes.tick(); return told; }; assert.deepEqual(still(), ['setting a']); still(); g.clock.pass(30 * DAY); assert.deepEqual(still(), []); g.clock.pass(H + 1); assert.deepEqual(still(), []); assert.deepEqual(still(), ['setting a']); assert.deepEqual(still(), []); quiet(g);
+});
+
+test('box: what a Shelly says of what was told before counts for nothing', () => {
+  const g = gate(), mine = { causes: { settings: ['setting a', GUARD], battery: [BUTTON] } }; assert.deepEqual(news(g, { bad: ['a'], ...mine }), ['setting a']); assert.deepEqual(news(g, { bad: ['a'], guard: false, ...mine }), [`${GUARD}; setting a`]); assert.deepEqual(news(g, { causes: 5 }), []); assert.deepEqual(news(g, { batteries: { button: 5 }, causes: null }), [BUTTON]); quiet(g);
+});
+
+test('box: settings that aren\'t read: told after 3 minutes', () => {
+  const g = gate(), read = (ms, bad) => { const told = news(g, { bad }); g.clock.pass(ms); return told; }, CANT = 'its settings can\'t be read'; for (let i = 0; i < 4; i++) assert.deepEqual(read(M, null), []); assert.deepEqual(read(M, null), [CANT]);
+  g.make(); for (let i = 0; i < 6; i++) assert.deepEqual(read(M, null), [], 'it goes on, also after a restart'); assert.deepEqual(read(M, []), []); for (let i = 0; i < 4; i++) assert.deepEqual(read(M, null), []); assert.deepEqual(read(M, null), [CANT], 'again'); const h = gate(); for (let i = 0; i < 9; i++) { h.alive({ bad: i % 3 ? null : [] }); h.clock.pass(90 * S); } assert.deepEqual(h.kinds(), []); quiet(g);
+});
 
 test('box: each start of its program by the guard', () => {
   const g = gate(); g.alive({ from: 20000, starts: 2 }); assert.deepEqual(g.kinds(), []); g.alive({ from: 20001, starts: 3 }); assert.deepEqual(g.boxes.alerts().map((a) => [a.kind, a.text]), [['program', 'its program had stopped and was started again']]); for (let i = 0; i < 3; i++) g.alive({ from: 20001, starts: 3 }); g.make(); g.alive({ from: 20001, starts: 3 }); assert.equal(g.kinds().length, 1); g.alive({ from: 20001, starts: 4 }); assert.equal(g.kinds().length, 2); g.alive({ from: 90000, starts: 4 }); assert.equal(g.kinds().length, 3); g.alive({ from: 900, starts: 5 }); assert.equal(g.kinds().length, 3);
@@ -285,8 +333,9 @@ test('box: a press that closed the contact, heard of only after our own answer: 
 test('box: three taps in a row that came late, or two and a press that came to nothing: our own clock may be off', () => {
   const g = gate(), { late } = g.boxes.svc, texts = () => g.boxes.alerts().map((a) => [a.kind, a.text, a.ended]), LATE = 'three presses in a row came to nothing, the last one as it came late: the phone\'s clock or ours may be off'; g.sent.length = 0;
   late(ID); late(ID); assert.equal(g.why(), 'ok'); g.pass(M); late(ID); late(ID); late(OTHER); assert.deepEqual(texts(), []); late(ID); assert.deepEqual(texts(), [['presses', LATE, null]]); for (let i = 0; i < 5; i++) late(ID); assert.equal(texts().length, 1); g.pass(S); assert.equal(g.why(), 'ok'); assert.deepEqual(texts(), [['presses', LATE, g.clock.now()]]);
-  g.pass(M); late(ID); late(ID); g.tap({ reply: null }); g.pass(M); assert.equal(texts().at(-1)[1], 'three presses in a row came to nothing'); late(ID); assert.equal(texts().at(-1)[1], `three presses in a row came to nothing; ${LATE}`); assert.equal(texts().length, 2); quiet(g);
-  g.boxes.end(ID); late(ID); assert.deepEqual(g.sent.filter(([, what]) => what !== 'ok').map(([, what]) => what), ['ask', 'press', 'ask', 'press', 'ask'], 'nothing goes to the gate for a late one'); const full = gate(); full.db.exec("create trigger no before insert on box_alerts begin select raise(abort, 'the disk is full'); end"); for (let i = 0; i < 3; i++) full.boxes.svc.late(ID); assert.deepEqual(full.logged, ['boxes: the disk is full']);
+  g.pass(M); late(ID); late(ID); g.tap({ reply: null }); g.pass(M); assert.equal(texts().at(-1)[1], 'three presses in a row came to nothing'); late(ID); assert.equal(texts().at(-1)[1], `three presses in a row came to nothing; ${LATE}`); assert.equal(texts().length, 2);
+  g.boxes.seen(ID, 'presses'); for (let i = 0; i < 3; i++) { late(ID); g.tap({ reply: null }); g.pass(M); } assert.deepEqual(texts(), [], 'we know that nobody can open it, whatever the reason'); quiet(g);
+  g.boxes.end(ID); late(ID); assert.deepEqual(g.sent.filter(([, what]) => what !== 'ok').map(([, what]) => what), ['ask', 'press', 'ask', 'press', 'ask', 'ask', 'ask', 'ask'], 'nothing goes to the gate for a late one'); const full = gate(); full.db.exec("create trigger no before insert on box_alerts begin select raise(abort, 'the disk is full'); end"); for (let i = 0; i < 3; i++) full.boxes.svc.late(ID); assert.deepEqual(full.logged, ['boxes: the disk is full']);
 });
 
 test('box: "seen" marks exactly what it shows', () => {
