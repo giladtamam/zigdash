@@ -1,9 +1,11 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.6.2 (2026-12-17), APPROVED. Owner, 2026-12-17: "Go with
-recomendation". So D1 is yes, D3 is yes, and all of Part A is built in the
-plan's order: A6, A4 and A1 first, then A2, A3 and A5. Push, deploy and
-release each need their own go.
+Status: plan, rev 3.6.2 (2026-12-17), APPROVED, and BUILT the same day on
+`feat/people-invite-simple`. Owner, 2026-12-17: "Go with recomendation". So
+D1 is yes, D3 is yes, and all of Part A is built in the plan's order: A6,
+A4 and A1 first, then A2, A3 and A5. The built work scored 9/10 on both
+sides; "As built" below lists where it differs from this plan. Push, deploy
+and release each need their own go.
 
 Scoring history:
 - **Rev 1 scored 7/10** (independent review). It found these problems:
@@ -96,6 +98,76 @@ Scoring history:
   with or after A4 (it needs A4's Engine version and the shared cases).
 - **Part B** is design only, for a building of about 100 invitees. It is not
   built, and it is gated like the buildings plan: committees say yes first.
+
+## As built (2026-12-17)
+
+All of Part A is built on `feat/people-invite-simple`. Independent reviews
+scored the app side 9/10 (one round of fixes, from 8) and the server side
+9/10 (three rounds, from 8.5). Later commits only add tests the reviews
+asked for. Where the build differs from the plan:
+
+**A6 (verifier).**
+- The phone is let in only when the person has no number, as well as the
+  invite going to an email address. The plan left that for the day a person
+  has two contacts; it costs nothing now. Today the two checks can't be told
+  apart in a test.
+- Accepting by link refuses an invite whose sender no longer owns the
+  Home, as the join at sign-in already did. A member's old, used link still
+  opens their Home after that; only a new join is refused.
+
+**A4 (Engine 3.17.0).**
+- A confirmation stays only while it holds. After each gate change it
+  moves with a rename, a put-right or a Buttons save, as planned. Otherwise
+  it is deleted: the gate removed, new, set up again, changed, or at a rev
+  it no longer has.
+- A start with no gates file (such as after a PIN reset) adopts the
+  broker's copies. As built:
+  - every confirmation goes at that adopt, saved and told;
+  - at start, each confirmed rev counts as seen for its gate, so every
+    later rev comes above it, even when the save that drops a confirmation
+    fails;
+  - revs too big to count from are left out.
+- People's own reads before a gate commit can no longer stop the commit.
+  If they fail, the state and the list are sent again after it.
+
+**A3 (app).**
+- The sensor step asks before it starts saving, so no progress bar runs
+  under the question. `GateSetupError.cancelled` isn't needed and isn't
+  added.
+- The "no longer opens" line shows over the next step, instead of being
+  awaited inside the input step.
+- Once the People line was shown or Save anyway answered, nothing more is
+  asked in that run. Without this, a save sent back through the PIN step,
+  or an older Engine that still lists the gate, asked twice.
+
+**A1 (app).** A Check again or a pull that isn't answered says so under the
+pending line. The screen's own asks still say nothing.
+
+**A5 (app).** The gear also shows when the device is known and nothing else
+is in it; then it holds only this row. The sheet scrolls, because at text
+size 2 it overflowed.
+
+**A2 (app).** As planned.
+
+**Shipping.** One PR holds all of Part A. After the merge: the verifier
+deploy (A6) from main, then app release 3.17.0 with Engine 3.17.0 (A1 to
+A5). Before the release, Engine 3.17.0 runs sealed on copies of a real
+3.16.x People file and gates file.
+
+**Left open (reviewers' nits, none blocking):**
+- Server:
+  - the `email:` check has no test of its own (above);
+  - a member who still holds an open invite to their own Home (possible
+    only after an ownership move) gets a waiting phone let in when they
+    accept it;
+  - no test for a late adopt whose save fails, or for an adopt with People
+    off;
+  - an adopt doesn't push the gates list to the verifier.
+- App:
+  - a failed Check again on the no-gate line stops the screen's own checks;
+  - the poll stops after 40 asks, not after exactly 10 minutes;
+  - the Buttons save's `asked` parameter is unused, and the `_inviting`
+    guard is redundant.
 
 The owner's words (2026-12-17), after inviting a family member:
 - "all the invite flow is complicated and very hard should be very simple,
@@ -555,7 +627,8 @@ wrapper. `gatesAdopt` doesn't go through it (below).
   as before, and rollback is safe.
 - `gatesAdopt` (`gates.js:457-470`) sets revs without `gatesCommit`. An
   adopted gate is step-by-step with a new rev, so it never carries (fails
-  closed), and its confirmation is asked again.
+  closed), and its confirmation is asked again. (As built: the adopt also
+  drops every confirmation; see "As built".)
 - A removed gate (a tombstone) never carries.
 - Confirmations already lost to past renames stay lost. The owner's People
   screen asks again ("Does {gate} close by itself?").
