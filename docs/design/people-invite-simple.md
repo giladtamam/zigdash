@@ -1,7 +1,9 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.6.2 (2026-12-17). Nothing built except one test, marked
-`todo`, that proves a bug (A4).
+Status: plan, rev 3.6.2 (2026-12-17), APPROVED. Owner, 2026-12-17: "Go with
+recomendation". So D1 is yes, D3 is yes, and all of Part A is built in the
+plan's order: A6, A4 and A1 first, then A2, A3 and A5. Push, deploy and
+release each need their own go.
 
 Scoring history:
 - **Rev 1 scored 7/10** (independent review). It found these problems:
