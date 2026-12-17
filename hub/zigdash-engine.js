@@ -4242,6 +4242,17 @@ ZigDashEngine.prototype.start = async function () {
     p.moveTold = peopleToldIn(kept.moveTold);
     p.cancelTold = peopleToldIn(kept.cancelTold);
   }
+  // A rev a confirmation was given at is one its gate had: every rev from
+  // this start on comes above it, whatever the gates file or the broker
+  // lost (a no-file adopt, a gate set up from scratch) and whether or not a
+  // later People save lands, so no confirmation meets a rev it wasn't given
+  // for (docs/design/people-invite-simple.md step A4). Only revs that +1
+  // keeps counting, as for the broker's copies.
+  const seen = gatesState(this).seenRev;
+  for (const [key, rev] of Object.entries(p.autoClose)) {
+    const topic = `${ROOT}/gates/${key}`;
+    if (gateRevOk(rev)) seen.set(topic, Math.max(seen.get(topic) || 0, rev));
+  }
   p.startedAt = Date.now();
   p.pushStopped = false;
   await peopleBase.start.call(this);

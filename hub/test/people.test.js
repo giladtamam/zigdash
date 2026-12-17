@@ -1644,11 +1644,11 @@ test('carry: a confirmation at a rev the gate no longer has never moves to its n
   assert.equal(z.engine.people.autoClose['0xgate'], undefined, 'dropped');
 });
 
-test('carry: a gate set up from scratch whose rev comes round to the confirmed one is asked again', async (t) => {
+test('carry: a gate set up from scratch after its history was lost never lands on the confirmed rev', async (t) => {
   const { z } = await confirmed(t);
   assert.equal(revOf(z, '0xgate'), 1);
   await z.engine.stop();
-  // Its history lost (a gates file from before it was set up); People's file kept.
+  // Its history lost (a gates file from before it was set up, an empty broker); People's file kept.
   fs.writeFileSync(path.join(z.dir, G.GATES_FILE), JSON.stringify({ v: 1, gates: {}, removed: {}, pin: null }));
   const z2 = fakeZ2m(t, { dir: z.dir });
   z2.engine.mqttConnect = () => fakeRelay();
@@ -1656,12 +1656,36 @@ test('carry: a gate set up from scratch whose rev comes round to the confirmed o
   t.mock.timers.tick(2001);
   assert.equal(z2.engine.people.autoClose['0xgate'], 1, 'People\'s file still has it');
   assert.equal((await markGate(z2, '0xgate', { gate: { input: 'step', sensor: SENSOR, pressSeconds: 1 } })).ok, true);
-  assert.equal(revOf(z2, '0xgate'), 1, 'the same rev again');
+  assert.equal(revOf(z2, '0xgate'), 2, 'above the confirmed rev');
   assert.equal(peopleOf(z2, '0xgate'), false, 'the owner confirms again');
   assert.equal(z2.engine.people.autoClose['0xgate'], undefined);
 });
 
-test('carry: a no-file start adopts every gate unconfirmed, even one whose rev comes round to the confirmed one', async (t) => {
+test('carry: a gate new in a commit drops a confirmation at its rev too', async (t) => {
+  const { z } = await confirmed(t);
+  // As if the gate had gone without a commit, its confirmation left.
+  z.engine.gates.gates.delete('0xgate');
+  assert.equal(z.engine.people.autoClose['0xgate'], 1);
+  addGate(z, '0xgate', 'Gate', { sensor: SENSOR });
+  assert.equal(revOf(z, '0xgate'), 1);
+  assert.equal(peopleOf(z, '0xgate'), false);
+  assert.equal(z.engine.people.autoClose['0xgate'], undefined);
+});
+
+test('carry: a confirmation at a rev too big to count from leaves the gate\'s revs as they were', async (t) => {
+  const { z } = await confirmed(t);
+  await z.engine.stop();
+  const file = path.join(z.dir, P.PEOPLE_FILE);
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), autoClose: { '0xgate': 2 ** 53 } }));
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  assert.equal((await markGate(z2, '0xgate', { gate: { input: 'step', sensor: SENSOR, pressSeconds: 1 } })).ok, true);
+  assert.equal(revOf(z2, '0xgate'), 2);
+});
+
+test('carry: a no-file start adopts every gate unconfirmed', async (t) => {
   const { z } = await confirmed(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, rev: 2 }) });
   assert.equal(z.engine.people.autoClose['0xgate'], 2);
   await z.engine.stop();
@@ -1669,16 +1693,56 @@ test('carry: a no-file start adopts every gate unconfirmed, even one whose rev c
   const z2 = fakeZ2m(t, { dir: z.dir, noFile: true });
   z2.engine.mqttConnect = () => fakeRelay();
   await z2.engine.start();
-  // The broker's copy is one rev behind (a publish lost): adopted at the confirmed rev.
+  // The broker's copy is one rev behind (a publish lost): adopted above the confirmed rev all the same.
   z2.mqttIn('zigdash/gates/0xgate', JSON.stringify({ v: 1, rev: 1, ieee: '0xgate', name: 'Gate', input: 'step', kind: 'relay', sensor: SENSOR, pressSeconds: 2 }));
   t.mock.timers.tick(5001);
-  assert.equal(revOf(z2, '0xgate'), 2, 'adopted at the confirmed rev');
+  assert.equal(revOf(z2, '0xgate'), 3, 'above the confirmed rev');
   assert.equal(z2.engine.gates.gates.get('0xgate').sensor.ieee, '0xdoor', 'with its sensor');
   assert.equal(peopleOf(z2, '0xgate'), false, 'the owner confirms again');
   assert.deepEqual(z2.engine.peopleHeld(), []);
   assert.deepEqual(z2.engine.people.autoClose, {});
   assert.deepEqual(keptAutoClose(z2), {});
   assert.deepEqual(stateList(z2), []);
+});
+
+test('carry: a no-file adopt whose People save fails stays unconfirmed after a restart', async (t) => {
+  const { z } = await confirmed(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, rev: 2 }) });
+  await z.engine.stop();
+  fs.unlinkSync(path.join(z.dir, G.GATES_FILE));
+  const z2 = fakeZ2m(t, { dir: z.dir, noFile: true });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  z2.engine.peopleSave = () => { throw new Error('disk full'); };
+  z2.mqttIn('zigdash/gates/0xgate', JSON.stringify({ v: 1, rev: 1, ieee: '0xgate', name: 'Gate', input: 'step', kind: 'relay', sensor: SENSOR, pressSeconds: 2 }));
+  t.mock.timers.tick(5001);
+  assert.ok(z2.logs.some((l) => /people: save: disk full/.test(l)));
+  assert.equal(keptAutoClose(z2)['0xgate'], 2, 'the file kept the confirmation');
+  await z2.engine.stop();
+  const z3 = fakeZ2m(t, { dir: z.dir });
+  z3.engine.mqttConnect = () => fakeRelay();
+  await z3.engine.start();
+  t.mock.timers.tick(2001);
+  assert.equal(revOf(z3, '0xgate'), 3);
+  assert.equal(peopleOf(z3, '0xgate'), false, 'never the confirmed rev');
+});
+
+test('carry: a People save that fails at a carry keeps it until a restart, then the owner confirms again', async (t) => {
+  const { z } = await confirmed(t);
+  const save = z.engine.peopleSave;
+  z.engine.peopleSave = () => { throw new Error('disk full'); };
+  z.devices['0xgate'].name = 'Front gate';
+  t.mock.timers.tick(30000);
+  z.engine.peopleSave = save;
+  assert.ok(z.logs.some((l) => /people: save: disk full/.test(l)));
+  assert.equal(peopleOf(z, '0xgate'), true, 'carried in memory');
+  assert.equal(keptAutoClose(z)['0xgate'], 1, 'the file kept the old rev');
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.devices['0xgate'].name = 'Front gate';
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  assert.equal(peopleOf(z2, '0xgate'), false, 'fails closed');
 });
 
 test('carry: a People save that fails at a drop still tells the state and the list; after a restart the gate stays off People', async (t) => {
