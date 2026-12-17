@@ -1661,6 +1661,24 @@ test('carry: a gate set up from scratch after its history was lost never lands o
   assert.equal(z2.engine.people.autoClose['0xgate'], undefined);
 });
 
+test('carry: a same-content put-right that lands on a stale confirmed rev drops it', async (t) => {
+  const { z } = await confirmed(t);
+  await z.engine.stop();
+  // People's file newer than the gates file: confirmed at 5, the gate kept at 1.
+  const file = path.join(z.dir, P.PEOPLE_FILE);
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), autoClose: { '0xgate': 5 } }));
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  assert.equal(revOf(z2, '0xgate'), 1);
+  // The broker hands over our copy as it is, at rev 5: taken as it is.
+  z2.mqttIn('zigdash/gates/0xgate', JSON.stringify({ ...JSON.parse(z2.at('zigdash/gates/0xgate')), rev: 5 }));
+  assert.equal(revOf(z2, '0xgate'), 5, 'the put-right took the broker\'s rev');
+  assert.equal(peopleOf(z2, '0xgate'), false);
+  assert.equal(z2.engine.people.autoClose['0xgate'], undefined);
+});
+
 test('carry: a gate new in a commit drops a confirmation at its rev too', async (t) => {
   const { z } = await confirmed(t);
   // As if the gate had gone without a commit, its confirmation left.
