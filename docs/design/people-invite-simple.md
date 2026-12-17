@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.1 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -27,7 +27,16 @@ Scoring history:
   - A2 could stop wrongly for up to 2 s after a setup.
   - A1's poll on the sign-in screen would go through its busy path.
   - It also had five small corrections.
-- **Rev 3 folds all of them in.**
+- **Rev 3 folds all of them in.** It scored 8.5/10 with no blockers.
+- **Rev 3.1 folds in that review's four should-fixes:**
+  - A2 keeps stopping on a live local None;
+  - A3 keeps the People state alive, gives the hook a result type, and
+    adds a port getter;
+  - A4's nested calls only run the base;
+  - A6 states the one-contact assumption.
+
+  It also takes the nits: the shared fixture moves to `test/fixtures/` and
+  holds cases, other offline Homes in A1's cost, and lost confirmations.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -152,9 +161,12 @@ so always waits for the owner.
 
 **Cost.** At most 40 `GET /v1/people/home` calls per waiting screen in
 those 10 minutes, about 4 a minute. The verifier's limit is 30 signed
-requests a minute per phone (`people.mjs:64` `PHONE_PER_MINUTE`). For a
-Home that answers, the verifier pings it at most once a minute
-(`PONG_FRESH_MS`).
+requests a minute per phone (`people.mjs:64` `PHONE_PER_MINUTE`).
+- For a Home that answers, the verifier pings it at most once a minute
+  (`PONG_FRESH_MS`).
+- `/home` asks for all of the person's Homes at once (`gates.mjs:81`). So
+  a poll also pings any other Home of theirs that is offline: at most 40
+  pings in the 10 minutes, each a wait of up to 5 s on the verifier.
 
 **Tests (widget):**
 - resume refreshes;
@@ -171,16 +183,20 @@ Home that answers, the verifier pings it at most once a minute
 retained topics. It says "not known" away from home, and then Invite goes
 ahead. At home it can be wrong, because of hub bug 2 above.
 
-**Change: one rule, at home and away.** At Invite's tap, the app refreshes
-`GET /v1/people/home` and waits up to 6 s. The button shows it's busy.
+**Change: one rule, at home and away.** At Invite's tap, in this order:
 
-- **The verifier answered for this Home** (not offline, not pending):
-  - its `gates` list is empty: stop. Show the local `peopleShare` form when
-    that is a known None (Ask or SetUp); otherwise show
-    `PeopleNoGateNone()` ("No gate can be shared yet.");
-  - its list isn't empty: go.
-- **No answer for this Home** (failed, timed out, offline, pending): the
-  local answer as today. "Not known" means go.
+1. **A known local None stops at once.** At home, when `peopleShare` says
+   `PeopleShareNone`, Invite stops with its form (Ask, SetUp or None), as
+   3.14.2 does today. A local None is live. Hub bug 2 only ever makes a
+   false Can, never a false None.
+2. **Otherwise the app refreshes `GET /v1/people/home`** and waits up to
+   6 s. The button shows it's busy.
+   - The verifier answered for this Home (not offline, not pending) with
+     an empty `gates` list: stop with `PeopleNoGateNone()` ("No gate can
+     be shared yet.").
+   - It answered with a list that isn't empty: go.
+   - **No answer for this Home** (failed, timed out, offline, pending): the
+     local answer as today. "Not known" means go.
 - **The verifier says empty, but the live local answer says Can:** ask the
   verifier once more after 2 s before stopping. The hub can hold a second
   push for up to 2 s (`people.js:753-766`). Only if it is still empty,
@@ -189,8 +205,13 @@ ahead. At home it can be wrong, because of hub bug 2 above.
   (`people.js:717`) can leave the verifier's cached list up to a minute old.
   A push doesn't refresh the cached pong's age (`svc.mjs:395-396`), and
   the verifier pings again once the pong is over 60 s old. For that
-  minute, Invite may wrongly say "No gate can be shared yet". A later tap
-  works.
+  minute:
+  - Invite may wrongly say "No gate can be shared yet". A later tap works.
+  - Or, away from home only, Invite may wrongly go ahead. At home, rule 1
+    catches that.
+- **On an Engine older than A4** with a stale local Can, the stop says "No
+  gate can be shared yet." with nothing to tap. This is rare, because the
+  app updates the Engine at home.
 
 The verifier's list is the hub's live `peopleGates()`. It comes from a pong
 at most a minute old, and the hub pushes it unasked after a change
@@ -205,8 +226,10 @@ work. Try again." for an error they don't know (`people_client.dart`
 `invite()` maps it to `PeopleInvited.refused`).
 
 **Tests (the pure decision function, then a widget test of the tap):**
-- the verifier's list is empty: stop, whatever the local answer;
-- it isn't empty: go, whatever the local answer;
+- a known local None stops without asking the verifier;
+- the verifier's list is empty: stop, after one more ask 2 s later when
+  the local answer is Can;
+- it isn't empty: go (unless rule 1 stopped first);
 - offline, failed or timed out: the local answer;
 - the kept list alone never decides.
 
@@ -224,9 +247,20 @@ port would mean copying its whole interface.
   - `_markInput` (:325-336);
   - the sensor step's `onSave` (:440);
   - the Buttons save (`gate_buttons_screen.dart:106`).
+- **The hook's result**, from the new pure `gate_people_guard.dart`, is
+  one of three:
+  - `proceed`: send, say nothing;
+  - `cancelled`: don't send;
+  - `tellAfter(line)`: send, then show the line.
+
+  `_markInput` only ever gets `proceed` or `tellAfter`; the sensor save and
+  Buttons get `proceed` or a question whose Cancel becomes `cancelled`.
 - **Files changed:** `gate_setup_entry.dart`, `gate_setup_screen.dart`,
-  `gate_buttons_screen.dart`, and a new pure `gate_people_guard.dart` that
-  holds the decision.
+  `gate_buttons_screen.dart`, `gate_setup_port.dart` (one getter, below),
+  and the new `gate_people_guard.dart`.
+- **Buttons asks once.** The Buttons save calls itself again after asking
+  for a PIN (`gate_buttons_screen.dart:113-118`). The hook runs once,
+  before that retry, so "Save anyway" is never asked twice.
 
 **A new `GateSetupError.cancelled`** (the enum at `gate_setup_screen.dart:30`).
 - The hook returns it when the owner taps Cancel.
@@ -238,11 +272,23 @@ port would mean copying its whole interface.
 
 **What the hook reads.**
 - **The old gate:** the port's live copy of this gate, read just before
-  each mark, not `existing`. So once `_markInput` has stored step-by-step,
-  the sensor save compares against step-by-step and doesn't ask again.
-- **The hub's People state** for the connection: the same provider the
-  People screen reads. While it has no value yet, the hook stays silent
-  and the mark goes.
+  each mark, not `existing`.
+  - The copy is private today (`_gateCopy`); only `gateRev` and `isGate`
+    are public (`gate_setup_port.dart:160, 171, 219`). A new public getter,
+    `gateNow`, returns it parsed.
+  - So once `_markInput` has stored step-by-step, the sensor save compares
+    against step-by-step and doesn't ask again.
+- **The hub's People state** for the connection (`peopleStateProvider`).
+  - It is an `autoDispose` stream (`people_hub.dart:369`), so a bare read
+    from `gate_setup_entry.dart` would only see "loading". Today it works
+    by accident, through the gate page's People row
+    (`people_gate_row.dart:27-32`).
+  - So `openGateSetup` and `openGateButtons` keep it alive with
+    `container.listen(peopleStateProvider(id))` for the route's life, and
+    close the listener on pop.
+  - While it has no value yet, the hook stays silent and the mark goes.
+  - Away, the state doesn't cross the relay (`people_hub.dart:365-368`),
+    so the hook is silent away from home.
 - **The Engine's own version:** `report.version`
   (`lib/engine/engine_status.dart` ~:287), not the "too old" check, which
   is about Zigbee2MQTT.
@@ -259,10 +305,15 @@ means:
   `peopleKeepsConfirmationFrom`, or a field outside A4's "may differ" list
   changes.
 
-**One list on both sides.** That "may differ" list (`name`, `buttons`,
-`by`, `at`, `rev`) lives in one fixture, `hub/test/fixtures/people-carry.json`.
-The hub test and the Dart test both read it and check their own code
-against it, so the two can't drift apart.
+**One set of cases on both sides.** The rule lives in one fixture,
+`test/fixtures/people_carry.json`, next to the existing shared
+`gate_contract.json` (`gates.test.js:2415` reads that one). Both CI jobs
+check out the whole repo and run from the root.
+- The fixture holds cases, not just field names: an old gate, a new gate,
+  and whether the confirmation carries.
+- The hub test runs A4's comparison on each case, and the Dart test runs
+  the guard's.
+- So a new hub field the Dart guard doesn't model fails a case.
 
 **What it says.**
 - **The input check's answer (`_markInput`) is always sent.** The setup's
@@ -289,7 +340,10 @@ line.
   one;
 - with People off, before the People state arrives, or for a gate that
   isn't People's, nothing shows;
-- the Dart side matches the shared "may differ" fixture.
+- opened with nothing else watching the People state, the hook still sees
+  it (the route's listener);
+- Buttons with a PIN asked midway asks "Save anyway" once;
+- the Dart guard passes every case in `test/fixtures/people_carry.json`.
 
 ### A4. The hub keeps "closes by itself" when nothing about safety changed, and republishes People's state (Engine)
 
@@ -302,7 +356,7 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 1. Before the base runs, keep the current gates `Map`, and the list of
    confirmations that hold. The base builds new copies and swaps them in,
    so the old `Map` stays intact.
-2. Run the base. Steps 3–6 run in a `finally` whenever the `Map` was
+2. Run the base. Steps 3–6 run (in the outermost call only, see Re-entry) in a `finally` whenever the `Map` was
    swapped (`gatesState(this).gates !== old`). The base swaps the maps and
    then runs `publishGates` and `gatesRecheckRules` (`gates.js:404-408`),
    which can throw after the change is in. If the base threw before the
@@ -332,13 +386,19 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 6. `peopleGatesChanged(before)`, as today, so the verifier's list includes
    the carry.
 
-**Re-entry.** The base's `publishGates(false)` can call the wrapper again
-for a pending rename (`gates.js:546-560`).
-- The inner call carries from the rev it saw to the rename's rev.
-- The outer call then finds the confirmation no longer at its old rev and
-  leaves it alone.
-- That comes out right only because "new" is read after the base returns.
-  One test pins it.
+**Re-entry: only the outermost call runs steps 3–6.** The base's
+`publishGates(false)` can call the wrapper again for a pending rename
+(`gates.js:546-560`).
+- A depth counter on the Engine marks the nested call. It runs only its
+  base.
+- The outermost call compares its own old `Map` with the final one. So a
+  PIN set with a rename pending carries R0 → R2.
+- A put-right bump with a rename pending (`gates.js:669-686`) also carries
+  R0 → R2. A nested carry would have missed it: the inner call sees R1
+  while the confirmation is at R0.
+- The verifier gets one push with the final list. A nested step 6 would
+  push `people: false` first and correct it up to 2 s later
+  (`people.js:753-766`).
 
 **Format and edge cases:**
 - The stored value stays an integer rev. `people.js:306-308` keeps only
@@ -348,6 +408,8 @@ for a pending rename (`gates.js:546-560`).
   adopted gate is step-by-step with a new rev, so it never carries (fails
   closed), and its confirmation is asked again.
 - A removed gate (a tombstone) never carries.
+- Confirmations already lost to past renames stay lost. The owner's People
+  screen asks again ("Does {gate} close by itself?").
 
 **Tests (hub):**
 - the `todo` test becomes a real test;
@@ -360,15 +422,17 @@ for a pending rename (`gates.js:546-560`).
 - a carried confirmation survives an Engine restart;
 - a rename while People is off keeps the confirmation for when it's on
   again;
-- a commit with a rename pending (a PIN set, say) keeps the confirmation
-  through the re-entry;
+- re-entry, two tests:
+  - a PIN set with a rename pending keeps the confirmation;
+  - a put-right bump with a rename pending keeps it too, and the verifier
+    gets one push, never a `people: false` in between;
 - `peoplePublishState` throwing doesn't turn a saved change into "not
   saved";
 - a throw in `publishGates` after the swap still carries;
 - after a drop, the retained `zigdash/people/state` no longer lists the
   gate. After a carry it still does, and nothing is republished when the
   list is the same;
-- the hub side matches the shared "may differ" fixture;
+- A4's comparison passes every case in `test/fixtures/people_carry.json`;
 - the whole of `people.test.js` and `gates.test.js` pass.
 
 ### A5. "Add to a dashboard" on the gate's page (app)
@@ -405,6 +469,10 @@ happens when all three hold:
   (`invites.mjs:181-196`). With SMS on, a SIM-swapped number would get in
   with no look, which is #52's own case. Deployment is email-only today
   (`relay/deploy/docker-compose.yml:64`), so this only matters later.
+- **This assumes one contact per person.** `accept()` matches any of the
+  person's contacts (`invites.mjs:186`), and nothing in the verifier adds a
+  second contact to a person today. If that ever changes, this condition
+  must also require that the person has no number.
 
 Both ways in end in `join()`: the link's accept, and the join at sign-in.
 Nesting is safe this way round. Invites' `tx` begins, and people's joins
