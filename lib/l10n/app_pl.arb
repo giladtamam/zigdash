@@ -2022,6 +2022,8 @@
   "gateButtonsLater": "Później",
   "gateButtonsAtHome": "Przyciski ustawia się w domu, w domowej sieci Wi-Fi.",
   "gateButtonsNotSaved": "Nie zapisano. Spróbuj ponownie.",
+  "gatePeopleStopped": "{gate} nie otwiera się już dla People.",
+  "gatePeopleWillStop": "{gate} przestanie otwierać się dla People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Sprawdzam Twój broker…",
   "peopleBrokerNoAnswer": "Twój broker nie odpowiedział. Spróbuj ponownie w domu.",

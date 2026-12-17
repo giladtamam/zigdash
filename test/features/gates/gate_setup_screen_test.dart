@@ -130,6 +130,7 @@ Future<List<GateSetupResult?>> _open(
   Gate? existing,
   GateSetupStart start = GateSetupStart.input,
   bool openUnconfirmed = false,
+  GateBeforeMark? beforeMark,
 }) async {
   _clock = DateTime.utc(2026, 11, 29, 12);
   final results = <GateSetupResult?>[];
@@ -161,6 +162,7 @@ Future<List<GateSetupResult?>> _open(
                   existing: existing,
                   start: start,
                   openUnconfirmed: openUnconfirmed,
+                  beforeMark: beforeMark,
                 ),
               ),
             ),
@@ -1177,6 +1179,135 @@ void main() {
       await learn(tester, p);
       expect(find.text('Press twice'), findsOneWidget);
       expect(p.testPresses, 0);
+    });
+
+    group('People (people-invite-simple.md A3)', () {
+      /// Records what each mark asks the hook, answering with [go].
+      GateBeforeMark hook(
+        List<(GateMarkKind, GateInput, String?)> calls,
+        GateMarkGo go,
+      ) => (kind, {required input, required sensor, buttons}) {
+        calls.add((kind, input, sensor?.ieee));
+        return go;
+      };
+
+      const stopped = 'Gate no longer opens for People.';
+      const willStop = 'Gate will stop opening for People.';
+
+      testWidgets('the input check that takes a gate off People is sent '
+          'first, then said over the next step', (tester) async {
+        final calls = <(GateMarkKind, GateInput, String?)>[];
+        final p = port()..markGate = Completer();
+        await _open(
+          tester,
+          p,
+          existing: gate(input: GateInput.open),
+          beforeMark: hook(calls, const GateMarkTellAfter('Gate')),
+        );
+        await _pressTwice(tester);
+        await _tap(tester, 'Stopped or turned back');
+        await tester.tap(find.text('Next'));
+        await tester.pump();
+        expect(calls, [(GateMarkKind.input, GateInput.step, '0xk')]);
+        expect(p.marks.single['input'], GateInput.step);
+        expect(find.text(stopped), findsNothing, reason: 'not stored yet');
+        p.markGate!.complete(null);
+        await tester.pumpAndSettle();
+        expect(find.text(stopped), findsOneWidget);
+        await _tap(tester, 'OK');
+        expect(find.text(stopped), findsNothing);
+        expect(find.text('Door sensor'), findsOneWidget);
+        expect(p.marks, hasLength(1));
+      });
+
+      testWidgets('an input mark not stored says nothing about People', (
+        tester,
+      ) async {
+        final p = port()..markErrors.add(GateSetupError.noAnswer);
+        await _open(
+          tester,
+          p,
+          existing: gate(input: GateInput.open),
+          beforeMark: hook([], const GateMarkTellAfter('Gate')),
+        );
+        await _pressTwice(tester);
+        await _tap(tester, 'Stopped or turned back');
+        await _tap(tester, 'Next');
+        expect(find.text(stopped), findsNothing);
+        expect(find.text("The hub didn't answer"), findsOneWidget);
+        expect(find.text('Door sensor'), findsNothing);
+      });
+
+      testWidgets('the sensor save asks first: Cancel sends nothing and the '
+          'step stays as it was; Save anyway sends', (tester) async {
+        final calls = <(GateMarkKind, GateInput, String?)>[];
+        final p = port();
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.sensor,
+          beforeMark: hook(calls, const GateMarkAskFirst('Gate')),
+        );
+        await learn(tester, p);
+        expect(find.text(willStop), findsOneWidget);
+        // Asked with what the save would send, before anything is sent.
+        expect(calls, [(GateMarkKind.sensor, GateInput.step, '0xk')]);
+        expect(p.marks, isEmpty);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        await _tap(tester, 'Cancel');
+        expect(p.marks, isEmpty);
+        expect(find.text('Door sensor'), findsOneWidget);
+        expect(find.text("Couldn't reach the hub. Try again."), findsNothing);
+        expect(results, isEmpty);
+        await _tap(tester, 'Done');
+        expect(find.text(willStop), findsOneWidget);
+        await _tap(tester, 'Save anyway');
+        expect(p.marks.single['sensor'], '0xk');
+        // Its sensor only (the Door sensor row): left as a gate.
+        expect(results, [GateSetupResult.leftAsGate]);
+      });
+
+      testWidgets('the question dismissed is Cancel', (tester) async {
+        final p = port();
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(),
+          start: GateSetupStart.sensor,
+          beforeMark: hook([], const GateMarkAskFirst('Gate')),
+        );
+        await learn(tester, p);
+        expect(find.text(willStop), findsOneWidget);
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
+        expect(find.text(willStop), findsNothing);
+        expect(p.marks, isEmpty);
+        expect(find.text('Door sensor'), findsOneWidget);
+        expect(results, isEmpty);
+      });
+
+      testWidgets('Proceed: no line, no question', (tester) async {
+        final calls = <(GateMarkKind, GateInput, String?)>[];
+        final p = port();
+        final results = await _open(
+          tester,
+          p,
+          existing: gate(input: GateInput.open),
+          beforeMark: hook(calls, const GateMarkProceed()),
+        );
+        await _pressTwice(tester);
+        await _tap(tester, 'Stopped or turned back');
+        await _tap(tester, 'Next');
+        await learn(tester, p);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(calls.map((c) => c.$1), [
+          GateMarkKind.input,
+          GateMarkKind.sensor,
+        ]);
+        expect(p.marks, hasLength(2));
+        expect(results, [GateSetupResult.saved]);
+      });
     });
   });
 }

@@ -2027,6 +2027,8 @@
   "gateButtonsLater": "Senere",
   "gateButtonsAtHome": "Knapper stilles inn hjemme, på hjemmets wifi.",
   "gateButtonsNotSaved": "Ikke lagret. Prøv igjen.",
+  "gatePeopleStopped": "{gate} åpnes ikke lenger for People.",
+  "gatePeopleWillStop": "{gate} slutter å åpnes for People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Sjekker brokeren din…",
   "peopleBrokerNoAnswer": "Brokeren din svarte ikke. Prøv igjen hjemme.",

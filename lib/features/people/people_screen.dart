@@ -23,12 +23,16 @@ import '../gates/gates_providers.dart';
 import '../panels/widgets/device_tile_panel.dart' show ltr;
 import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import 'people_add_screen.dart';
+import 'people_can_take.dart';
 import 'people_client.dart';
 import 'people_homes.dart';
 import 'people_hub.dart';
 import 'people_limits_screen.dart' show PeopleLimitsScreen;
 import 'people_link_screen.dart';
 import 'people_off.dart';
+
+// Its home since the gate setup's warning reads it too (A3).
+export 'people_can_take.dart' show peopleCanTake;
 
 /// The Home this phone owns on the verifier for [connectionId], as `GET
 /// /v1/people/home` lists it; null when it isn't the owner's here (signed
@@ -64,14 +68,6 @@ String peopleNameAskedKey(String home) => 'people.nameAsked.$home';
 /// [name] cut to 40 characters as the verifier counts them (code points),
 /// the way [PeopleMemberPhone.cleanModel] cuts, so an emoji is never split.
 String _cutName(String name) => String.fromCharCodes(name.trim().runes.take(40)).trim();
-
-/// Whether People may take [gate], as the Engine's `peopleCan` decides
-/// (hub/src/people.js): an OPEN input, or a door sensor and the owner's
-/// auto-close confirmation. The state lists only confirmations that still
-/// hold for the gate as it is.
-bool peopleCanTake(Gate gate, PeopleHubState state) =>
-    gate.input == GateInput.open ||
-    (gate.sensor?.closedValue != null && state.autoClose.any((k) => normalizeIeee(k) == normalizeIeee(gate.ieee)));
 
 /// What the owner's People screen says when no gate can be shared: its
 /// first line, and the stop at Invite.

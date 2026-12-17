@@ -1944,6 +1944,8 @@
   "gateButtonsLater": "Později",
   "gateButtonsAtHome": "Tlačítka se nastavují doma, na domácí Wi-Fi.",
   "gateButtonsNotSaved": "Neuloženo. Zkuste to znovu.",
+  "gatePeopleStopped": "{gate} se už pro People neotevírá.",
+  "gatePeopleWillStop": "{gate} se pro People přestane otevírat.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Ověřuji váš broker…",
   "peopleBrokerNoAnswer": "Váš broker neodpověděl. Zkuste to znovu doma.",

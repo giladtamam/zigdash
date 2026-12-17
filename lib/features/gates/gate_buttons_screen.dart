@@ -31,6 +31,7 @@ class GateButtonsScreen extends ConsumerStatefulWidget {
     required this.connectionId,
     required this.base,
     required this.gate,
+    this.beforeMark,
   });
 
   final GateSetupPort port;
@@ -38,6 +39,10 @@ class GateButtonsScreen extends ConsumerStatefulWidget {
   final String connectionId;
   final String base;
   final Gate gate;
+
+  /// Asked before each save whether it takes the gate off People; null:
+  /// never (A3).
+  final GateBeforeMark? beforeMark;
 
   @override
   ConsumerState<GateButtonsScreen> createState() => _GateButtonsScreenState();
@@ -94,7 +99,24 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
     return pin == null || pin.isEmpty ? null : pin;
   }
 
-  Future<bool> _save(List<String> buttons) async {
+  /// Saves [buttons]. When the save would take the gate off People, asks
+  /// first, once, before any PIN ([asked]: already answered, the retry
+  /// after a PIN this phone hadn't heard of); Cancel sends nothing.
+  Future<bool> _save(List<String> buttons, {bool asked = false}) async {
+    if (!asked) {
+      final go =
+          widget.beforeMark?.call(
+            GateMarkKind.buttons,
+            input: widget.gate.input,
+            sensor: widget.gate.sensor,
+            buttons: buttons,
+          ) ??
+          const GateMarkProceed();
+      if (go is GateMarkAskFirst &&
+          (!await askGatePeopleWillStop(context, go.gate) || !mounted)) {
+        return false;
+      }
+    }
     if (widget.port.homeHasPin && _pin == null) {
       _pin = await _askPin();
       if (!mounted || _pin == null) return false;
@@ -115,7 +137,7 @@ class _GateButtonsScreenState extends ConsumerState<GateButtonsScreen> {
       setState(() => _saving = false);
       _pin = await _askPin();
       if (!mounted || _pin == null) return false;
-      return _save(buttons);
+      return _save(buttons, asked: true);
     }
     if (err == GateSetupError.wrongPin) _pin = null;
     setState(() {

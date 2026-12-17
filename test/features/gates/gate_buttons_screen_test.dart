@@ -19,10 +19,11 @@ const _gateIeee = '0x00124b0000000a01';
 const _btn = '0x00124b0000000b01';
 const _gate = Gate(ieee: _gateIeee, name: 'Gate relay');
 
-/// Records marks; answers them with [answer].
+/// Records marks; answers them with [answers] first, then [answer].
 class _Port implements GateSetupPort {
   final marks = <List<String>?>[];
   final pins = <String?>[];
+  final answers = <GateSetupError?>[];
   GateSetupError? answer;
   bool hasPin = false;
 
@@ -38,7 +39,7 @@ class _Port implements GateSetupPort {
   }) async {
     marks.add(buttons);
     pins.add(pin);
-    return answer;
+    return answers.isNotEmpty ? answers.removeAt(0) : answer;
   }
 
   @override
@@ -51,6 +52,7 @@ Widget _app(
   Gate gate = _gate,
   List<Z2mDevice>? devices,
   HomeGates? gates,
+  GateBeforeMark? beforeMark,
 }) => ProviderScope(
   overrides: [
     homeGatesProvider.overrideWith(
@@ -93,6 +95,7 @@ Widget _app(
       connectionId: 'c1',
       base: 'zigbee2mqtt',
       gate: gate,
+      beforeMark: beforeMark,
     ),
   ),
 );
@@ -401,4 +404,156 @@ void main() {
       ]);
     },
   );
+
+  group('People (people-invite-simple.md A3)', () {
+    const sensor = GateSensor(
+      ieee: '0x00124b0000000d01',
+      property: 'contact',
+      closedValue: true,
+    );
+    const shared = Gate(
+      ieee: _gateIeee,
+      name: 'Gate relay',
+      sensor: sensor,
+      buttons: [_btn],
+    );
+    const willStop = 'Gate relay will stop opening for People.';
+
+    /// Records each ask; answers [go].
+    GateBeforeMark hook(
+      List<(GateMarkKind, GateInput, GateSensor?, List<String>?)> calls, [
+      GateMarkGo go = const GateMarkAskFirst('Gate relay'),
+    ]) => (kind, {required input, required sensor, buttons}) {
+      calls.add((kind, input, sensor, buttons));
+      return go;
+    };
+
+    testWidgets('Remove asks first: Cancel sends nothing, Save anyway sends', (
+      tester,
+    ) async {
+      final calls = <(GateMarkKind, GateInput, GateSensor?, List<String>?)>[];
+      final port = _Port();
+      await tester.pumpWidget(
+        _app(port, FakeHub(), gate: shared, beforeMark: hook(calls)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(find.text(willStop), findsOneWidget);
+      // Asked with what the save would send: the gate's input and sensor,
+      // and the list without the button.
+      final (kind, input, asked, buttons) = calls.single;
+      expect(kind, GateMarkKind.buttons);
+      expect(input, GateInput.step);
+      expect(asked, same(sensor));
+      expect(buttons, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(port.marks, isEmpty);
+      expect(find.text('Car button'), findsOneWidget);
+      expect(find.text('Not saved. Try again.'), findsNothing);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save anyway'));
+      await tester.pumpAndSettle();
+      expect(port.marks, [<String>[]]);
+      expect(find.text('None'), findsOneWidget);
+    });
+
+    testWidgets('a Home with a PIN: asked before the PIN, and Cancel asks '
+        'for no PIN', (tester) async {
+      final port = _Port()..hasPin = true;
+      await tester.pumpWidget(
+        _app(port, FakeHub(), gate: shared, beforeMark: hook([])),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(find.text(willStop), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(port.marks, isEmpty);
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save anyway'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '2468');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(port.pins, ['2468']);
+      expect(port.marks, [<String>[]]);
+    });
+
+    testWidgets("a PIN this phone hadn't heard of: the retry asks nothing "
+        'twice', (tester) async {
+      final calls = <(GateMarkKind, GateInput, GateSensor?, List<String>?)>[];
+      final port = _Port()..answers.add(GateSetupError.pinExists);
+      await tester.pumpWidget(
+        _app(port, FakeHub(), gate: shared, beforeMark: hook(calls)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save anyway'));
+      await tester.pumpAndSettle();
+      // Sent without a PIN; the hub has one: asked for it, sent again.
+      await tester.enterText(find.byType(TextField), '2468');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text(willStop), findsNothing);
+      expect(calls, hasLength(1));
+      expect(port.pins, [null, '2468']);
+      expect(find.text('None'), findsOneWidget);
+    });
+
+    testWidgets('Add: Cancel goes back to the list, no button added', (
+      tester,
+    ) async {
+      final port = _Port();
+      final hub = FakeHub();
+      await tester.pumpWidget(
+        _app(
+          port,
+          hub,
+          gate: const Gate(ieee: _gateIeee, name: 'Gate relay', sensor: sensor),
+          beforeMark: hook([]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a button'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Car button'));
+      await tester.pumpAndSettle();
+      hub.send('zigbee2mqtt/Car button', {'action': 'single'});
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+      expect(find.text(willStop), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(port.marks, isEmpty);
+      expect(find.text('None'), findsOneWidget);
+      expect(find.text('Add a button'), findsOneWidget);
+      expect(find.text('Not saved. Try again.'), findsNothing);
+    });
+
+    testWidgets('Proceed: saved with no question', (tester) async {
+      final port = _Port();
+      await tester.pumpWidget(
+        _app(
+          port,
+          FakeHub(),
+          gate: shared,
+          beforeMark: hook([], const GateMarkProceed()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(port.marks, [<String>[]]);
+    });
+  });
 }

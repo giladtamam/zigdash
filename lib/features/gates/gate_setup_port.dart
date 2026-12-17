@@ -92,7 +92,11 @@ class MqttGateSetupPort implements GateSetupPort {
        _now = now,
        _random = random ?? Random.secure() {
     _follow(GateTopics.gate(this.ieee), (m) {
-      _gateCopy = GateEntry.parse(this.ieee, m.payload) ?? _gateCopy;
+      // An empty payload (the broker deleting it) says nothing: both stay.
+      if (GateEntry.parse(this.ieee, m.payload) case final entry?) {
+        _gateCopy = entry;
+        _gateJson = _decode(m.payload);
+      }
       _copies.add(null);
     });
     _follow(GateTopics.pinHash, (m) {
@@ -158,6 +162,9 @@ class MqttGateSetupPort implements GateSetupPort {
   final _copies = StreamController<void>.broadcast();
 
   GateEntry? _gateCopy;
+
+  /// [_gateCopy] as the Engine sent it, every field.
+  Map<String, Object?>? _gateJson;
   Object? _pinHash;
   var _pinHashHeard = false;
   var _sensors = const <GateSensorChoice>[];
@@ -166,9 +173,40 @@ class MqttGateSetupPort implements GateSetupPort {
   String get _switchKey => endpoint == null ? 'state' : 'state_$endpoint';
   bool get _atHome => _mgr.activeEndpoint == MqttEndpoint.local;
 
+  /// Marks are sent at home only (anything else answers "at home").
+  bool get atHome => _atHome;
+
   /// The `rev` of the gate copy last heard, for what the phone keeps when
   /// setup ends.
   int? get gateRev => _gateCopy?.rev;
+
+  /// The gate as the hub's copy last heard has it, read and as sent (every
+  /// field, for gate_people_guard.dart to compare): null unless that copy
+  /// is a gate this app reads.
+  ({Gate gate, Map<String, Object?> json})? get gateCopyNow {
+    final copy = _gateCopy;
+    final gate = copy?.gate;
+    final json = _gateJson;
+    if (copy?.status != GateStatus.active || gate == null || json == null) {
+      return null;
+    }
+    return (gate: gate, json: json);
+  }
+
+  /// The gate a [mark] with these answers sends.
+  Gate markGate({
+    required GateInput input,
+    required GateSensor? sensor,
+    List<String>? buttons,
+  }) => Gate(
+    ieee: ieee,
+    name: name,
+    endpoint: endpoint,
+    input: input,
+    sensor: sensor,
+    pressSeconds: pressSeconds,
+    buttons: buttons,
+  );
 
   void _follow(String topic, void Function(MqttRxMessage) onMessage) {
     // A check still running when setup closed opens nothing new.
@@ -269,15 +307,7 @@ class MqttGateSetupPort implements GateSetupPort {
     List<String>? buttons,
   }) {
     if (!_atHome) return Future.value(GateSetupError.notHome);
-    final gate = Gate(
-      ieee: ieee,
-      name: name,
-      endpoint: endpoint,
-      input: input,
-      sensor: sensor,
-      pressSeconds: pressSeconds,
-      buttons: buttons,
-    );
+    final gate = markGate(input: input, sensor: sensor, buttons: buttons);
     return _ask(
       topic: GateTopics.mark(ieee),
       resultTopic: GateTopics.result(ieee),

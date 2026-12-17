@@ -2027,6 +2027,8 @@
   "gateButtonsLater": "Later",
   "gateButtonsAtHome": "Knoppen stel je thuis in, op de wifi van thuis.",
   "gateButtonsNotSaved": "Niet opgeslagen. Probeer het opnieuw.",
+  "gatePeopleStopped": "{gate} gaat niet meer open voor People.",
+  "gatePeopleWillStop": "{gate} gaat daarna niet meer open voor People.",
   "peopleTitle": "People",
   "peopleCheckingBroker": "Je broker controleren…",
   "peopleBrokerNoAnswer": "Je broker antwoordde niet. Probeer het thuis opnieuw.",

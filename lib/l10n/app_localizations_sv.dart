@@ -6762,6 +6762,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get gateButtonsNotSaved => 'Inte sparat. Försök igen.';
 
   @override
+  String gatePeopleStopped(String gate) {
+    return '$gate öppnas inte längre för People.';
+  }
+
+  @override
+  String gatePeopleWillStop(String gate) {
+    return '$gate slutar öppnas för People.';
+  }
+
+  @override
   String get peopleTitle => 'People';
 
   @override
