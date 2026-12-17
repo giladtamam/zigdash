@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 2 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -17,6 +17,17 @@ Scoring history:
   "Cancel sends nothing" on the input check. That would let an OPEN outlive
   a step-by-step answer, which the setup forbids for safety. So the input
   check tells the owner instead (A3).
+- **Rev 2 scored 8/10** (a new independent review). It had no blockers,
+  and it agreed with the refusal above. It found these problems:
+  - A3's Cancel couldn't be built in `gate_setup_entry.dart` alone, and
+    A3's "old" gate wasn't defined.
+  - A4 left four cases unstated: a throw while republishing, a throw after
+    the maps swap, People off, and re-entry.
+  - A6 didn't cover SMS invites.
+  - A2 could stop wrongly for up to 2 s after a setup.
+  - A1's poll on the sign-in screen would go through its busy path.
+  - It also had five small corrections.
+- **Rev 3 folds all of them in.**
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -125,6 +136,11 @@ so always waits for the owner.
   spinner, so the line and the button never blink. Only a pull or the
   button shows the spinner (today's `_refreshing`, `people_home_screen.dart`
   :66, :111-112).
+- **On the sign-in screen,** the poll calls a variant of `_openHomes` that
+  skips `_run` (`people_invite_screen.dart:148-156`). It doesn't set
+  `_busy`, doesn't clear `_error`, and doesn't disable the button. A poll
+  never replaces an error that is showing; it only moves the screen on
+  when the answer is a Home to open.
 - **"Check again"** under the waiting lines and the failed line on
   `PeopleHomeScreen`. It uses the text the sign-in screen's waiting step
   already has (`peopleBrokerCheckAgain`), so there is nothing new to
@@ -165,6 +181,16 @@ ahead. At home it can be wrong, because of hub bug 2 above.
   - its list isn't empty: go.
 - **No answer for this Home** (failed, timed out, offline, pending): the
   local answer as today. "Not known" means go.
+- **The verifier says empty, but the live local answer says Can:** ask the
+  verifier once more after 2 s before stopping. The hub can hold a second
+  push for up to 2 s (`people.js:753-766`). Only if it is still empty,
+  stop.
+- **What's left:** a push the hub dropped while its remote link was down
+  (`people.js:717`) can leave the verifier's cached list up to a minute old.
+  A push doesn't refresh the cached pong's age (`svc.mjs:395-396`), and
+  the verifier pings again once the pong is over 60 s old. For that
+  minute, Invite may wrongly say "No gate can be shared yet". A later tap
+  works.
 
 The verifier's list is the hub's live `peopleGates()`. It comes from a pong
 at most a minute old, and the hub pushes it unasked after a change
@@ -186,28 +212,57 @@ work. Try again." for an error they don't know (`people_client.dart`
 
 ### A3. The setup says when a gate stops being People's (app)
 
-**Where.** In `openGateSetup` and `openGateButtons`
-(`gate_setup_entry.dart`). They hold the `ProviderContainer` and the
-navigator. They wrap the port they hand to the screens in a guard that
-every `port.mark` goes through:
-- `_markStep` (:307);
-- `_markInput` (:325-336);
-- the sensor step's `onSave` (:440);
-- the Buttons save (`gate_buttons_screen.dart:106`).
+**Where.** A hook, not a port wrapper. `_GateSetupOpening` is typed to
+`MqttGateSetupPort` (it disposes it and reads `gateRev`), so wrapping the
+port would mean copying its whole interface.
+- `openGateSetup` and `openGateButtons` (`gate_setup_entry.dart`) hold the
+  `ProviderContainer` and the navigator. They build a `beforeMark` hook and
+  pass it to `GateSetupScreen` and `GateButtonsScreen`.
+- Every `port.mark` calls the hook first. There are four of them, and
+  nothing else in `lib/` sends a mark:
+  - `_markStep` (`gate_setup_screen.dart:307`);
+  - `_markInput` (:325-336);
+  - the sensor step's `onSave` (:440);
+  - the Buttons save (`gate_buttons_screen.dart:106`).
+- **Files changed:** `gate_setup_entry.dart`, `gate_setup_screen.dart`,
+  `gate_buttons_screen.dart`, and a new pure `gate_people_guard.dart` that
+  holds the decision.
 
-**What the guard knows.**
-- The hub's People state and gates for the connection: the same providers
-  the People screen reads.
-- The Engine's version, which the app already reads for "Engine too old".
-- `peopleKeepsConfirmationFrom`: a new constant, the first Engine version
-  with A4.
+**A new `GateSetupError.cancelled`** (the enum at `gate_setup_screen.dart:30`).
+- The hook returns it when the owner taps Cancel.
+- The mark is not sent.
+- The sensor step and the Buttons screen stay where they are, saying
+  nothing. Today the sensor step treats null as saved and pops
+  (:1394-1397), and Buttons treats an unknown error as "not saved"
+  (:119-125). Both get a `cancelled` case.
+
+**What the hook reads.**
+- **The old gate:** the port's live copy of this gate, read just before
+  each mark, not `existing`. So once `_markInput` has stored step-by-step,
+  the sensor save compares against step-by-step and doesn't ask again.
+- **The hub's People state** for the connection: the same provider the
+  People screen reads. While it has no value yet, the hook stays silent
+  and the mark goes.
+- **The Engine's own version:** `report.version`
+  (`lib/engine/engine_status.dart` ~:287), not the "too old" check, which
+  is about Zigbee2MQTT.
+- **`peopleKeepsConfirmationFrom`:** a new constant, the first Engine
+  version with A4. The app already updates an outdated Engine silently at
+  home (`lib/engine/engine_providers.dart:403-405`), so the older-Engine
+  rule is rare. It stays, with one test.
 
 **When it speaks.** People is on, the gate is People's now
 (`peopleCanTake(old, state)`), and it won't be after this mark. "Won't be"
 means:
 - the new input isn't OPEN;
 - and either there's no sensor, or the Engine predates
-  `peopleKeepsConfirmationFrom`, or a field A4 compares changes.
+  `peopleKeepsConfirmationFrom`, or a field outside A4's "may differ" list
+  changes.
+
+**One list on both sides.** That "may differ" list (`name`, `buttons`,
+`by`, `at`, `rev`) lives in one fixture, `hub/test/fixtures/people-carry.json`.
+The hub test and the Dart test both read it and check their own code
+against it, so the two can't drift apart.
 
 **What it says.**
 - **The input check's answer (`_markInput`) is always sent.** The setup's
@@ -226,49 +281,72 @@ line.
 **Tests (widget):**
 - the guided presses return step on an OPEN People gate: the mark is sent,
   then the line shows;
-- a confirmed gate with a sensor that loses its sensor asks, and Cancel
-  sends nothing;
+- a confirmed gate with a sensor that loses its sensor asks. Cancel sends
+  nothing, and the screen stays with no error;
+- after `_markInput` stored step-by-step, the sensor save doesn't ask
+  again;
 - a Buttons-only save doesn't ask on an A4 Engine, and asks on an older
   one;
-- with People off, or for a gate that isn't People's, nothing shows.
+- with People off, before the People state arrives, or for a gate that
+  isn't People's, nothing shows;
+- the Dart side matches the shared "may differ" fixture.
 
 ### A4. The hub keeps "closes by itself" when nothing about safety changed, and republishes People's state (Engine)
 
 **Where.** The `gatesCommit` wrapper in `people.js` (:459-464), not the
 base in `gates.js:395`, which knows nothing of People. Every
 `this.gatesCommit` call (renames and put-rights included) resolves to this
-wrapper.
+wrapper. `gatesAdopt` doesn't go through it (below).
 
 **Steps, in order:**
-1. Before the base runs, keep the current gates `Map`. The base builds new
-   copies and swaps them in, so the old one stays intact.
-2. Run the base. If it throws, nothing changed and nothing carries.
-3. **Carry.** A confirmation moves from the old rev to the new rev when all
+1. Before the base runs, keep the current gates `Map`, and the list of
+   confirmations that hold. The base builds new copies and swaps them in,
+   so the old `Map` stays intact.
+2. Run the base. Steps 3–6 run in a `finally` whenever the `Map` was
+   swapped (`gatesState(this).gates !== old`). The base swaps the maps and
+   then runs `publishGates` and `gatesRecheckRules` (`gates.js:404-408`),
+   which can throw after the change is in. If the base threw before the
+   swap, nothing changed and nothing runs.
+3. **Carry.** "New" is read from `gatesState(this)` after the base
+   returns. A confirmation moves from the old rev to the new rev when all
    of these hold:
    - the gate is in both the old and new `Map`;
    - its rev changed;
-   - the confirmation pointed at the old rev;
+   - the confirmation points at the old rev;
    - **everything but `name`, `buttons`, `by`, `at` and `rev` is the same.**
      That list names what may differ, so a field added later is compared,
-     and a change to it drops the confirmation.
+     and a change to it drops the confirmation. The comparison is deep and
+     canonical (`gateCanonical`, `gates.js:101`), so key order in `sensor`
+     doesn't matter.
+   - The carry also runs while People is off. `peopleOff` keeps `autoClose`
+     (`people.js:557-568`), so a rename while off must not lose it.
 4. If anything carried, run `peopleSave()` in a try/catch. A failed save
    leaves the old rev on disk, so after a restart the gate is not shared
    (fails closed). The gates file is already written by then, so a crash
    between the two also fails closed.
-5. **Republish People's state** (`peoplePublishState()`) when the list of
-   confirmations that hold (`people.js:659`'s filter) differs from before
-   the commit. This fixes hub bug 2 for every gate change: drops,
-   carries, removals.
+5. **Republish People's state,** while People is on, when the list of
+   confirmations that hold (`people.js:659`'s filter) differs from step 1's.
+   It runs in a try/catch, as at `people.js:351` and `:451`, so a throw
+   there never reaches `gatesMark` or the rename path as "not saved". This
+   fixes hub bug 2 for every gate change: drops, carries, removals.
 6. `peopleGatesChanged(before)`, as today, so the verifier's list includes
    the carry.
+
+**Re-entry.** The base's `publishGates(false)` can call the wrapper again
+for a pending rename (`gates.js:546-560`).
+- The inner call carries from the rev it saw to the rename's rev.
+- The outer call then finds the confirmation no longer at its old rev and
+  leaves it alone.
+- That comes out right only because "new" is read after the base returns.
+  One test pins it.
 
 **Format and edge cases:**
 - The stored value stays an integer rev. `people.js:306-308` keeps only
   integers on load, so there is no format change, an older Engine reads it
   as before, and rollback is safe.
-- `gatesAdopt` (`gates.js:457-470`) sets revs without `gatesCommit`. It
-  never carries (fails closed), and a confirmation for an adopted gate is
-  asked again.
+- `gatesAdopt` (`gates.js:457-470`) sets revs without `gatesCommit`. An
+  adopted gate is step-by-step with a new rev, so it never carries (fails
+  closed), and its confirmation is asked again.
 - A removed gate (a tombstone) never carries.
 
 **Tests (hub):**
@@ -280,9 +358,17 @@ wrapper.
   unit test of the comparison covers it;
 - a removed gate drops it;
 - a carried confirmation survives an Engine restart;
+- a rename while People is off keeps the confirmation for when it's on
+  again;
+- a commit with a rename pending (a PIN set, say) keeps the confirmation
+  through the re-entry;
+- `peoplePublishState` throwing doesn't turn a saved change into "not
+  saved";
+- a throw in `publishGates` after the swap still carries;
 - after a drop, the retained `zigdash/people/state` no longer lists the
   gate. After a carry it still does, and nothing is republished when the
   list is the same;
+- the hub side matches the shared "may differ" fixture;
 - the whole of `people.test.js` and `gates.test.js` pass.
 
 ### A5. "Add to a dashboard" on the gate's page (app)
@@ -310,10 +396,15 @@ something holds it:
 **Change, if the owner says yes.** In `join()` (`invites.mjs`), inside the
 same transaction as the membership, the joining phone is approved for the
 invite's Home only (`people.approvePhone(phone.id, row.home)`). That
-happens when both hold:
+happens when all three hold:
 - the phone is `pending` for that Home;
 - support hasn't revoked the person: `revoked_at` is read at the join, so
-  an invite sent before a revoke is caught too.
+  an invite sent before a revoke is caught too;
+- **the invite went to an email address** (`row.contact` starts with
+  `email:`, `people.mjs:113`). `accept()` takes any contact kind
+  (`invites.mjs:181-196`). With SMS on, a SIM-swapped number would get in
+  with no look, which is #52's own case. Deployment is email-only today
+  (`relay/deploy/docker-compose.yml:64`), so this only matters later.
 
 Both ways in end in `join()`: the link's accept, and the join at sign-in.
 Nesting is safe this way round. Invites' `tx` begins, and people's joins
@@ -338,7 +429,7 @@ it (`people.mjs:187-188`, `db.isTransaction`).
    not-yet-joined address gets in with no look. Today that is already true
    for a brand-new address.
 4. A person whose only Home is the invite's becomes `whole`
-   (`people.mjs:590`) and can delete the account. That isn't new: an
+   (`people.mjs:587`) and can delete the account. That isn't new: an
    owner's manual approval does the same today.
 
 **#52's attack chain stays closed.** The chain: take over a contact, have
@@ -363,6 +454,8 @@ Home and nothing was preapproved.
 - a person revoked before or after the invite was sent accepts: pending and
   `phone_waiting`, as today;
 - the join at sign-in does the same as the link's accept;
+- an SMS invite (the tests' `PEOPLE_CONTACTS` with sms) accepted by a
+  pending phone stays pending, with `phone_waiting`;
 - the #52 attack-chain test still fails at every step;
 - existing tests change only where the new rule requires.
 
@@ -460,8 +553,8 @@ services").
   - A hub still on an older Engine gets A3's older-Engine rule until it
     updates.
 - **A5:** any release.
-- **Effort:** A1 one evening, A2 one, A3 two, A4 two, A5 half, A6 one.
-  About 7.5 evenings.
+- **Effort:** A1 one evening, A2 one, A3 two and a half, A4 two and a
+  half, A5 half, A6 one. About 9 evenings.
 - **The "no new gate features before the first installs" rule:** these are
   fixes to existing invite and gate flows, found in the owner's own trial,
   not new features.
@@ -484,4 +577,7 @@ services").
 
 - Gates per person, other devices, or dropping the People safety rule.
 - A refusal in the server's `invite()`: today's apps can't show it.
+- Telling the invitee's phone when the owner approves later (a notice).
+  A1 helps only while the app is open, and with D1 yes a wait for
+  approval is rare.
 - Building Part B.
