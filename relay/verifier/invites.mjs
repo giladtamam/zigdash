@@ -21,8 +21,9 @@
 //                                     own, apart from sign-in codes),
 //                                     503 email is off | email busy | email failed (sms … for a number)
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of a person with the invited
-//                                     contact, a pending one too (it stays pending for the Home
-//                                     until its owner approves it) -> {home, role:"member"}; 410 gone
+//                                     contact, a pending one too (let into the Home by an email
+//                                     invite, see below; else it stays pending for the Home until
+//                                     its owner approves it) -> {home, role:"member"}; 410 gone
 //                                     for another contact, an expired or revoked invite alike. The
 //                                     person's other open invites to the Home (to any of their
 //                                     contacts) are revoked with it. A used invite answers the same
@@ -52,8 +53,13 @@
 // contact (its key, people.mjs's contactKey); one open per Home and contact;
 // at most 20 a day per Home and 30 a day per owner across their Homes (failed
 // sends count, refused ones don't). A person's first phone acts in the Home
-// they accept as sign-in approved it; any later phone waits for the owner's
-// approval for that Home. An open invite to an email address also joins at a
+// they accept as sign-in approved it. Accepting an invite to an email address
+// also lets the accepting phone into that Home (that Home only) when it waits
+// there: a later phone, one on an address deleted in the last 30 days, one of a
+// person an ownership move put in a Home first; not a phone of a person support
+// revoked, nor of a person with a number, nor by an SMS invite (a swapped SIM
+// gets the codes): those wait for the owner's approval for that Home, as does
+// any phone that joins otherwise. An open invite to an email address also joins at a
 // sign-in that proves the address (signin.mjs's onSignedIn), as an accept by
 // its link would, while its sender owns the Home; not at an owner's People-on
 // sign-in, and never by a number (a SIM swap gets new codes, not an old SMS).
@@ -194,15 +200,30 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
   }
 
   /**
+   * Whether joining by [row] lets the phone [phoneId] of [personId] into the invite's Home at
+   * once: an invite to an email address (the owner's consent for whoever holds it), a person
+   * with no number (so the address is how they got in) whom support hasn't revoked, and the
+   * phone, not revoked, pending there. Read at the join, so a revoke after the invite counts.
+   */
+  function letsIn(row, personId, phoneId) {
+    if (!row.contact.startsWith('email:')) return false;
+    const person = people.person(personId), phone = people.phone(phoneId);
+    return person != null && phone != null && person.phone_number == null && person.revoked_at == null &&
+      phone.revoked_at == null && people.phoneIn(phone, row.home) === 'pending';
+  }
+
+  /**
    * [person] (a row) joins the Home of the open invite [row] as a member, signed in on [phone]
-   * (a row): the invite used, their other open invites to the Home revoked, its owner told,
-   * and the owner asked to approve the phone when it waits there.
+   * (a row): the invite used, their other open invites to the Home revoked, the phone let in
+   * when letsIn says so (for that Home only), its owner told, and the owner asked to approve
+   * the phone when it still waits there.
    */
   function join(row, person, phone) {
     tx(() => {
       db.prepare('update people_invites set used_at = ? where id = ?').run(now(), row.id);
       for (const c of contactsOf(person)) revokeInvites(row.home, c.key);
       people.addToHome(person.id, row.home, 'member', row.name);
+      if (letsIn(row, person.id, phone.id)) people.approvePhone(phone.id, row.home);
     });
     notices?.inviteAccepted(row.owner, row.home, row.name);
     if (people.phoneIn(people.phone(phone.id), row.home) === 'pending') notices?.phoneWaiting(phone.id, row.home);

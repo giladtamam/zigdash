@@ -1071,7 +1071,7 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     assert.deepEqual(homesOf(e.person), [{ home, role: 'member' }], 'still a member');
   });
 
-  await t.test('a later phone of someone in Home A, invited to B and C: joins both, waiting for approval in each', async () => {
+  await t.test('a later phone of someone in Home A, invited to B and C: joins both, let in by each invite, still waiting in A', async () => {
     clock += HOUR;
     const A = newHome(), B = newHome(), C = newHome();
     const tal = await signIn('tal@example.com'); // the first phone: approved everywhere
@@ -1079,11 +1079,16 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     await invite(B.owner, B.home, 'tal@example.com', 'Tal');
     await invite(C.owner, C.home, 'tal@example.com', 'Tal');
     const next = await signIn('tal@example.com');
-    assert.equal(next.pending, true, 'a later phone');
+    assert.equal(next.pending, false, 'a later phone, let into B and C by their invites');
+    assert.equal(people.phone(next.phone).approved, 0, 'for those Homes only');
     assert.deepEqual(homesOf(tal.person).map((h) => h.home).sort(), [A.home, B.home, C.home].sort());
-    for (const h of [A, B, C]) assert.equal(phoneIn(next, h.home), 'pending', 'it waits in each');
+    assert.equal(phoneIn(next, A.home), 'pending', 'A invited nothing: its owner decides');
+    for (const h of [B, C]) assert.equal(phoneIn(next, h.home), 'approved', 'the invite lets it in');
     for (const h of [B, C]) assert.equal(phoneIn(tal, h.home), 'approved', 'the first phone acts there at once, as after a link');
-    assert.deepEqual(await as(next, 'GET', '/v1/people/home'), { status: 200, body: { homes: [], pending: 3 } });
+    assert.deepEqual(await as(next, 'GET', '/v1/people/home'), { status: 200, body: { homes: [
+      ...[B.home, C.home].sort().map((home) => ({ home, role: 'member', gates: [] })),
+      { home: A.home, role: 'member', gates: [], pending: true },
+    ] } });
   });
 
   await t.test('expired, revoked and used invites: no join', async () => {
@@ -1170,19 +1175,91 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     assert.equal(invited(inv.id).used_at, null);
   });
 
-  await t.test('an address deleted in the last 30 days, invited after: joins, its phone waits for the owner', async () => {
+  await t.test('an address deleted in the last 30 days, invited after: joins, and the invite lets its phone in there only', async () => {
     clock += HOUR;
     const { home, owner } = newHome();
+    const other = newHome();
     const first = await signIn('again@example.com');
     assert.equal((await as(first, 'DELETE', '/v1/people/me')).status, 200);
     await invite(owner, home, 'again@example.com', 'Again');
     const back = await signIn('again@example.com');
-    assert.equal(back.pending, true, 'not a first phone for 30 days');
+    assert.equal(back.pending, false, 'let in by the invite');
+    assert.equal(people.phone(back.phone).approved, 0, 'not a first phone for 30 days: approved for no other Home');
     assert.deepEqual(homesOf(back.person), [{ home, role: 'member' }]);
-    assert.equal(phoneIn(back, home), 'pending');
+    assert.equal(phoneIn(back, home), 'approved');
+    people.addToHome(back.person, other.home, 'member');
+    assert.equal(phoneIn(back, other.home), 'pending', 'another Home decides for itself');
   });
 
-  await t.test('signing out and in again on the same phone joins: an approved first phone opens, a later one waits', async () => {
+  await t.test('a person support revoked, before or after the invite was sent: joins, and the phone still waits', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    // Revoked, signed in again (pending everywhere), then invited: the link's accept.
+    const ron = await signIn('ron@example.com');
+    people.revokePerson(ron.person);
+    const ronBack = await signIn('ron@example.com', ron.key);
+    assert.equal(ronBack.pending, true, 'a revoked person\'s phone waits');
+    const inv = await invite(owner, home, 'ron@example.com', 'Ron');
+    assert.deepEqual(await as(ronBack, 'POST', '/v1/people/invites/accept', { token: inv.token }), { status: 200, body: { home, role: 'member' } });
+    assert.equal(phoneIn(ronBack, home), 'pending', 'an invite doesn\'t lift a revoke');
+    // Invited, then revoked, then signed in again: the join at sign-in.
+    const dan = await signIn('dan@example.com');
+    await invite(owner, home, 'dan@example.com', 'Dan');
+    people.revokePerson(dan.person);
+    const danBack = await signIn('dan@example.com', dan.key);
+    assert.equal(danBack.phone, dan.phone, 'the same phone');
+    assert.deepEqual(homesOf(danBack.person), [{ home, role: 'member' }], 'joined at sign-in');
+    assert.equal(danBack.pending, true);
+    assert.equal(phoneIn(danBack, home), 'pending', 'revoked after the invite was sent: still waits');
+    assert.deepEqual((await as(danBack, 'GET', '/v1/people/home')).body, { homes: [], pending: 1 });
+  });
+
+  await t.test('someone with a number too: an invite to their address doesn\'t let a waiting phone in', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    people.createPerson({ email: 'withnumber@example.com', phoneNumber: '+972501000901' });
+    const first = await signIn('withnumber@example.com');
+    assert.equal(first.pending, false, 'their first phone');
+    await invite(owner, home, 'withnumber@example.com', 'Numbered');
+    const pad = await signIn('withnumber@example.com'); // a later phone: joins at sign-in
+    assert.equal(pad.pending, true);
+    assert.deepEqual(homesOf(pad.person), [{ home, role: 'member' }]);
+    assert.equal(phoneIn(pad, home), 'pending', 'it waits for the owner');
+    assert.equal(phoneIn(first, home), 'approved');
+  });
+
+  await t.test('a later phone accepting by its link is let in as at sign-in: that Home only', async () => {
+    clock += HOUR;
+    const A = newHome(), B = newHome();
+    const lee = await signIn('lee@example.com');
+    const pad = await signIn('lee@example.com'); // a later phone, in no Home: pending everywhere
+    assert.equal(pad.pending, true);
+    const a = await invite(A.owner, A.home, 'lee@example.com', 'Lee');
+    assert.deepEqual(await as(pad, 'POST', '/v1/people/invites/accept', { token: a.token }), { status: 200, body: { home: A.home, role: 'member' } });
+    assert.equal(phoneIn(pad, A.home), 'approved', 'the invite lets it in');
+    assert.equal(people.phone(pad.phone).approved, 0, 'for that Home only');
+    people.addToHome(lee.person, B.home, 'member');
+    assert.equal(phoneIn(pad, B.home), 'pending', 'another Home decides for itself');
+    assert.deepEqual((await as(pad, 'GET', '/v1/people/home')).body,
+      { homes: [{ home: A.home, role: 'member', gates: [] }, { home: B.home, role: 'member', gates: [], pending: true }] });
+  });
+
+  await t.test('an address taken over, invited by the taker\'s own Home: let in there only, and the account can\'t be deleted', async () => {
+    clock += HOUR;
+    const V = newHome(), X = newHome();
+    await invite(V.owner, V.home, 'vic@example.com', 'Vic');
+    const victim = await signIn('vic@example.com');
+    assert.equal(phoneIn(victim, V.home), 'approved');
+    await invite(X.owner, X.home, 'vic@example.com', 'Mark');
+    const taken = await signIn('vic@example.com'); // the taker's device: a later phone, joins X at sign-in
+    assert.equal(phoneIn(taken, X.home), 'approved', 'X\'s owner lets it in (they could approve it anyway)');
+    assert.equal(phoneIn(taken, V.home), 'pending', 'the victim\'s Home still decides');
+    assert.deepEqual(await as(taken, 'DELETE', '/v1/people/me'), { status: 403, body: { error: 'pending' } });
+    assert.ok(people.person(victim.person), 'the victim is still there');
+    assert.deepEqual(await as(taken, 'GET', `/v1/people/state?home=${V.home}&gate=g`), { status: 403, body: { error: 'pending' } });
+  });
+
+  await t.test('signing out and in again on the same phone joins: an approved first phone opens, and so does a later one', async () => {
     clock += HOUR;
     const { home, owner } = newHome();
     const iphone = await signIn('ip@example.com'); // signed in before the invite came
@@ -1202,10 +1279,11 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     assert.equal((await as(pad, 'POST', '/v1/people/signout')).status, 200);
     const padBack = await signIn('pad@example.com', pad.key);
     assert.equal(padBack.phone, pad.phone, 'the same phone');
-    assert.equal(padBack.pending, true);
-    assert.equal(phoneIn(padBack, home), 'pending', 'it waits for the owner');
+    assert.equal(padBack.pending, false);
+    assert.equal(phoneIn(padBack, home), 'approved', 'the invite lets it in');
+    assert.equal(people.phone(pad.phone).approved, 0, 'for that Home only');
     assert.equal(phoneIn(first, home), 'approved');
-    assert.deepEqual((await as(padBack, 'GET', '/v1/people/home')).body, { homes: [], pending: 1 });
+    assert.deepEqual((await as(padBack, 'GET', '/v1/people/home')).body, { homes: [{ home, role: 'member', gates: [] }] });
   });
 
   await t.test('an owner turning People on (a Home\'s login): nothing joins, and claiming the Home works', async () => {
