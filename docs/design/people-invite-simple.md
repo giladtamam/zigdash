@@ -154,8 +154,8 @@ so always waits for the owner.
   no-gate-ready lines, and the failed line.
 - **The sign-in screen's waiting step** (`people_invite_screen.dart`
   `_Step.waiting`, :434-441). This is where a phone that is pending
-  everywhere starts (`lib/core/router/app_router.dart:87-91`). It already has a button and
-  a check on resume, but no polling.
+  everywhere starts (`lib/core/router/app_router.dart:87-91`). It already
+  has a button and a check on resume, but no polling.
 
 **One small shared poller (new file `people_wait_poll.dart`) gives both:**
 - **On resume:** a refresh. `PeopleHomeScreen` gets a lifecycle observer,
