@@ -272,14 +272,15 @@ test('box: a long text is cut where `boxes show` has the rest, and what is new i
   const fits = gate(); assert.equal(news(fits, { bad: ['a'.repeat(80), 'b'.repeat(80), 'c'.repeat(80), 'd'.repeat(22)] })[0].length, 300); assert.ok(fits.boxes.alerts()[0].text.endsWith('d')); assert.ok(news(fits, { bad: ['a'.repeat(80), 'b'.repeat(80), 'c'.repeat(80), 'd'.repeat(23)] })[0].endsWith('ddd ...'));
 });
 
-test('box: on random days: what begins to go wrong, or is back, is in an alert that nobody has seen yet; what just goes on makes none', () => {
-  let seed = 7, was = [], last = 0; const dice = (n) => (seed = seed * 48271 % 2147483647) % n, g = gate({ on: false }), newest = () => g.db.prepare('select max(id) as id from box_alerts').get().id; g.clock.pass(DAY);
+test('box: on random days: what begins to go wrong, or is back, is in an alert that nobody has seen yet; what goes on, or stands in one, makes none', () => {
+  let seed = 7, was = [], bad = [], last = 0; const dice = (n) => (seed = seed * 48271 % 2147483647) % n, g = gate({ on: false }), newest = () => g.db.prepare('select max(id) as id from box_alerts').get().id; g.clock.pass(DAY);
   const faults = [[{ step: true }, 'it is set up as step-by-step, and was added without --step'], [{ sensor: null }, 'it has no sensor, and was added with one'], [{ guard: false }, GUARD], [{ stored: false }, STORE], [{ list: [5] }, 'an entry of its list has the wrong shape'], [{ button: 'lost' }, 'its button has to be set up']];
   for (let i = 0; i < 1500; i++) {
-    const its = faults.filter(() => dice(6) === 0), bad = Array.from({ length: 12 }, (_, n) => `n${n}${'y'.repeat(7 * n)}`).filter(() => dice(8) === 0).slice(0, 8), err = dice(5) ? null : 'z'.repeat(1 + 20 * dice(4)), rest = [...bad.map((x) => `setting ${x}`), ...(err ? [`error: ${err}`] : [])], is = [...its.map(([, text]) => text), ...rest];
-    if (dice(4) === 0) g.boxes.seen(ID, 'settings'); if (dice(9) === 0) g.make(); g.alive(Object.assign({ bad, err }, ...its.map(([m]) => m)));
+    if (dice(5) === 0) bad = Array.from({ length: 12 }, (_, n) => `n${n}${'y'.repeat(7 * n)}`).filter(() => dice(i % 200 < 100 ? 8 : 2) === 0).slice(0, 8); // they stay for a while
+    const its = faults.filter(() => dice(6) === 0), err = dice(5) ? null : 'z'.repeat(1 + 20 * dice(4)), rest = [...bad.map((x) => `setting ${x}`), ...(err ? [`error: ${err}`] : [])], is = [...its.map(([, text]) => text), ...rest];
+    if (dice(4) === 0) g.boxes.seen(ID, 'settings'); if (dice(9) === 0) g.make(); const says = `; ${g.db.prepare('select text from box_alerts where ended is null and seen is null').get()?.text}; `; g.alive(Object.assign({ bad, err }, ...its.map(([m]) => m)));
     const open = g.boxes.alerts().map((a) => `; ${a.text}; `), begun = is.filter((x) => !was.includes(x)); for (const x of begun) assert.ok(open.some((t) => t.includes(`; ${x}; `) || (rest.includes(x) && t.endsWith(' ...; '))), `${i}: "${x}" is told nowhere`);
-    if (!begun.length) assert.equal(newest(), last, `${i}: nothing new, and one more alert`); assert.ok(going(g) <= 1); last = newest(); was = is; g.clock.pass(M);
+    if (begun.every((x) => says.includes(`; ${x}; `))) assert.equal(newest(), last, `${i}: nothing new, and one more alert`); assert.ok(going(g) <= 1); last = newest(); was = is; g.clock.pass(M);
   }
   assert.ok(last > 300); quiet(g);
 });
@@ -295,6 +296,7 @@ test('box: a state that still goes on 30 days after it was marked seen is told o
 
 test('box: what a Shelly says of what was told before counts for nothing', () => {
   const g = gate(), mine = { causes: { settings: ['setting a', GUARD], battery: [BUTTON] } }; assert.deepEqual(news(g, { bad: ['a'], ...mine }), ['setting a']); assert.deepEqual(news(g, { bad: ['a'], guard: false, ...mine }), [`${GUARD}; setting a`]); assert.deepEqual(news(g, { causes: 5 }), []); assert.deepEqual(news(g, { batteries: { button: 5 }, causes: null }), [BUTTON]); quiet(g);
+  for (const causes of [undefined, 5, [], { settings: [] }, { battery: [] }]) { const h = gate(); h.db.prepare('update boxes set status = ?').run(JSON.stringify({ fw: '2.2.1', causes })); h.make(); assert.deepEqual(news(h, { guard: false, batteries: { button: 5 } }), [BUTTON, GUARD], 'as an older server had it'); quiet(h); }
 });
 
 test('box: settings that aren\'t read: told after 3 minutes', () => {

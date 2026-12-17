@@ -483,14 +483,14 @@ alerts
 run boxes
 
 # 29. Two open ones of a state, as it came back, or as the text of the first was full: over once the later one is.
-alerts "$(alert 920 $B1 settings 90 30)" "$(alert 921 $B1 settings 20)"
+alerts "$(alert 920 $B1 settings 90 30 'one fault')" "$(alert 921 $B1 settings 20 '' 'another one')"
 run boxes
 ok "a state that goes on in a later alert isn't over" has "$(last)" "box-012345-settings-920 failed."
-ok "it says so, from its beginning" has "$(last)" "It began 90 minutes ago, and is not over yet. 2 of this kind open"
-alerts "$(alert 920 $B1 settings 90 30)" "$(alert 921 $B1 settings 20 5)"
+ok "it says so, from its beginning, and what is wrong by now" has "$(last)" ": settings, \"another one\". It began 90 minutes ago, and is not over yet. 2 of this kind open"
+alerts "$(alert 920 $B1 settings 90 30 'one fault')" "$(alert 921 $B1 settings 20 5 'another one')"
 aged box-012345-settings-920 86401
 run boxes
-ok "over once the later one is" has "$(last)" "It began 90 minutes ago, and was over 5 minutes ago. 2 of this kind open"
+ok "over once the later one is" has "$(last)" ": settings, \"another one\". It began 90 minutes ago, and was over 5 minutes ago. 2 of this kind open"
 alerts
 run boxes
 

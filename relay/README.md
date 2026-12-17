@@ -324,8 +324,9 @@ open is a check of its own, named after its oldest open alert, `box-<first 6 of
 the box's id>-<kind>-<id of that alert>`: told every hour for `closing`, once a
 day for the others, with the gate (its first 6), the kind, that alert's text (a
 line break or any other control character in it a space; 300 characters at
-most), how long ago it began, for a state whether it is over (not while a later
-one goes on), and how many of that kind are open. Once `boxes seen` has marked them, the check ends without a
+most), how long ago it began, and how many of that kind are open. For a state
+the text is the newest one's, which has all that was wrong by then, and it says
+whether the state is over: not while one of them goes on. Once `boxes seen` has marked them, the check ends without a
 message and its files go, so the next alert of that kind is a new check and is
 told at once, whatever was told earlier that day. A message Telegram didn't
 take is sent in the next run. A box offline for over 30 minutes is told once,
@@ -347,13 +348,13 @@ the third in a row is an alert (`presses`). A hub's gate is not affected: its
 Engine makes its own checks.
 
 **Before a new version of this goes up:** `node relay/shelly/test/whole.mjs` on
-it, here (shelly/README.md). Then on the host, from `deploy/`, block by block. Each
+it, here (shelly/README.md). Then on the host, block by block in one shell. Each
 stops at the first line that fails, and then its last words are missing. First,
 before the new files are there, what runs now gets a name, for going back: the
 container's own image, since `latest` may be one that was built and never ran.
 
 ```sh
-B=before-$(date +%Y%m%d-%H%M) &&
+cd /opt/zigdash-relay/deploy && B=before-$(date +%Y%m%d-%H%M) &&
 docker tag "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" zigdash-relay-verifier:$B &&
 tar -C .. --exclude=node_modules -czf /root/verifier.$B.tgz verifier && cp -p monitor.sh /root/monitor.sh.$B &&
 echo "to go back: $B"
@@ -364,10 +365,11 @@ the new image. It meets a copy of the database first, with no network, so that i
 can reach nothing:
 
 ```sh
-docker compose build verifier &&                                    # the old one goes on running
+N=; docker compose build verifier &&                                # the old one goes on running
 mkdir -m 700 /root/try && sqlite3 verifier-data/verifier.db ".timeout 5000" ".backup /root/try/verifier.db" && chown -R 1000:1000 /root/try &&
 docker run --rm --network none -v /root/try:/data -e DB=/data/verifier.db zigdash-relay-verifier \
-  node -e "import('./server.mjs').then(({ createVerifier }) => { const { db } = createVerifier(); console.log(db.prepare('pragma integrity_check').get().integrity_check, JSON.stringify(db.prepare('select kind, count(*) as n from homes group by kind').all())); })"
+  node -e "import('./server.mjs').then(({ createVerifier }) => { const { db } = createVerifier(); console.log(db.prepare('pragma integrity_check').get().integrity_check, JSON.stringify(db.prepare('select kind, count(*) as n from homes group by kind').all())); })" &&
+N=$(docker image inspect --format '{{.Id}}' zigdash-relay-verifier) # what was tried, and nothing else, goes up
 rm -rf /root/try                                                    # the copy doesn't stay, whatever happened
 ```
 
@@ -377,8 +379,8 @@ every hub. (A client away for less than 30 s counts as connected, so the health
 check waits for 40.)
 
 ```sh
-docker compose up -d --no-deps --no-build verifier &&
-[ "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" = "$(docker image inspect --format '{{.Id}}' zigdash-relay-verifier)" ] &&
+runs() { docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)"; }
+[ "${N:?the new image was not tried}" != "$(runs)" ] && docker compose up -d --no-deps --no-build verifier && [ "$N" = "$(runs)" ] &&
 sleep 40 && docker compose exec -T verifier node cli.mjs health check && echo "the new one runs"
 ```
 
@@ -390,7 +392,7 @@ never needed, so nobody has run these lines on the host; what they hang on, the
 image's name and the `up` after it, is tried on the trial (trial/README.md).
 
 ```sh
-B=before-20270101-1200 &&                                           # the one it said
+cd /opt/zigdash-relay/deploy && B=before-20270101-1200 &&           # the one it said
 docker image inspect --format '{{.Id}}' zigdash-relay-verifier:$B && tar -tzf /root/verifier.$B.tgz > /dev/null &&
 install -m 755 /root/monitor.sh.$B monitor.old && mv monitor.old monitor.sh &&
 flock /run/zigdash-monitor.lock sh -c 'rm -f /var/lib/zigdash-monitor/boxes.* /var/lib/zigdash-monitor/box-*' &&

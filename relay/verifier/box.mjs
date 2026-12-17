@@ -150,13 +150,14 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
    * back, begins another row, with all that is wrong by then. Returns the causes that are told: without a new one that had no place.
    */
   function begins(r, kind, causes, before = causes) {
-    const going = q.state.get(r.id, kind), known = causes.filter((x) => before.includes(x));
-    if (going?.seen === null) {
-      const text = [going.text, ...causes.filter((x) => !`; ${going.text}; `.includes(`; ${x}; `))].join('; ');
+    const going = q.state.get(r.id, kind), open = going?.seen === null ? `; ${going.text}; ` : '', says = (x) => open.includes(`; ${x}; `);
+    if (open) {
+      const text = [going.text, ...causes.filter((x) => !says(x))].join('; ');
       if (text.length <= TEXT) { q.more.run(text, going.id); return causes; }
     }
-    if (!going || known.length < causes.length) {
-      if (!once(r, kind, said(causes), null)) return known;
+    const told = causes.filter((x) => before.includes(x) || says(x));
+    if (!going || told.length < causes.length) {
+      if (!once(r, kind, said(causes), null)) return told;
       if (going) q.over.run(now(), going.id);
     }
     return causes;
@@ -305,7 +306,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
 
   /** The states, and what has happened once. Returns what is wrong in those that can have more than one cause, which is kept with the status. */
   function states(r, m, wrong) {
-    const t = now(), last = JSON.parse(r.status), had = last?.causes ?? { settings: [], battery: [] };
+    const t = now(), last = JSON.parse(r.status), had = { settings: [], battery: [], ...last?.causes };
     if (m.from > BY_GUARD_MS && (m.from !== last?.from || m.starts !== last?.starts)) once(r, 'program', 'its program had stopped and was started again');
     if (last && m.fw !== last.fw) once(r, 'firmware', `its firmware is ${plain(m.fw)} now, and was ${plain(last.fw)}`); // it may have updated itself
     if (m.bad !== null) unread.delete(r.id); else if (!unread.has(r.id)) unread.set(r.id, t);

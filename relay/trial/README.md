@@ -51,9 +51,9 @@ trial start
 docker tag "$(docker inspect --format '{{.Image}}' "$(trial ps -q trial)")" zigdash-trial-trial:before
 runs() { [ "$(docker inspect --format '{{.Image}}' "$(trial ps -q trial)")" = "$(docker image inspect --format '{{.Id}}' "zigdash-trial-trial:$1")" ] && echo "$1 runs" || echo "$1 does not run"; }
 # here, from relay/: the rsync above
-trial build && trial up -d --no-deps --no-build trial; runs latest; runs before     # the new one runs, and the old one doesn't
-docker tag zigdash-trial-trial:before zigdash-trial-trial:latest && trial up -d --no-deps --no-build trial; runs before    # it went back
-trial build && trial up -d --no-deps --no-build trial; runs latest                  # and the new one again
+trial build && trial up -d --no-deps --no-build trial && runs latest && runs before    # the new one runs, and the old one doesn't
+docker tag zigdash-trial-trial:before zigdash-trial-trial:latest && trial up -d --no-deps --no-build trial && runs before    # it went back
+trial build && trial up -d --no-deps --no-build trial && runs latest && runs before    # and the new one again
 ```
 
 The live relay renews its certificate every two months, and tells only its own broker.
