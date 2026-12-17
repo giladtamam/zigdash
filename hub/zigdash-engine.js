@@ -4037,6 +4037,7 @@ const peopleBase = {
   gatesNotice: ZigDashEngine.prototype.gatesNotice,
   gatesPressRecord: ZigDashEngine.prototype.gatesPressRecord,
   gatesCommit: ZigDashEngine.prototype.gatesCommit,
+  gatesAdopt: ZigDashEngine.prototype.gatesAdopt,
   onTick: ZigDashEngine.prototype.onTick,
 };
 
@@ -4398,6 +4399,22 @@ ZigDashEngine.prototype.gatesCommit = function (mutate, how = {}) {
   }
 };
 
+// The no-file settle (gates.js gatesAdopt) swaps every gate in at once, as a
+// step-by-step copy from the broker, outside gatesCommit. The owner's "closes
+// by itself" confirmations were for gates as they were set up, not for these
+// copies, whose revs can come round to a confirmed one: all of them go
+// (docs/design/people-invite-simple.md step A4), as a late adopt's do in
+// peopleAfterCommit.
+ZigDashEngine.prototype.gatesAdopt = function () {
+  const g = gatesState(this);
+  const was = g.ready;
+  try {
+    return peopleBase.gatesAdopt.call(this);
+  } finally {
+    if (!was && g.ready) this.peopleAfterAdopt();
+  }
+};
+
 // The daily digest and waiting ownership moves ride on the Engine's clock
 // tick (every 20 s); they never count as a crash and run while the rules are
 // stopped too.
@@ -4600,8 +4617,8 @@ Object.assign(ZigDashEngine.prototype, {
    * keeps the confirmations); any other goes (the gate gone, new in this
    * commit, set up again or changed, or at a rev it no longer has), so a
    * gate set up from scratch whose rev comes round to the same number is
-   * never taken as confirmed. A failed save leaves the file as it was.
-   * Never throws.
+   * never taken as confirmed (the no-file adopt: peopleAfterAdopt). A failed
+   * save leaves the file as it was. Never throws.
    */
   peopleAfterCommit(old, marked, before, held) {
     const p = peopleState(this);
@@ -4626,6 +4643,19 @@ Object.assign(ZigDashEngine.prototype, {
       }
     } catch (e) { this.log('warning', `people: gates: ${e && e.message}`); }
     this.peopleGatesChanged(before);
+  },
+
+  /** After the no-file adopt: every confirmation goes (gatesAdopt above), saved and told. Never throws. */
+  peopleAfterAdopt() {
+    const p = peopleState(this);
+    try {
+      if (!Object.keys(p.autoClose).length) return;
+      p.autoClose = {};
+      try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
+      if (p.servicePub) {
+        try { this.peoplePublishState(); } catch (e) { this.log('warning', `people: state: ${e && e.message}`); }
+      }
+    } catch (e) { this.log('warning', `people: gates: ${e && e.message}`); }
   },
 
   peoplePublishState() {

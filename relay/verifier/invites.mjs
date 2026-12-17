@@ -189,15 +189,15 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
     if (!row || !contactsOf(signed.person).some((c) => c.key === row.contact)) return gone;
     const role = people.membership(signed.person.id, row.home)?.role;
     if (role === 'owner') return gone;
-    // As at sign-in (joinWaiting): no invite counts once its sender no longer owns the Home. Every
-    // real way out of owning revokes them already; invites from before senders were kept were the owner's.
-    if (row.owner != null && people.membership(row.owner, row.home)?.role !== 'owner') return gone;
     if (row.used_at != null) {
       // Used: by this person's sign-in (the app's link path signs in, then accepts) or an earlier
       // tap. Said again, with nothing changed, only to the member it joined, on a phone not rejected there.
       if (role !== 'member' || people.phoneIn(people.phone(signed.phone.id), row.home) === 'rejected') return gone;
       return [200, { home: row.home, role: 'member' }];
     }
+    // As at sign-in (joinWaiting): no invite joins once its sender no longer owns the Home. Every
+    // real way out of owning revokes them already; invites from before senders were kept were the owner's.
+    if (row.owner != null && people.membership(row.owner, row.home)?.role !== 'owner') return gone;
     join(row, signed.person, signed.phone);
     return [200, { home: row.home, role: 'member' }];
   }

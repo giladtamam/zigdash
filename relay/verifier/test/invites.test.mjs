@@ -1179,6 +1179,16 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     assert.equal(invited(inv.id).used_at, null);
   });
 
+  await t.test('an invite used before its sender stopped owning the Home: its link still opens for the member it joined', async () => {
+    clock += HOUR;
+    const { home, owner } = newHome();
+    const inv = await invite(owner, home, 'kept@example.com', 'Kept');
+    const kept = await signIn('kept@example.com');
+    assert.deepEqual(homesOf(kept.person), [{ home, role: 'member' }]);
+    v.db.prepare("update people_homes set role = 'member' where person = ? and home = ?").run(owner.person, home);
+    assert.deepEqual(await as(kept, 'POST', '/v1/people/invites/accept', { token: inv.token }), { status: 200, body: { home, role: 'member' } });
+  });
+
   await t.test('a phone the Home rejected stays rejected when an invite there is accepted on it', async () => {
     clock += HOUR;
     const { home, owner } = newHome();

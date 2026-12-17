@@ -23,10 +23,11 @@ const SENSOR = { ieee: '0xdoor', property: 'contact', closedValue: true };
 const gateRow = (ieee, name, over = {}) => ({ rev: 1, ieee, name, input: 'step', kind: 'relay', sensor: null, pressSeconds: 1, by: null, at: AT, ...over });
 
 /** A Zigbee2MQTT stand-in with just what the Engine needs here; [dir] keeps the data folder across a restart. */
-function fakeZ2m(t, { gates = {}, dir } = {}) {
+/** [noFile]: no gates file is written when there is none (the no-file settle). */
+function fakeZ2m(t, { gates = {}, dir, noFile = false } = {}) {
   dir = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-people-'));
   process.env.ZIGBEE2MQTT_DATA = dir;
-  if (!fs.existsSync(path.join(dir, G.GATES_FILE))) {
+  if (!noFile && !fs.existsSync(path.join(dir, G.GATES_FILE))) {
     fs.writeFileSync(path.join(dir, G.GATES_FILE), JSON.stringify({ v: 1, gates, removed: {}, pin: null }));
   }
   const listeners = { mqtt: [], entity: [], published: [] };
@@ -1658,6 +1659,49 @@ test('carry: a gate set up from scratch whose rev comes round to the confirmed o
   assert.equal(revOf(z2, '0xgate'), 1, 'the same rev again');
   assert.equal(peopleOf(z2, '0xgate'), false, 'the owner confirms again');
   assert.equal(z2.engine.people.autoClose['0xgate'], undefined);
+});
+
+test('carry: a no-file start adopts every gate unconfirmed, even one whose rev comes round to the confirmed one', async (t) => {
+  const { z } = await confirmed(t, { '0xgate': gateRow('0xgate', 'Gate', { sensor: SENSOR, rev: 2 }) });
+  assert.equal(z.engine.people.autoClose['0xgate'], 2);
+  await z.engine.stop();
+  fs.unlinkSync(path.join(z.dir, G.GATES_FILE)); // the PIN reset
+  const z2 = fakeZ2m(t, { dir: z.dir, noFile: true });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  // The broker's copy is one rev behind (a publish lost): adopted at the confirmed rev.
+  z2.mqttIn('zigdash/gates/0xgate', JSON.stringify({ v: 1, rev: 1, ieee: '0xgate', name: 'Gate', input: 'step', kind: 'relay', sensor: SENSOR, pressSeconds: 2 }));
+  t.mock.timers.tick(5001);
+  assert.equal(revOf(z2, '0xgate'), 2, 'adopted at the confirmed rev');
+  assert.equal(z2.engine.gates.gates.get('0xgate').sensor.ieee, '0xdoor', 'with its sensor');
+  assert.equal(peopleOf(z2, '0xgate'), false, 'the owner confirms again');
+  assert.deepEqual(z2.engine.peopleHeld(), []);
+  assert.deepEqual(z2.engine.people.autoClose, {});
+  assert.deepEqual(keptAutoClose(z2), {});
+  assert.deepEqual(stateList(z2), []);
+});
+
+test('carry: a People save that fails at a drop still tells the state and the list; after a restart the gate stays off People', async (t) => {
+  const { z, relay, pub } = await confirmed(t);
+  t.mock.timers.tick(2000);
+  const pushed = pushes(relay, pub).length;
+  const save = z.engine.peopleSave;
+  z.engine.peopleSave = () => { throw new Error('disk full'); };
+  assert.equal((await markGate(z, '0xgate', { gate: { input: 'step', sensor: SENSOR, pressSeconds: 1 } })).ok, true);
+  z.engine.peopleSave = save;
+  assert.ok(z.logs.some((l) => /people: save: disk full/.test(l)));
+  assert.equal(peopleOf(z, '0xgate'), false);
+  assert.deepEqual(stateList(z), [], 'the state told without it');
+  t.mock.timers.tick(5000);
+  assert.equal(pushes(relay, pub).length, pushed + 1, 'the list told');
+  assert.equal(keptAutoClose(z)['0xgate'], 1, 'the file kept the old rev');
+  await z.engine.stop();
+  const z2 = fakeZ2m(t, { dir: z.dir });
+  z2.engine.mqttConnect = () => fakeRelay();
+  await z2.engine.start();
+  t.mock.timers.tick(2001);
+  assert.ok(revOf(z2, '0xgate') > 1);
+  assert.equal(peopleOf(z2, '0xgate'), false, 'the old rev holds for no gate');
 });
 
 test('carry: a rename made while the Engine was stopped carries at the next start', async (t) => {
