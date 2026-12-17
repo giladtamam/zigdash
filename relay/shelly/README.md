@@ -31,7 +31,7 @@ own topics (`boxlink.mjs`).
 |---|---|---|
 | `zg/<id>/down/ask` | server | `{n}`: may this tap press? `n`: 16 random bytes in 22 characters |
 | `zg/<id>/up/pass` | Shelly | `{n, pass, sensor}`, or `{n, bad}`: the settings that are wrong, and no pass |
-| `zg/<id>/down/press` | server | `{n, pass}`, within 3 s of the ask by the server's clock |
+| `zg/<id>/down/press` | server | `{n, pass}`, right after the pass, and only if that came within 3 s of the ask by the server's clock |
 | `zg/<id>/up/done` | Shelly | `{n, ok: true}` once the contact is seen closed, or `{n, why}`: `late`, `busy`, `may_be_open`, `limit`, or `switch` (it didn't close) |
 | `zg/<id>/up/alive` | Shelly | its status, each minute and soon after each change |
 | `zg/<id>/down/ok` | server | the answer to each status: `{button, got}`: whether the button counts (left out if there is none), and the names of the closings it has written down |
@@ -49,7 +49,8 @@ and only while a wired sensor reads closed. Its start counts as a closing. The
 button: a single press, 3 s after any other closing, 20 an hour, whatever the sensor
 says.
 
-**A status:** `v` the programs' version, `fw` the firmware's, `up` the running time
+**A status:** `v` the programs' version, `step` whether they are set up as
+step-by-step, `fw` the firmware's version, `up` the running time
 (ms), `from` the running time when the program started, `starts` how often it has
 started, `guard` false: the guard was found stopped (or that couldn't be asked),
 `err` the last error, until the server has answered a status that told it, `sensor`
@@ -84,8 +85,10 @@ program again), `firmware` (it is another than before: the Shelly may have updat
 itself), and the states `silent` (connected, but no status for 3 minutes),
 `settings` (a wrong setting, an error, a list that can't be stored, the guard stopped,
 the button not set up, for which a new gate has a day, a button or a sensor that it was
-added without), `heat`, `battery` (under 20%) and `presses` (three in a row came to
-nothing though it was on, or came late). A state has one row while it lasts.
+added without, step-by-step on one side only), `heat`, `battery` (under 20%) and
+`presses` (three in a row came to nothing though it was on, or came late). A state has
+one row while it lasts; something new that goes wrong after that was marked seen begins
+another.
 
 ## Putting it on a Shelly
 
@@ -131,12 +134,12 @@ then run many seeds:
 the server and from the Shelly. The tests of all three run it, so a limit or a wait
 changed in one of them fails there until the others are looked at too.
 
-`whole.mjs` goes the whole way in real time on this computer, in about five minutes: a
+`whole.mjs` goes the whole way in real time on this computer, in about six minutes: a
 phone's signed tap, the live server, a real broker over TLS, a simulated Shelly set up
 by the real installer, the admin's commands and the relay's watch; with a power cut, the
 broker and the server away, a new password and the hour's limit. GitHub doesn't run it:
-**run it by hand before any of this goes to the real server.** It needs mosquitto,
-openssl and dash.
+**run it by hand before any of this goes to the real server.** It needs mosquitto
+with its mosquitto_pub, openssl and dash.
 
 `break.mjs` sees that the tests pass, then puts about 2,000 small faults into the
 programs and the server's part, one at a time, and runs the tests on each (about 20

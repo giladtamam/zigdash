@@ -60,7 +60,7 @@ export function createBoxLink(db, { mqttUrl, control, settle, log = console.erro
   async function join() {
     const password = await login(BOX_ROLE, BOX_ACLS);
     if (stopped) return;
-    // A clean session, and nothing waits in it while it is away.
+    // A clean session, and nothing waits in it while it is away (send, above, refuses then; queueQoSZero is for the moment in between).
     const c = client = mqtt.connect(mqttUrl, { username: BOX_ROLE, password, clientId: `${BOX_ROLE}-${crypto.randomBytes(8).toString('hex')}`, protocolVersion: 5, clean: true, resubscribe: false, queueQoSZero: false });
     // The broker doesn't take us as it did: our login was changed, or an older state of its logins was put back. mqtt.js gives up then, so
     // we begin again after a moment, with a new password.

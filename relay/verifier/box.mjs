@@ -22,7 +22,7 @@
 // has all that there is to tell, so what is new in one has happened since the one before it (since).
 //
 // Alerts: a row each, open until marked seen. closing, program and firmware: one for each time. The others are states: one row when it
-// begins, the next only after it has ended.
+// begins, the next only after it has ended, or when something new goes wrong after we have marked it seen.
 
 import crypto from 'node:crypto';
 
@@ -40,6 +40,7 @@ const BY_GUARD_MS = 20000; // the Shelly starts its programs within this; one th
 const FREE_MS = 60000, TELL_GAP_MS = 10000, TELL_PER_DAY = 50;
 const UP_PER_S = 20, UP_MAX_BYTES = 4096;
 const NEW_PER_HOUR = 100;
+const TEXT = 300; // the characters of an alert
 const HOUR_MS = 3600000, DAY_MS = 24 * HOUR_MS, KEEP_MS = 30 * DAY_MS;
 const UP_RE = /^zg\/([0-9a-f]{16})\/(online|up\/pass|up\/done|up\/alive)$/;
 const NAME_RE = /^[\w-]{1,40}$/;
@@ -102,7 +103,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     alert: 'insert into box_alerts (box, kind, closing, text, began, ended) values (?, ?, ?, ?, ?, ?)',
     alertOf: 'select id from box_alerts where box = ? and closing = ?',
     others: "select count(*) as n from box_alerts where box = ? and kind <> 'closing' and began > ?",
-    state: 'select id, text from box_alerts where box = ? and kind = ? and ended is null',
+    state: 'select id, text, seen from box_alerts where box = ? and kind = ? and ended is null',
     more: 'update box_alerts set text = ? where id = ?',
     over: 'update box_alerts set ended = ? where id = ?',
     open: 'select * from box_alerts where seen is null order by box, kind, id',
@@ -137,10 +138,14 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
   function once(r, kind, text, ended = now()) {
     if (q.others.get(r.id, now() - HOUR_MS).n < NEW_PER_HOUR) q.alert.run(r.id, kind, null, text, now(), ended);
   }
-  /** A state that goes on: one row, to which more is added that there is to say of it. */
-  function begins(r, kind, texts) {
-    const going = q.state.get(r.id, kind), text = [...(going ? [going.text] : []), ...texts.filter((x) => !going?.text.includes(x))].join('; ').slice(0, 300);
-    if (going) q.more.run(text, going.id); else once(r, kind, text, null);
+  /** A state that goes on: one row, to which each new cause is added. One that comes after we have marked the row seen would be hidden in
+   * it, so it begins another row, with all that is wrong by then. */
+  function begins(r, kind, causes) {
+    const going = q.state.get(r.id, kind), told = going ? `; ${going.text}; ` : '', fresh = causes.filter((x) => !told.includes(`; ${x}; `));
+    if (!fresh.length || going?.text.length === TEXT) return; // it says so already, or has no room for more
+    if (going?.seen === null) return q.more.run([going.text, ...fresh].join('; ').slice(0, TEXT), going.id);
+    if (going) q.over.run(now(), going.id);
+    once(r, kind, causes.join('; ').slice(0, TEXT), null);
   }
   function ends(r, kind) { const going = q.state.get(r.id, kind); if (going) q.over.run(now(), going.id); }
   /** One more press that came to nothing though the gate was on, or a tap that came late: told from the third in a row on. */
@@ -149,6 +154,8 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     failed.set(r.id, n);
     if (n >= 3) begins(r, 'presses', [`three presses in a row came to nothing${more}`]);
   }
+  /** One that closed the contact, even if we heard of it too late to say so. */
+  function wentWell(r) { failed.delete(r.id); ends(r, 'presses'); }
 
   // ---------- a press ----------
   /** One answer that says something about whether the gate is open: whether there is one left. */
@@ -178,7 +185,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     flying.delete(r.id);
     clock.drop(f.timer);
     try {
-      if (well === true) { failed.delete(r.id); ends(r, 'presses'); }
+      if (well === true) wentWell(r);
       if (well === false) inVain(r);
     } catch (e) { trouble(e); }
     f.done(answer);
@@ -239,7 +246,8 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       say = 'refused';
       if (why === 'may_be_open') answered(m.n, 'hidden', 1, took); // it takes a place, so "is it open?" can't be asked for ever
     }
-    if (mine) over(r, f, why === 'ok' ? { ok: true } : { why: say }, well); // else our own answer was first: this is only for the log
+    if (mine) over(r, f, why === 'ok' ? { ok: true } : { why: say }, well); // else our own answer was first: nobody waits for this one
+    else if (well === true) wentWell(r);
   }
 
   // ---------- a status ----------
@@ -286,16 +294,18 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
     if (m.from > BY_GUARD_MS && (m.from !== last?.from || m.starts !== last?.starts)) once(r, 'program', 'its program had stopped and was started again');
     if (last && m.fw !== last.fw) once(r, 'firmware', `its firmware is ${plain(m.fw)} now, and was ${plain(last.fw)}`); // it may have updated itself
     if (m.bad !== null) unread.delete(r.id); else if (!unread.has(r.id)) unread.set(r.id, t);
-    // What it has against what it was added with. Without the sensor that we count on, a step-by-step gate never opens from the app.
+    // What it has against what it was added with. Without the sensor that we count on, a step-by-step gate never opens from the app; and
+    // where only one of the two knows that it is step-by-step, only that one keeps it from being closed when it's open.
     const other = ['sensor', 'button'].filter((x) => m[x] !== undefined && (m[x] === null) !== (r[x] === null))
       .map((x) => `it has ${m[x] === null ? `no ${x}, and was added with one` : `a ${x}, and was added without one`}`);
+    if (typeof m.step === 'boolean' && m.step !== !!r.step) other.push(`it is ${m.step ? '' : 'not '}set up as step-by-step, and was added ${m.step ? 'without' : 'with'} --step`);
     const not = [
       ...wrong, ...(Array.isArray(m.bad) ? m.bad.map((x) => `setting ${plain(x)}`) : []), ...(t - unread.get(r.id) > SILENT_MS ? ['its settings can\'t be read'] : []),
       ...(m.stored === false ? ['its list can\'t be stored'] : []), ...(m.guard === false ? ['its other program was found stopped'] : []),
       ...(m.button === 'lost' && t - r.created >= NEW_MS ? ['its button has to be set up'] : []), ...other, ...(typeof m.err === 'string' ? [`error: ${plain(m.err)}`] : []),
     ];
     if (not.length) begins(r, 'settings', not); else ends(r, 'settings');
-    if (m.tC > heat) begins(r, 'heat', [`${Math.round(m.tC)} degrees C inside the Shelly`]); else if (typeof m.tC === 'number' && m.tC < heat - 5) ends(r, 'heat');
+    if (m.tC > heat) begins(r, 'heat', [`over ${heat} degrees C inside the Shelly`]); else if (typeof m.tC === 'number' && m.tC < heat - 5) ends(r, 'heat');
     const left = Object.entries(m.batteries ?? {}).filter(([, v]) => typeof v === 'number'), low = left.filter(([, v]) => v < 20);
     if (low.length) begins(r, 'battery', low.map(([k]) => `the battery of its ${plain(k)} is low`)); else if (left.length && left.every(([, v]) => v > 30)) ends(r, 'battery');
     ends(r, 'silent');
@@ -349,7 +359,7 @@ export function createBoxes(db, { send, clock = wall, limits = LIMITS, heat = HE
       try {
         for (const r of boxes.values()) {
           if (r.ended !== null || r.online !== 1 || lineSince === null) continue;
-          if (t - Math.max(r.heard_at, r.online_at, lineSince) > SILENT_MS) begins(r, 'silent', ['it is connected, but its program says nothing']);
+          if (t - Math.max(r.heard_at, r.online_at, lineSince) > SILENT_MS) begins(r, 'silent', ['as far as the broker knows it is connected, but its program says nothing']);
         }
         if (t - prunedAt < HOUR_MS) return;
         prunedAt = t;

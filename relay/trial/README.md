@@ -42,6 +42,18 @@ trial exec trial node trial.mjs help    # which commands there are
 Between two trials: `trial stop`, and `trial start` brings it back with all it has noted.
 Taken away for good: `trial down`, then the directory.
 
+New files for a trial that is there already. Nothing hangs on it, so this is also where
+the lines for the live one (`../README.md`, going up and going back) are tried first:
+
+```sh
+trial start && docker tag "$(docker inspect --format '{{.Image}}' "$(trial ps -q trial)")" zigdash-trial-trial:before
+# here, from relay/: the rsync above
+trial build && trial up -d --no-deps --no-build trial               # the new one
+docker tag zigdash-trial-trial:before zigdash-trial-trial:latest && trial up -d --no-deps --no-build trial
+docker inspect --format '{{.Image}}' "$(trial ps -q trial)"; docker image inspect --format '{{.Id}}' zigdash-trial-trial:before  # twice the same: it went back
+trial build && trial up -d --no-deps --no-build trial               # and the new one again
+```
+
 The live relay renews its certificate every two months, and tells only its own broker.
 After that: `trial kill -s HUP mosquitto`, as the live one is told.
 

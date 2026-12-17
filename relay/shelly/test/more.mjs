@@ -93,7 +93,7 @@ ok('a status at once, each minute, and soon after a change, but not more than on
 });
 ok('what a status says', () => {
   const d = device({ t: 5000, settled: false }); d.s.sensor = true; d.s.tC = 55.5; d.s.rssi = -70; d.s.memory = 4321; d.pass(M); d.hear(single(1, 1)); d.pass(5 * S); const { list, ...a } = d.closings();
-  assert.deepEqual(a, { v: 1, fw: '2.2.1', up: 70000, from: 5000, starts: 1, guard: true, err: null, sensor: 'closed', batteries: { button: 100 }, button: true, bad: [], stored: true, closed: 0, tC: 55.5, rssi: -70, mem: 4321 });
+  assert.deepEqual(a, { v: 1, step: false, fw: '2.2.1', up: 70000, from: 5000, starts: 1, guard: true, err: null, sensor: 'closed', batteries: { button: 100 }, button: true, bad: [], stored: true, closed: 0, tC: 55.5, rssi: -70, mem: 4321 });
   assert.deepEqual(list.map((c) => c.by), ['store', 'button']);
   const e = device({ with: { sensor: null, button: null } }).alive; assert.equal(e.sensor, null); assert.equal(e.button, null); assert.deepEqual(e.batteries, {});
 });

@@ -23,7 +23,7 @@ function status() {
   when.told = time();                  // a running time that starts over is seen here, so within a minute
   tells = { err: err, down: down };
   let b = {
-    v: V, fw: Shelly.getDeviceInfo().ver, up: seen, from: from, starts: kept.starts, guard: !down, err: err,
+    v: V, step: STEP, fw: Shelly.getDeviceInfo().ver, up: seen, from: from, starts: kept.starts, guard: !down, err: err,
     sensor: sensor(), batteries: batteries, button: !BUTTON ? null : !heard || !heardKept ? 'lost' : !buttonOff, bad: bad,
     stored: stored, closed: isClosed ? seen - when.closed : 0, list: kept.list
   };

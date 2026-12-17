@@ -281,18 +281,36 @@ can't tell when its button was pressed.
 Its alerts (`verifier/box.mjs`). `closing`, `program` and `firmware` are one
 for each time; the others are states, open from when they begin until marked
 seen (their `ended` says when they stopped). A state marked seen while it still
-goes on stays quiet until it has ended and begun again:
+goes on stays quiet until it has ended and begun again, or until something new
+goes wrong in it: that is another alert, with all that is wrong by then. And what
+still goes on 30 days after it was marked seen is told once more, as its row goes
+then.
 
 | kind | what it means | what to do |
 | --- | --- | --- |
 | `closing` | a closing of the contact that wasn't right: nobody asked for it, it lasted over 2.5 s, its end wasn't seen (the power went), or it came from a press the server never sent or the Shelly refused; or its list of closings was lost | `boxes show`'s closings. Again and again by nobody, or too long: look at the wiring to the gate's contact |
 | `program` | its program had stopped and was started again, by its guard or by hand | once: nothing. Often: the error in `boxes show`, and its programs installed again (`shelly/install.mjs`) |
 | `firmware` | its firmware is another one now; it may have updated itself | check that the gate still opens; if not, its programs installed again |
-| `silent` | it is connected, but its program has said nothing for 3 minutes | power the Shelly off and on; if that doesn't help, its programs installed again |
-| `settings` | something it says of itself is wrong: a setting (named), settings it can't read, its list it can't store, its guard stopped, its button not set up (a new gate has a day for that), an error, a list of the wrong shape, over 100 closings in an hour; or it has a button or a sensor that it was added without, or the other way | set it up again with `shelly/install.mjs` (`boxes renew` if its password is lost). A button that it was added without: `boxes button <home id> on`. Any other difference: its file is wrong, or it has to be added again |
-| `heat` | over 80 °C inside the Shelly; it ends below 75 | its housing: out of the sun, with air around it |
+| `silent` | as far as the broker knows it is connected, but its program has said nothing for 3 minutes. (Where the broker itself broke off, also one that is away: nobody said so for it) | power the Shelly off and on; if that doesn't help, its programs installed again |
+| `settings` | something it says of itself is wrong: a setting (named), settings it can't read, its list it can't store, its guard stopped, its button not set up (a new gate has a day for that), an error, a list of the wrong shape, over 100 closings in an hour; or it has a button or a sensor that it was added without, or the other way, or only one side has it as step-by-step | set it up again with `shelly/install.mjs` (`boxes renew` if its password is lost). A button that it was added without: `boxes button <home id> on`. Any other difference: its file is wrong, or it has to be added again |
+| `heat` | over 80 °C inside the Shelly (`HEAT` in `verifier/box.mjs`, to be set by what the week on the desk shows); it ends 5 below | its housing: out of the sun, with air around it |
 | `battery` | the battery of its button or Bluetooth sensor is below 20 %; it ends above 30 % | a new battery |
 | `presses` | three presses in a row came to nothing: not confirmed though the gate was on, or refused because the tap came late | the gate itself: its power and the contact's wiring; `boxes show`'s presses. If it says late: this server's clock (`timedatectl`), since nobody can open such a gate while that is off; then the phone's |
+
+To see each of them arrive, with a gate on the desk: `closing` by closing the
+contact on the Shelly's own page, `presses` by three taps with the phone's clock
+ten seconds slow, `silent` by stopping both programs there. The other five come
+by one made-up status, sent with the box's own login (it is in its file):
+
+```sh
+mosquitto_pub --tls-use-os-certs -h <broker> -p 8883 -u box-<home id> -P '<password>' -t zg/<home id>/up/alive \
+  -m '{"fw":"a try","from":99999,"bad":["a try"],"tC":99,"batteries":{"button":5},"list":[]}'
+```
+
+The Shelly's own next one, within a minute, ends `settings` and `heat`, and brings
+`firmware` once more; `battery` ends once its button was pressed, as the Shelly
+knows the battery only from the button. (For a gate with no button leave
+`batteries` out: nothing would end it.) Then `boxes seen` for each kind.
 
 The monitor (`deploy/monitor.sh`) tells the owner of them; nothing else does.
 Its check `boxes` asks `boxes alerts --json` every 5 minutes: if it can't
@@ -325,26 +343,55 @@ the third in a row is an alert (`presses`). A hub's gate is not affected: its
 Engine makes its own checks.
 
 **Before a new version of this goes up:** `node relay/shelly/test/whole.mjs` on
-it, here (shelly/README.md). Then on the host, from `deploy/`, the new image once
-on a copy of the database, with no network, so that it can reach nothing:
+it, here (shelly/README.md). Then on the host, from `deploy/`. First what runs
+now gets a name, for going back: the container's own image, since `latest` may be
+one that was built and never ran.
 
 ```sh
-docker tag zigdash-relay-verifier zigdash-relay-verifier:before     # what runs now, for going back
-docker compose build verifier                                       # it goes on running
+B=before-$(date +%Y%m%d-%H%M); echo $B                              # note it
+docker tag "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" zigdash-relay-verifier:$B
+tar -C .. -czf /root/verifier.$B.tgz --exclude=node_modules verifier && cp -p monitor.sh /root/monitor.sh.$B
+```
+
+Then a backup (step 8), the new files of `../verifier` (`monitor.sh` not yet), and
+the new image once on a copy of the database, with no network, so that it can
+reach nothing:
+
+```sh
+docker compose build verifier                                       # the old one goes on running
 mkdir -m 700 /root/try && sqlite3 verifier-data/verifier.db ".timeout 5000" ".backup /root/try/verifier.db" && chown -R 1000:1000 /root/try
 docker run --rm --network none -v /root/try:/data -e DB=/data/verifier.db zigdash-relay-verifier \
   node -e "import('./server.mjs').then(({ createVerifier }) => { const { db } = createVerifier(); console.log(db.prepare('pragma integrity_check').get().integrity_check, JSON.stringify(db.prepare('select kind, count(*) as n from homes group by kind').all())); })"
 rm -r /root/try
 ```
 
-It says `ok` and the number of Homes of each kind, and nothing else.
+It says `ok` and the number of Homes of each kind, and nothing else. Then the
+verifier alone: never a bare `up`, `down` or `restart`, since the broker holds
+every hub. The new `monitor.sh` goes up once the health check says `ok`:
 
-**Going back** to a version without them (the old `monitor.sh` first, step 8):
-their rows and logins stay, and that version doesn't touch them. In the app
-such a gate is offline; its own button and its remotes go on opening it. Nobody
-answers its Shelly, so that restarts itself after 5 minutes, three times, ten
-minutes apart, and then once an hour; its contact doesn't move by that. (It does
-so whenever the verifier or the broker is away for over 5 minutes.) With the new
+```sh
+docker compose up -d --no-deps --no-build verifier
+sleep 40; docker compose exec -T verifier node cli.mjs health check # a client away for less than 30 s counts as connected
+```
+
+**Going back** to the version before, the old `monitor.sh` first (step 8). It was
+never needed, so nobody has run these lines as they stand here:
+
+```sh
+B=before-20270101-1200                                              # the one you noted
+install -m 755 /root/monitor.sh.$B monitor.old && mv monitor.old monitor.sh
+rm -f /var/lib/zigdash-monitor/boxes.* /var/lib/zigdash-monitor/box-*
+tar -C .. -xzf /root/verifier.$B.tgz                                # or the next build brings the new one back
+docker tag zigdash-relay-verifier:$B zigdash-relay-verifier:latest
+docker compose up -d --no-deps --no-build verifier
+sleep 40; docker compose exec -T verifier node cli.mjs health check
+```
+
+A version without these gates leaves their rows and logins alone. In the app such a
+gate is offline; its own button and its remotes go on opening it. Nobody answers
+its Shelly, so that restarts itself after 5 minutes, three times, ten minutes
+apart, and then once an hour; its contact doesn't move by that. (It does so
+whenever the verifier or the broker is away for over 5 minutes.) With the new
 version again, each is back by itself; one whose owner's account was deleted
 meanwhile is ended at the start. For good: `homes delete` each of them while the
 new version still runs, which takes its login and role away too; then the

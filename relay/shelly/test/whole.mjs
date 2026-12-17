@@ -1,7 +1,8 @@
-// node relay/shelly/test/whole.mjs : the whole way on this computer, in real time, in about five minutes: a phone's signed tap, the live
+// node relay/shelly/test/whole.mjs : the whole way on this computer, in real time, in about six minutes: a phone's signed tap, the live
 // server as it is (../../verifier), a real broker over TLS, and a simulated Shelly (../fake/live.mjs) with its own two programs, put
 // on it by the real installer. With the admin's commands as they are typed, and the relay's watch (../../deploy/monitor.sh) on stubs
-// that send nothing. By hand, not in GitHub's checks: before any of it goes to the real server. Needs mosquitto, openssl and dash.
+// that send nothing. By hand, not in GitHub's checks: before any of it goes to the real server. Needs mosquitto with its mosquitto_pub,
+// openssl and dash.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -125,6 +126,13 @@ test('the whole way', { skip }, async (t) => {
   assert.equal(x.v.db.prepare("select count(*) as n from people_presses where method = 'app' and why = 'ok'").get().n, 12);
   for (const a of [['boxes', 'show', home], ['boxes', 'list'], ['homes', 'status']]) { r = await cli(...a); assert.equal(r.code, 0, r.out); console.log(`\n${r.out}\n`); }
   const has = x.v.boxLink.boxes.closings(home).reduce((s, e) => s + (e.many ?? 1), 0); say(`the contact closed ${closings()} times, and the server has ${has}`); assert.equal(has, closings()); same(await watch('boxes'), []);
+
+  // ---------- the alerts that a good gate never gives: by the one status that ../../README.md says how to send, as it stands there ----------
+  const [line] = /^mosquitto_pub [^`]*'$/m.exec(fs.readFileSync(at('README.md'), 'utf8')), its = { '<broker>': 'localhost', 8883: tls, '<home id>': home, '<password>': again.server.pass }, kinds = (l) => l.map((x) => / hub \w+: (\w+), "/.exec(x)[1]).sort();
+  r = await run('sh', ['-c', line.replace(/<.*?>|8883/g, (w) => its[w])], { env: { ...process.env, SSL_CERT_FILE: path.join(dir, 'ca.pem') } }); assert.equal(r.code, 0, r.out); await sleep(1000);
+  same(kinds(await watch('boxes')), ['battery', 'firmware', 'heat', 'program', 'settings']); assert.equal(await button('its button, so its battery is known again', 4000), 1); // and a status comes soon after it
+  same(x.v.boxLink.boxes.alerts().map((a) => [a.kind, a.ended !== null]), [['battery', true], ['firmware', true], ['firmware', true], ['heat', true], ['program', true], ['settings', true]]);
+  for (const kind of ['battery', 'firmware', 'heat', 'program', 'settings']) { r = await cli('boxes', 'seen', home, kind); assert.equal(r.code, 0, r.out); } same(await watch('boxes'), []);
 
   // ---------- its Home is deleted ----------
   r = await cli('homes', 'delete', home); assert.equal(r.code, 0, r.out); await rest(); same(await tap('its Home is deleted'), [403, 'not a member', 0]); await sleep(2000);
