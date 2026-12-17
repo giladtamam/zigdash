@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.4 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.5 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -60,10 +60,19 @@ Scoring history:
   - the Buttons Add path's Cancel goes back to the list;
   - step 5's wording;
   - line references.
+- **Rev 3.5** (after the 9/10, before showing the owner):
+  - The "closes by itself" tie to the rev turned out to be on purpose for
+    setups (#39). A4 now keeps it for every setup step, and fixes only the
+    renames, put-rights and Buttons saves.
+  - A3 speaks on any setup mark of a confirmed gate with a sensor.
+  - A3's texts are listed.
+  - Effort is about 10 evenings.
+  - A3 ships with or after A4.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
-  Engine, verifier). Each step can ship on its own.
+  Engine, verifier). Each step can ship on its own, except A3, which ships
+  with or after A4 (it needs A4's Engine version and the shared cases).
 - **Part B** is design only, for a building of about 100 invitees. It is not
   built, and it is gated like the buildings plan: committees say yes first.
 
@@ -105,12 +114,18 @@ page. It isn't there.
    - The hub keeps the owner's "closes by itself" answer as the gate's rev
      at that moment (`people.js` `autoClose`: key → rev). People may take
      the gate only while the rev stays the same (`people.js:646-648`).
-   - Several things set a new rev with no change that matters for safety:
+   - **That tie is on purpose for setups.** People P2's review (#39) bound
+     the answer to the rev so that "a gate set up again or changed needs
+     the owner's confirmation again" (`people.js:620-621`). This plan keeps
+     that for every setup step.
+   - **But three things set a new rev that are not a setup, and change
+     nothing that matters for safety:**
      - a rename in Zigbee2MQTT (`gates.js:546-557`);
      - both put-right paths for the retained copy (`gates.js:668-688`);
      - a Buttons save, which sends the same input and sensor
-       (`gate_buttons_screen.dart:106`);
-     - any other save from a phone.
+       (`gate_buttons_screen.dart:106`).
+
+     Losing the answer to these was never the intent.
    - The new test at the end of `hub/test/people.test.js` (`todo`) shows the
      rename case. After a rename the gate is named right, but `people` is
      false. The file still passes: 79 pass, 1 todo.
@@ -352,16 +367,23 @@ port would mean copying its whole interface.
 (`peopleCanTake(old, state)`), and it won't be after this mark. "Won't be"
 means:
 - the new input isn't OPEN;
-- and either there's no sensor, or the Engine predates
-  `peopleKeepsConfirmationFrom`, or a field outside A4's "may differ" list
-  changes.
+- and one of these holds:
+  - there's no sensor;
+  - this mark is a setup step (A4 never carries those);
+  - the Engine predates `peopleKeepsConfirmationFrom`;
+  - a field outside A4's "may differ" list changes.
+
+So on a confirmed gate with a sensor, a setup run that sends a mark says
+so. The owner confirms "closes by itself" again on the People screen, as
+today. A Buttons save on an A4 Engine stays quiet.
 
 **One set of cases on both sides.** The rule lives in one fixture,
 `test/fixtures/people_carry.json`, next to the existing shared
 `gate_contract.json` (`gates.test.js:2415` reads that one). Both CI jobs
 check out the whole repo and run from the root.
 - The fixture holds cases, not just field names: an old gate, a new gate,
-  and whether the confirmation carries.
+  whether the change is a setup step, and whether the confirmation
+  carries.
 - The hub test runs A4's comparison on each case, and the Dart test runs
   the guard's.
 - So a new hub field the Dart guard doesn't model fails a case.
@@ -377,6 +399,18 @@ check out the whole repo and run from the root.
 - **`_markStep`** (a new gate's test press) passes through. A new gate isn't
   People's, so the guard never speaks there.
 
+**New texts** (`lib/l10n/app_*.arb`, all 13 languages; AI translations are
+fine):
+
+| Key | English | Hebrew |
+|---|---|---|
+| `gatePeopleStopped` | "{gate} no longer opens for People." | "{gate} כבר לא נפתח דרך People." |
+| `gatePeopleWillStop` | "{gate} will stop opening for People." | "{gate} יפסיק להיפתח דרך People." |
+| `gatePeopleSaveAnyway` | "Save anyway" | "לשמור בכל זאת" |
+
+"OK" and "Cancel" are the existing ones. "People" stays as the feature's
+name in Hebrew too, as `peopleTitle` does.
+
 That day's change from OPEN to step-by-step would have shown the first
 line.
 
@@ -389,6 +423,8 @@ line.
   again;
 - a Buttons-only save doesn't ask on an A4 Engine, and asks on an older
   one;
+- a setup run on a confirmed gate with a sensor, same answers: the sensor
+  save asks (a setup step never carries);
 - with People off, before the People state arrives, or for a gate that
   isn't People's, nothing shows;
 - opened with nothing else watching the People state, the hook still sees
@@ -398,7 +434,7 @@ line.
   added and no error;
 - the Dart guard passes every case in `test/fixtures/people_carry.json`.
 
-### A4. The hub keeps "closes by itself" when nothing about safety changed, and republishes People's state (Engine)
+### A4. The hub keeps "closes by itself" across renames, put-rights and Buttons saves, and republishes People's state (Engine)
 
 **Where.** The `gatesCommit` wrapper in `people.js` (:459-464), not the
 base in `gates.js:395`, which knows nothing of People. Every
@@ -421,6 +457,13 @@ wrapper. `gatesAdopt` doesn't go through it (below).
    - the gate is in both the old and new `Map`;
    - its rev changed;
    - the confirmation points at the old rev;
+   - **the commit isn't a setup step.** A mark that doesn't name `buttons`
+     is a setup step: `_markStep`, `_markInput` and the sensor save never
+     send them (`Gate.toJson`, `'buttons': ?buttons`, `gate.dart`). Only the
+     Buttons save does (`gate_buttons_screen.dart:106`). A setup step never
+     carries, so a gate set up again needs the owner's confirmation again,
+     as today (`people.js:620-621`). `gatesMark` (`gates.js:809`) tells the
+     wrapper which kind of mark it is.
    - **everything but `name`, `buttons`, `by`, `at` and `rev` is the same.**
      That list names what may differ, so a field added later is compared,
      and a change to it drops the confirmation. The comparison is deep and
@@ -474,7 +517,8 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 **Tests (hub):**
 - the `todo` test becomes a real test;
 - both put-right paths keep the confirmation;
-- a Buttons-only save keeps it;
+- a Buttons-only save (a mark that names `buttons`) keeps it;
+- a setup mark (no `buttons`) with the same answers drops it, as today;
 - a change to `pressSeconds`, the sensor or `input` drops it. `endpoint`
   can't change through `mark`, which refuses it (`gates.js:849`), so a
   unit test of the comparison covers it;
@@ -685,8 +729,8 @@ services").
   - A hub still on an older Engine gets A3's older-Engine rule until it
     updates.
 - **A5:** any release.
-- **Effort:** A1 one evening, A2 one, A3 two and a half, A4 two and a
-  half, A5 half, A6 one. About 9 evenings.
+- **Effort:** A1 one evening, A2 one and a half, A3 three (with the 13
+  languages), A4 two and a half, A5 half, A6 one. About 10 evenings.
 - **The "no new gate features before the first installs" rule:** these are
   fixes to existing invite and gate flows, found in the owner's own trial,
   not new features.
