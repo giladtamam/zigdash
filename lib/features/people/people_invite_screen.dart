@@ -23,6 +23,7 @@ import 'people_homes.dart';
 import 'people_account.dart' show peopleAccountProvider, peopleSessionProvider;
 import 'people_code_again.dart';
 import 'people_push.dart';
+import 'people_wait_poll.dart';
 
 enum _Step { confirm, accepting, notice, email, code, gone, waiting, none }
 
@@ -122,6 +123,9 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
   /// Codes sent: "Send a new code" waits after each.
   var _sends = 0;
 
+  /// While this phone waits for the owner: asks again by itself (people-invite-simple.md, step A1).
+  late final _poll = PeopleWaitPoll(_openHomesQuietly);
+
   PeopleClient get _client => ref.read(peopleClientProvider);
 
   @override
@@ -134,6 +138,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _poll.dispose();
     _email.dispose();
     _code.dispose();
     super.dispose();
@@ -142,6 +147,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
   /// Back in the app while waiting: the owner may have approved meanwhile.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _poll.foreground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed && _step == _Step.waiting && !_busy) _run(_openHomes);
   }
 
@@ -306,6 +312,36 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
     }
   }
 
+  /// An ask of its own while waiting: moves on only when there is a Home to
+  /// open (or Settings to go back to); otherwise nothing changes on screen.
+  /// No spinner, no error, an error showing stays, and the button stays as
+  /// it is. Nothing while the button's own ask runs.
+  Future<void> _openHomesQuietly() async {
+    bool moved() => _busy || _step != _Step.waiting;
+    if (!mounted || moved()) return;
+    final homes = ref.read(peopleHomesProvider.notifier);
+    final hub = widget.token == null ? peopleHasHub(ref.read(connectionsStreamProvider.future)) : Future.value(false);
+    final r = await homes.refresh();
+    if (!mounted || moved() || r != PeopleCall.ok) return;
+    final hasHub = await hub;
+    if (!mounted || moved()) return;
+    final end = peopleSignInEnd(
+      invite: widget.token != null,
+      back: widget.back,
+      hub: hasHub,
+      homes: ref.read(peopleHomesProvider),
+      waiting: homes.waiting,
+    );
+    switch (end) {
+      case PeopleSignInOpens(:final home):
+        context.go(Routes.peopleHome(home));
+      case PeopleSignInBack():
+        _back();
+      case PeopleSignInStays():
+        break;
+    }
+  }
+
   /// Accepts the invite, then opens the Homes with the new one in them.
   /// [signedInNow]: the person came with this link to sign in, so one used
   /// already opens the gates they have.
@@ -340,6 +376,7 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    _poll.waiting = _step == _Step.waiting;
     // Who is signed in here, and the way to be someone else.
     final signedInAs = [
       if (_signedInAs case final contact?) ...[

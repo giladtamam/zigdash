@@ -14,6 +14,7 @@ import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_code_again.dart';
 import 'package:zigdash/features/people/people_homes.dart';
 import 'package:zigdash/features/people/people_invite_screen.dart';
+import 'package:zigdash/features/people/people_wait_poll.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
@@ -429,6 +430,68 @@ void main() {
     await tester.tap(find.byKey(const Key('people-not-you')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('people-notice')), findsOneWidget);
+  });
+
+  group('the waiting step asks again by itself (people-invite-simple.md A1)', () {
+    int homesAsked() => verifier.calls.where((c) => c == 'homes').length;
+
+    testWidgets('every 15 s, silently; the Home opens once the owner approves', (tester) async {
+      verifier
+        ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+        ..has = const []
+        ..waiting = 1;
+      await pump(tester, at: Routes.peopleSignIn);
+      expect(find.byKey(const Key('people-invite-waiting')), findsOneWidget);
+      final first = homesAsked();
+      await tester.pump(peopleWaitEvery);
+      await tester.pumpAndSettle();
+      expect(homesAsked(), first + 1);
+      expect(find.byKey(const Key('people-invite-waiting')), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('people-invite-check'))).onPressed, isNotNull);
+      verifier
+        ..has = const [PeopleHome(home: '0123456789abcdef')]
+        ..waiting = 0;
+      await tester.pump(peopleWaitEvery);
+      await tester.pumpAndSettle();
+      expect(find.text('people 0123456789abcdef'), findsOneWidget);
+    });
+
+    testWidgets('an error showing stays; only a Home to open moves the screen on', (tester) async {
+      verifier
+        ..signedIn = const PeopleSession(phone: 'ph1', person: 'p1', contact: 'n***@g***.com')
+        ..has = const []
+        ..waiting = 1;
+      await pump(tester, at: Routes.peopleSignIn);
+      verifier.homesAnswer = PeopleCall.unreachable;
+      await tester.tap(find.byKey(const Key('people-invite-check')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-error')), findsOneWidget);
+      final first = homesAsked();
+      // Not reached again, then heard but still waiting: the error and the button stay as they are.
+      await tester.pump(peopleWaitEvery);
+      await tester.pumpAndSettle();
+      verifier.homesAnswer = PeopleCall.ok;
+      await tester.pump(peopleWaitEvery);
+      await tester.pumpAndSettle();
+      expect(homesAsked(), first + 2);
+      expect(find.byKey(const Key('people-error')), findsOneWidget);
+      expect(find.byKey(const Key('people-invite-waiting')), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('people-invite-check'))).onPressed, isNotNull);
+      // Nothing shared any more (removed meanwhile): said only on the button's ask.
+      verifier.waiting = 0;
+      await tester.pump(peopleWaitEvery);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-invite-waiting')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('people-invite-check')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-invite-none')), findsOneWidget);
+      // Past waiting: no more asks of its own.
+      final asked = homesAsked();
+      await tester.pump(peopleWaitEvery * 4);
+      await tester.pumpAndSettle();
+      expect(homesAsked(), asked);
+    });
   });
 
   testWidgets('not reached: says so, and tries again', (tester) async {

@@ -1,6 +1,8 @@
 /// ZigGate people: a Home this person opens gates in (people P15). Only its
 /// gates, each in the gate tile's look; nothing of Zigbee. Waiting for the
-/// owner's approval says so instead.
+/// owner's approval says so instead, and so does a gate not ready yet: both
+/// ask again by themselves, and on "Check again" (people-invite-simple.md,
+/// step A1).
 library;
 
 import 'package:flutter/material.dart';
@@ -15,6 +17,7 @@ import 'people_client.dart' show PeopleCall;
 import 'people_gate_tile.dart';
 import 'people_homes.dart';
 import 'people_screen.dart' show peopleCallError;
+import 'people_wait_poll.dart';
 
 class PeopleHomeScreen extends ConsumerStatefulWidget {
   const PeopleHomeScreen({super.key, required this.home});
@@ -25,7 +28,7 @@ class PeopleHomeScreen extends ConsumerStatefulWidget {
   ConsumerState<PeopleHomeScreen> createState() => _PeopleHomeScreenState();
 }
 
-class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
+class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> with WidgetsBindingObserver {
   /// A refresh on its way: with no gates to show, a spinner, not a line.
   /// True from the start, so a Home just added never flashes one.
   var _refreshing = true;
@@ -36,11 +39,30 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
   /// Counts the refreshes: only the last one's answer counts.
   var _loads = 0;
 
+  /// Asks again by itself while a line that waits shows.
+  late final _poll = PeopleWaitPoll(() => _refresh(quiet: true));
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _remember();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poll.dispose();
+    super.dispose();
+  }
+
+  /// Back in the app: the owner may have approved, or readied the gate, meanwhile.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    _poll.foreground = resumed;
+    if (resumed) _refresh(quiet: true);
   }
 
   /// The start location, only for a Home this person has (not any deep link).
@@ -58,14 +80,20 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
     // Another Home: its own refresh, nothing said of the last one's.
     _refreshing = true;
     _last = null;
+    _poll.reset();
     _refresh();
   }
 
-  Future<void> _refresh() async {
+  /// Asks the verifier again. [quiet] (an ask of its own, not a pull or the
+  /// button): no spinner, nothing while another refresh runs, and an answer
+  /// that isn't heard changes nothing on screen.
+  Future<void> _refresh({bool quiet = false}) async {
+    if (quiet && _refreshing) return;
     final load = ++_loads;
-    if (!_refreshing) setState(() => _refreshing = true);
+    if (!quiet && !_refreshing) setState(() => _refreshing = true);
     final r = await ref.read(peopleHomesProvider.notifier).refresh();
     if (!mounted || load != _loads) return;
+    if (quiet && r != PeopleCall.ok && r != PeopleCall.signedOut) return;
     setState(() {
       _refreshing = false;
       _last = r;
@@ -90,13 +118,32 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
     const spinner = Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
     final last = _last;
     final failed = last == null || last == PeopleCall.ok || last == PeopleCall.signedOut ? null : peopleCallError(l10n, last);
+    // Under a line that waits, an offline Home and a failure: one way to ask again.
+    final check = Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FilledButton(
+          key: const Key('people-home-check'),
+          onPressed: _refreshing ? null : _refresh,
+          child: Text(l10n.peopleBrokerCheckAgain),
+        ),
+      ),
+    );
+    final pending = home != null && home.pending;
+    final noGates = !pending && home != null && home.gates.isEmpty && !_refreshing && failed == null && !home.offline;
+    // Asked again by itself only while it waits: never offline (the verifier
+    // waits for an away hub on every ask), never once gates show.
+    _poll.waiting = pending || noGates;
     // Scrollable whatever it shows, so a pull always asks again.
     final body = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        if (home != null && home.pending)
-          line(l10n.peopleHomePending, const Key('people-home-pending'))
+        if (pending) ...[
+          line(l10n.peopleHomePending, const Key('people-home-pending')),
+          check,
+        ]
         // Gates already known stay on screen while it asks again.
         else if (home != null && home.gates.isNotEmpty)
           for (final g in home.gates)
@@ -111,20 +158,24 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> {
             )
         else if (_refreshing)
           spinner
-        else if (failed != null)
-          line(failed, const Key('people-home-failed'))
-        else if (home == null)
+        else if (failed != null) ...[
+          line(failed, const Key('people-home-failed')),
+          check,
+        ] else if (home == null)
           // No longer this person's: the app is opening another.
           spinner
-        else if (home.offline)
-          line(l10n.peopleHomeOffline, const Key('people-home-offline'))
-        else
+        else if (home.offline) ...[
+          line(l10n.peopleHomeOffline, const Key('people-home-offline')),
+          check,
+        ] else ...[
           // The gate itself isn't ready (nothing is "shared" one by one);
           // an owner is not told to ask the owner.
           line(
             home.role == 'owner' ? l10n.peopleNoGateShareable : l10n.peopleHomeNoGateReady,
             const Key('people-home-no-gates'),
           ),
+          check,
+        ],
       ],
     );
     return Scaffold(
