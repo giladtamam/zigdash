@@ -1,6 +1,6 @@
 # People: invite → accept → done
 
-Status: plan, rev 3.6 (2026-12-17). Nothing built except one test, marked
+Status: plan, rev 3.6.1 (2026-12-17). Nothing built except one test, marked
 `todo`, that proves a bug (A4).
 
 Scoring history:
@@ -77,6 +77,12 @@ Scoring history:
   - the A4 tests no longer let the setup rule hide the field rule;
   - "Save anyway" reuses `connSaveAnyway`;
   - Risks names the same-answer setup ask.
+- **Rev 3.6 scored 9/10** (no blockers, no should-fixes). Rev 3.6.1 takes
+  its nits:
+  - a line reference;
+  - the `input` test goes OPEN → step;
+  - the marked gates are kept in a set cleared with the depth counter, so
+    a nested mark could never carry.
 
 **Parts.**
 - **Part A** is a batch of fixes to today's invite and gate flows (app,
@@ -484,6 +490,10 @@ wrapper. `gatesAdopt` doesn't go through it (below).
      - Other gates in the same commit still follow the field rule. A mark
        of gate A applies gate B's pending rename as a nested commit
        (`gates.js:407`), and B must still carry.
+     - The marked gates collect in a set on the Engine, cleared in the same
+       `finally` as the depth counter. So even a mark that ever ran nested
+       could not carry (fails closed). Today a mark's commit is always the
+       outermost one (`gates.js:714`, `:828`, `:869`).
    - **everything but `name`, `buttons`, `by`, `at` and `rev` is the same.**
      That list names what may differ, so a field added later is compared,
      and a change to it drops the confirmation. The comparison is deep and
@@ -541,10 +551,10 @@ wrapper. `gatesAdopt` doesn't go through it (below).
 - a setup mark (no `buttons`) with the same answers drops it, as today;
 - a setup mark of gate A while gate B has a rename pending: A's
   confirmation drops and B's carries;
-- a change to `pressSeconds`, the sensor or `input`, sent in a mark that
-  names `buttons` (so the field rule is what drops it, not the setup
+- a change to `pressSeconds`, the sensor, or `input` from OPEN to step,
+  sent in a mark that names `buttons` (so the field rule is what drops it, not the setup
   rule), drops it. `endpoint` can't change through `mark`, which refuses
-  it (`gates.js:849`), so the comparison's unit test and the fixture
+  it (`gates.js:851`), so the comparison's unit test and the fixture
   cover it;
 - a removed gate drops it;
 - a carried confirmation survives an Engine restart;
