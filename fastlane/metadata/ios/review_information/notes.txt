@@ -1,7 +1,7 @@
 ZigDash controls a Zigbee2MQTT smart home over MQTT on the user's local network. Reviewing it does not need any hardware:
 
 1. Open the app. On the first screen ("What runs your Zigbee?") tap "Nothing yet", then scroll down and tap "Try the demo home". A demo home opens with lights, blinds, plugs and sensors.
-2. The dashboard, device pages, Scenes, the Wall display (⋯ menu) and Settings (⋯ menu) can be opened in the demo. The demo has no hub behind it, so a tap that would switch a device answers "Not connected — change not sent" and a scene answers "Not connected — can't activate the scene"; at the user's home, with their own Zigbee2MQTT hub, the same taps switch the devices. The Automations tab only says "Automations run on your own hub.", and "Share this home" is left out of the ⊕ menu in the demo, because both need a real hub.
+2. The dashboard, device pages, Scenes, the Wall display (⋯ menu) and Settings (⋯ menu) can be opened in the demo. The demo has no hub behind it, so a tap that would switch a device answers "Not connected — change not sent"; at the user's home, with their own Zigbee2MQTT hub, the same taps switch the devices. The Automations tab only says "Automations run on your own hub.", and "Share this home" is left out of the ⊕ menu in the demo, because both need a real hub.
 
 ZigDash Pro (in-app purchase "zigdash_pro", non-consumable) is in ⋯ › Settings › ZigDash Pro, with Restore purchase on the same screen.
 
