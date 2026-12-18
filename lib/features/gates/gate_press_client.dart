@@ -46,10 +46,20 @@ GatePressResult gatePressResultOf(
 /// A gate's last press: its result, when it came (on the client's
 /// monotonic clock) and what the tile kept with it ([keep]).
 class GatePressRecord {
-  const GatePressRecord(this.result, this.at, {this.id, this.keep});
+  const GatePressRecord(
+    this.result,
+    this.at, {
+    this.id,
+    this.keep,
+    this.late = false,
+  });
 
   final GatePressResult result;
   final Duration at;
+
+  /// The answer came after the wait, in place of the "no answer" it left:
+  /// the relay let go long before (gate-polish.md §2).
+  final bool late;
 
   /// The press's id, while its answer may still come.
   final String? id;
@@ -145,6 +155,22 @@ class GatePressClient {
 
   /// The last press of gate [ieee], or null.
   GatePressRecord? record(String ieee) => _last[normalizeIeee(ieee)];
+
+  /// The client's monotonic clock, the one [GatePressRecord.at] is on.
+  Duration now() => _elapsed();
+
+  /// Gate [ieee]'s accepted press while it shows Pressed (the hub's 3 s
+  /// gap), for the line on its button (gate-polish.md §2); null otherwise.
+  GatePressRun? run(String ieee) {
+    final key = normalizeIeee(ieee);
+    final r = _last[key];
+    if (r == null || _expired.contains(key)) return null;
+    if (r.result != GatePressResult.pressed &&
+        r.result != GatePressResult.pressedHold) {
+      return null;
+    }
+    return (at: r.at, now: _elapsed, late: r.late);
+  }
 
   /// What the tile shows of gate [ieee]'s last press now: a press on its
   /// way; an accepted press for the hub's 3 s gap; "stopped" and "missing"
@@ -323,7 +349,7 @@ class GatePressClient {
     _sent.remove(id);
     final result = gatePressResultOf(r, hold: sent.hold);
     if (result == GatePressResult.late) _mgr.hubClock.late();
-    _record(sent.ieee, result, keep: now.keep);
+    _record(sent.ieee, result, keep: now.keep, late: true);
   }
 
   GatePressResult _record(
@@ -331,9 +357,16 @@ class GatePressClient {
     GatePressResult result, {
     String? id,
     Object? keep,
+    bool late = false,
   }) {
     if (_disposed) return result;
-    _last[ieee] = GatePressRecord(result, _elapsed(), id: id, keep: keep);
+    _last[ieee] = GatePressRecord(
+      result,
+      _elapsed(),
+      id: id,
+      keep: keep,
+      late: late,
+    );
     _forgetOldIds();
     // Redraw when the result stops being shown.
     _expiry.remove(ieee)?.cancel();

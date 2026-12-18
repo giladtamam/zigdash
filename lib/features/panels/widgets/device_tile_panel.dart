@@ -142,6 +142,8 @@ class DeviceTilePanel extends ConsumerWidget {
               view: gate.view,
               onPress: gate.onPress,
               onHoldPress: gate.onHoldPress,
+              run: gate.run,
+              pressSeconds: gate.pressSeconds,
               // The gate's page; a kiosk keeps the sheet (pages are outside
               // it).
               onOpenDetails: ref.watch(kioskProvider).on

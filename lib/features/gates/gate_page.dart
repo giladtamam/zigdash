@@ -551,7 +551,15 @@ class _Hero extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        Center(child: GateChipLabel(view.chip, large: true)),
+        // Its own node, so a press's outcome is read alone, once, when it
+        // comes (gate-polish.md §2); otherwise it merges into the card.
+        Center(
+          child: Semantics(
+            container: true,
+            liveRegion: view.outcome,
+            child: GateChipLabel(view.chip, large: true),
+          ),
+        ),
         if (status != null) ...[
           const SizedBox(height: 8),
           Text(
@@ -568,6 +576,8 @@ class _Hero extends StatelessWidget {
             view: view,
             onPress: controls.onPress,
             onHoldPress: controls.onHoldPress,
+            run: controls.run,
+            pressSeconds: controls.pressSeconds,
           ),
         ],
         if (warning != null) ...[
