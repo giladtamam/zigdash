@@ -46,4 +46,10 @@ for page in sorted(p for p in META.iterdir() if (p / 'keywords.txt').exists()):
     for problem in problems(page):
         bad += 1
         print(f'       {problem}')
+# What's New and the review notes: Apple takes 4,000 characters at most.
+for f in sorted(META.glob('*/release_notes.txt')) + [META / 'review_information' / 'notes.txt']:
+    n = len(f.read_text(encoding='utf-8').strip())
+    if n > 4000:
+        bad += 1
+        print(f'       {f.parent.name}/{f.name}: {n} characters, 4000 at most')
 sys.exit(1 if bad else 0)

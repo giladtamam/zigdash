@@ -1,6 +1,6 @@
 • People ist einfacher: Wer eine Einladung per E-Mail annimmt, ist mit diesem Telefon sofort drin.
 • Ein Telefon, das auf die Freigabe wartet, prüft jetzt von selbst erneut und hat die Taste „Erneut prüfen“.
 • „Einladen“ prüft zuerst, ob sich eines deiner Tore teilen lässt.
-• „Tor einrichten“ warnt dich, bevor eine Änderung ein Tor für People nicht mehr öffnen lässt. Ein Tor umzubenennen oder einen Taster hinzuzufügen, sperrt es nicht mehr.
+• „Tor einrichten“ warnt dich, bevor eine Änderung ein Tor für People nicht mehr öffnen lässt. Ein Tor umzubenennen oder einen Taster hinzuzufügen, nimmt es People nicht mehr weg.
 • „Zu einem Dashboard hinzufügen“ ist jetzt auf der Seite des Tors, in den Tor-Einstellungen.
 • VoiceOver findet alles an seinem Platz, auch auf dem iPad und wenn das iPhone quer gehalten wird.
