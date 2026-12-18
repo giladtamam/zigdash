@@ -983,6 +983,13 @@ void main() {
           find.ancestor(of: f, matching: find.byType(AnimatedOpacity)).first,
         )
         .opacity;
+    // The glow fades by its shadow's own colour (no opacity over a blur).
+    double glowAlpha(WidgetTester tester) =>
+        (tester.widget<DecoratedBox>(glow).decoration as BoxDecoration)
+            .boxShadow!
+            .single
+            .color
+            .a;
     Material fill(WidgetTester tester) => tester.widget<Material>(
       find.descendant(
         of: find.byType(FilledButton),
@@ -1018,7 +1025,7 @@ void main() {
         'time, then the line and the glow fade out', (tester) async {
       await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
       expect(lineDone(tester), 0);
-      expect(opacityOf(tester, glow), 1);
+      expect(glowAlpha(tester), closeTo(0.4, 0.001));
 
       await tester.pump(const Duration(milliseconds: 500));
       expect(lineDone(tester), closeTo(0.5, 0.01));
@@ -1032,9 +1039,12 @@ void main() {
       await tester.pump(frame);
       expect(lineDone(tester), 1);
       expect(opacityOf(tester, line), 0);
-      expect(opacityOf(tester, glow), 0);
 
-      await tester.pump(const Duration(milliseconds: 300));
+      // Half way through the fade the glow is half as strong.
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(glowAlpha(tester), closeTo(0.2, 0.01));
+
+      await tester.pump(const Duration(milliseconds: 150));
       await tester.pump(frame);
       expect(line, findsNothing);
       expect(glow, findsNothing);

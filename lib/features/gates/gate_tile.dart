@@ -399,14 +399,16 @@ class _GateActionButtonState extends State<GateActionButton>
   }
 
   /// The glow behind the button while the relay holds: a 10 dp blur, inside
-  /// the cards' 14 dp edge, so nothing clips it.
+  /// the cards' 14 dp edge, so nothing clips it. It fades by its own colour,
+  /// never under an opacity: Impeller draws a blurred shadow under one at
+  /// full strength, so it would stay bright and then vanish.
   Widget _glow(SignalColors roles) {
     if (_phase == _Line.none) return const SizedBox.shrink();
     return IgnorePointer(
-      child: AnimatedOpacity(
-        opacity: _phase == _Line.running ? 1 : 0,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: _phase == _Line.running ? 0.4 : 0),
         duration: SignalMotion.of(context, SignalMotion.standard),
-        child: DecoratedBox(
+        builder: (context, alpha, _) => DecoratedBox(
           key: const Key('gate-press-glow'),
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.all(
@@ -414,7 +416,7 @@ class _GateActionButtonState extends State<GateActionButton>
             ),
             boxShadow: [
               BoxShadow(
-                color: roles.active.withValues(alpha: 0.4),
+                color: roles.active.withValues(alpha: alpha),
                 blurRadius: 10,
               ),
             ],
