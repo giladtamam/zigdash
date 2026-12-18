@@ -1,7 +1,6 @@
-• Nettverkskart: se hvordan Zigbee-enhetene dine når huben, hvem som snakker via hvem, og hvilke koblinger som er svake (Enheter › ⋯ › Nettverkskart). Del det som et bilde med deleknappen øverst. Fungerer med Zigbee2MQTT, direkte eller via Home Assistant.
-• Porter: en ny bryter «Trykk uten å holde» på portens side, for en port uten sensor som åpner, stopper og lukker med samme knapp. Av som standard; hver telefon velger selv.
-• Porter: en Zigbee-knapp SONOFF SNZB-01P kan nå trykke på en port, som reserve for telefonen. Legg den til hjemme i Portinnstillinger › Knapper. Historikken viser hvilken knapp som trykket.
-• People er nå på siden til hver port: trykk på portens navn på flisen, deretter People, for å invitere noen, godkjenne en ny telefon eller se hvem som kan åpne portene dine.
-• People for større boliger: søket finner personer, invitasjoner og lenker etter navn, og «12» finner leilighet 12 og 112, så skriv leiligheten først, som «12 Dana». Listen er rask også med 200 personer, og kodetrinnet har «Send en ny kode».
-• Logget ut på denne telefonen? Innstillinger › Porttilgang logger deg inn igjen. Og hvis ingen av portene dine kan deles ennå, forteller Inviter deg nå hva du må fikse, i stedet for å sende en invitasjon som ikke åpner noen port.
-• Hvis du deler anonyme bruksdata, teller ZigDash nå også når siden til en enhet åpnes, bare med typen enhet, aldri hvilken enhet.
+• People er enklere: når du godtar en invitasjon på e-post, kommer telefonen inn med en gang.
+• En telefon som venter på godkjenning, sjekker igjen av seg selv og har knappen «Sjekk igjen».
+• «Inviter» sjekker først at minst én av portene dine kan deles.
+• Portoppsettet varsler deg før en endring gjør at en port slutter å åpne via People. Å gi en port nytt navn eller legge til en knapp gjør ikke det lenger.
+• «Legg til på et dashbord» finnes nå på portens side, under Portinnstillinger.
+• VoiceOver finner alt på riktig sted, også på iPad og når iPhonen holdes på tvers.

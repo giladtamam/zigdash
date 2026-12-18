@@ -1,7 +1,7 @@
 name: zigdash
 description: "Material 3 MQTT dashboard for Zigbee2MQTT control."
 publish_to: 'none'
-version: 3.17.0+166
+version: 3.17.0+167
 
 environment:
   sdk: ^3.8.0

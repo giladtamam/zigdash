@@ -1,1 +1,1 @@
-zigbee,panel,mqtt,chytrá,domácnost,zásuvka,senzor,vypínač,dálkové,broker,hub,lampa
+zásuvka,vypínač,čidlo,senzor,žárovka,světlo,chytrá,domácnost,topení,ovládání,rolety,termostat,lampa
