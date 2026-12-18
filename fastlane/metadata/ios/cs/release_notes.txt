@@ -1,9 +1,6 @@
-• Odkazy s pozvánkou teď otevírají ZigDash: klepněte na odkaz v e-mailu a pozvánka se otevře v aplikaci.
-• Widgety na ploše teď najdou vaše zařízení: jednou otevřete ZigDash a pak widget přidejte nebo upravte (iOS 17 nebo novější). Na domácí Wi-Fi klepnutí zapne nebo vypne světlo či zásuvku nebo pohne roletou; s Home Assistant otevře zařízení v ZigDash.
-• Mapa sítě: podívejte se, jak se vaše zařízení Zigbee dostávají k hubu, kdo komunikuje přes koho a která spojení jsou slabá (Zařízení › ⋯ › Mapa sítě). Sdílejte ji jako obrázek tlačítkem sdílení nahoře. Funguje se Zigbee2MQTT, přímo nebo přes Home Assistant.
-• Brány: nový přepínač „Stisk jedním klepnutím“ na stránce brány, pro bránu bez senzoru, která se otevírá, zastavuje a zavírá stejným tlačítkem. Ve výchozím stavu vypnuto; každý telefon si volí sám.
-• Brány: tlačítko Zigbee SONOFF SNZB-01P teď může stisknout bránu, jako záloha telefonu. Přidejte ho doma v Nastavení brány › Tlačítka. Historie ukazuje, které tlačítko stisklo.
-• People je teď na stránce každé brány: klepněte na název brány na její dlaždici a pak na People, abyste někoho pozvali, schválili nový telefon nebo viděli, kdo může otevírat vaše brány.
-• People pro větší domy: hledání najde lidi, pozvánky a odkazy podle jména a „12“ najde byty 12 a 112, takže pište číslo bytu na začátek, třeba „12 Dana“. Seznam zůstává rychlý i s 200 lidmi a u kódu je „Poslat nový kód“.
-• Odhlášeni na tomto telefonu? Nastavení › Přístup k bránám vás znovu přihlásí. A pokud zatím nejde sdílet žádnou z vašich bran, Pozvat vám teď řekne, co opravit, místo aby odeslalo pozvánku, která neotevře žádnou bránu.
-• Pokud sdílíte anonymní údaje o používání, ZigDash teď počítá i otevření stránky zařízení, jen s druhem zařízení, nikdy které zařízení.
+• People je jednodušší: po přijetí pozvánky z e-mailu se telefon připojí hned.
+• Telefon, který čeká na schválení, se sám znovu zeptá a má tlačítko „Zkontrolovat znovu“.
+• „Pozvat“ nejdřív ověří, že lze sdílet aspoň jednu z vašich bran.
+• Konfigurace brány vás upozorní dřív, než změna způsobí, že se brána přestane otevírat přes People. Přejmenování brány ani přidání tlačítka to už nezpůsobí.
+• „Přidat na nástěnku“ je teď na stránce brány, v Nastavení brány.
+• VoiceOver najde vše na svém místě, i na iPadu a když iPhone držíte na šířku.

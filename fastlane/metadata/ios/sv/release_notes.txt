@@ -1,9 +1,6 @@
-• Inbjudningslänkar öppnar nu ZigDash: tryck på länken i mejlet så öppnas inbjudan i appen.
-• Widgetar på hemskärmen hittar nu dina enheter: öppna ZigDash en gång och lägg sedan till eller redigera widgeten (iOS 17 eller senare). På wifi hemma slår ett tryck på eller av en lampa eller ett uttag eller flyttar en jalusi; med Home Assistant öppnar det enheten i ZigDash.
-• Nätverkskarta: se hur dina Zigbee-enheter når hubben, vem som pratar via vem och vilka länkar som är svaga (Enheter › ⋯ › Nätverkskarta). Dela den som en bild med delningsknappen längst upp. Fungerar med Zigbee2MQTT, direkt eller via Home Assistant.
-• Grindar: en ny brytare ”Tryck utan att hålla” på grindens sida, för en grind utan sensor som öppnar, stannar och stänger med samma knapp. Av som standard; varje telefon väljer själv.
-• Grindar: en Zigbee-knapp SONOFF SNZB-01P kan nu trycka på en grind, som reserv för telefonen. Lägg till den hemma i Grindinställningar › Knappar. Historiken visar vilken knapp som tryckte.
-• People finns nu på varje grinds sida: tryck på grindens namn på dess ruta och sedan på People för att bjuda in någon, godkänna en ny telefon eller se vem som kan öppna dina grindar.
-• People för större hem: sökningen hittar personer, inbjudningar och länkar efter namn, och ”12” hittar lägenhet 12 och 112, så skriv lägenheten först, som ”12 Dana”. Listan är snabb även med 200 personer, och kodsteget har ”Skicka en ny kod”.
-• Utloggad på den här telefonen? Inställningar › Grindåtkomst loggar in dig igen. Och om ingen av dina grindar kan delas än berättar Bjud in nu vad du ska åtgärda i stället för att skicka en inbjudan som inte öppnar någon grind.
-• Om du delar anonyma användningsdata räknar ZigDash nu också när en enhets sida öppnas, bara med typen av enhet, aldrig vilken enhet.
+• People är enklare: när du tackar ja till en inbjudan via e-post kommer telefonen in direkt.
+• En telefon som väntar på godkännande kontrollerar igen av sig själv och har knappen ”Kontrollera igen”.
+• ”Bjud in” kontrollerar först att minst en av dina grindar kan delas.
+• Grindens konfiguration varnar dig innan en ändring gör att en grind slutar öppnas via People. Att byta namn på en grind eller lägga till en knapp gör inte det längre.
+• ”Lägg till på en dashboard” finns nu på grindens sida, under Grindinställningar.
+• VoiceOver hittar allt på rätt plats, även på iPad och när iPhonen hålls på tvären.

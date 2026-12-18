@@ -1,9 +1,6 @@
-• Uitnodigingslinks openen nu ZigDash: tik op de link in de e-mail en de uitnodiging opent in de app.
-• Widgets op het beginscherm vinden nu je apparaten: open ZigDash één keer en voeg de widget daarna toe of wijzig hem (iOS 17 of nieuwer). Op de wifi thuis schakelt een tik een lamp of stekker of beweegt een rolluik; met Home Assistant opent een tik het apparaat in ZigDash.
-• Netwerkkaart: zie hoe je Zigbee-apparaten de hub bereiken, wie via wie praat en welke verbindingen zwak zijn (Apparaten › ⋯ › Netwerkkaart). Deel de kaart als afbeelding met de deelknop bovenaan. Werkt met Zigbee2MQTT, direct of via Home Assistant.
-• Poorten: een nieuwe schakelaar ‘Indrukken met één tik’ op de pagina van de poort, voor een poort zonder sensor die met dezelfde knop opent, stopt en sluit. Standaard uit; elke telefoon kiest zelf.
-• Poorten: een Zigbee-knop SONOFF SNZB-01P kan nu een poort indrukken, als reserve voor je telefoon. Voeg hem thuis toe via Poortinstellingen › Knoppen. De geschiedenis laat zien welke knop drukte.
-• People staat nu op de pagina van elke poort: tik op de naam van de poort op de tegel en dan op People om iemand uit te nodigen, een nieuwe telefoon goed te keuren of te zien wie je poorten kan openen.
-• People voor grotere woningen: zoeken vindt mensen, uitnodigingen en links op naam, en ‘12’ vindt appartement 12 en 112, dus zet het appartement vooraan, zoals ‘12 Dana’. De lijst blijft snel met 200 mensen, en bij de code staat ‘Nieuwe code sturen’.
-• Afgemeld op deze telefoon? Instellingen › Poorttoegang meldt je weer aan. En als nog geen van je poorten gedeeld kan worden, vertelt Uitnodigen je nu wat je moet oplossen in plaats van een uitnodiging te sturen die geen poort opent.
-• Als je anonieme gebruiksgegevens deelt, telt ZigDash nu ook wanneer de pagina van een apparaat wordt geopend, alleen met het soort apparaat, nooit welk apparaat.
+• People is eenvoudiger: wie een uitnodiging per e-mail accepteert, is met die telefoon meteen binnen.
+• Een telefoon die op goedkeuring wacht, controleert zelf opnieuw en heeft een knop ‘Opnieuw controleren’.
+• ‘Uitnodigen’ controleert eerst of een van je poorten gedeeld kan worden.
+• ‘Poort instellen’ waarschuwt je voordat een wijziging ervoor zorgt dat een poort niet meer opent via People. Een poort hernoemen of een knop toevoegen doet dat niet meer.
+• ‘Aan een dashboard toevoegen’ staat nu op de pagina van de poort, bij Poortinstellingen.
+• VoiceOver vindt alles op zijn plek, ook op een iPad en als je de iPhone dwars houdt.

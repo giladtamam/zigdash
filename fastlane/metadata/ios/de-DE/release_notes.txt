@@ -1,9 +1,6 @@
-• Einladungslinks öffnen jetzt ZigDash: Tippe in der E-Mail auf den Link, und die Einladung öffnet sich in der App.
-• Widgets auf dem Home-Bildschirm finden jetzt deine Geräte: Öffne ZigDash einmal und füge das Widget dann hinzu oder bearbeite es (ab iOS 17). Im WLAN zu Hause schaltet ein Tippen eine Lampe oder Steckdose oder bewegt einen Rollladen; mit Home Assistant öffnet es das Gerät in ZigDash.
-• Netzwerkkarte: Sieh, wie deine Zigbee-Geräte den Hub erreichen, wer über wen funkt und welche Verbindungen schwach sind (Geräte › ⋯ › Netzwerkkarte). Teile sie als Bild über die Teilen-Taste oben. Funktioniert mit Zigbee2MQTT, direkt oder über Home Assistant.
-• Tore: ein neuer Schalter „Drücken ohne Halten“ auf der Seite des Tors, für ein Tor ohne Sensor, das mit derselben Taste öffnet, stoppt und schließt. Standardmäßig aus; jedes Handy entscheidet selbst.
-• Tore: Ein Zigbee-Taster SONOFF SNZB-01P kann jetzt ein Tor auslösen, als Ersatz fürs Handy. Füge ihn zu Hause unter Tor-Einstellungen › Taster hinzu. Der Verlauf zeigt, welcher Taster gedrückt hat.
-• People ist jetzt auf der Seite jedes Tors: Tippe auf den Namen des Tors auf seiner Kachel, dann auf People, um jemanden einzuladen, ein neues Handy zu bestätigen oder zu sehen, wer deine Tore öffnen kann.
-• People für größere Häuser: Die Suche findet Personen, Einladungen und Links nach Namen, und „12“ findet die Wohnungen 12 und 112 – setz die Wohnung also an den Anfang, etwa „12 Dana“. Die Liste bleibt auch mit 200 Personen schnell, und beim Code gibt es „Neuen Code senden“.
-• Auf diesem Handy abgemeldet? Einstellungen › Torzugang meldet dich wieder an. Und wenn noch keines deiner Tore geteilt werden kann, sagt dir „Einladen“ jetzt, was zu tun ist, statt eine Einladung zu senden, die kein Tor öffnet.
-• Wenn du anonyme Nutzungsdaten teilst, zählt ZigDash jetzt auch, wenn die Seite eines Geräts geöffnet wird – nur mit der Art des Geräts, nie mit dem Gerät selbst.
+• People ist einfacher: Wer eine Einladung per E-Mail annimmt, ist mit diesem Telefon sofort drin.
+• Ein Telefon, das auf die Freigabe wartet, prüft jetzt von selbst erneut und hat die Taste „Erneut prüfen“.
+• „Einladen“ prüft zuerst, ob sich eines deiner Tore teilen lässt.
+• „Tor einrichten“ warnt dich, bevor eine Änderung ein Tor für People nicht mehr öffnen lässt. Ein Tor umzubenennen oder einen Taster hinzuzufügen, sperrt es nicht mehr.
+• „Zu einem Dashboard hinzufügen“ ist jetzt auf der Seite des Tors, in den Tor-Einstellungen.
+• VoiceOver findet alles an seinem Platz, auch auf dem iPad und wenn das iPhone quer gehalten wird.

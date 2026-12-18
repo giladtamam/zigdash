@@ -7,16 +7,16 @@ ZigDash Pro (in-app purchase "zigdash_pro", non-consumable) is in ⋯ › Settin
 
 The Local Network permission is asked when "Find my setup" scans the home network for the user's MQTT broker; the demo does not need it.
 
-New in this version (3.16.1):
+New in this version (3.17.0):
 
-- Home Screen widgets (iOS 17 or later) now show the user's devices. With the demo home: add the ZigDash widget to the Home Screen, then touch and hold it › Edit Widget › Device, and choose one. A tap on the widget opens that device in ZigDash. With a real Zigbee2MQTT home, on the home's network, its button switches the device.
-- Invite links (https://zigdash.app/i/…) now open the app on its invite screen. Joining still needs a sign-in with the invited email address (see People below).
+- People (it needs a gate at the user's home, see below) is simpler: accepting an email invite now lets that phone in at once; a phone waiting for the owner's approval checks again by itself and has a "Check again" button; Invite first checks that one of the owner's gates can be shared; the gate setup warns before a change stops a gate from opening for People.
+- A gate's page has "Add to a dashboard" in its settings (the gear at the top). It also needs a gate.
+- VoiceOver: the elements of a page now report their right place on an iPad and on an iPhone held sideways (Flutter update).
 
-New in 3.16.0, the version before:
+New in 3.16.1, the version before:
 
-- Network map (Devices › ⋯ › Network map): shows how the Zigbee devices reach the hub. In the demo home it shows a sample map. The share button at the top shares the map as a picture through the system share sheet; Save Image there asks for permission to add it to Photos.
-- Gates: a "Press with one tap" switch on the gate's page, and Zigbee buttons that press a gate (the gate's page › Gate settings › Buttons). Both need a gate at the user's home (see below).
-- People: a search and a quick list for homes with up to 200 people. People now opens from each gate's page, and Settings › Gate access also signs a person back in after a sign-out.
+- Home Screen widgets (iOS 17 or later) show the user's devices. With the demo home: add the ZigDash widget to the Home Screen, then touch and hold it › Edit Widget › Device, and choose one. A tap on the widget opens that device in ZigDash. With a real Zigbee2MQTT home, on the home's network, its button switches the device.
+- Invite links (https://zigdash.app/i/…) open the app on its invite screen. Joining still needs a sign-in with the invited email address (see People below).
 
 Features that need hardware, so the demo home does not have them:
 
