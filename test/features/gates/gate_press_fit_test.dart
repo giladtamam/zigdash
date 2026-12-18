@@ -31,7 +31,7 @@ void main() {
   // gate-polish.md §2: from the tap to Pressed the button keeps its 56 dp,
   // so no tile moves, and a press's words are drawn whole on one line.
   for (final locale in AppLocalizations.supportedLocales) {
-    for (final scale in [1.0, 1.3]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
       testWidgets('${locale.languageCode} at $scale: 56 dp, whole words', (
         tester,
       ) async {

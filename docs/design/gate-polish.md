@@ -48,7 +48,8 @@ the dashboard's tile, whose animations stop under the gate's page, never plays i
 
 **Rev 2.2** folds in the small points of the review of rev 2.1, which scored 9/10 with no must-fix (§10).
 
-**Rev 2.3** is the build, after the owner's go on 2026-12-18: §11 lists what changed on the way, and why.
+**Rev 2.3** is the build, after the owner's go on 2026-12-18: §11 lists what changed on the way, and why. The build scored 9/10
+with no must-fix; §12 lists its review's points and where they went.
 
 ## 1. What is there today (main a17fe764)
 
@@ -550,7 +551,7 @@ The owner said "go with your recommendation", so the recommended answers stand u
 
 | Plan | Built, and why |
 |---|---|
-| §2: the Pressed label on one line, `maxLines: 1` with an ellipsis | With the app's own fonts, "✓ Pressed" was cut in 8 of the 13 languages in a half-width tile at text size 1.0. German "Wird gedrückt…" at text size 1.3 already made the button 78 dp high before this work. Both labels now sit in a `FittedBox` that only scales down, with 12 dp at the sides instead of 24. `gate_press_fit_test.dart` loads the app's fonts and checks all 13 languages at 1.0 and 1.3: 56 dp in every state, one line, nothing cut, and nothing drawn below 95 % of its size. |
+| §2: the Pressed label on one line, `maxLines: 1` with an ellipsis | With the app's own fonts, "✓ Pressed" was cut in 8 of the 13 languages in a half-width tile at text size 1.0. German "Wird gedrückt…" at text size 1.3 already made the button 78 dp high before this work. Both labels now sit in a `FittedBox` that only scales down, with 12 dp at the sides instead of 24. `gate_press_fit_test.dart` loads the app's fonts and checks all 13 languages at 1.0, 1.3 and 2.0 (one column at 2.0): 56 dp in every state, one line, nothing cut, and nothing drawn below 95 % of its size. |
 | §2 step 3: the glow fades with an `AnimatedOpacity` | The line does. The glow fades by its shadow's own alpha, 0.4 → 0, in the same 300 ms. On the emulator (Impeller) the fade logged a validation error about once a press: "Contents::SetInheritedOpacity should never be called when Contents::CanAcceptOpacity returns false". Impeller's code shows why: its blurred-shadow contents take no inherited opacity, so the glow would keep its full strength through the fade and then vanish. None in 14 presses after the change. `signal-2.0.md` §6 gets the rule. |
 | D2: the glow at 40 % with a 10 dp blur | As planned. On the emulator it shows little in light mode and clearly in dark mode, as §2 expected. Widget tests can't show it: their renderer draws no blur. |
 | §3: the battery icon "in the attention colour" | `roles.onAttention`, the attention role's text colour: `roles.attention` is a pale fill and would hardly show as an icon. The "Battery low" chip is that fill with that text colour. |
@@ -559,3 +560,20 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Tests | The gate page now watches the battery watch, which writes to the database. The page tests run on an in-memory database with the Home's connection row (foreign keys are on). |
 | §6 step 4: screenshots and TalkBack | The press was checked on a spare emulator with a throwaway preview: light, dark and Hebrew, the line from the start side. B and C were checked as renders of the page with the app's fonts: phone light, dark and Hebrew, tablet dark. The whole app on a phone and a tablet, and the TalkBack run, need a hub to press: hub .64, with the owner's go. |
 | §2: the golden `gate_tile_pressed_phone` | The CI image is made. The Linux image waits for a push to the throwaway `ci/update-goldens` branch. |
+
+## 12. The review of the build (9/10, no must-fix) and where each point went
+
+| Point | Where |
+|---|---|
+| A hold's click is untested | `gate_page_test.dart`: "a hold press: one click, the tick and the line" |
+| `pressSeconds` through `gateControls` is untested | "a gate or garage controller: one click and the tick, no line and no glow" and "the line runs the gate's own press length (2 s)" |
+| The page's chip as a live region is tested only for an ok | "the page's chip is a live region for a refusal, and not while nothing happened" |
+| The People tile's "not while pressing" (§11) is untested | `people_gate_tile_test.dart`: "a new press after a failure: while it is on its way, the last answer's line stays but isn't read again" |
+| B with the flag seen, and C on a gate with no sensor, only below the page | "seen on the sensor's page while still low: the row stays"; "a gate with no sensor: the presses the relay confirmed, not one with no answer nor a refusal" |
+| (Would they fail if the code were wrong?) | Each of the seven checks fails when the code it covers is broken on purpose |
+| Nit: the button's label at text size 2.0 | `gate_press_fit_test.dart` runs 2.0 too: full size in all 13 languages (the tile is one column wide there) |
+| Nit: a 3 s press length ends its line as Pressed ends, so it doesn't fade | Left: nothing sets more than 1 s |
+| Nit: the page's chip is a node of its own, one more stop for a screen reader | As §2 "Screen readers" meant; part of the TalkBack run |
+| Nit: the click comes even when the user left before the answer | Left: it answers the press that was touched |
+| Nit: back from the background during a line, it jumps to its end and fades | Left: harmless |
+| Nit: Portuguese at 2.0 in the History preview | §11: as it was before this work |

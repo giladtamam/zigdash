@@ -338,6 +338,36 @@ void main() {
       await drain(tester);
     });
 
+    testWidgets("a new press after a failure: while it is on its way, the "
+        "last answer's line stays but isn't read again", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      verifier.answers.add(PeoplePress.busy);
+      await tapOpen(tester);
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: true),
+      );
+
+      verifier.hold = Completer<void>();
+      await tapOpen(tester);
+      expect(find.text('Pressing…'), findsOneWidget);
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: false),
+      );
+
+      verifier.answers.add(PeoplePress.busy);
+      verifier.hold!.complete();
+      await tester.pump();
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: true),
+      );
+      semantics.dispose();
+      await drain(tester);
+    });
+
     testWidgets('ok: the chip is read once; the flags go 10 s after an '
         "answer, and a failure's line stays", (tester) async {
       final semantics = tester.ensureSemantics();

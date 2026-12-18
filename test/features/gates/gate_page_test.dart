@@ -16,6 +16,7 @@ import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/alerts/alerts_config.dart';
 import 'package:zigdash/alerts/alerts_service.dart' show alertsConfigProvider;
+import 'package:zigdash/data/database/daos/device_registry_dao.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
@@ -1486,14 +1487,15 @@ void main() {
       Future<void> showAt(
         WidgetTester tester,
         DateTime at,
-        List<Map<String, Object?>> log,
-      ) async {
+        List<Map<String, Object?>> log, {
+        bool sensor = true,
+      }) async {
         now = at;
         addTearDown(hub.dispose);
         await tester.pumpWidget(
           _app(
             _overrides(
-              gates: _gates(sensor: true),
+              gates: _gates(sensor: sensor),
               prefs: prefs,
               hub: hub,
               now: () => now,
@@ -1536,6 +1538,25 @@ void main() {
         await later(tester, const Duration(minutes: 2));
         expect(find.text('History'), findsOneWidget);
         expect(today, findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets('a gate with no sensor: the presses the relay confirmed, '
+          'not one with no answer nor a refusal', (tester) async {
+        Map<String, Object?> entry(DateTime t, String k, {String? w}) => {
+          't': t.millisecondsSinceEpoch,
+          'g': _ieee,
+          'k': k,
+          'w': ?w,
+        };
+        await showAt(tester, DateTime(2026, 12, 18, 12), [
+          entry(DateTime(2026, 12, 17, 22), 'p'),
+          entry(DateTime(2026, 12, 18, 7), 'p'),
+          entry(DateTime(2026, 12, 18, 8), 'p', w: 'no_answer'),
+          entry(DateTime(2026, 12, 18, 9), 'x', w: 'busy'),
+          entry(DateTime(2026, 12, 18, 10), 'p'),
+        ], sensor: false);
+        expect(find.text('2 today'), findsOneWidget);
         await _done(tester);
       });
 
@@ -2326,6 +2347,30 @@ void main() {
       await _done(tester);
     });
 
+    testWidgets("seen on the sensor's page while still low: the row stays", (
+      tester,
+    ) async {
+      await show(tester, _gates(sensor: true));
+      await engineLive(tester);
+      await sensorSays(tester, 90);
+      await sensorSays(tester, 15);
+      expect(row, findsOneWidget);
+      // What the sensor's page does when it opens (device_page.dart).
+      final dao = DeviceRegistryDao(
+        ProviderScope.containerOf(
+          tester.element(find.byType(GatePage)),
+        ).read(appDatabaseProvider),
+      );
+      expect(await tester.runAsync(() => dao.watchBatteryAlerts('c1').first),
+          {_door});
+      await tester.runAsync(() => dao.acknowledgeBattery('c1', _door));
+      await settle(tester);
+      expect(await tester.runAsync(() => dao.watchBatteryAlerts('c1').first),
+          isEmpty);
+      expect(row, findsOneWidget);
+      await _done(tester);
+    });
+
     testWidgets("no row on a gate with no sensor, even when that device's "
         'battery is low', (tester) async {
       await show(tester, _gates());
@@ -2380,8 +2425,8 @@ void main() {
         )
         .opacity;
 
-    /// The dashboard's tile with a closed gate, its page pushed over it.
-    Future<GlobalKey<NavigatorState>> pageOverTile(WidgetTester tester) async {
+    /// Counts the haptic clicks in [clicks].
+    void countClicks(WidgetTester tester) {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         (call) async {
@@ -2397,6 +2442,11 @@ void main() {
           null,
         ),
       );
+    }
+
+    /// The dashboard's tile with a closed gate, its page pushed over it.
+    Future<GlobalKey<NavigatorState>> pageOverTile(WidgetTester tester) async {
+      countClicks(tester);
       final nav = GlobalKey<NavigatorState>();
       await show(
         tester,
@@ -2419,14 +2469,31 @@ void main() {
       return nav;
     }
 
+    Future<void> answer(WidgetTester tester, {bool ok = true}) async {
+      hub.send(GateTopics.result(_ieee), {
+        'id': presses().single['id'],
+        'ok': ok,
+        if (ok) 'hub': now.millisecondsSinceEpoch else 'why': 'busy',
+      });
+      await settle(tester);
+    }
+
     Future<void> pressOk(WidgetTester tester) async {
       await tester.tap(find.text('Open gate'));
       await settle(tester);
-      hub.send(GateTopics.result(_ieee), {
-        'id': presses().single['id'],
-        'ok': true,
-        'hub': now.millisecondsSinceEpoch,
-      });
+      await answer(tester);
+    }
+
+    /// The gate's page alone, the gate closed when it has a sensor.
+    Future<void> pageAlone(WidgetTester tester, HomeGates gates) async {
+      countClicks(tester);
+      await show(
+        tester,
+        gates,
+        extra: [gateClockProvider.overrideWithValue(() => clock)],
+      );
+      await engineLive(tester);
+      hub.send(_doorTopic, {'contact': true}, at: now);
       await settle(tester);
     }
 
@@ -2531,6 +2598,75 @@ void main() {
       final live = find.semantics.byFlag(SemanticsFlag.isLiveRegion);
       expect(live.evaluate(), hasLength(1));
       expect(live.evaluate().single.label, contains('Opening'));
+      semantics.dispose();
+      await _done(tester);
+    });
+
+    testWidgets('a hold press: one click, the tick and the line', (
+      tester,
+    ) async {
+      await pageAlone(tester, _gates());
+      final hold = await tester.startGesture(
+        tester.getCenter(find.text('Hold to press')),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      await hold.up();
+      await settle(tester);
+      await answer(tester);
+      expect(clicks, ['HapticFeedbackType.lightImpact']);
+      // A hold's chip says Pressed too: the button's word, with its tick.
+      expect(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.text('Pressed'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('a gate or garage controller: one click and the tick, no '
+        'line and no glow (it has no press length)', (tester) async {
+      await pageAlone(tester, _gates(sensor: true, kind: 'trigger'));
+      await pressOk(tester);
+      expect(clicks, ['HapticFeedbackType.lightImpact']);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets("the line runs the gate's own press length (2 s)", (
+      tester,
+    ) async {
+      await pageAlone(tester, _gates(sensor: true, pressSeconds: 2));
+      await pressOk(tester);
+      await wait(tester, const Duration(seconds: 1));
+      expect(lineDone(tester, onPage), closeTo(0.5, 0.03));
+      expect(lineOpacity(tester, onPage), 1);
+      await wait(tester, const Duration(seconds: 1));
+      await wait(tester, frame);
+      expect(lineOpacity(tester, onPage), 0);
+      await _done(tester);
+    });
+
+    testWidgets("the page's chip is a live region for a refusal, and not "
+        'while nothing happened', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final live = find.semantics.byFlag(SemanticsFlag.isLiveRegion);
+      await pageAlone(tester, _gates(sensor: true));
+      expect(find.text('Closed'), findsOneWidget);
+      expect(live.evaluate(), isEmpty);
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      await answer(tester, ok: false);
+      expect(find.text('Not pressed'), findsOneWidget);
+      expect(live.evaluate(), hasLength(1));
+      expect(live.evaluate().single.label, contains('Not pressed'));
+      expect(clicks, isEmpty);
       semantics.dispose();
       await _done(tester);
     });
