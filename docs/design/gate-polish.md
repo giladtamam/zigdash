@@ -1,4 +1,4 @@
-# Gate polish: the press you can see, the door sensor's battery, opens today (plan rev 2)
+# Gate polish: the press you can see, the door sensor's battery, opens today (plan rev 2.1)
 
 Owner, 2026-12-18, after a tour of the Shelly app with the desk Shelly: "ui/ux looks amazing … I really like to take ideas and be top
 notch in features and ui/ux"; asked which ideas, "go with your recommendation, also I like the animation". The animation is the
@@ -42,6 +42,9 @@ Building waits for the owner's go after this plan scores 9. The owner put new ga
 - B shrank to the door sensor's battery.
 - C shows a count only when the log provably holds all of today.
 
+**Rev 2.1** answers the review of rev 2 (8/10); §9 lists its points. The main one: the line now follows the press client's clock, so
+the dashboard's tile, whose animations stop under the gate's page, never plays it late after Back.
+
 ## 1. What is there today (main a17fe764)
 
 ### The press
@@ -57,23 +60,27 @@ Building waits for the owner's go after this plan scores 9. The owner put new ga
   - failures change the chip (Not pressed, Not responding, Can't reach the gate) and the button (Try again, the hold, or Press)
     (`:268–293`).
 - The Home's `GatePressClient` keeps each gate's last press as a `GatePressRecord(result, at)`, `at` on its own monotonic clock
-  (`gate_press_client.dart:48–61`, `_record` at `:329–353`):
+  (`gate_press_client.dart:48–61`, `_record` at `:329–357`):
   - Pressed shows for `pressedFor`, 3 s from that moment (`:76`, `:342`);
   - an answer that comes after the 7 s wait replaces "no answer" with a new record at its arrival (`_onResult`, `:299–327`).
 - `gateTileLive()` (`gates_providers.dart:259–294`) gives the surfaces only the shown result and the press function; `gateControls()`
   wraps them in its closures (`gate_controls.dart:74–89`). Both are built only there.
 - What `ok` means: the hub saw the relay report the press. That is its ON, or an OFF before the hub's own OFF went out (`gates.js:1319–1326`).
 - The relay then ends the press itself after `Gate.pressSeconds` (0.5–3 s, default 1, `gate.dart:103–107, 171`; the setup writes it
-  as inching, `gate_setup.dart:11–19`, and always passes 1, `gate_setup_entry.dart:115, 375`).
+  as inching, `gate_setup.dart:11–19`, from `existing?.pressSeconds ?? 1`, `gate_setup_entry.dart:115, 375`; nothing in the app
+  sets another value).
 - A controller (`GateKind.trigger`, `gate.dart:48`) has no inching: `pressSeconds` means nothing there.
 - The People tile has no press record. It keeps its own `_pressing` and `_answer` and a 3 s timer after `ok`
   (`people_gate_tile.dart:23, 94–117`). An invitee's copy of a gate has no press length (`people_homes.dart:31–45`). Its answer line
-  is empty on `ok` and says why on every failure (`:31–43`).
+  is empty on `ok` and on `offline`, where only the chip changes, to Can't reach the gate (`:42, 123`). It says why on every other
+  failure (`:31–43`).
 - Motion and feedback today:
   - the only animation is the hold button's 1 s fill. Its controller has no duration until `didChangeDependencies` sets
     `SignalMotion.of(context, …)` (`gate_tile.dart:350–366`);
   - no haptics on the gate path (the other controls: `panels/widgets/control_action.dart:43, 99`);
   - no live region on a gate (the app uses `Semantics(liveRegion: true)` elsewhere, e.g. `gate_setup_screen.dart:727`).
+- A press from a shortcut (Quick Settings, the home-screen widget) goes through a press client of its own
+  (`shortcuts/shortcut_gates.dart:123`). The app's tile shows nothing of it, today or after this plan.
 - No golden shows a pressed gate: `test/goldens/gate_tile_golden_test.dart` draws Press and the hold only.
 
 ### The page
@@ -81,10 +88,13 @@ Building waits for the owner's go after this plan scores 9. The owner put new ga
 - `gate_page.dart` draws, in order:
   - a hero card (`:512–579`): the fence, the large chip (`:554`), "Last seen 3 h ago" while the sensor is silent, and the button;
   - a card of rows (Gate alerts, Press with one tap, People);
-  - the History card (`_HistoryCard`, `:651–706`) with its newest row.
+  - the History card (`_HistoryCard`, `:651–700`) with its newest row.
 - A minute timer rebuilds the page (`:69–85`); times come from `gateNowProvider`.
-- The page is a route of its own (`core/router/app_router.dart:403`), pushed over the dashboard
-  (`device_tile_panel.dart:150`). The home shell stays under it.
+- The page is a route of its own (`core/router/app_router.dart:403`):
+  - a tile pushes it over the dashboard (`device_tile_panel.dart:150`), with the home shell under it;
+  - a gate notice's tap pushes it too (`shortcuts/shortcut_app_bridge.dart:38–47`), where the shell may not be under it.
+- Under a pushed page the dashboard's tickers are muted (Flutter turns `TickerMode` off for covered routes). An animation started
+  there doesn't move until the page goes, and then starts from where it was.
 
 ### The door sensor's battery
 
@@ -99,7 +109,10 @@ Building waits for the owner's go after this plan scores 9. The owner put new ga
 - The only query today is `watchBatteryAlerts` (`:177–186`): low *and* not seen, for the Devices dot.
 - Who listens to which device:
   - a gate's sensor topic is followed while its tile or page is built (`gateSensorProvider`, `gates_providers.dart:216–245`);
-  - a button's topic only on the Devices tab (`base/#`) and while pairing it (`gate_buttons_screen.dart:79–92`).
+  - a button's topic only where the app takes the whole tree, `base/#`, and while pairing it (`gate_buttons_screen.dart:79–92`).
+    The whole tree is taken by the Devices tab, a device's page (`devices/screens/device_page.dart:196`), the help bubble
+    (`support/help_bubble.dart:313`), scene capture (`devices_providers.dart:239`) and the wall display
+    (`dashboards/wall_sensors.dart:21`). None of these is open as a rule.
 
 ### History
 
@@ -107,9 +120,11 @@ Building waits for the owner's go after this plan scores 9. The owner put new ga
   - at most 300 entries for all the Home's gates (`gates.js:66, 1770–1775`), in the order written, newest last, in hub ms;
   - its copy also drops its oldest entries while too big to seal for the relay (`gateLogCopy`, `gates.js:1781–1790`);
   - nothing in it says it was cut, and `GateLog.decode` keeps only the entries (`gate_history.dart:94–112`);
-  - what arrives is always the newest part of the hub's log, unbroken.
+  - what arrives is always the newest part of the hub's log, in the order written. There is one gap it can have: after a power
+    cut the hub's file can be up to a minute behind, and the hub takes back from the broker's copy what it can
+    (`gates.js:1836–1844`).
 - `gateRows()` (`gate_history.dart:239–305`) folds a press into the Opened row it caused. Nothing counts.
-- The History card's provider (`gate_page_rows.dart:180–199`) gives only the newest row (`GateHistoryRow`, `:108–129`).
+- The History card's provider (`gate_page_rows.dart:156–174`) gives only the newest row (`GateHistoryRow`, `:108–129`).
 
 ## 2. A. The press you can see
 
@@ -119,8 +134,9 @@ The button keeps its place and its 56 dp, so no tile or row moves.
 
 1. **Tap** (or the hold completes): "Pressing…", as today. A disabled grey button, still. No spinner: nothing loops.
 2. **The hub's `ok` arrives.** At that moment:
-   - the button cross-fades (`SignalMotion.stateChange`, 200 ms) into the action colour (`roles.active`), text and icon in
-     `roles.onActive`, with a tick before the label: "✓ Pressed";
+   - the button cross-fades into the action colour (`roles.active`), text and icon in `roles.onActive`, with a tick before the
+     label: "✓ Pressed". The fade is the button style's own `animationDuration`, set to `SignalMotion.of(context,
+     SignalMotion.stateChange)` (200 ms). The button stays disabled; the colours are its disabled colours;
    - a soft glow in the action colour comes on behind it. It is a shadow at 40 % with a 10 dp blur, so it stays inside both cards'
      14 dp edge and nothing clips it. It shows little in light mode: it is an accent, and the colour and the line carry the meaning;
    - a 3 dp line in `roles.onActive` at 60 % runs along the button's bottom edge, inside its rounded corners. It goes from the start
@@ -130,7 +146,8 @@ The button keeps its place and its 56 dp, so no tile or row moves.
    of the 3 s.
 4. **After 3 s**, as today, the button goes back to its normal self.
 
-There are no countdown digits: a press is one second, and "00:00:01" for one second is noise. The line is the countdown (D1).
+There are no countdown digits: a press is one second, and "00:00:01" for one second is noise. The line is the countdown (D1). The
+Shelly rocker's slide has no place on a button that stays a button: the change of colour stands in for it.
 
 The line shows the press's length counted from the hub's answer. It is not a measurement of the relay:
 
@@ -145,13 +162,16 @@ time, not a Material duration; with animations off it isn't drawn."
 
 `GateActionButton` gets two new parameters:
 
-- `run`: the press being shown, `({Object key, Duration ago, bool late})`, or null;
+- `run`: the press being shown, or null. It is `({Duration at, Duration Function() now, bool late})`: when the hub's answer was
+  recorded, the clock it was recorded on, and whether it came late;
 - `pressSeconds`: the line's length, or null for no line.
 
 The button reads them as follows:
 
-- **A run with a new key** starts the line at `ago / pressSeconds` and runs the rest. At 1 or beyond, there is no line.
-- **The same key on a rebuild** changes nothing.
+- **A run with a new `at`** sets the line to `(now() − at) / pressSeconds` and runs the rest. At 1 or beyond, there is no line.
+- **Whenever its tickers come back** (`TickerMode.of(context)` turning on, as when the page over the dashboard goes), the button
+  sets the line from the clock again. So the line is always where the clock says, never behind it.
+- **The same `at` on a rebuild** changes nothing.
 - **A late run** has no line, glow or haptic, only "✓ Pressed": the relay let go long ago.
 - **No run** means no line.
 
@@ -161,11 +181,15 @@ How each surface fills it:
 
 | Surface | `run` | `pressSeconds` |
 |---|---|---|
-| Dashboard tile and gate page | From the press client, through `gateTileLive` and `GateControls`. While the record shows Pressed: key = the record's `at`, ago = the client's clock now minus `at`, late = a new `late` flag on the record, set only by `_onResult`'s late answer. | `gate.pressSeconds` for a relay, null for a controller (`GateKind.trigger`) |
-| People tile | Its own. Key = a counter it raises on each `ok`, ago = 0, late = false. It is one widget with no page over it, so nothing can open mid-press. | 1 (no press length in an invitee's copy) |
+| Dashboard tile and gate page | From the press client, through `gateTileLive` and `GateControls`, while the record shows Pressed. at = the record's `at`; now = the client's clock (a new getter); late = a new `late` flag on the record, set only by `_onResult`'s late answer. | `gate.pressSeconds` for a relay, null for a controller (`GateKind.trigger`) |
+| People tile | Its own. at = its own stopwatch's time at `ok`; now = that stopwatch; late = false. It is one widget with no page over it. | 1 (no press length in an invitee's copy) |
 
-The tile and the page read one record on one clock. A page opened during the 3 s therefore picks the line up where the tile has it,
-and the two never run two lines.
+The tile and the page read one record on one clock:
+
+- a page opened during the 3 s picks the line up where the tile has it;
+- back from the page, the tile's line is where the clock says, or gone.
+
+So the two never run two lines, and neither runs late.
 
 ### The cases
 
@@ -173,6 +197,8 @@ and the two never run two lines.
 |---|---|---|---|
 | A tap's or a hold's `ok` | yes, `pressSeconds` | with "Pressed", for the 3 s | once |
 | The gate's page opened 0.4 s after `ok` | from 40 % on, the rest of the second | yes | no (it fired at `ok`) |
+| Back to the dashboard 0.4 s after a press on the page | the tile's line from where the clock is then, never from the start | yes | no (it fired on the page) |
+| Back to the dashboard 1.5 s after a press on the page | no: the hold is over | yes, for the rest of the 3 s | no |
 | A slow frame skips "Pressing…" (tap → Pressed) | yes: the run is new, whatever the frame before | yes | once (from the press, not the frame) |
 | A late `ok` after "no answer" | no | yes | no |
 | A controller gate's `ok` | no | yes | once |
@@ -195,7 +221,12 @@ Only the surface that was touched runs its closure, so the tile under a pushed p
 
 The outcome word is in the chip, so the node that shows the chip carries the live region:
 
-- `GateTileView` gets an `outcome` flag, true when the view comes from a press's result (Pressed, and every failure).
+- `GateTileView` gets an `outcome` flag. It is true when the view comes from a press's result that goes by itself: Pressed (3 s) and
+  the failures shown for 10 s. These are Not pressed, Not responding, and Can't reach the gate after a lost connection.
+  - "Engine stopped" and "settings missing" stay until the hub changes, so they don't carry it: a live region there would be read
+    again each time it came back on screen. Their chip says Can't reach the gate and the button goes (`_cantReach`,
+    `gate_tile_view.dart:179–180`).
+  - `outcome` is part of `GateTileView`'s `==` and `hashCode` (`:163–172`).
 - While `outcome` is true:
   - on the tile, the flag goes on the header's `Semantics` (`gate_tile.dart:108`). The name and the chip are one node there: the
     chip has no semantics of its own;
@@ -211,8 +242,10 @@ What is read:
 | A failure | "Gate, Not pressed", "Gate, Not responding" or "Gate, Can't reach the gate" | the chip's word alone |
 | Back to normal after 3 s or 10 s | not read: the flag goes with the outcome | the same |
 
-- **People tile:** its chip gets a node of its own, as on the page, and is a live region while it shows `ok` (Pressed). Its answer
-  line, which comes with every failure, is a live region too.
+- **People tile:** its chip gets a node of its own, as on the page. It is a live region while it shows `ok` (Pressed) or `offline`
+  (Can't reach the gate). Its answer line, which comes with every other failure, is a live region too.
+- **Coming back on screen:** a live node that comes back into the tree within its 3 s or 10 s may be read again (Back from the page,
+  a scroll). That is accepted: it is the gate's state at that moment.
 - **One reader at a time:** with the page pushed over the dashboard, the tile is off the screen-reader tree (the page covers it), so
   only one live region is there. A test checks this.
 - The button keeps its labels as today. The haptic and the visual tick need no words.
@@ -221,32 +254,38 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
 
 ### Where it is in the code
 
-- `GatePressRecord` gets `late` (default false). `GatePressClient` gets `GatePressRun? run(String ieee)`: the record while it shows
-  Pressed and its timer hasn't fired, else null.
+- `GatePressRecord` gets `late` (default false). `GatePressClient` gets two things:
+  - `GatePressRun? run(String ieee)`: the record while it shows Pressed and its timer hasn't fired, else null;
+  - its clock as a getter, `Duration now()`.
 - `GateTileLive` gets `run` (`gates_providers.dart`); `GateControls` gets `run` (`gate_controls.dart`); `GateTile` gets `run` and
   `pressSeconds` and hands them to its button (`device_tile_panel.dart:140` passes them from `GateControls`). The gate page's hero
   does the same.
 - `GateActionButton` becomes a `StatefulWidget` with one `AnimationController`, built as the hold button's is:
   - no duration at first;
   - `duration = SignalMotion.of(context, pressSeconds)` in `didChangeDependencies` and `didUpdateWidget`;
+  - `TickerMode.of(context)` read in `didChangeDependencies`: when it turns on, the line is set again from the clock;
   - the line is drawn only while its value is above 0 and below 1.
-  The "Pressed" case draws the colour, the tick, the glow and the line. Its label is one line (`maxLines: 1`, ellipsis). Every
-  other case is unchanged.
+  The "Pressed" case is a disabled `FilledButton` with `disabledBackgroundColor: roles.active`,
+  `disabledForegroundColor: roles.onActive` and the `animationDuration` above. It draws the tick, the glow and the line. Its label is
+  one line (`maxLines: 1`, ellipsis). Every other case is unchanged.
 - `GateTileView.outcome` is set in `gateTileView()`'s `switch (last)` (`gate_tile_view.dart:257–295`). The tile's header
   `Semantics` and the page's chip read it.
-- In `people_gate_tile.dart`: the run counter, the haptic in `_press`, and the live regions on the chip and the answer line.
+- In `people_gate_tile.dart`: a stopwatch for the run, the haptic in `_press`, and the live regions on the chip and the answer
+  line.
 
 ### Tests
 
 - `gate_press_client_test.dart`:
-  - `run()` is there for the 3 s of Pressed, after a tap's or a hold's `ok`, and its `ago` grows with the fake clock;
+  - `run()` is there for the 3 s of Pressed, after a tap's or a hold's `ok`, and `now() − at` grows with the fake clock;
   - none after its timer, and none for a failure;
   - a late answer's run says `late`.
 - `gate_tile_test.dart` (the button):
-  - a run with ago 0 and 1 s: the line goes 0 → 1 over a 1 s pump and is gone after; "✓ Pressed" and the action colour all
+  - a run just recorded, 1 s: the line goes 0 → 1 over a 1 s pump and is gone after; "✓ Pressed" and the action colour all
     through;
-  - ago 0.4 s: the line starts at 40 %;
-  - the same key on a rebuild doesn't restart it; a new key does;
+  - a run 0.4 s old: the line starts at 40 %;
+  - the same `at` on a rebuild doesn't restart it; a new `at` does;
+  - tickers off and on again (a `TickerMode` around it): the line jumps to where the clock is; off for longer than the press, no
+    line;
   - late: no line, the tick;
   - `pressSeconds` null (a controller): no line, the tick;
   - animations off: no line, the tick at once;
@@ -255,14 +294,17 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
 - `gate_page_test.dart`:
   - one `lightImpact` per accepted press, tap and hold (a `SystemChannels.platform` mock), with the page pushed over a mounted
     dashboard tile;
+  - a press on the page over a mounted tile, then Back: at 1.5 s, no line on the tile; at 0.4 s, the tile's line is past 40 % and
+    gone 1 s after `ok`;
   - none for a failure, a late `ok`, or an ignored tap;
   - the chip's node is a live region on each outcome and not on a plain state; on the tile, the same for its header node;
   - with the page over the tile, there is exactly one live region in the semantics tree.
 - `people_gate_tile_test.dart`:
   - `ok` gives the tick, a 1 s line and one haptic;
-  - a failure gives no haptic, and its answer line is a live region.
+  - a failure gives no haptic, and its answer line is a live region;
+  - `offline`: the chip is a live region.
 - Height per language: in the half-width dashboard tile (the width `gridColumns()` gives on a 360 dp phone), for all 13 languages at
-  text scale 1.0 and 1.3, the tile is as high pressed as not and nothing overflows.
+  text scale 1.0 and 1.3, the button is 56 dp high in every state and nothing overflows.
 - Goldens: a new `gate_tile_pressed_phone`, the button with the line half way (run 0.5 s ago, pumped once) and with the line done.
   It is rendered on Linux through the throwaway `ci/update-goldens` branch. No existing golden changes (none shows Pressed).
 - `motion_test.dart` passes unchanged (the duration goes through `SignalMotion.of`).
@@ -293,9 +335,15 @@ A tap opens the sensor's own device page, which shows its battery. That is the r
 - No new subscription, no request to any device:
   - the battery watch already records what the app receives;
   - the sensor's topic is followed whenever the gate's tile or page is on screen.
-- **How stale it can be:** the flag is the last reading the app heard. After a battery change it clears at the sensor's next report
-  that reaches the app. A door sensor reports at every open and close, so that is the next time the gate moves while the dashboard or
-  the gate's page is open. Away it is the same, through the relay.
+- The gate page also watches `batteryWatchProvider` itself (with `homeBaseTopicProvider` for its base). A page opened from a gate
+  notice, with no home shell under it, still keeps the flag. It is the same provider, so there is one instance when the shell has it
+  too.
+- **How stale it can be:** the flag is the last reading the app heard. After a battery change it clears at the sensor's next battery
+  report that reaches the app.
+  - Zigbee2MQTT repeats the battery value it last had in every message, until the sensor reports a new one. For a door sensor that
+    can take hours, so the row may stay that long after a new battery.
+  - It goes the first time the app hears the new value: while the dashboard or the gate's page is open, at home or away (through the
+    relay).
 - An invitee has no gate page.
 
 ### Tests
@@ -323,7 +371,8 @@ app can't be sure of the number.
 - "5 today" names neither opens nor presses, so the same words fit both. A sensorless step-by-step gate's presses include closes and
   stops, which is only honest because there is no noun. It stays without one in all 13 languages.
 - **Today** is from local midnight to now. An entry more than 10 minutes in the future is left out (a hub without NTP writes wrong
-  times, `gate_history.dart:5–7`).
+  times, `gate_history.dart:5–7`). A hub that had no clock for part of the day wrote those entries with impossible times. They don't
+  count, so that day counts less.
 - A sensor added or removed during the day switches the rule for that day. That is accepted.
 
 ### When it shows: only when the log holds all of today
@@ -331,11 +380,16 @@ app can't be sure of the number.
 The hub cuts its log without saying so, by count and, away, by size (§1). Rev 1's "the oldest entry is after midnight, so add '+'"
 would wrongly show "3+ today" on a gate's first day.
 
-The only proof that nothing of today was cut is this: **the oldest entry the app has (any gate's) is from before local midnight.**
-What arrives is the newest part of the hub's log, unbroken, so everything after that entry is there.
+The only proof that nothing of today was cut is this: **the log's first entry as written (any gate's, not the one with the smallest
+time) is from before local midnight.** The hub trims only from the front (`gates.js:1770–1775, 1785–1786`), so what arrives is the
+newest part of its log in the order written, and everything written after that entry is there.
 
-- If the oldest entry is before midnight, the count shows (when it is above 0).
+- If the first entry is before midnight, the count shows (when it is above 0).
 - If not, there is no chip. That covers both a young log and a cut one, and the app can't tell them apart.
+- A first entry with an impossible time proves nothing either: before 2026 (the year gates came in), or more than 10 minutes in the
+  future. That is a hub that had no clock yet. There is no chip then either.
+- One gap no rule can see: a power cut can lose up to the last minute before it, when the broker's copy went with it (§1). The count
+  then misses what was in that minute.
 
 The cost: no count on the first day a Home's log exists, and none on a day with more than about 300 entries for the Home's gates.
 
@@ -356,6 +410,8 @@ The cost: no count on the first day a Home's log exists, and none on a day with 
   - a future entry;
   - **a young log** (first entry today): null;
   - **a cut log** (first entry today, a full day of entries cut before it): null;
+  - **a first entry with an impossible time** (1970, or tomorrow): null;
+  - entries out of order in time but in the order written: the first as written decides;
   - a log that starts yesterday: the count;
   - two gates in one log;
   - a no-answer press and a refusal: not counted;
@@ -378,7 +434,8 @@ The cost: no count on the first day a Home's log exists, and none on a day with 
 2. B: about 1 evening.
 3. C: about 1 evening.
 4. Words in 13 languages. Then emulator screenshots of all three, light and dark, on a phone and a tablet. Then a TalkBack run on the
-   emulator: one reading per outcome, none for "Pressing…" or the return. All of this before anything is uploaded.
+   emulator: one reading per outcome, none for "Pressing…" or the return, and what is read on Back from the page and on a scroll
+   within the 3 s. All of this before anything is uploaded.
 5. The built work is scored by an independent agent, 9 or more. Then a release with the owner's go: Android first, iOS after
    (VoiceOver checked with the simulator's Accessibility Inspector). The next version code is 168 or more; `fix/demo-home` also
    waits for 168, and whichever goes first takes it.
@@ -425,3 +482,23 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Nit: the line clipped to the corners, RTL | §2 and its Hebrew test |
 | Nit: a sensor changed mid-day | §4: accepted |
 | Nit: "5 today" stays without a noun | §4, §5 |
+
+## 9. The review of rev 2 (8/10) and where each point went
+
+| Point | Where |
+|---|---|
+| Must-fix: the tile, muted under the page, plays the line late after Back | §1 (tickers under a pushed page); §2 "The run": the run carries `at` and the clock, and the button sets the line again when its tickers come back; two rows in "The cases"; tests for Back at 0.4 s and 1.5 s and for tickers off and on |
+| People tile, `offline` has no answer line | §1; §2 "Screen readers": the chip is live on `offline` too; a test |
+| `outcome` on results that never expire | §2 "Screen readers": only the results that go by themselves; Engine stopped and settings missing don't carry it |
+| `outcome` in `==` and `hashCode` | §2 "Screen readers" |
+| §4: "oldest" as written, impossible times, the power-cut gap | §4 "When it shows" and "What counts"; two tests |
+| §3: "clears at the next open or close" | §3 "How stale it can be": at the sensor's next battery report, which can take hours |
+| §3: the watch runs only under the shell; a notice opens the page too | §1; §3: the page watches `batteryWatchProvider` itself |
+| Height test compares different chips | §2 tests: the button is 56 dp in every state |
+| The slide-up dropped without a word | §2 "What it looks like": one sentence |
+| Nit: wrong line numbers (`gate_page_rows.dart`, `_HistoryCard`, `_record`) | §1, corrected |
+| Nit: "always passes 1" | §1: `existing?.pressSeconds ?? 1`, and nothing sets another |
+| Nit: who takes `base/#` | §1: the full list; buttons stay out |
+| Nit: disabled colours and the button's own fade | §2: `disabledBackgroundColor`, `disabledForegroundColor`, `animationDuration` through `SignalMotion.of` |
+| Nit: a press from a shortcut | §1: its own press client; the tile shows nothing of it |
+| D2: keep the glow, following the corrected line | §2: "The glow follows the line"; §7 D2 |
