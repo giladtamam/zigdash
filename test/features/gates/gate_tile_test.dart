@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
+import 'package:zigdash/core/theme/signal_colors.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -17,6 +18,8 @@ Future<void> _pump(
   Locale locale = const Locale('en'),
   bool animations = true,
   Widget Function(Widget tile)? wrap,
+  GatePressRun? run,
+  num? pressSeconds,
 }) => tester.pumpWidget(
   MaterialApp(
     theme: AppTheme.light(),
@@ -37,6 +40,8 @@ Future<void> _pump(
             onPress: onPress,
             onHoldPress: onHoldPress,
             onOpenDetails: onOpenDetails,
+            run: run,
+            pressSeconds: pressSeconds,
           ),
         ),
       ),
@@ -953,6 +958,244 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('the press you can see (gate-polish.md §2)', () {
+    const pressing = GateTileView(GateChip.closed, GateAction.pressing);
+    const pressed = GateTileView(GateChip.opening, GateAction.pressed);
+    final line = find.byKey(const Key('gate-press-line'));
+    final glow = find.byKey(const Key('gate-press-glow'));
+    // The client's clock (GatePressClient.now), moved by hand.
+    var clock = Duration.zero;
+    GatePressRun runAt(Duration at, {bool late = false}) =>
+        (at: at, now: () => clock, late: late);
+    setUp(() => clock = Duration.zero);
+    // An animation ends at the first frame after its time (a frame exactly
+    // at its end still draws it), as on a phone, 16 ms later.
+    const frame = Duration(milliseconds: 16);
+
+    double lineDone(WidgetTester tester) =>
+        tester.getSize(line).width /
+        tester.getSize(find.byType(FilledButton)).width;
+    double opacityOf(WidgetTester tester, Finder f) => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(of: f, matching: find.byType(AnimatedOpacity)).first,
+        )
+        .opacity;
+    Material fill(WidgetTester tester) => tester.widget<Material>(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(Material),
+      ),
+    );
+
+    testWidgets('Pressing… stays grey with no tick; on the ok the fill turns '
+        'the action colour at once, with a tick, and the label follows', (
+      tester,
+    ) async {
+      await _pump(tester, pressing);
+      final roles = SignalColors.of(tester.element(find.byType(GateTile)));
+      expect(find.text('Pressing…'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNothing);
+      expect(fill(tester).color, isNot(roles.active));
+
+      await _pump(tester, pressed);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(fill(tester).color, roles.active);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        DefaultTextStyle.of(tester.element(find.text('Pressed'))).style.color,
+        roles.onActive,
+      );
+      // No run (a press from another phone, or the page's): no line.
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets("a relay's press: a line along the bottom edge for its press "
+        'time, then the line and the glow fade out', (tester) async {
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      expect(lineDone(tester), 0);
+      expect(opacityOf(tester, glow), 1);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(lineDone(tester), closeTo(0.5, 0.01));
+      final button = tester.getRect(find.byType(FilledButton));
+      final drawn = tester.getRect(line);
+      expect(drawn.height, 3);
+      expect(drawn.bottom, button.bottom);
+      expect(drawn.left, button.left);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(frame);
+      expect(lineDone(tester), 1);
+      expect(opacityOf(tester, line), 0);
+      expect(opacityOf(tester, glow), 0);
+
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(frame);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+      expect(find.text('Pressed'), findsOneWidget);
+    });
+
+    testWidgets('built 0.4 s after the press (the page opened then): the line '
+        'starts at 40 % and ends on time', (tester) async {
+      clock = const Duration(milliseconds: 400);
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      expect(lineDone(tester), closeTo(0.4, 0.01));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(frame);
+      expect(opacityOf(tester, line), 0);
+    });
+
+    testWidgets('the same press built again does not start the line again; '
+        'a new press does', (tester) async {
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      await tester.pump(const Duration(milliseconds: 500));
+      clock = const Duration(milliseconds: 500);
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      expect(lineDone(tester), closeTo(0.5, 0.01));
+
+      await _pump(
+        tester,
+        pressed,
+        run: runAt(const Duration(milliseconds: 500)),
+        pressSeconds: 1,
+      );
+      expect(lineDone(tester), 0);
+      expect(opacityOf(tester, line), 1);
+    });
+
+    testWidgets('under a page (tickers off) the line waits; back on, it is '
+        'where the clock says, and it still ends on time', (tester) async {
+      var tickers = false;
+      Widget wrap(Widget tile) => TickerMode(enabled: tickers, child: tile);
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      clock = const Duration(milliseconds: 600);
+      tickers = true;
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      expect(lineDone(tester), closeTo(0.6, 0.01));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(frame);
+      expect(opacityOf(tester, line), 0);
+    });
+
+    testWidgets('back after the line would have ended: no line, no glow, '
+        'nothing fades', (tester) async {
+      var tickers = false;
+      Widget wrap(Widget tile) => TickerMode(enabled: tickers, child: tile);
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      await tester.pump(const Duration(milliseconds: 1500));
+      clock = const Duration(milliseconds: 1500);
+      tickers = true;
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(line, findsNothing);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+    });
+
+    testWidgets('an ok that came after "no answer": the tick, no line, no '
+        'glow (the relay was done long ago)', (tester) async {
+      await _pump(
+        tester,
+        pressed,
+        run: runAt(Duration.zero, late: true),
+        pressSeconds: 1,
+      );
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets('a controller (no press time): the tick, no line', (
+      tester,
+    ) async {
+      await _pump(tester, pressed, run: runAt(Duration.zero));
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets('animations off: the tick and the colour, no line, no glow', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        pressed,
+        animations: false,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      final roles = SignalColors.of(tester.element(find.byType(GateTile)));
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(fill(tester).color, roles.active);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets('Hebrew: the line runs from the right', (tester) async {
+      await _pump(
+        tester,
+        pressed,
+        locale: const Locale('he'),
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      final button = tester.getRect(find.byType(FilledButton));
+      final drawn = tester.getRect(line);
+      expect(drawn.right, button.right);
+      expect(drawn.left, closeTo(button.center.dx, 1));
+    });
+
+    testWidgets("the header is read once when a press's outcome comes, not "
+        'while it is on its way', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, pressing, onOpenDetails: () {});
+      expect(
+        tester.getSemantics(find.text('Gate')),
+        isSemantics(isButton: true, isLiveRegion: false),
+      );
+      await _pump(tester, pressed.asOutcome, onOpenDetails: () {});
+      expect(
+        tester.getSemantics(find.text('Gate')),
+        isSemantics(
+          label: 'Gate\nOpening',
+          isButton: true,
+          isLiveRegion: true,
+        ),
+      );
+      semantics.dispose();
     });
   });
 }

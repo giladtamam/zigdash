@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show SemanticsFlag;
 
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -232,6 +234,7 @@ Widget _app(
   bool withTile = false,
   bool tileLocked = true,
   Future<void>? setupOpen,
+  GlobalKey<NavigatorState>? pushPage,
 }) {
   final page = GatePage(
     connectionId: 'c1',
@@ -261,6 +264,18 @@ Widget _app(
           return null;
         },
   );
+  final tile = SizedBox(
+    width: 380,
+    child: Material(
+      child: PanelTile(
+        connectionId: 'c1',
+        dashboardId: 'd1',
+        topicPrefix: 'zigbee2mqtt',
+        panel: _panel(),
+        locked: tileLocked,
+      ),
+    ),
+  );
   return ProviderScope(
     overrides: overrides,
     child: MaterialApp(
@@ -273,24 +288,14 @@ Widget _app(
         ).copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: withTile
-          ? Column(
-              children: [
-                SizedBox(
-                  width: 380,
-                  child: Material(
-                    child: PanelTile(
-                      connectionId: 'c1',
-                      dashboardId: 'd1',
-                      topicPrefix: 'zigbee2mqtt',
-                      panel: _panel(),
-                      locked: tileLocked,
-                    ),
-                  ),
-                ),
-                Expanded(child: page),
-              ],
-            )
+      navigatorKey: pushPage,
+      // [pushPage]: the dashboard's tile alone, and the page pushed over it
+      // by `pushNamed('/gate')`, as the app does (its tile goes offstage).
+      routes: {if (pushPage != null) '/gate': (_) => page},
+      home: pushPage != null
+          ? Scaffold(body: Column(children: [tile]))
+          : withTile
+          ? Column(children: [tile, Expanded(child: page)])
           : page,
     ),
   );
@@ -367,6 +372,7 @@ void main() {
     bool? brokerOpen,
     List<Override> extra = const [],
     List<Z2mDevice>? devices,
+    GlobalKey<NavigatorState>? pushPage,
   }) async {
     addTearDown(hub.dispose);
     await tester.pumpWidget(
@@ -389,6 +395,7 @@ void main() {
         textScale: textScale,
         withTile: withTile,
         tileLocked: tileLocked,
+        pushPage: pushPage,
       ),
     );
     await settle(tester);
@@ -2140,6 +2147,205 @@ void main() {
       });
     });
   });
+
+  group('the press you can see, with the page over the tile '
+      '(gate-polish.md §2)', () {
+    final line = find.byKey(const Key('gate-press-line'));
+    final glow = find.byKey(const Key('gate-press-glow'));
+    final onTile = find.byType(PanelTile);
+    final onPage = find.byType(GatePage);
+    // The press client's clock (gateClockProvider), moved with the time
+    // the test pumps.
+    var clock = Duration.zero;
+    late List<Object?> clicks;
+    // An animation ends at the first frame after its time.
+    const frame = Duration(milliseconds: 16);
+
+    setUp(() {
+      clock = Duration.zero;
+      clicks = [];
+    });
+
+    Future<void> wait(WidgetTester tester, Duration d) async {
+      clock += d;
+      now = now.add(d);
+      await tester.pump(d);
+    }
+
+    double lineDone(WidgetTester tester, Finder within) =>
+        tester.getSize(find.descendant(of: within, matching: line)).width /
+        tester
+            .getSize(
+              find.descendant(of: within, matching: find.byType(FilledButton)),
+            )
+            .width;
+
+    double lineOpacity(WidgetTester tester, Finder within) => tester
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.descendant(of: within, matching: line),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    /// The dashboard's tile with a closed gate, its page pushed over it.
+    Future<GlobalKey<NavigatorState>> pageOverTile(WidgetTester tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            clicks.add(call.arguments);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final nav = GlobalKey<NavigatorState>();
+      await show(
+        tester,
+        _gates(sensor: true),
+        pushPage: nav,
+        extra: [gateClockProvider.overrideWithValue(() => clock)],
+      );
+      await engineLive(tester);
+      hub.send(_doorTopic, {'contact': true}, at: now);
+      await settle(tester);
+      expect(find.descendant(of: onTile, matching: find.text('Open gate')),
+          findsOneWidget);
+      unawaited(nav.currentState!.pushNamed('/gate'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      // The tile is under the page, offstage: one Open gate on screen.
+      expect(onTile, findsNothing);
+      expect(find.text('Open gate'), findsOneWidget);
+      return nav;
+    }
+
+    Future<void> pressOk(WidgetTester tester) async {
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      hub.send(GateTopics.result(_ieee), {
+        'id': presses().single['id'],
+        'ok': true,
+        'hub': now.millisecondsSinceEpoch,
+      });
+      await settle(tester);
+    }
+
+    testWidgets('a press on the page: one click, and its line; Back 0.4 s '
+        "later: the tile's line is at 40 % and ends on time", (tester) async {
+      final nav = await pageOverTile(tester);
+      await pressOk(tester);
+      expect(clicks, ['HapticFeedbackType.lightImpact']);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(lineDone(tester, onPage), lessThan(0.05));
+
+      await wait(tester, const Duration(milliseconds: 400));
+      expect(lineDone(tester, onPage), closeTo(0.4, 0.03));
+      nav.currentState!.pop();
+      await tester.pump();
+      // Back on screen as the page slides away: where the clock says.
+      expect(lineDone(tester, onTile), closeTo(0.4, 0.03));
+      expect(lineOpacity(tester, onTile), 1);
+
+      await wait(tester, const Duration(milliseconds: 600));
+      await wait(tester, frame);
+      expect(lineOpacity(tester, onTile), 0);
+      await wait(tester, const Duration(milliseconds: 300));
+      await wait(tester, frame);
+      expect(find.descendant(of: onTile, matching: line), findsNothing);
+      expect(clicks, hasLength(1));
+      await _done(tester);
+    });
+
+    testWidgets('Back 1.5 s later: the tile says Pressed with its tick; no '
+        'line, no glow, nothing fades', (tester) async {
+      final nav = await pageOverTile(tester);
+      await pressOk(tester);
+      await wait(tester, const Duration(milliseconds: 1500));
+      nav.currentState!.pop();
+      await tester.pump();
+      await wait(tester, const Duration(milliseconds: 100));
+      expect(find.descendant(of: onTile, matching: find.text('Pressed')),
+          findsOneWidget);
+      expect(find.descendant(of: onTile, matching: find.byIcon(Icons.check)),
+          findsOneWidget);
+      expect(find.descendant(of: onTile, matching: line), findsNothing);
+      expect(find.descendant(of: onTile, matching: glow), findsNothing);
+      await wait(tester, const Duration(seconds: 1));
+      expect(find.descendant(of: onTile, matching: line), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('no click for a refused press, nor for a second press that '
+        'was dropped', (tester) async {
+      await pageOverTile(tester);
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      // The tile's own press while the page's waits: dropped (one client).
+      final tilePress = tester
+          .widgetList<GateActionButton>(
+            find.byType(GateActionButton, skipOffstage: false),
+          )
+          .first
+          .onPress;
+      tilePress!();
+      await settle(tester);
+      expect(presses(), hasLength(1));
+      // Refused: someone else's press is on.
+      hub.send(GateTopics.result(_ieee), {
+        'id': presses().single['id'],
+        'ok': false,
+        'why': 'busy',
+      });
+      await settle(tester);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(clicks, isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets('an ok that came after "no answer": Pressed, with no click '
+        'and no line', (tester) async {
+      await pageOverTile(tester);
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      await wait(tester, const Duration(seconds: 8));
+      expect(find.text('Try again'), findsOneWidget);
+      hub.send(GateTopics.result(_ieee), {
+        'id': presses().single['id'],
+        'ok': true,
+        'hub': now.millisecondsSinceEpoch,
+      });
+      await settle(tester);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.descendant(of: onPage, matching: line), findsNothing);
+      expect(find.descendant(of: onPage, matching: glow), findsNothing);
+      expect(clicks, isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets("with the page over the tile, the press's outcome is one live "
+        'region, on the page', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pageOverTile(tester);
+      await pressOk(tester);
+      final live = find.semantics.byFlag(SemanticsFlag.isLiveRegion);
+      expect(live.evaluate(), hasLength(1));
+      expect(live.evaluate().single.label, contains('Opening'));
+      semantics.dispose();
+      await _done(tester);
+    });
+  });
 }
 
 /// No Home row: the guide opened from the page shows screen 1, empty.
@@ -2152,6 +2358,7 @@ class _NoHome implements ConnectionRepo {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
 }
 
 final _remoteLogin = RemoteHome(homeId: 'h1', url: 'https://relay.example', username: 'u', password: 'p', key: Uint8List(32));

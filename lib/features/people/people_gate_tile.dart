@@ -8,12 +8,14 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
 import '../../l10n/app_localizations.dart';
 import '../gates/gate_tile.dart' show GateActionButton, GateChipLabel;
 import '../gates/gate_tile_view.dart';
+import '../gates/gates_providers.dart' show gateClockProvider;
 import '../panels/widgets/signal_tile.dart';
 import 'people_client.dart';
 import 'people_gate_state.dart';
@@ -21,6 +23,14 @@ import 'people_homes.dart';
 
 /// How long "Pressed" shows after a press went through.
 const peoplePressedFor = Duration(seconds: 3);
+
+/// How long an answer's chip or line is a live region (gate-polish.md §2):
+/// read once when it comes, not again each time it scrolls back on screen.
+const peopleAnswerLiveFor = Duration(seconds: 10);
+
+/// The line along an invitee's Pressed button: an invitee's copy of a gate
+/// has no press length.
+const _peoplePressSeconds = 1;
 
 final _random = Random.secure();
 
@@ -70,6 +80,13 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
   PeoplePress? _answer;
   Timer? _pressedTimer;
 
+  // The accepted press while Pressed shows, on the gates' clock.
+  GatePressRun? _run;
+
+  // The last answer is still news: its chip or line is a live region.
+  var _live = false;
+  Timer? _liveTimer;
+
   @override
   void initState() {
     super.initState();
@@ -87,6 +104,7 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
   @override
   void dispose() {
     _pressedTimer?.cancel();
+    _liveTimer?.cancel();
     _states.hidden(_key);
     super.dispose();
   }
@@ -104,14 +122,29 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
       unawaited(ref.read(peopleHomesProvider.notifier).refresh());
     }
     _pressedTimer?.cancel();
+    _run = null;
     if (r == PeoplePress.ok) {
+      // One light click, from the press that was touched.
+      unawaited(HapticFeedback.lightImpact());
+      final clock = ref.read(gateClockProvider);
+      _run = (at: clock(), now: clock, late: false);
       _pressedTimer = Timer(peoplePressedFor, () {
-        if (mounted) setState(() => _answer = null);
+        if (mounted) {
+          setState(() {
+            _answer = null;
+            _run = null;
+          });
+        }
       });
     }
+    _liveTimer?.cancel();
+    _liveTimer = Timer(peopleAnswerLiveFor, () {
+      if (mounted) setState(() => _live = false);
+    });
     setState(() {
       _pressing = false;
       _answer = r;
+      _live = true;
     });
   }
 
@@ -142,6 +175,11 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
     // "Unavailable" shows no state: only a state the verifier gave is drawn.
     final showChip = view.chip != GateChip.unknown || state == 'unknown';
     final line = _answer == null ? null : peoplePressText(_answer!, l10n);
+    // The answer is read once, with the chip's word or the answer line.
+    final liveChip =
+        _live &&
+        !_pressing &&
+        (_answer == PeoplePress.ok || _answer == PeoplePress.offline);
     return SignalTileCard(
       on: false,
       child: Column(
@@ -162,7 +200,11 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
                 ),
                 if (showChip) ...[
                   const SizedBox(width: 8),
-                  GateChipLabel(view.chip),
+                  Semantics(
+                    container: true,
+                    liveRegion: liveChip,
+                    child: GateChipLabel(view.chip),
+                  ),
                 ],
               ],
             ),
@@ -173,11 +215,17 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
               key: const Key('people-press'),
               view: view,
               onPress: _pressing ? null : _press,
+              run: _answer == PeoplePress.ok ? _run : null,
+              pressSeconds: _peoplePressSeconds,
             ),
           ],
           if (line != null) ...[
             const SizedBox(height: 8),
-            Text(line, key: const Key('people-press-answer'), style: theme.textTheme.bodyMedium),
+            Semantics(
+              container: true,
+              liveRegion: _live && !_pressing,
+              child: Text(line, key: const Key('people-press-answer'), style: theme.textTheme.bodyMedium),
+            ),
           ],
         ],
       ),

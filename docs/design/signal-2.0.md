@@ -71,6 +71,7 @@ Boards: H-tiles (every state, light and dark), H-phone-light, H-tablet-dark.
 - Material 3 easing and durations: emphasized 500 ms for containers, standard 300 ms for state changes. No custom physics.
 - A tile state change cross-fades the fill in 200 ms and swaps the icon's fill with it.
 - The leak alarm tile pulses slowly (2 s). Nothing else loops.
+- A gate's press shows its length as a one-shot line on its button (gate-polish.md): the press's time, not a Material duration; with animations off it isn't drawn.
 - With `MediaQuery.disableAnimations` set, every animation becomes an instant change.
 
 ## 7. Wall display
