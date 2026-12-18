@@ -111,6 +111,15 @@ void main() {
             greaterThanOrEqualTo(0.95),
             reason: '$what is drawn too small',
           );
+          // From text size 1.6 the dashboard has one column: room for the
+          // label at its full size.
+          if (scale >= 1.6) {
+            expect(
+              _drawnScale(tester, find.text(word)),
+              closeTo(1, 0.001),
+              reason: '$what is drawn smaller in a one-column tile',
+            );
+          }
         }
       });
     }
