@@ -7345,6 +7345,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String gateHistoryToday(int count) {
+    return '$count сегодня';
+  }
+
+  @override
   String get peopleBrokerAddLogin =>
       'Ваш хаб пускает всех. Добавьте на хабе пользователя и пароль, затем введите их здесь.';
 

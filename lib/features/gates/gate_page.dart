@@ -35,7 +35,7 @@ import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import 'gate.dart';
 import 'gate_controls.dart';
-import 'gate_history.dart' show gateRowPreview;
+import 'gate_history.dart' show gateOpensToday, gateRowPreview;
 import 'gate_history_screen.dart' show gateTimeText;
 import 'gate_page_rows.dart';
 import 'gate_phones.dart';
@@ -298,6 +298,7 @@ class _GatePageState extends ConsumerState<GatePage> {
                 const SizedBox(height: 12),
                 _HistoryCard(
                   history,
+                  today: _opensToday(entry.ieee, hasSensor: gate?.sensor != null),
                   now: ref.watch(gateNowProvider)(),
                   onOpen: () => context.push(
                     Routes.homeGateHistory(widget.connectionId, entry.ieee),
@@ -480,6 +481,20 @@ class _GatePageState extends ConsumerState<GatePage> {
     }
     if (choice is! GateSetupStart || settable == null) return;
     await _openSetup(entry, settable, choice);
+  }
+
+  /// How many times the gate opened today (gate-polish.md §4); null when
+  /// the log can't show all of today. The minute timer moves it past
+  /// midnight.
+  int? _opensToday(String ieee, {required bool hasSensor}) {
+    final log = ref.watch(gateLogProvider(widget.connectionId)).valueOrNull;
+    if (log == null) return null;
+    return gateOpensToday(
+      log,
+      ieee,
+      hasSensor: hasSensor,
+      now: ref.watch(gateNowProvider)(),
+    );
   }
 
   /// The door sensor's Zigbee2MQTT name, from the Home's device list.
@@ -735,11 +750,19 @@ class _NoticeRow extends StatelessWidget {
 
 /// History with its newest row.
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard(this.row, {required this.now, required this.onOpen});
+  const _HistoryCard(
+    this.row, {
+    required this.now,
+    required this.onOpen,
+    this.today,
+  });
 
   final GateHistoryRow row;
   final DateTime now;
   final VoidCallback onOpen;
+
+  /// "5 today" before the chevron, when above 0.
+  final int? today;
 
   @override
   Widget build(BuildContext context) {
@@ -777,7 +800,34 @@ class _HistoryCard extends StatelessWidget {
                     time: (t) => gateTimeText(context, t),
                   ),
                 ),
-          trailing: Icon(Icons.chevron_right, color: muted),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (today case final n? when n > 0) ...[
+                DecoratedBox(
+                  key: const Key('gate-history-today'),
+                  decoration: BoxDecoration(
+                    color: roles.raised,
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(SignalRadii.chip),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      l10n.gateHistoryToday(n),
+                      style: theme.textTheme.labelLarge,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              Icon(Icons.chevron_right, color: muted),
+            ],
+          ),
           onTap: onOpen,
         ),
       ],

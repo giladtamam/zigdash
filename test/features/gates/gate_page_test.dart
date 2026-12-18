@@ -1475,6 +1475,91 @@ void main() {
       await _done(tester);
     });
 
+    group('opens today (gate-polish.md §4)', () {
+      final today = find.byKey(const Key('gate-history-today'));
+      Map<String, Object?> opened(DateTime t) => {
+        't': t.millisecondsSinceEpoch,
+        'g': _ieee,
+        'k': 'o',
+      };
+
+      Future<void> showAt(
+        WidgetTester tester,
+        DateTime at,
+        List<Map<String, Object?>> log,
+      ) async {
+        now = at;
+        addTearDown(hub.dispose);
+        await tester.pumpWidget(
+          _app(
+            _overrides(
+              gates: _gates(sensor: true),
+              prefs: prefs,
+              hub: hub,
+              now: () => now,
+            ),
+          ),
+        );
+        await settle(tester);
+        await engineKeepsLog(tester, log: log);
+      }
+
+      testWidgets('"3 today" before the chevron; gone once midnight passes '
+          'and the minute timer redraws the page', (tester) async {
+        await showAt(tester, DateTime(2026, 12, 18, 23, 58), [
+          opened(DateTime(2026, 12, 17, 23)),
+          opened(DateTime(2026, 12, 18, 7)),
+          opened(DateTime(2026, 12, 18, 8)),
+          opened(DateTime(2026, 12, 18, 9)),
+        ]);
+        expect(find.text('History'), findsOneWidget);
+        expect(find.text('3 today'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('3 today')).dx,
+          lessThan(
+            tester
+                .getTopLeft(
+                  find.descendant(
+                    of: find.ancestor(
+                      of: find.text('History'),
+                      matching: find.byType(ListTile),
+                    ),
+                    matching: find.byIcon(Icons.chevron_right),
+                  ),
+                )
+                .dx,
+          ),
+        );
+        // Nothing but the clock moves: the page's minute timer redraws it.
+        await later(tester, const Duration(minutes: 1));
+        expect(find.text('3 today'), findsOneWidget);
+        await later(tester, const Duration(minutes: 2));
+        expect(find.text('History'), findsOneWidget);
+        expect(today, findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets('none when nothing opened today', (tester) async {
+        await showAt(tester, DateTime(2026, 12, 18, 12), [
+          opened(DateTime(2026, 12, 17, 9)),
+        ]);
+        expect(find.text('History'), findsOneWidget);
+        expect(today, findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets("none when the log can't show all of today (its first "
+          'entry is from today)', (tester) async {
+        await showAt(tester, DateTime(2026, 12, 18, 12), [
+          opened(DateTime(2026, 12, 18, 7)),
+          opened(DateTime(2026, 12, 18, 8)),
+        ]);
+        expect(find.text('History'), findsOneWidget);
+        expect(today, findsNothing);
+        await _done(tester);
+      });
+    });
+
     testWidgets('History shows the newest row of this gate', (tester) async {
       await showWith(tester);
       final t = DateTime(now.year, now.month, now.day, 18, 21);

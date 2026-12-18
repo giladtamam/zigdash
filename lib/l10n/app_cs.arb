@@ -2100,6 +2100,7 @@
   "peopleLimitsSent": "Odesláno",
   "gateHistoryPeople": "People",
   "gateHistoryNamePeople": "{name} · People",
+  "gateHistoryToday": "{count} dnes",
   "peopleBrokerAddLogin": "Váš hub pustí kohokoli. Přidejte na hubu uživatele a heslo a pak je zadejte sem.",
   "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, pak Save",
   "peopleBrokerPassword": "Heslo",

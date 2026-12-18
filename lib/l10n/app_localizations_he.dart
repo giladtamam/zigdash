@@ -7234,6 +7234,11 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String gateHistoryToday(int count) {
+    return '$count היום';
+  }
+
+  @override
   String get peopleBrokerAddLogin =>
       'הרכזת שלכם מכניסה כל אחד. הוסיפו ברכזת משתמש וסיסמה, ואז הקלידו אותם כאן.';
 
