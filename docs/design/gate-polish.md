@@ -1,4 +1,4 @@
-# Gate polish: the press you can see, the door sensor's battery, opens today (plan rev 2.1)
+# Gate polish: the press you can see, the door sensor's battery, opens today (plan rev 2.2)
 
 Owner, 2026-12-18, after a tour of the Shelly app with the desk Shelly: "ui/ux looks amazing … I really like to take ideas and be top
 notch in features and ui/ux"; asked which ideas, "go with your recommendation, also I like the animation". The animation is the
@@ -44,6 +44,8 @@ Building waits for the owner's go after this plan scores 9. The owner put new ga
 
 **Rev 2.1** answers the review of rev 2 (8/10); §9 lists its points. The main one: the line now follows the press client's clock, so
 the dashboard's tile, whose animations stop under the gate's page, never plays it late after Back.
+
+**Rev 2.2** folds in the small points of the review of rev 2.1, which scored 9/10 with no must-fix (§10).
 
 ## 1. What is there today (main a17fe764)
 
@@ -112,7 +114,8 @@ the dashboard's tile, whose animations stop under the gate's page, never plays i
   - a button's topic only where the app takes the whole tree, `base/#`, and while pairing it (`gate_buttons_screen.dart:79–92`).
     The whole tree is taken by the Devices tab, a device's page (`devices/screens/device_page.dart:196`), the help bubble
     (`support/help_bubble.dart:313`), scene capture (`devices_providers.dart:239`) and the wall display
-    (`dashboards/wall_sensors.dart:21`). None of these is open as a rule.
+    (`dashboards/wall_sensors.dart:21`). A button placed as a dashboard tile is followed through its tile
+    (`panels/providers/panel_value_provider.dart:107`). None of these is open as a rule.
 
 ### History
 
@@ -134,16 +137,19 @@ The button keeps its place and its 56 dp, so no tile or row moves.
 
 1. **Tap** (or the hold completes): "Pressing…", as today. A disabled grey button, still. No spinner: nothing loops.
 2. **The hub's `ok` arrives.** At that moment:
-   - the button cross-fades into the action colour (`roles.active`), text and icon in `roles.onActive`, with a tick before the
-     label: "✓ Pressed". The fade is the button style's own `animationDuration`, set to `SignalMotion.of(context,
-     SignalMotion.stateChange)` (200 ms). The button stays disabled; the colours are its disabled colours;
+   - the button turns the action colour (`roles.active`) at once, with a tick before the label: "✓ Pressed". The button stays
+     disabled; the colours are its disabled colours (`disabledBackgroundColor`, `disabledForegroundColor: roles.onActive`). A
+     disabled button doesn't fade its fill, and a fill that changes with the click is the point. Only the label's colour follows,
+     in the style's `animationDuration`, set to `SignalMotion.of(context, SignalMotion.stateChange)` (200 ms; none with animations
+     off);
    - a soft glow in the action colour comes on behind it. It is a shadow at 40 % with a 10 dp blur, so it stays inside both cards'
      14 dp edge and nothing clips it. It shows little in light mode: it is an accent, and the colour and the line carry the meaning;
    - a 3 dp line in `roles.onActive` at 60 % runs along the button's bottom edge, inside its rounded corners. It goes from the start
      side to the end side (right to left in Hebrew) in `pressSeconds`: as long as the relay holds;
    - a light haptic (`HapticFeedback.lightImpact`). A gate's haptic waits for the hub's answer, as only that says the relay clicked.
-3. **The line reaches the end.** The line and the glow fade out (`SignalMotion.standard`). The button stays "✓ Pressed" for the rest
-   of the 3 s.
+3. **The line reaches the end.** The line and the glow fade out (an `AnimatedOpacity`, `SignalMotion.of(context,
+   SignalMotion.standard)`). The button stays "✓ Pressed" for the rest of the 3 s. A line set from the clock at or past its end (Back
+   after the hold is over) isn't drawn and doesn't fade: nothing of it shows.
 4. **After 3 s**, as today, the button goes back to its normal self.
 
 There are no countdown digits: a press is one second, and "00:00:01" for one second is noise. The line is the countdown (D1). The
@@ -168,7 +174,9 @@ time, not a Material duration; with animations off it isn't drawn."
 
 The button reads them as follows:
 
-- **A run with a new `at`** sets the line to `(now() − at) / pressSeconds` and runs the rest. At 1 or beyond, there is no line.
+- **A run with a new `at`** sets the line to `(now() − at) / pressSeconds` and runs the rest. At 1 or beyond, there is no line. The
+  division is by the press's length (`pressSeconds` as a `Duration`, at least 0.5 s), never by the controller's duration, which is
+  zero with animations off.
 - **Whenever its tickers come back** (`TickerMode.of(context)` turning on, as when the page over the dashboard goes), the button
   sets the line from the clock again. So the line is always where the clock says, never behind it.
 - **The same `at` on a rebuild** changes nothing.
@@ -243,7 +251,9 @@ What is read:
 | Back to normal after 3 s or 10 s | not read: the flag goes with the outcome | the same |
 
 - **People tile:** its chip gets a node of its own, as on the page. It is a live region while it shows `ok` (Pressed) or `offline`
-  (Can't reach the gate). Its answer line, which comes with every other failure, is a live region too.
+  (Can't reach the gate). Its answer line, which comes with every other failure, is a live region too. Both last 10 s after the
+  answer: a failure's line stays until the next press, and a live region left on would be read again each time it came back on
+  screen.
 - **Coming back on screen:** a live node that comes back into the tree within its 3 s or 10 s may be read again (Back from the page,
   a scroll). That is accepted: it is the gate's state at that moment.
 - **One reader at a time:** with the page pushed over the dashboard, the tile is off the screen-reader tree (the page covers it), so
@@ -257,6 +267,12 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
 - `GatePressRecord` gets `late` (default false). `GatePressClient` gets two things:
   - `GatePressRun? run(String ieee)`: the record while it shows Pressed and its timer hasn't fired, else null;
   - its clock as a getter, `Duration now()`.
+- The clock comes from a new `gateClockProvider` (`Duration Function()`, a `Stopwatch` by default):
+  - `gatePressClientProvider` passes it as the client's `elapsed` (today it passes none, `gates_providers.dart:126–130`);
+  - the People tile reads the same provider for its run;
+  - tests override it with one that follows the test binding's clock, so `pump` moves it.
+- `gateControls()`'s tap closure starts awaiting `press()`, as the hold's does, for the haptic. Today it is
+  `unawaited(press(hold: false))` (`gate_controls.dart:78`).
 - `GateTileLive` gets `run` (`gates_providers.dart`); `GateControls` gets `run` (`gate_controls.dart`); `GateTile` gets `run` and
   `pressSeconds` and hands them to its button (`device_tile_panel.dart:140` passes them from `GateControls`). The gate page's hero
   does the same.
@@ -270,8 +286,9 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
   one line (`maxLines: 1`, ellipsis). Every other case is unchanged.
 - `GateTileView.outcome` is set in `gateTileView()`'s `switch (last)` (`gate_tile_view.dart:257–295`). The tile's header
   `Semantics` and the page's chip read it.
-- In `people_gate_tile.dart`: a stopwatch for the run, the haptic in `_press`, and the live regions on the chip and the answer
-  line.
+- In `people_gate_tile.dart`: the run from `gateClockProvider`, the haptic in `_press`, and the live regions on the chip and the
+  answer line. These last 10 s after each answer: a timer beside `_pressedTimer`, as on the tile. The answer line itself stays as
+  today.
 
 ### Tests
 
@@ -279,6 +296,8 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
   - `run()` is there for the 3 s of Pressed, after a tap's or a hold's `ok`, and `now() − at` grows with the fake clock;
   - none after its timer, and none for a failure;
   - a late answer's run says `late`.
+- `gate_tile_view_test.dart`: its equality expectations take `outcome` (e.g. `:232`, `:239`); `outcome` is true for each timed
+  result and false for the rest, Engine stopped and settings missing included.
 - `gate_tile_test.dart` (the button):
   - a run just recorded, 1 s: the line goes 0 → 1 over a 1 s pump and is gone after; "✓ Pressed" and the action colour all
     through;
@@ -294,15 +313,17 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
 - `gate_page_test.dart`:
   - one `lightImpact` per accepted press, tap and hold (a `SystemChannels.platform` mock), with the page pushed over a mounted
     dashboard tile;
-  - a press on the page over a mounted tile, then Back: at 1.5 s, no line on the tile; at 0.4 s, the tile's line is past 40 % and
-    gone 1 s after `ok`;
+  - a press on the page over a mounted tile, then Back: at 1.5 s, no line and no glow on the tile, nor a fade of them; at 0.4 s, the
+    tile's line is past 40 % and gone 1 s after `ok`. These need a harness with a real pushed route and `gateClockProvider`
+    overridden. Today's harness puts the tile and the page side by side in a `Column` (`gate_page_test.dart:270–287`);
   - none for a failure, a late `ok`, or an ignored tap;
   - the chip's node is a live region on each outcome and not on a plain state; on the tile, the same for its header node;
   - with the page over the tile, there is exactly one live region in the semantics tree.
 - `people_gate_tile_test.dart`:
   - `ok` gives the tick, a 1 s line and one haptic;
   - a failure gives no haptic, and its answer line is a live region;
-  - `offline`: the chip is a live region.
+  - `offline`: the chip is a live region;
+  - the live flags go 10 s after an answer, while a failure's line stays.
 - Height per language: in the half-width dashboard tile (the width `gridColumns()` gives on a 360 dp phone), for all 13 languages at
   text scale 1.0 and 1.3, the button is 56 dp high in every state and nothing overflows.
 - Goldens: a new `gate_tile_pressed_phone`, the button with the line half way (run 0.5 s ago, pumped once) and with the line done.
@@ -502,3 +523,18 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Nit: disabled colours and the button's own fade | §2: `disabledBackgroundColor`, `disabledForegroundColor`, `animationDuration` through `SignalMotion.of` |
 | Nit: a press from a shortcut | §1: its own press client; the tile shows nothing of it |
 | D2: keep the glow, following the corrected line | §2: "The glow follows the line"; §7 D2 |
+
+## 10. The review of rev 2.1 (9/10, no must-fix) and where each point went
+
+| Point | Where |
+|---|---|
+| A disabled button doesn't fade its fill | §2 step 2: the fill changes at once; only the label's colour follows |
+| The page tests can't move the press client's clock | §2 "Where it is": `gateClockProvider`; §2 tests: the harness with a pushed route |
+| People tile: live regions that never go | §2 "Screen readers" and "Where it is": 10 s after each answer; a test |
+| Back at 1.5 s must not fade a glow | §2 step 3; the 1.5 s test asserts no glow and no fade |
+| `outcome` changes `gate_tile_view_test.dart` | §2 tests |
+| Nit: the tap closure must await the press | §2 "Where it is" |
+| Nit: the fade's own mechanism | §2 step 3: an `AnimatedOpacity` through `SignalMotion.of` |
+| Nit: `pressSeconds` as a `Duration`, no division by zero | §2 "The run" |
+| Nit: a button as a dashboard tile is followed | §1 |
+| Nit: `unreachable` rarely reaches the chip as an outcome | No change: harmless |
