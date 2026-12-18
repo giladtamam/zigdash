@@ -1,4 +1,4 @@
-# Gate polish: the press you can see, the door sensor's battery, opens today (plan rev 2.2)
+# Gate polish: the press you can see, the door sensor's battery, opens today (plan rev 2.3)
 
 Owner, 2026-12-18, after a tour of the Shelly app with the desk Shelly: "ui/ux looks amazing … I really like to take ideas and be top
 notch in features and ui/ux"; asked which ideas, "go with your recommendation, also I like the animation". The animation is the
@@ -47,6 +47,8 @@ Building waits for the owner's go after this plan scores 9. The owner put new ga
 the dashboard's tile, whose animations stop under the gate's page, never plays it late after Back.
 
 **Rev 2.2** folds in the small points of the review of rev 2.1, which scored 9/10 with no must-fix (§10).
+
+**Rev 2.3** is the build, after the owner's go on 2026-12-18: §11 lists what changed on the way, and why.
 
 ## 1. What is there today (main a17fe764)
 
@@ -148,9 +150,9 @@ The button keeps its place and its 56 dp, so no tile or row moves.
    - a 3 dp line in `roles.onActive` at 60 % runs along the button's bottom edge, inside its rounded corners. It goes from the start
      side to the end side (right to left in Hebrew) in `pressSeconds`: as long as the relay holds;
    - a light haptic (`HapticFeedback.lightImpact`). A gate's haptic waits for the hub's answer, as only that says the relay clicked.
-3. **The line reaches the end.** The line and the glow fade out (an `AnimatedOpacity`, `SignalMotion.of(context,
-   SignalMotion.standard)`). The button stays "✓ Pressed" for the rest of the 3 s. A line set from the clock at or past its end (Back
-   after the hold is over) isn't drawn and doesn't fade: nothing of it shows.
+3. **The line reaches the end.** The line and the glow fade out in `SignalMotion.of(context, SignalMotion.standard)`: the line
+   with an `AnimatedOpacity`, the glow by its shadow's own colour (§11). The button stays "✓ Pressed" for the rest of the 3 s. A
+   line set from the clock at or past its end (Back after the hold is over) isn't drawn and doesn't fade: nothing of it shows.
 4. **After 3 s**, as today, the button goes back to its normal self.
 
 There are no countdown digits: a press is one second, and "00:00:01" for one second is noise. The line is the countdown (D1). The
@@ -284,7 +286,7 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
   - the line is drawn only while its value is above 0 and below 1.
   The "Pressed" case is a disabled `FilledButton` with `disabledBackgroundColor: roles.active`,
   `disabledForegroundColor: roles.onActive` and the `animationDuration` above. It draws the tick, the glow and the line. Its label is
-  one line (`maxLines: 1`, ellipsis). Every other case is unchanged.
+  one line, drawn a little smaller where a language's word doesn't fit (§11). Every other case is unchanged.
 - `GateTileView.outcome` is set in `gateTileView()`'s `switch (last)` (`gate_tile_view.dart:257–295`). The tile's header
   `Semantics` and the page's chip read it.
 - In `people_gate_tile.dart`: the run from `gateClockProvider`, the haptic in `_press`, and the live regions on the chip and the
@@ -338,7 +340,7 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
 When the gate's door sensor last reported a low battery, the card of rows on the gate's page gets a row at its top (a problem goes
 first):
 
-- a battery icon (`Icons.battery_alert`) in the attention colour;
+- a battery icon (`Icons.battery_alert`) in the attention role's text colour, `roles.onAttention` (§11);
 - "Door sensor";
 - on its end, the chip "Battery low", and a chevron.
 
@@ -543,3 +545,16 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Nit: `pressSeconds` as a `Duration`, no division by zero | §2 "The run" |
 | Nit: a button as a dashboard tile is followed | §1 |
 | Nit: `unreachable` rarely reaches the chip as an outcome | No change: harmless |
+
+## 11. Built (rev 2.3): what changed on the way
+
+| Plan | Built, and why |
+|---|---|
+| §2: the Pressed label on one line, `maxLines: 1` with an ellipsis | With the app's own fonts, "✓ Pressed" was cut in 8 of the 13 languages in a half-width tile at text size 1.0. German "Wird gedrückt…" at text size 1.3 already made the button 78 dp high before this work. Both labels now sit in a `FittedBox` that only scales down, with 12 dp at the sides instead of 24. `gate_press_fit_test.dart` loads the app's fonts and checks all 13 languages at 1.0 and 1.3: 56 dp in every state, one line, nothing cut, and nothing drawn below 95 % of its size. |
+| §2 step 3: the glow fades with an `AnimatedOpacity` | The line does. The glow fades by its shadow's own alpha, 0.4 → 0, in the same 300 ms. On a phone (Impeller) a blurred shadow under an opacity ignores it, so the glow stayed bright through the fade and then vanished, with a validation error in debug builds. Seen on an emulator, where the error came about once a press; none in 14 presses after the change. `signal-2.0.md` §6 gets the rule. |
+| D2: the glow at 40 % with a 10 dp blur | As planned. On the emulator it shows little in light mode and clearly in dark mode, as §2 expected. Widget tests can't show it: their renderer draws no blur. |
+| §3: the battery icon "in the attention colour" | `roles.onAttention`, the attention role's text colour: `roles.attention` is a pale fill and would hardly show as an icon. The "Battery low" chip is that fill with that text colour. |
+| §2: the People tile's live regions for 10 s after an answer | Also off while a new press is on its way, so "Pressing…" never brings the last answer back to be read. |
+| Tests | The gate page now watches the battery watch, which writes to the database. The page tests run on an in-memory database with the Home's connection row (foreign keys are on). |
+| §6 step 4: screenshots and TalkBack | The press was checked on a spare emulator with a throwaway preview: light, dark and Hebrew, the line from the start side. B and C were checked as renders of the page with the app's fonts: phone light, dark and Hebrew, tablet dark. The whole app on a phone and a tablet, and the TalkBack run, need a hub to press: hub .64, with the owner's go. |
+| §2: the golden `gate_tile_pressed_phone` | The CI image is made. The Linux image waits for a push to the throwaway `ci/update-goldens` branch. |

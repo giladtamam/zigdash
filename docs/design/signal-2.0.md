@@ -72,6 +72,7 @@ Boards: H-tiles (every state, light and dark), H-phone-light, H-tablet-dark.
 - A tile state change cross-fades the fill in 200 ms and swaps the icon's fill with it.
 - The leak alarm tile pulses slowly (2 s). Nothing else loops.
 - A gate's press shows its length as a one-shot line on its button (gate-polish.md): the press's time, not a Material duration; with animations off it isn't drawn.
+- A blurred shadow fades by its own colour, never under an opacity: Impeller draws a blurred shadow under one at full strength (gate-polish.md §11).
 - With `MediaQuery.disableAnimations` set, every animation becomes an instant change.
 
 ## 7. Wall display
