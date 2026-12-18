@@ -17,8 +17,9 @@ Not in it, and why:
 - A health row for every device of the gate (rev 1). "All good" can't be proven: away, and wherever Zigbee2MQTT doesn't track
   availability, the app doesn't know a device is offline. The relay's and the sensor's silence are on the page already (the hero's
   chip and "Last seen 3 h ago"). Weak signal comes and goes (`device_health.dart:8–10`).
-- The buttons' batteries. The app hears a button only on the Devices tab or while pairing one, so a row would go stale. The hub
-  already tells the owner about a button under 20 %, once a day (`hub/src/gates.js:1479–1492`).
+- The buttons' batteries. The app hears a button only where it takes the whole tree (the Devices tab, a device's page and a few
+  others, §1), on a button placed as a tile, or while pairing one. None of these is open as a rule, so a row would go stale. The
+  hub already tells the owner about a button under 20 %, once a day (`hub/src/gates.js:1479–1492`).
 - A picture per gate, search in settings, hours and days (parked by the owner on 2026-12-08), the home-screen widget, Quick
   Settings, NFC, the car, and the gate with no hub (its own plan, after its trial).
 
@@ -451,7 +452,11 @@ The cost: no count on the first day a Home's log exists, and none on a day with 
 
 ## 6. Order of work and size
 
-1. A, with its tests and golden: about 1.5 evenings.
+1. A, with its tests and golden: about 3 evenings. It covers:
+   - the run through the client, `GateTileLive`, `GateControls` and `GateTile`, and `gateClockProvider`;
+   - the stateful button with the resync from the clock;
+   - the haptic on three surfaces, and live regions with their timers;
+   - a new test harness with a pushed route, the 13-language height test and a golden on Linux.
 2. B: about 1 evening.
 3. C: about 1 evening.
 4. Words in 13 languages. Then emulator screenshots of all three, light and dark, on a phone and a tablet. Then a TalkBack run on the
@@ -461,7 +466,7 @@ The cost: no count on the first day a Home's log exists, and none on a day with 
    (VoiceOver checked with the simulator's Accessibility Inspector). The next version code is 168 or more; `fix/demo-home` also
    waits for 168, and whichever goes first takes it.
 
-About 4 evenings in all. There is no new analytics event: these change how a press and a page read, not what anyone does.
+About 5.5 evenings in all. There is no new analytics event: these change how a press and a page read, not what anyone does.
 
 ## 7. Owner's decisions
 
@@ -498,7 +503,7 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Screen readers | §2 "Screen readers": the chip is the live region, with a table of what is read |
 | Tick and tile height per language | §2 tests: 13 languages × 2 text scales |
 | Goldens | §2 tests: one new; none existing shows Pressed |
-| Effort | §6: about 4 evenings |
+| Effort | §6: about 5.5 evenings (A grew to about 3 in rev 2.1–2.2) |
 | Nit: the glow clips and hides in light mode | §2: 10 dp blur inside the 14 dp edge; an accent only; D2 |
 | Nit: the line clipped to the corners, RTL | §2 and its Hebrew test |
 | Nit: a sensor changed mid-day | §4: accepted |
