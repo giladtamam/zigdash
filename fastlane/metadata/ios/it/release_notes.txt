@@ -1,3 +1,5 @@
+• I link di invito ora aprono ZigDash: tocca il link nell'email e l'invito si apre nell'app.
+• I widget della schermata Home ora trovano i tuoi dispositivi: apri ZigDash una volta, poi aggiungi o modifica il widget (iOS 17 o successivo). Con il Wi-Fi di casa, un tocco accende o spegne una luce o una presa, oppure muove una tapparella; con Home Assistant apre il dispositivo in ZigDash.
 • Mappa della rete: guarda come i tuoi dispositivi Zigbee raggiungono l'hub, chi comunica attraverso chi e quali collegamenti sono deboli (Dispositivi › ⋯ › Mappa della rete). Condividila come immagine con il pulsante di condivisione in alto. Funziona con Zigbee2MQTT, direttamente o tramite Home Assistant.
 • Cancelli: un nuovo interruttore «Premi con un tocco» nella pagina del cancello, per un cancello senza sensore che si apre, si ferma e si chiude con lo stesso pulsante. Disattivato per impostazione predefinita; ogni telefono sceglie per sé.
 • Cancelli: un pulsante Zigbee SONOFF SNZB-01P ora può premere un cancello, come riserva del telefono. Aggiungilo a casa in Impostazioni del cancello › Pulsanti. La cronologia mostra quale pulsante ha premuto.

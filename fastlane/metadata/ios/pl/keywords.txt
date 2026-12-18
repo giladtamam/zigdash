@@ -1,1 +1,1 @@
-zigbee,panel,mqtt,inteligentny,dom,gniazdko,czujnik,przełącznik,zdalne,broker,hub,lampa,automatyka
+gniazdko,włącznik,czujnik,żarówka,światło,lampa,roleta,pilot,inteligentny,dom,termostat,sterowanie
