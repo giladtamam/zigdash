@@ -15,9 +15,11 @@ import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
+import '../../core/theme/tokens.dart' show SignalRadii;
 import '../../l10n/app_localizations.dart';
 import '../devices/device_tiles.dart' show isIeeeName;
-import '../devices/devices_providers.dart' show homeBaseTopicProvider;
+import '../devices/devices_providers.dart'
+    show batteryLowProvider, batteryWatchProvider, homeBaseTopicProvider;
 import '../devices/screens/device_page.dart';
 import '../discovery/providers/discovery_provider.dart';
 import '../discovery/models/z2m_device.dart';
@@ -166,7 +168,19 @@ class _GatePageState extends ConsumerState<GatePage> {
       )),
     );
 
+    // The door sensor's last battery reading was low: its row goes first
+    // (gate-polish.md §3), and opens its device page by the address the
+    // flag is stored under, so that page marks the same flag seen.
+    final lowSensor = _lowSensor(gate?.sensor);
+
     final rows = <Widget>[
+      if (lowSensor != null)
+        _BatteryRow(
+          key: const Key('gate-sensor-battery'),
+          onTap: () => context.push(
+            Routes.homeDevice(widget.connectionId, lowSensor),
+          ),
+        ),
       if (notice != GateNoticeRow.hidden)
         _NoticeRow(
           notice,
@@ -471,6 +485,22 @@ class _GatePageState extends ConsumerState<GatePage> {
   /// The door sensor's Zigbee2MQTT name, from the Home's device list.
   String? _sensorName(GateSensor sensor) => _device(sensor.ieee)?.friendlyName;
 
+  /// [sensor]'s address as its battery flag stores it while its last
+  /// reading was low, else null. The page keeps the battery watch on itself
+  /// too: opened from a gate notice, no home shell is under it.
+  String? _lowSensor(GateSensor? sensor) {
+    final base = ref.watch(homeBaseTopicProvider(widget.connectionId));
+    if (base != null) {
+      ref.watch(
+        batteryWatchProvider((connectionId: widget.connectionId, base: base)),
+      );
+    }
+    if (sensor == null) return null;
+    final low = ref.watch(batteryLowProvider(widget.connectionId)).valueOrNull;
+    final ieee = normalizeIeee(sensor.ieee);
+    return low?.where((i) => normalizeIeee(i) == ieee).firstOrNull;
+  }
+
   /// "Press with one tap" for gate [ieee] on this phone.
   Future<void> _setOneTap(String ieee, bool on) async {
     // Read before the write: the page may close while it waits, and the
@@ -631,6 +661,52 @@ class _Row extends StatelessWidget {
     ),
     onTap: onTap,
   );
+}
+
+/// The door sensor's battery is low: "Door sensor", the chip "Battery low"
+/// and a chevron; a tap opens the sensor's page.
+class _BatteryRow extends StatelessWidget {
+  const _BatteryRow({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final roles = SignalColors.of(context);
+    final theme = Theme.of(context);
+    return ListTile(
+      minTileHeight: 60,
+      contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 10),
+      leading: Icon(Icons.battery_alert, color: roles.onAttention),
+      title: Text(l10n.gateSetupSensorTitle),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: roles.attention,
+              borderRadius: const BorderRadius.all(
+                Radius.circular(SignalRadii.chip),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                l10n.deviceBatteryLow,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: roles.onAttention,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
+        ],
+      ),
+      onTap: onTap,
+    );
+  }
 }
 
 /// Gate alerts: the switch, or "Set up alerts" when this phone has no

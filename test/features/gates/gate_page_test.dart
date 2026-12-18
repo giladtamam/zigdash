@@ -17,6 +17,7 @@ import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/alerts/alerts_config.dart';
 import 'package:zigdash/alerts/alerts_service.dart' show alertsConfigProvider;
 import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/dashboard_repo.dart';
@@ -171,6 +172,28 @@ List<Override> _overrides({
   bool? brokerOpen,
   List<Z2mDevice>? devices,
 }) => [
+  // The battery watch and the door sensor's row use the device registry,
+  // whose flags hang off the Home's row.
+  appDatabaseProvider.overrideWith((ref) {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    unawaited(
+      db
+          .into(db.connections)
+          .insert(
+            ConnectionsCompanion.insert(
+              id: 'c1',
+              name: 'Home',
+              host: 'x',
+              port: 1883,
+              protocol: MqttProtocol.tcp,
+              createdAt: DateTime(2026, 12, 1),
+              updatedAt: DateTime(2026, 12, 1),
+            ),
+          ),
+    );
+    ref.onDispose(db.close);
+    return db;
+  }),
   if (now != null) gateNowProvider.overrideWithValue(now),
   peopleBrokerCheckProvider.overrideWithValue(
     (_, {pinnedIp}) async => brokerOpen,
@@ -1711,6 +1734,12 @@ void main() {
           ),
         ),
         GoRoute(
+          path: '/connections/:id/devices/:ieee',
+          builder: (_, state) => Scaffold(
+            body: Text('device ${state.pathParameters['ieee']}'),
+          ),
+        ),
+        GoRoute(
           path: '/connections/:id/gates/:ieee/history',
           builder: (_, state) => GateHistoryScreen(
             connectionId: state.pathParameters['id']!,
@@ -1778,6 +1807,19 @@ void main() {
       expect(find.text('Automations tab'), findsOneWidget);
       expect(find.byType(GatePage), findsNothing);
     }
+
+    testWidgets("the door sensor's battery row opens the sensor's own page "
+        '(gate-polish.md §3)', (tester) async {
+      await showRouted(tester, _gates(sensor: true));
+      await engineLive(tester);
+      hub.send(_doorTopic, {'contact': true, 'battery': 10}, at: now);
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-sensor-battery')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('device $_door'), findsOneWidget);
+      await _done(tester);
+    });
 
     testWidgets('an Engine without gates, heard live: Hub needs an update; '
         'Update goes to Automations', (tester) async {
@@ -2145,6 +2187,68 @@ void main() {
         expect(people, findsNothing);
         await _done(tester);
       });
+    });
+  });
+
+  group("the door sensor's battery (gate-polish.md §3)", () {
+    final row = find.byKey(const Key('gate-sensor-battery'));
+
+    Future<void> sensorSays(WidgetTester tester, int battery) async {
+      hub.send(_doorTopic, {'contact': true, 'battery': battery}, at: now);
+      await settle(tester);
+    }
+
+    testWidgets('low at its first reading: the row, first in the card of '
+        'rows, with the chip', (tester) async {
+      await show(
+        tester,
+        _gates(sensor: true),
+        extra: [gateNoticeRowProvider.overrideWith((ref, _) => GateNoticeRow.off)],
+      );
+      await engineLive(tester);
+      expect(row, findsNothing);
+      await sensorSays(tester, 10);
+      expect(row, findsOneWidget);
+      for (final part in [
+        find.text('Door sensor'),
+        find.text('Battery low'),
+        find.byIcon(Icons.battery_alert),
+        find.byIcon(Icons.chevron_right),
+      ]) {
+        expect(find.descendant(of: row, matching: part), findsOneWidget);
+      }
+      // A problem goes first: above Gate alerts, in the same card.
+      final card = find.ancestor(of: row, matching: find.byType(Card)).first;
+      expect(find.descendant(of: card, matching: _alertsSwitch), findsOneWidget);
+      expect(
+        tester.getTopLeft(row).dy,
+        lessThan(tester.getTopLeft(_alertsSwitch).dy),
+      );
+      await _done(tester);
+    });
+
+    testWidgets('low after a good reading: the row; above 20 % again: gone', (
+      tester,
+    ) async {
+      await show(tester, _gates(sensor: true));
+      await engineLive(tester);
+      await sensorSays(tester, 90);
+      expect(row, findsNothing);
+      await sensorSays(tester, 15);
+      expect(row, findsOneWidget);
+      await sensorSays(tester, 100);
+      expect(row, findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets("no row on a gate with no sensor, even when that device's "
+        'battery is low', (tester) async {
+      await show(tester, _gates());
+      await engineLive(tester);
+      await sensorSays(tester, 5);
+      expect(row, findsNothing);
+      expect(find.text('Battery low'), findsNothing);
+      await _done(tester);
     });
   });
 

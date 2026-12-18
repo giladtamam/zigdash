@@ -219,6 +219,13 @@ final batteryWatchProvider =
   ref.onDispose(() => sub?.cancel());
 });
 
+/// Devices whose last battery reading was low, seen or not
+/// ([DeviceRegistryDao.watchBatteryLow]).
+final batteryLowProvider =
+    StreamProvider.autoDispose.family<Set<String>, String>((ref, connectionId) =>
+        DeviceRegistryDao(ref.watch(appDatabaseProvider))
+            .watchBatteryLow(connectionId));
+
 /// Devices whose battery went low while watched and whose page is unseen.
 final batteryAlertsProvider =
     StreamProvider.autoDispose.family<Set<String>, String>((ref, connectionId) =>
