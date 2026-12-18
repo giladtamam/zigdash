@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
@@ -10,25 +7,7 @@ import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/features/panels/models/grid_layout.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
-/// The app's own fonts, so a word is as wide as a phone draws it (the test
-/// font draws every letter 1 em wide).
-Future<void> _loadAppFonts() async {
-  for (final (family, files) in [
-    ('IBMPlexSans', ['IBMPlexSans-Regular.ttf', 'IBMPlexSans-SemiBold.ttf']),
-    (
-      'IBMPlexSansHebrew',
-      ['IBMPlexSansHebrew-Regular.ttf', 'IBMPlexSansHebrew-SemiBold.ttf'],
-    ),
-    ('SpaceGrotesk', ['SpaceGrotesk-Medium.ttf', 'SpaceGrotesk-Bold.ttf']),
-  ]) {
-    final loader = FontLoader(family);
-    for (final f in files) {
-      final bytes = File('assets/fonts/$f').readAsBytesSync();
-      loader.addFont(Future.value(ByteData.sublistView(bytes)));
-    }
-    await loader.load();
-  }
-}
+import 'gate_fonts.dart';
 
 /// The width the dashboard gives a small tile on a 360 dp phone
 /// (panel_grid.dart): two columns below text scale 1.6.
@@ -47,7 +26,7 @@ double _drawnScale(WidgetTester tester, Finder text) {
 }
 
 void main() {
-  setUpAll(_loadAppFonts);
+  setUpAll(loadAppFonts);
 
   // gate-polish.md §2: from the tap to Pressed the button keeps its 56 dp,
   // so no tile moves, and a press's words are drawn whole on one line.

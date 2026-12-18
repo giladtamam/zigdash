@@ -175,7 +175,7 @@ class _GatePageState extends ConsumerState<GatePage> {
 
     final rows = <Widget>[
       if (lowSensor != null)
-        _BatteryRow(
+        GateBatteryRow(
           key: const Key('gate-sensor-battery'),
           onTap: () => context.push(
             Routes.homeDevice(widget.connectionId, lowSensor),
@@ -296,7 +296,7 @@ class _GatePageState extends ConsumerState<GatePage> {
               // An Engine without the log: no row (why is behind the gear).
               if (history.kind == GateHistoryKind.history) ...[
                 const SizedBox(height: 12),
-                _HistoryCard(
+                GateHistoryCard(
                   history,
                   today: _opensToday(entry.ieee, hasSensor: gate?.sensor != null),
                   now: ref.watch(gateNowProvider)(),
@@ -679,9 +679,10 @@ class _Row extends StatelessWidget {
 }
 
 /// The door sensor's battery is low: "Door sensor", the chip "Battery low"
-/// and a chevron; a tap opens the sensor's page.
-class _BatteryRow extends StatelessWidget {
-  const _BatteryRow({super.key, required this.onTap});
+/// and a chevron; a tap opens the sensor's page. Public for its fit test.
+@visibleForTesting
+class GateBatteryRow extends StatelessWidget {
+  const GateBatteryRow({super.key, required this.onTap});
 
   final VoidCallback onTap;
 
@@ -689,39 +690,69 @@ class _BatteryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final roles = SignalColors.of(context);
-    final theme = Theme.of(context);
     return ListTile(
       minTileHeight: 60,
       contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 10),
       leading: Icon(Icons.battery_alert, color: roles.onAttention),
-      title: Text(l10n.gateSetupSensorTitle),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: roles.attention,
-              borderRadius: const BorderRadius.all(
-                Radius.circular(SignalRadii.chip),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Text(
-                l10n.deviceBatteryLow,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: roles.onAttention,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),
-        ],
+      title: _TitleAndChip(
+        title: Text(l10n.gateSetupSensorTitle),
+        chip: _RowChip(
+          l10n.deviceBatteryLow,
+          fill: roles.attention,
+          ink: roles.onAttention,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       onTap: onTap,
     );
   }
+}
+
+/// A row's title with its chip at the end of the same line, or under the
+/// title when the two don't fit side by side (a long word, large text), so
+/// no word is ever broken.
+class _TitleAndChip extends StatelessWidget {
+  const _TitleAndChip({required this.title, required this.chip});
+
+  final Widget title;
+  final Widget chip;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
+    runSpacing: 4,
+    children: [title, chip],
+  );
+}
+
+/// A row's short chip ("Battery low", "5 today"), drawn as the gate's
+/// state chip is.
+class _RowChip extends StatelessWidget {
+  const _RowChip(this.text, {super.key, required this.fill, this.ink});
+
+  final String text;
+  final Color fill;
+  final Color? ink;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: const BorderRadius.all(Radius.circular(SignalRadii.chip)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
+      ),
+    ),
+  );
 }
 
 /// Gate alerts: the switch, or "Set up alerts" when this phone has no
@@ -748,10 +779,13 @@ class _NoticeRow extends StatelessWidget {
   }
 }
 
-/// History with its newest row.
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard(
+/// History with its newest row, and "5 today" when it is sure (§4 of
+/// gate-polish.md). Public for its fit test.
+@visibleForTesting
+class GateHistoryCard extends StatelessWidget {
+  const GateHistoryCard(
     this.row, {
+    super.key,
     required this.now,
     required this.onOpen,
     this.today,
@@ -761,7 +795,7 @@ class _HistoryCard extends StatelessWidget {
   final DateTime now;
   final VoidCallback onOpen;
 
-  /// "5 today" before the chevron, when above 0.
+  /// "5 today" on the title's line, when above 0.
   final int? today;
 
   @override
@@ -769,7 +803,10 @@ class _HistoryCard extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final roles = SignalColors.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final title = Text(
+      l10n.historyTitle,
+      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    );
     return _Card(
       children: [
         ListTile(
@@ -784,12 +821,17 @@ class _HistoryCard extends StatelessWidget {
             ),
             child: const Icon(Icons.history),
           ),
-          title: Text(
-            l10n.historyTitle,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          title: switch (today) {
+            final n? when n > 0 => _TitleAndChip(
+              title: title,
+              chip: _RowChip(
+                l10n.gateHistoryToday(n),
+                key: const Key('gate-history-today'),
+                fill: roles.raised,
+              ),
             ),
-          ),
+            _ => title,
+          },
           subtitle: row.newest == null
               ? null
               : Text(
@@ -800,33 +842,9 @@ class _HistoryCard extends StatelessWidget {
                     time: (t) => gateTimeText(context, t),
                   ),
                 ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (today case final n? when n > 0) ...[
-                DecoratedBox(
-                  key: const Key('gate-history-today'),
-                  decoration: BoxDecoration(
-                    color: roles.raised,
-                    borderRadius: const BorderRadius.all(
-                      Radius.circular(SignalRadii.chip),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Text(
-                      l10n.gateHistoryToday(n),
-                      style: theme.textTheme.labelLarge,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-              ],
-              Icon(Icons.chevron_right, color: muted),
-            ],
+          trailing: Icon(
+            Icons.chevron_right,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           onTap: onOpen,
         ),

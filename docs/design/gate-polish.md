@@ -342,7 +342,7 @@ first):
 
 - a battery icon (`Icons.battery_alert`) in the attention role's text colour, `roles.onAttention` (§11);
 - "Door sensor";
-- on its end, the chip "Battery low", and a chevron.
+- the chip "Battery low" at the end of the title's line, or under the title when the two don't fit (§11), and a chevron.
 
 A tap opens the sensor's own device page, which shows its battery. That is the row's one action. Nothing shows otherwise: no
 "All good", no row for a gate without a sensor.
@@ -383,8 +383,8 @@ A tap opens the sensor's own device page, which shows its battery. That is the r
 
 ### What it looks like
 
-The History row on the gate's page gets a short chip before its chevron: "5 today". There is no chip when there are none, or when the
-app can't be sure of the number.
+The History row on the gate's page gets a short chip on its title's line: "5 today" (§11). There is no chip when there are none, or
+when the app can't be sure of the number.
 
 ### What counts
 
@@ -424,7 +424,7 @@ The cost: no count on the first day a Home's log exists, and none on a day with 
   doesn't reach back to midnight.
 - The gate page computes it in its build: `ref.watch(gateLogProvider(connectionId))` and `ref.watch(gateNowProvider)()`. The minute
   timer rebuilds it, so the chip goes within a minute of midnight. `GateHistoryRow` and its provider stay as they are.
-- `_HistoryCard` gets `today` (`int?`) and draws the chip before its chevron when it is above 0.
+- `_HistoryCard` (now `GateHistoryCard`) gets `today` (`int?`) and draws the chip when it is above 0.
 
 ### Tests
 
@@ -551,9 +551,10 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Plan | Built, and why |
 |---|---|
 | §2: the Pressed label on one line, `maxLines: 1` with an ellipsis | With the app's own fonts, "✓ Pressed" was cut in 8 of the 13 languages in a half-width tile at text size 1.0. German "Wird gedrückt…" at text size 1.3 already made the button 78 dp high before this work. Both labels now sit in a `FittedBox` that only scales down, with 12 dp at the sides instead of 24. `gate_press_fit_test.dart` loads the app's fonts and checks all 13 languages at 1.0 and 1.3: 56 dp in every state, one line, nothing cut, and nothing drawn below 95 % of its size. |
-| §2 step 3: the glow fades with an `AnimatedOpacity` | The line does. The glow fades by its shadow's own alpha, 0.4 → 0, in the same 300 ms. On a phone (Impeller) a blurred shadow under an opacity ignores it, so the glow stayed bright through the fade and then vanished, with a validation error in debug builds. Seen on an emulator, where the error came about once a press; none in 14 presses after the change. `signal-2.0.md` §6 gets the rule. |
+| §2 step 3: the glow fades with an `AnimatedOpacity` | The line does. The glow fades by its shadow's own alpha, 0.4 → 0, in the same 300 ms. On the emulator (Impeller) the fade logged a validation error about once a press: "Contents::SetInheritedOpacity should never be called when Contents::CanAcceptOpacity returns false". Impeller's code shows why: its blurred-shadow contents take no inherited opacity, so the glow would keep its full strength through the fade and then vanish. None in 14 presses after the change. `signal-2.0.md` §6 gets the rule. |
 | D2: the glow at 40 % with a 10 dp blur | As planned. On the emulator it shows little in light mode and clearly in dark mode, as §2 expected. Widget tests can't show it: their renderer draws no blur. |
 | §3: the battery icon "in the attention colour" | `roles.onAttention`, the attention role's text colour: `roles.attention` is a pale fill and would hardly show as an icon. The "Battery low" chip is that fill with that text colour. |
+| §3, §4: "Battery low" and "5 today" at the end of their rows, before the chevron | Beside the title when the two fit, else under it (a `Wrap`). At the row's end the chips squeezed the title, and words broke in the middle: Dutch "Deursensor" even at text size 1.0, eight of the 13 languages at 1.3, and all of them at 2.0. `gate_page_rows_fit_test.dart` checks all 13 languages at 1.0, 1.3 and 2.0 on a 360 dp phone, with "12 today": no word broken. For it, the two rows are public, `GateBatteryRow` and `GateHistoryCard`, marked `@visibleForTesting`. Left as it was: at 2.0 a long refusal in Portuguese ("pressionamentos") breaks in the History preview, chip or not. |
 | §2: the People tile's live regions for 10 s after an answer | Also off while a new press is on its way, so "Pressing…" never brings the last answer back to be read. |
 | Tests | The gate page now watches the battery watch, which writes to the database. The page tests run on an in-memory database with the Home's connection row (foreign keys are on). |
 | §6 step 4: screenshots and TalkBack | The press was checked on a spare emulator with a throwaway preview: light, dark and Hebrew, the line from the start side. B and C were checked as renders of the page with the app's fonts: phone light, dark and Hebrew, tablet dark. The whole app on a phone and a tablet, and the TalkBack run, need a hub to press: hub .64, with the owner's go. |
