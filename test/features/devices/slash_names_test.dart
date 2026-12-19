@@ -171,6 +171,11 @@ void main() {
         expect(r.notResponding, isFalse, reason: r.friendlyName);
         expect(r.stale, isFalse, reason: r.friendlyName);
       }
+
+      // A cleared retained topic (empty payload) is no report.
+      hub.send('$_base/kitchen/relay', '');
+      await _settle(tester);
+      expect(_rows(c)['kitchen/relay']!.state, {'state': 'ON'});
       await _end(tester);
     });
 
@@ -246,13 +251,13 @@ void main() {
       expect(states['bridge_lamp'], '{"state":"OFF"}');
       expect(states['lamp'], '{"state":"ON","brightness":120}');
       expect(states['lamp/state'], 'ON');
-      for (final key in states.keys) {
-        expect(key, isNot(endsWith('/set')));
-        expect(key, isNot(endsWith('/get')));
-        expect(key, isNot(contains('/set/')));
-        expect(key, isNot(endsWith('/availability')));
-        expect(key, isNot(startsWith('bridge/')));
-      }
+      // Nothing else: no request, availability or bridge topic.
+      expect(states.keys.toSet(), {
+        'kitchen/relay',
+        'bridge_lamp',
+        'lamp',
+        'lamp/state',
+      });
       await _end(tester);
     });
   });

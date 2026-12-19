@@ -235,10 +235,12 @@ final batteryAlertsProvider =
         DeviceRegistryDao(ref.watch(appDatabaseProvider))
             .watchBatteryAlerts(connectionId));
 
-/// Streams a map of `friendlyName -> latest raw state JSON` for all devices
-/// under [base]. Used by the scene-capture flow to snapshot device state.
-/// Subscribes to `$base/#` and keeps what [reportName] calls a report: no
-/// bridge, availability or requests, and names may have a "/" in them.
+/// Streams a map of `report name -> latest raw payload` for everything under
+/// [base] that [reportName] calls a report: no bridge, availability or
+/// requests. A device's JSON comes under its friendly name, which may have a
+/// "/" in it; with Zigbee2MQTT's attribute output, single values also come
+/// under `name/attribute`. Used by the scene-capture flow to snapshot device
+/// state, which looks devices up by friendly name.
 final deviceStatesProvider = StreamProvider.autoDispose
     .family<Map<String, String>, DeviceHealthArgs>((ref, args) async* {
   final mgr = await ref.read(mqttManagerProvider(args.connectionId).future);

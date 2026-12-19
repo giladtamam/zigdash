@@ -6,9 +6,10 @@ import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../devices/device_topics.dart';
 import '../settings/providers/settings_controller.dart';
 
-/// One state message from a device of the Home: its friendly name and the
-/// decoded payload. [seq] makes every message distinct, so a motion sensor
-/// repeating `occupancy: true` still counts each time.
+/// One state message from a device of the Home: its name as [reportName]
+/// gives it (the friendly name, or `name/attribute` for an attribute topic)
+/// and the decoded payload. [seq] makes every message distinct, so a motion
+/// sensor repeating `occupancy: true` still counts each time.
 typedef WallStateEvent = ({int seq, String name, Map<String, Object?> state});
 
 typedef WallSensorArgs = ({String connectionId, String base});
