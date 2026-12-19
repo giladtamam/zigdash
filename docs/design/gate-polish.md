@@ -260,18 +260,23 @@ What is read:
   screen.
 - **Coming back on screen:** a live node that comes back into the tree within its 3 s or 10 s may be read again (Back from the page,
   a scroll). That is accepted: it is the gate's state at that moment.
+  - On the emulator, Back 1 s after a press on the page read the tile's "Front gate, Opening" again, then "Home". Then TalkBack put
+    its focus back on the tile's button and read it twice, "Pressed, Button, disabled": once for the app's focus and once for the
+    window. That is TalkBack's own return to where the user was. There was no reading from the live version to compare.
 - **One reader at a time:** with the page pushed over the dashboard, the tile is off the screen-reader tree (the page covers it), so
   only one live region is there. A test checks this.
 - The button keeps its labels as today. The haptic and the visual tick need no words.
-- **The button keeps one node through a press.** `GateActionButton` puts a `MergeSemantics` around its button in every state. A
-  press swaps the widgets under it: the tap's button, Pressing… and Pressed with their line, the hold's button, and back. The
-  screen reader still gets the same node, so its focus stays on the button.
+- **The button keeps one node through a press.** `GateActionButton` puts a `MergeSemantics` around its button in every state that
+  has one. A press swaps the widgets under it: the tap's button, Pressing… and Pressed with their line, the hold's button, and
+  back. The screen reader still gets the same node, so its focus stays on the button.
+  - On the gate's page the button is also keyed. The "Last seen" line above it and the warning under it come and go with the
+    sensor, and an unkeyed button between them was built anew.
   - Without it, TalkBack lost the node at the press and moved its focus to the gate's name, then read the outcome a second time.
     Its double tap then opened the gate's page instead of pressing. This was found on the emulator on 2026-12-19.
   - The live version keeps the focus on a tap ("Open gate" stays one button there). Its one tap and its hold lose the focus too,
     and the fix covers them as well.
 
-Whether the device actually speaks is checked by hand before release (§6 step 4).
+Whether the device actually speaks was checked by hand before release (§6 step 4). The readings are in §11.
 
 ### Where it is in the code
 
@@ -294,8 +299,8 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
   - the line is drawn only while its value is above 0 and below 1.
   The "Pressed" case is a disabled `FilledButton` with `disabledBackgroundColor: roles.active`,
   `disabledForegroundColor: roles.onActive` and the `animationDuration` above. It draws the tick, the glow and the line. Its label is
-  one line, drawn a little smaller where a language's word doesn't fit (§11). Every other case is unchanged, and every case is
-  built inside one `MergeSemantics` (Screen readers, above).
+  one line, drawn a little smaller where a language's word doesn't fit (§11). Every other case is unchanged. Every case with a
+  button is built inside one `MergeSemantics` (Screen readers, above).
 - `GateTileView.outcome` is set in `gateTileView()`'s `switch (last)` (`gate_tile_view.dart:257–295`). The tile's header
   `Semantics` and the page's chip read it.
 - In `people_gate_tile.dart`: the run from `gateClockProvider`, the haptic in `_press`, and the live regions on the chip and the
@@ -474,8 +479,8 @@ The cost: no count on the first day a Home's log exists, and none on a day with 
    emulator: one reading per outcome, none for "Pressing…" or the return, and what is read on Back from the page and on a scroll
    within the 3 s. All of this before anything is uploaded.
 5. The built work is scored by an independent agent, 9 or more. Then a release with the owner's go: Android first, iOS after
-   (VoiceOver checked with the simulator's Accessibility Inspector). The next version code is 168 or more; `fix/demo-home` also
-   waits for 168, and whichever goes first takes it.
+   (VoiceOver checked with the simulator's Accessibility Inspector). This release takes version code 168 (3.18.0);
+   `fix/demo-home` moves to 169 or more.
 
 About 5.5 evenings in all. There is no new analytics event: these change how a press and a page read, not what anyone does.
 
@@ -566,8 +571,9 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | §3, §4: "Battery low" and "5 today" at the end of their rows, before the chevron | Beside the title when the two fit, else under it (a `Wrap`). At the row's end the chips squeezed the title, and words broke in the middle: Dutch "Deursensor" even at text size 1.0, eight of the 13 languages at 1.3, and all of them at 2.0. `gate_page_rows_fit_test.dart` checks all 13 languages at 1.0, 1.3 and 2.0 on a 360 dp phone, with "12 today": no word broken. For it, the two rows are public, `GateBatteryRow` and `GateHistoryCard`, marked `@visibleForTesting`. Left as it was: at 2.0 a long refusal in Portuguese ("pressionamentos") breaks in the History preview, chip or not. |
 | §2: the People tile's live regions for 10 s after an answer | Also off while a new press is on its way, so "Pressing…" never brings the last answer back to be read. |
 | Tests | The gate page now watches the battery watch, which writes to the database. The page tests run on an in-memory database with the Home's connection row (foreign keys are on). |
-| §6 step 4: screenshots and TalkBack | The press was checked on a spare emulator with a throwaway preview: light, dark and Hebrew, the line from the start side. B and C were checked as renders of the page with the app's fonts: phone light, dark and Hebrew, tablet dark. The whole app on a phone and a tablet, and the TalkBack run, need a hub to press; they come before any upload. |
-| §2: the golden `gate_tile_pressed_phone` | The CI image is made. The Linux image waits for a push to the throwaway `ci/update-goldens` branch. |
+| §6 step 4: screenshots and TalkBack | Done on 2026-12-19 on new phone and tablet emulators (Android 16), against a stand-in hub: the real Zigbee2MQTT 2.13.0 test harness and this branch's Engine, with a made-up relay and door sensor. Screenshots of all three, light and dark, on both. TalkBack 16, driven by raw touches, with its speech log: each outcome is read once, nothing for Pressing… or the return, and the focus stays on the button. That held on the tile for Open gate (ok, busy, not pressed, hub silent), one tap (ok, not pressed) and the hold, and on the page for Open gate (ok, not pressed), one tap and the hold. Back after a press: §2 "Coming back on screen". Not run: a scroll within the 3 s, since the stand-in's dashboard has two tiles and doesn't scroll, and the People tile, which needs an invite (a test covers its node). |
+| §2 Screen readers: the button's node | Added after the first TalkBack run. A press swapped the button's screen-reader node, so TalkBack moved its focus to the gate's name, read the outcome a second time, and its double tap opened the page. The live version (3.17.0) loses the focus the same way on one tap and the hold, but not on Open gate. `GateActionButton` now has one `MergeSemantics` around every state with a button, and the page's button has a key (§13). |
+| §2: the golden `gate_tile_pressed_phone` | Both images are made. CI rendered the Linux one on a throwaway `ci/update-goldens` branch, which was deleted after. |
 
 ## 12. The review of the build (9/10, no must-fix) and where each point went
 
@@ -585,3 +591,14 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Nit: the click comes even when the user left before the answer | Left: it answers the press that was touched |
 | Nit: back from the background during a line, it jumps to its end and fades | Left: harmless |
 | Nit: Portuguese at 2.0 in the History preview | §11: as it was before this work |
+
+## 13. The review of the screen-reader fix (9/10, no must-fix) and where each point went
+
+| Point | Where |
+|---|---|
+| The page's button was built anew when "Last seen" and the warning came or went with the sensor, and TalkBack lost its focus | The button is keyed, `gate-page-press`. `gate_page_test.dart`: "a sensor that goes silent and is heard again…", which fails without the key |
+| No node test on the page or on the People tile | `gate_page_test.dart`: the hold and one tap through a press. `people_gate_tile_test.dart`: "the button keeps one screen-reader node…". Each fails without the `MergeSemantics` |
+| The fix's commit named one tap and the hold on the page, which the readings didn't have | Run on the emulator with the key: "Pressed" read once for each, the focus stays (§11) |
+| Back after a press on the page had no reading to compare | §2 "Coming back on screen" says what is read and why |
+| The plan still said the run was to come, "every state" counted none, and the scroll wasn't recorded | §2, "Where it is in the code" and §11 corrected; the scroll is recorded as not run |
+| The enabled states' role and actions were untested | `gate_tile_test.dart`: "the one node still presses…" checks the role, the enabled state and the action of every state |

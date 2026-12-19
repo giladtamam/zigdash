@@ -875,6 +875,105 @@ void main() {
       });
     });
 
+    // TalkBack keeps its focus on a node only while that node lives
+    // (gate-polish.md §2).
+    group('the button keeps one screen-reader node', () {
+      const hold = 'Long-press to press the gate. May stop or close the gate';
+      const onePress = 'Press the gate. May stop or close the gate';
+
+      // The node a phone's screen reader gets for the button. The chip may
+      // say the same word, but it is no button.
+      int buttonNode(WidgetTester tester, String label) {
+        final nodes = find.semantics.byPredicate((node) {
+          final data = node.getSemanticsData();
+          return !node.isMergedIntoParent &&
+              data.hasFlag(SemanticsFlag.isButton) &&
+              data.label == label;
+        }).evaluate();
+        expect(nodes, hasLength(1), reason: label);
+        return nodes.single.id;
+      }
+
+      Future<void> answerOk(WidgetTester tester) async {
+        hub.send(GateTopics.result(_ieee), {
+          'id': presses().last['id'],
+          'ok': true,
+          'hub': now.millisecondsSinceEpoch,
+        });
+        await settle(tester);
+      }
+
+      testWidgets('a sensor that goes silent and is heard again: Open gate, '
+          'the hold with "Last seen" above it and the warning under it, and '
+          'Open gate again', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await show(tester, _gates(sensor: true));
+        await engineLive(tester);
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        final id = buttonNode(tester, 'Open gate');
+
+        // Silent for over 3 h, with the Engine reporting all along, as a
+        // running hub does: the button never goes away.
+        for (var minute = 0; minute < 185; minute++) {
+          await later(tester, const Duration(minutes: 1));
+          hub.send(EngineTopics.state, _state, at: now);
+          await settle(tester);
+        }
+        expect(find.textContaining('Last seen'), findsOneWidget);
+        expect(find.text('May stop or close the gate'), findsOneWidget);
+        expect(buttonNode(tester, hold), id);
+
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        expect(find.textContaining('Last seen'), findsNothing);
+        expect(buttonNode(tester, 'Open gate'), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+
+      testWidgets('no sensor: the hold, Pressing…, Pressed and the hold', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await show(tester, _gates());
+        await engineLive(tester);
+        final id = buttonNode(tester, hold);
+        final touch = await tester.startGesture(
+          tester.getCenter(find.text('Hold to press')),
+        );
+        await tester.pump(const Duration(milliseconds: 1100));
+        await touch.up();
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, hold), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+
+      testWidgets('one tap: Press, Pressing…, Pressed and Press', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await setGateOneTap(prefs, 'c1', _ieee, on: true);
+        await show(tester, _gates());
+        await engineLive(tester);
+        final id = buttonNode(tester, onePress);
+        await tester.tap(find.text('Press'));
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, onePress), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+    });
+
     testWidgets("Engine off: Can't reach the gate, nothing to press, and no "
         '"Last seen" even with a live sensor', (tester) async {
       await show(

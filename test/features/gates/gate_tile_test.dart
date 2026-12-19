@@ -1324,10 +1324,9 @@ void main() {
         semantics.dispose();
       });
 
-      testWidgets('the one node still presses: a tap on Open gate and on '
-          "Press, a long press on the hold; Pressing… and Pressed can't", (
-        tester,
-      ) async {
+      testWidgets('the one node still presses: an enabled button on Open '
+          'gate, Try again and Press (a tap) and on the hold (a long press); '
+          "a disabled one on Pressing… and Pressed", (tester) async {
         final semantics = tester.ensureSemantics();
         var taps = 0;
         var held = 0;
@@ -1337,13 +1336,37 @@ void main() {
           onPress: () => taps++,
           onHoldPress: () => held++,
         );
+        Matcher enabledButton({bool tap = false, bool longPress = false}) =>
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: tap,
+              hasLongPressAction: longPress,
+            );
 
         await pump(const GateTileView(GateChip.closed, GateAction.tap));
+        expect(
+          readerNode('Open gate').evaluate().single,
+          enabledButton(tap: true),
+        );
         tester.semantics.tap(readerNode('Open gate'));
         expect(taps, 1);
 
+        await pump(
+          const GateTileView(GateChip.notPressed, GateAction.tryAgain),
+        );
+        expect(
+          readerNode('Try again').evaluate().single,
+          enabledButton(tap: true),
+        );
+        tester.semantics.tap(readerNode('Try again'));
+        expect(taps, 2);
+
         await pump(pressView);
-        tester.semantics.tap(readerNode('Press the gate. $mayClose'));
+        const press = 'Press the gate. $mayClose';
+        expect(readerNode(press).evaluate().single, enabledButton(tap: true));
+        tester.semantics.tap(readerNode(press));
         expect(held, 1);
 
         await pump(
@@ -1353,10 +1376,14 @@ void main() {
             GateWarning.mayClose,
           ),
         );
-        tester.semantics.longPress(
-          readerNode('Long-press to press the gate. $mayClose'),
+        const hold = 'Long-press to press the gate. $mayClose';
+        expect(
+          readerNode(hold).evaluate().single,
+          enabledButton(longPress: true),
         );
+        tester.semantics.longPress(readerNode(hold));
         expect(held, 2);
+        expect(taps, 2);
 
         for (final (view, label) in [
           (pressing, 'Pressing…'),

@@ -617,7 +617,11 @@ class _Hero extends StatelessWidget {
         ],
         if (view.action != GateAction.none) ...[
           const SizedBox(height: 14),
+          // Keyed: the "Last seen" line above and the warning below come and
+          // go with the sensor, and an unkeyed button between them would be
+          // built anew, its screen-reader node with it (gate-polish.md §2).
           GateActionButton(
+            key: const Key('gate-page-press'),
             view: view,
             onPress: controls.onPress,
             onHoldPress: controls.onHoldPress,

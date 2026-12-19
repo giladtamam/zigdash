@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsFlag;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -392,6 +393,42 @@ void main() {
         tester.getSemantics(answer),
         isSemantics(label: 'Just pressed', isLiveRegion: false),
       );
+      semantics.dispose();
+      await drain(tester);
+    });
+
+    // TalkBack keeps its focus on a node only while that node lives.
+    testWidgets('the button keeps one screen-reader node: Open gate, '
+        'Pressing…, Pressed, Open gate, and after a failure', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // The node a phone's screen reader gets for the button. The chip may
+      // say the same word, but it is no button.
+      int buttonNode(String label) {
+        final nodes = find.semantics.byPredicate((node) {
+          final data = node.getSemanticsData();
+          return !node.isMergedIntoParent &&
+              data.hasFlag(SemanticsFlag.isButton) &&
+              data.label == label;
+        }).evaluate();
+        expect(nodes, hasLength(1), reason: label);
+        return nodes.single.id;
+      }
+
+      await show(tester);
+      final id = buttonNode('Open gate');
+      verifier.hold = Completer<void>();
+      await tapOpen(tester);
+      expect(buttonNode('Pressing…'), id);
+      verifier.hold!.complete();
+      verifier.hold = null;
+      await tester.pump();
+      expect(buttonNode('Pressed'), id);
+      await wait(tester, peoplePressedFor);
+      expect(buttonNode('Open gate'), id);
+
+      verifier.answers.add(PeoplePress.unreachable);
+      await tapOpen(tester);
+      expect(buttonNode('Try again'), id);
       semantics.dispose();
       await drain(tester);
     });
