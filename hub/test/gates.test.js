@@ -94,7 +94,8 @@ function fakeZ2m(t, { file, log, cache = {}, groups = [], retained = {} } = {}) 
   };
   const state = { get: (entity) => cache[entity.ieeeAddr] };
   const engine = new Engine(zigbee, mqtt, state, null, eventBus, null, null, null, settings, logger);
-  t.after(() => engine.stop());
+  // A test that fails while it holds a write back leaves stop() waiting for it for ever: told after 20 s, not by the job's limit.
+  t.after(() => engine.stop(), { timeout: 20000 });
   const all = (topic) => published.filter((p) => p.topic === topic);
   const z = {
     engine, published, injected, subscribed, devices, logs, dir, broker, skipped,
@@ -2309,9 +2310,10 @@ test('stop: a batched write that hangs is given up after 3 s; the file is writte
   assert.equal(z.logs.filter((l) => l.includes('did not end in 3 s')).length, 1);
 });
 
-/** Real file I/O under mocked timers: spins the event loop until [done] or 2000 turns. */
+/** Real file I/O under mocked timers: spins the event loop until [done], for at most 10 s by a clock that isn't mocked. */
 async function until(done) {
-  for (let i = 0; i < 2000 && !done(); i++) await new Promise((r) => setImmediate(r));
+  const end = performance.now() + 10000;
+  while (!done() && performance.now() < end) await new Promise((r) => setImmediate(r));
   assert.ok(done());
 }
 

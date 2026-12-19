@@ -77,22 +77,35 @@ The relay never reads device data: hubs and phones seal it with the Home's key
    People key; a client away for less than 30 s still counts as connected),
    email sending errors in the verifier's log, sign-in and invite emails at
    their cap (`email-cap`), push notices dropped at a phone's 30 a day
-   (`notice-cap`), whether the verifier started with its email key, and the
-   upload stamp's age (< 26 h). It messages the owner through @zigdash_bot: one
-   alert per check an hour for `health`, `mqtt` and `verifier`, a day for the
-   others (after a "recovered", 3 failing runs in a row of those three alert
-   again at once), "recovered" after two passes (never for the log checks:
-   `email`, `email-cap`, `notice-cap`), and a daily "alive" message at
+   (`notice-cap`), whether the verifier started with its email key, the
+   upload stamp's age (< 26 h), the installed Homes' hubs and the gates with no
+   hub offline for 30 minutes, and the open alerts of the gates with no hub
+   (`boxes`, then a check `box-…` for each box and kind: see "Gates with no
+   hub"). It messages the owner through @zigdash_bot: one
+   alert per check an hour for `health`, `mqtt`, `verifier` and a box's
+   `closing`, a day for the others (after a "recovered", 3 failing runs in a
+   row of `health`, `mqtt` and `verifier` alert again at once), "recovered"
+   after two passes (never for the log checks: `email`, `email-cap`,
+   `notice-cap`, nor for a box's alert); a hub or a gate with no hub that is
+   offline once, and once when it is back; and a daily "alive" message at
    09:00 Israel time. Its output, with an hourly "all checks ok", is in syslog
    (`journalctl -t zigdash-monitor`). The health check by hand:
    `docker compose exec verifier node cli.mjs health check` (not kept in the
    audit log). The `verifier` check needs a verifier that has that command, so
    deploy the verifier before this `monitor.sh`, and to roll back, put back the
    old `monitor.sh` before the old verifier image (under this `monitor.sh`, a
-   verifier without the command fails `verifier` every hour). `email-cap` reads
+   verifier without the command fails `verifier` every hour; one without
+   `boxes alerts` fails `boxes` once a day). On rolling back, also
+   `rm -f /var/lib/zigdash-monitor/boxes.* /var/lib/zigdash-monitor/box-*`
+   (a left `.failing` would stay in the daily message); an older `monitor.sh`
+   tells a gate with no hub that is offline in a hub's words. `email-cap` reads
    the email cap's line only: SMS sign-in is off (`PEOPLE_CONTACTS` email), and
-   its cap would need its own check. Tests, which call nothing real:
-   `sh deploy/test/monitor-presence.sh` and `sh deploy/test/monitor-checks.sh`.
+   its cap would need its own check. `MONITOR_ONLY` (`presence`, `verifier`,
+   `logs`, `boxes` or `alive`, the daily message) runs one check alone. Tests,
+   which call nothing real; in `dash`, which is the server's `sh`:
+   `dash deploy/test/monitor-presence.sh` and `dash deploy/test/monitor-checks.sh`.
+   No test runs the whole watch: it opens real connections to the relay from
+   python, which no stub catches.
    From outside, the Cloudflare Worker
    `zigdash-uptime` (`tool/uptime-worker/`, cron every 5 minutes, KV
    `zigdash-uptime`, secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`) checks
@@ -210,7 +223,7 @@ minutes, and one when it is back; never for `unknown`. The Homes of one run
 share one message (the first 10, then how many more). While the verifier's
 presence client is not connected no Home is judged, and after 15 minutes of
 that the monitor reports `presence failed` as its other checks do. Its test,
-which calls nothing real: `sh deploy/test/monitor-presence.sh`.
+which calls nothing real: `dash deploy/test/monitor-presence.sh`.
 
 Rollback: put back the old `deploy/monitor.sh` first (not required: against a
 verifier without the command the new check stays silent), then the old verifier
@@ -218,3 +231,185 @@ image, and `rm -f /var/lib/zigdash-monitor/presence.* /var/lib/zigdash-monitor/p
 (a left `presence.failing` would stay in the daily message). `installed_homes`
 may stay in the database, unused. For good, also
 delete the `zigdash-presence` login and role from dynamic security.
+
+## Gates with no hub (verifier/boxhomes.mjs, shelly/README.md)
+
+A gate on a Shelly with no hub ("a box") is a Home of its own on the server: no
+purchase, no hub or phone logins, and no Chat. Its owner's phone sees it under
+People like any other gate and opens it; the server does for it what a hub's
+Engine does for its gates (`verifier/box.mjs`), and reaches it with its own
+broker login (`zigdash-box`, which `health check` shows as `boxes`).
+
+| command | what it does |
+| --- | --- |
+| `docker compose exec -e ZIGDASH_ADMIN=$USER verifier node cli.mjs boxes add <owner's email, number or person id> <phone id> --name "Parking gate" [--step] [--sensor wired\|bluetooth] [--button]` | the box, and its Home named like the gate, owned by that person on that phone (theirs, not revoked). `--step`: one contact opens, stops and closes; the app can't open such a gate without a wired sensor (it says so). Prints once what the box's file for `shelly/install.mjs` needs from here: `id`, `step`, `sensor`, `button` and `server` (host, user, password); the address and key of a Bluetooth button or sensor are its own, to be filled in. The password is kept nowhere (see "Its login", below). Refused while the broker can't be reached |
+| `... homes delete <home id>` | ends the box at once and deletes its Home; its login, role and kept `online` go then, or within the hour if the broker is away. Deleting the owner's account does the same. Its own button goes on opening the gate, as a remote does: if it must not, `boxes button <home id> off` first, and the rest a minute later |
+| `... boxes list` | each box: its id, the gate's name, whether one contact opens, stops and closes it, its sensor and button (`none`, `on`, `off`), connected or not and since when, when its program was last heard, how many alerts are open |
+| `... boxes show <home id> [--json]` | the same for one, with its last status (signal, temperature, batteries, program and firmware versions, wrong settings, error), its open alerts, and the last 10 of: the taps and button presses we answered (when, `app` or `button`, the answer, how far the phone's clock was off, the person's id for `people show`), the presses that reached the Shelly (when, the answer, how long from the ask), the closings of its contact. And the counts of the last 14 days: taps by their answer (`offline` never reached the gate), and presses confirmed within 3 s of the ask and later; a tap that was `late` when it arrived is kept nowhere, so it isn't counted. `--json`: all of it, with every row that is kept |
+| `... boxes button <home id> on\|off` | switches the button at the gate on or off; the gate hears of it with the answer to its next status, within a minute. An error if it has none. One that the gate was added without, but has by its last status, is known here from then on |
+| `... boxes renew <home id>` | a new password for a Shelly that is set up again: printed once, as `boxes add` prints it. The old one stops working at once: a Shelly connected with it is cut off, and reads as offline until it is set up with the new one. Refused while the broker can't be reached; if it goes away in the middle, an error that says to run it again. A Shelly that was wiped, or another one in its place, begins with two alerts, as it should: `closing` (it has no list yet) and `settings` (its button isn't set up yet) |
+| `... boxes alerts [--json]` | the open alerts of all boxes, the oldest first for each box and kind. `--json`: `{now, alerts: [{id, box, kind, text, began, ended}]}`. Like `homes status` it isn't kept in the audit log and runs without `ZIGDASH_ADMIN` (the monitor reads it) |
+| `... boxes seen <home id> <kind>` | marks the open alerts of that kind seen, and prints exactly those it marked, also one that came in after `boxes alerts` was run |
+
+**Its login** is only in the broker's `data/dynsec.json` and on the Shelly, and
+nobody can give a Shelly another one from afar. So run the backup right after
+`boxes add` and `boxes renew` (step 8 above, as cron does), and keep the box's
+file, outside any git checkout. If the broker's file is put back from before
+all the same: `boxes renew <home id>` makes the login again, and
+`mosquitto_ctrl … dynsec setClientPassword box-<home id> <password>` gives it
+the one from the box's file, which the Shelly has. No visit is needed then.
+
+The other `boxes` commands are kept in the audit log and need `ZIGDASH_ADMIN`.
+An unknown id, a Home on a hub and a box that has ended are refused in plain
+words. Nothing printed names a person, their email or number. What a Shelly
+sent is printed as the alerts carry it: printable characters only, and not too
+many of them, so nothing in it can steer the terminal.
+
+`homes status` lists each box beside the installed Homes, `kind: "box"` in
+`--json` and `box (no hub)` in its table: `online` or `offline` as the broker
+keeps it (the box's will says `offline`). Unknown (null) when the box was never
+heard, while the server's own line to the broker is down, and in the first
+minute after it came up. A box that has ended isn't listed.
+
+Moving a box to another owner (`people move-owner`, `people owner-phone`) is a
+move as for any Home, the warning, the 48 hours and the link that cancels it,
+but there is no hub to tell: no ping and no `--no-notice` are needed, and no
+Engine notice is sent or tried (`notice: null`, and the text says so). No
+one-time link can be made for a box yet (403 `not a gate for people`): its page
+can't tell when its button was pressed.
+
+Its alerts (`verifier/box.mjs`). `closing`, `program` and `firmware` are one
+for each time; the others are states, open from when they begin until marked
+seen (their `ended` says when they stopped, or another took over). What goes
+wrong in a state later is added to its alert, until that is marked seen or has no
+room for it (300 characters). From then on what goes wrong in it, and wasn't
+wrong a status before, for the first time or again, is another alert, with all
+that is wrong by then; what just goes on stays quiet. And what still goes on 30
+days after it was marked seen is told once more, as its row goes then. An alert
+that begins with more than it has room for is cut at its end (`...`), where
+`boxes show` has the rest: the settings' names and the error.
+
+| kind | what it means | what to do |
+| --- | --- | --- |
+| `closing` | a closing of the contact that wasn't right: nobody asked for it, it lasted over 2.5 s, its end wasn't seen (the power went), or it came from a press the server never sent or the Shelly refused; or its list of closings was lost | `boxes show`'s closings. Again and again by nobody, or too long: look at the wiring to the gate's contact |
+| `program` | its program had stopped and was started again, by its guard or by hand | once: nothing. Often: the error in `boxes show`, and its programs installed again (`shelly/install.mjs`) |
+| `firmware` | its firmware is another one now; it may have updated itself | check that the gate still opens; if not, its programs installed again |
+| `silent` | as far as the broker knows it is connected, but its program has said nothing for 3 minutes. (Where the broker itself broke off, also one that is away: nobody said so for it) | power the Shelly off and on; if that doesn't help, its programs installed again |
+| `settings` | something it says of itself is wrong: a setting (named), settings it can't read, its list it can't store, its guard stopped, its button not set up (a new gate has a day for that), an error, a list of the wrong shape, over 100 closings in an hour; or it has a button or a sensor that it was added without, or the other way, or only one side has it as step-by-step | set it up again with `shelly/install.mjs` (`boxes renew` if its password is lost). A button that it was added without: `boxes button <home id> on`. Any other difference: its file is wrong, or it has to be added again |
+| `heat` | over 80 °C inside the Shelly (`HEAT` in `verifier/box.mjs`, to be set by what the week on the desk shows); it ends 5 below | its housing: out of the sun, with air around it |
+| `battery` | the battery of its button or Bluetooth sensor is below 20 %; it ends above 30 % | a new battery |
+| `presses` | three presses in a row came to nothing: not confirmed though the gate was on, or refused because the tap came late | the gate itself: its power and the contact's wiring; `boxes show`'s presses. If it says late: this server's clock (`timedatectl`), since nobody can open such a gate while that is off; then the phone's |
+
+To see each of them arrive, with a gate on the desk: `closing` by closing the
+contact on the Shelly's own page, `presses` by three taps with the phone's clock
+ten seconds slow, `silent` by stopping both programs there. The other five come
+by one made-up status, sent with the box's own login (it is in its file):
+
+```sh
+mosquitto_pub --tls-use-os-certs -h <broker> -p 8883 -u box-<home id> -P '<password>' -t zg/<home id>/up/alive \
+  -m '{"fw":"a try","from":99999,"bad":["a try"],"tC":99,"batteries":{"button":5},"list":[]}'
+```
+
+The Shelly's own next one, within a minute, ends `settings` and `heat`, and brings
+`firmware` once more (and `program`, if its program was started by the guard or by
+hand); `battery` ends once its button was pressed, as the Shelly knows the battery
+only from the button. (For a gate with no button leave `batteries` out: nothing
+would end it.) Then `boxes seen` for each kind.
+
+The monitor (`deploy/monitor.sh`) tells the owner of them; nothing else does.
+Its check `boxes` asks `boxes alerts --json` every 5 minutes: if it can't
+(tried twice) or the answer isn't that JSON, `boxes failed`, once a day, and
+nothing about a box is begun or ended by it. Each box and kind with something
+open is a check of its own, named after its oldest open alert, `box-<first 6 of
+the box's id>-<kind>-<id of that alert>`: told every hour for `closing`, once a
+day for the others, with the gate (its first 6), the kind, that alert's text (a
+line break or any other control character in it a space; 300 characters at
+most), how long ago it began, and how many of that kind are open. For a state
+the text is the newest one's, which has all that was wrong by then, and it says
+whether the state is over: not while one of them goes on. Once `boxes seen` has marked them, the check ends without a
+message and its files go, so the next alert of that kind is a new check and is
+told at once, whatever was told earlier that day. A message Telegram didn't
+take is sent in the next run. A box offline for over 30 minutes is told once,
+and once when it is back, as an installed Home's hub is, but in words of its
+own (its power, its Wi-Fi or its internet); unknown changes nothing for a box:
+the server can't tell just now.
+
+What the server can read for such a gate, and can't for a hub's gate: the
+gate's name, who pressed it and when, its own button's presses, the sensor,
+the batteries, the Wi-Fi signal and the Shelly's temperature.
+
+No press comes late: a tap whose phone time is more than 5 s behind the
+server's clock, or more than 2 s ahead, is answered `late` and nothing is
+sent to the box (`verifier/press.mjs`). So the phone has to set its clock by
+itself (automatic date and time): one that is off by more than that can't
+open the gate at all. A refused tap is kept nowhere, so the next one is new;
+the server's log has a line with how far it was off, and no one's name, and
+the third in a row is an alert (`presses`). A hub's gate is not affected: its
+Engine makes its own checks.
+
+**Before a new version of this goes up:** `node relay/shelly/test/whole.mjs` on
+it, here (shelly/README.md). Then on the host, block by block in one shell. Each
+stops at the first line that fails, and then its last words are missing. First,
+before the new files are there, what runs now gets a name, for going back: the
+container's own image, since `latest` may be one that was built and never ran.
+
+```sh
+cd /opt/zigdash-relay/deploy && B=before-$(date +%Y%m%d-%H%M) &&
+docker tag "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" zigdash-relay-verifier:$B &&
+tar -C .. --exclude=node_modules -czf /root/verifier.$B.tgz verifier && cp -p monitor.sh /root/monitor.sh.$B &&
+echo "to go back: $B"
+```
+
+Then a backup (step 8), the new files of `../verifier` (`monitor.sh` not yet), and
+the new image. It meets a copy of the database first, with no network, so that it
+can reach nothing:
+
+```sh
+N=; docker compose build verifier &&                                # the old one goes on running
+mkdir -m 700 /root/try && sqlite3 verifier-data/verifier.db ".timeout 5000" ".backup /root/try/verifier.db" && chown -R 1000:1000 /root/try &&
+docker run --rm --network none -v /root/try:/data -e DB=/data/verifier.db zigdash-relay-verifier \
+  node -e "import('./server.mjs').then(({ createVerifier }) => { const { db } = createVerifier(); console.log(db.prepare('pragma integrity_check').get().integrity_check, JSON.stringify(db.prepare('select kind, count(*) as n from homes group by kind').all())); })" &&
+N=$(docker image inspect --format '{{.Id}}' zigdash-relay-verifier) # what was tried, and nothing else, goes up
+rm -rf /root/try                                                    # the copy doesn't stay, whatever happened
+```
+
+It says `ok` and the number of Homes of each kind, and nothing else. Then the
+verifier alone: never a bare `up`, `down` or `restart`, since the broker holds
+every hub. (A client away for less than 30 s counts as connected, so the health
+check waits for 40.)
+
+```sh
+runs() { docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)"; }
+[ "${N:?the new image was not tried}" != "$(runs)" ] && docker compose up -d --no-deps --no-build verifier && [ "$N" = "$(runs)" ] &&
+sleep 40 && docker compose exec -T verifier node cli.mjs health check && echo "the new one runs"
+```
+
+With its `ok`, the new `monitor.sh` goes up too.
+
+**Going back** to the version before, the old `monitor.sh` first (step 8). Where the
+image or the old files aren't there it stops before it has changed anything. It was
+never needed, so nobody has run these lines on the host; what they hang on, the
+image's name and the `up` after it, is tried on the trial (trial/README.md).
+
+```sh
+cd /opt/zigdash-relay/deploy && B=before-20270101-1200 &&           # the one it said
+docker image inspect --format '{{.Id}}' zigdash-relay-verifier:$B && tar -tzf /root/verifier.$B.tgz > /dev/null &&
+install -m 755 /root/monitor.sh.$B monitor.old && mv monitor.old monitor.sh &&
+flock /run/zigdash-monitor.lock sh -c 'rm -f /var/lib/zigdash-monitor/boxes.* /var/lib/zigdash-monitor/box-*' &&
+tar -C .. -xzf /root/verifier.$B.tgz &&                             # or the next build brings the new one back
+docker tag zigdash-relay-verifier:$B zigdash-relay-verifier:latest &&
+docker compose up -d --no-deps --no-build verifier &&
+[ "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q verifier)")" = "$(docker image inspect --format '{{.Id}}' zigdash-relay-verifier:$B)" ] &&
+sleep 40 && docker compose exec -T verifier node cli.mjs health check && echo "it went back"
+```
+
+A version without these gates leaves their rows and logins alone. In the app such a
+gate is offline; its own button and its remotes go on opening it. Nobody answers
+its Shelly, so that restarts itself after 5 minutes, three times, ten minutes
+apart, and then once an hour; its contact doesn't move by that. (It does so
+whenever the verifier or the broker is away for over 5 minutes.) With the new
+version again, each is back by itself; one whose owner's account was deleted
+meanwhile is ended at the start. For good: `homes delete` each of them while the
+new version still runs, which takes its login and role away too; then the
+`zigdash-box` login and role may go from dynamic security. The tables `boxes`
+and `box_…` may stay.

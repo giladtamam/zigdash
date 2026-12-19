@@ -101,6 +101,11 @@
 // Installed Homes (presence.mjs), always on: for the Homes the installer added with
 // `homes install`, whether the hub is connected and since when, read from the hubs'
 // retained homes/<id>/hub with the zigdash-presence login (which can do nothing else).
+// Gates with no hub (boxlink.mjs, box.mjs; relay/shelly), always on: one login of their own (zigdash-box), whether
+// there are boxes or not, started after presence's and never holding up the start. Each box is a Home of kind 'box'
+// (boxhomes.mjs, the admin's `boxes add`): no purchase, no hub or phone logins and no Chat, so the /v1/homes/<id>
+// routes and the internal ones refuse it; its gate is reached through gates.mjs and press.mjs as a hub's is.
+// `homes delete` and its owner's deletion end it.
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
@@ -181,6 +186,9 @@ import { createLinks } from './links.mjs';
 import { createSupport } from './support.mjs';
 import { createNotices } from './notices.mjs';
 import { readVapid } from './webpush.mjs';
+import { wall } from './box.mjs';
+import { createBoxLink } from './boxlink.mjs';
+import { createBoxHomes } from './boxhomes.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
@@ -324,8 +332,8 @@ export function createVerifier(env = process.env, hooks = {}) {
     create table if not exists tombstones (home text primary key, deleted_at integer, notified_at integer);
   `);
   // Homes from before the founders' pass lack these three; added in place, every row kept.
-  // kind: null for a purchase, 'founder' for a pass; expires_at: a pass's end; disabled_at: when its
-  // logins and Chat access were switched off on the broker.
+  // kind: null for a purchase, 'founder' for a pass, 'box' for a gate with no hub (boxhomes.mjs: no purchase, token_hash
+  // null); expires_at: a pass's end; disabled_at: when its logins and Chat access were switched off on the broker.
   const columns = new Set(db.prepare('pragma table_info(homes)').all().map((c) => c.name));
   for (const [name, type] of [['kind', 'text'], ['expires_at', 'integer'], ['disabled_at', 'integer']]) {
     if (!columns.has(name)) db.exec(`alter table homes add column ${name} ${type}`);
@@ -339,7 +347,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     emailPerHour: cfg.emailPerHour, emailPerDay: cfg.emailPerDay, log, now, notices, unexpectedMs: hooks.signinUnexpectedMs,
   });
   // The MQTT clients the verifier keeps, for `health check` (health.mjs): the svc one only with the People key.
-  const clientWatch = createClientWatch(['admin', ...(cfg.peopleKey ? ['svc'] : []), 'presence'],
+  const clientWatch = createClientWatch(['admin', ...(cfg.peopleKey ? ['svc'] : []), 'presence', 'boxes'],
     { now, downAfterMs: hooks.healthDownMs ?? DOWN_AFTER_MS });
   const svc = createSvc(db, people, {
     key: cfg.peopleKey, mqttUrl: cfg.mqttUrl, log, now, pingMs: hooks.svcPingMs ?? PING_MS, answerMs: hooks.svcAnswerMs,
@@ -350,18 +358,33 @@ export function createVerifier(env = process.env, hooks = {}) {
     mqttUrl: cfg.mqttUrl, log, now, sweepMs: hooks.presenceSweepMs ?? SWEEP_MS, askMs: hooks.presenceAskMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLink: (up) => clientWatch.set('presence', up),
   });
-  const gates = createGates(people, svc, { now });
+  // The gates with no hub (boxlink.mjs, box.mjs): one login of their own, whether there are boxes or not. The boxes' clock is the
+  // real one but for its wall time, which is the verifier's (the tests move it).
+  const boxLink = createBoxLink(db, {
+    mqttUrl: cfg.mqttUrl, log, clock: { ...wall, now }, retryMs: hooks.boxRetryMs, onButton: (b) => press.onButton(b),
+    control: (commands) => control(commands), settle: (commands) => settle(commands), onLine: (up) => { clientWatch.set('boxes', up); boxHomes.line(up); },
+  });
+  // A box's Home (boxhomes.mjs): gates.mjs and press.mjs reach its gate through box.mjs, every other Home's through its hub.
+  const boxHomes = createBoxHomes(db, {
+    boxLink, svc, people, personOf: (ref) => support.personOf(ref), hubUrl: cfg.hubUrl, now, log,
+    dropHomeRows: (home, o) => dropHomeRows(home, o),
+  });
+  const gates = createGates(people, boxHomes.svc, { now });
   const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
-  const press = createPress(db, people, svc, { now });
-  const links = createLinks(db, people, svc, press, { now, notices });
+  const press = createPress(db, people, boxHomes.svc, { now, log });
+  const links = createLinks(db, people, svc, press, { now, notices, isBox: boxHomes.isBox });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   people.onDelete((person) => {
     press.forgetPerson(person.id);
+    boxLink.boxes.forgetPerson(person.id);
     links.forgetPerson(person.id);
   });
   // Links follow the owner: one who stops owning a Home (an ownership move) has their links for it revoked.
   people.onOwnerLeft((person, home) => links.forgetOwner(person, home));
-  const support = createSupport(db, people, signin, svc, { now, log, notices });
+  // A box's moves tell no hub, also once its Home is deleted: box.mjs keeps its row until the broker has dropped its login.
+  const boxRow = db.prepare('select 1 from boxes where id = ?');
+  const isBoxEver = (home) => boxHomes.isBox(home) || !!boxRow.get(String(home));
+  const support = createSupport(db, people, signin, svc, { now, log, notices, isBox: isBoxEver });
   // A deleted owner's Homes leave People with them, in the deletion's transaction: the service keys
   // (taken, to tell the Engine a pending move is off), pending moves, links, the invites' contacts,
   // the people in its press log (the presses kept without them);
@@ -382,12 +405,14 @@ export function createVerifier(env = process.env, hooks = {}) {
       }
     };
   });
+  // A box's Home goes with its owner too, as no one else can have it (boxhomes.mjs); once that is committed, its box is ended.
+  people.onOwnedHomeGone((home) => boxHomes.ownerGone(home));
   const homeRow = (id) => db.prepare('select * from homes where id = ?').get(id);
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
   const chatRows = (id) => db.prepare('select request_topic, answer_topic from chat_acls where home = ?').all(id);
-  /** Purchase Homes as before; a founder Home until its pass ends (revoking ends it at once). */
-  const entitled = (home) => !!home && (home.kind !== 'founder' || (home.expires_at != null && now() < home.expires_at));
+  /** Purchase Homes as before; a founder Home until its pass ends (revoking ends it at once); a box's never (it has no purchase). */
+  const entitled = (home) => !!home && home.kind !== 'box' && (home.kind !== 'founder' || (home.expires_at != null && now() < home.expires_at));
   const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
   const secret = () => crypto.randomBytes(24).toString('base64url');
   const hashPw = (pw) => {
@@ -628,14 +653,19 @@ export function createVerifier(env = process.env, hooks = {}) {
    * owner's command): logins off, retained messages cleared, then its logins,
    * role, Chat ACLs and rows; a tombstone stays. [due] re-checks, under the
    * lock, that it is still to be deleted. The chat service is told after the
-   * lock is released. Returns 'deleted', 'kept' (retained messages not cleared
-   * yet: everything stays for the next try), 'missing' or 'not_due'.
+   * lock is released. A box's Home has none of these: boxhomes.mjs deletes its
+   * rows and ends the box, and the chat service isn't told. Returns 'deleted',
+   * 'kept' (retained messages not cleared yet: everything stays for the next
+   * try), 'missing' or 'not_due'.
    */
   async function deleteHome(homeId, due = () => true) {
+    let box = false;
     const outcome = await withLock(homeId, async () => {
       const home = homeRow(homeId);
       if (!home) return 'missing';
       if (!due(home)) return 'not_due';
+      // A box's: no logins, retained messages or Chat links of a Home; the chat service never knew it.
+      if (home.kind === 'box') { box = true; return boxHomes.remove(homeId); }
       const clients = [`hub-${homeId}`, ...phonesOf(homeId)];
       await settle(clients.map((username) => ({ command: 'disableClient', username })));
       if (!(await clearRetained(homeId))) {
@@ -646,16 +676,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       for (const r of chatRows(homeId)) await chatAcl('remove', r.request_topic, r.answer_topic);
       db.exec('begin');
       try {
-        for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
-        db.prepare('delete from homes where id = ?').run(homeId);
-        people.dropHome(homeId);
-        invites.dropHome(homeId);
-        press.dropHome(homeId);
-        links.dropHome(homeId);
-        support.dropHome(homeId);
-        svc.dropHome(homeId);
-        presence.dropHome(homeId);
-        db.prepare('insert or replace into tombstones (home, deleted_at) values (?, ?)').run(homeId, now());
+        dropHomeRows(homeId);
         db.exec('commit');
       } catch (e) {
         db.exec('rollback');
@@ -664,8 +685,22 @@ export function createVerifier(env = process.env, hooks = {}) {
       }
       return 'deleted';
     });
-    if (outcome === 'deleted') await notifyDeleted(homeId);
+    if (outcome === 'deleted' && !box) await notifyDeleted(homeId);
     return outcome;
+  }
+  /** A deleted Home's rows, and what People keeps of it, inside the caller's transaction; a tombstone stays ([told]: the chat
+   * service has nothing to hear of it). */
+  function dropHomeRows(homeId, { told = false } = {}) {
+    for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
+    db.prepare('delete from homes where id = ?').run(homeId);
+    people.dropHome(homeId);
+    invites.dropHome(homeId);
+    press.dropHome(homeId);
+    links.dropHome(homeId);
+    support.dropHome(homeId);
+    svc.dropHome(homeId);
+    presence.dropHome(homeId);
+    db.prepare('insert or replace into tombstones (home, deleted_at, notified_at) values (?, ?, ?)').run(homeId, now(), told ? now() : null);
   }
   async function notifyDeleted(homeId) {
     if (!(await tellChat('/v1/internal/home-deleted', homeId))) return false;
@@ -1251,6 +1286,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!cfg.passSecret) throw new Error('PASS_SECRET_FILE is missing');
       const home = homeRow(String(homeId));
       if (!home) throw new Error(deleted(String(homeId)) ? 'that Home was deleted' : 'no such Home');
+      if (home.kind === 'box') throw new Error('that Home is a gate with no hub: it has no pass');
       if (home.kind !== 'founder') throw new Error('that Home is on Pro now: its owner pairs with the purchase');
       if (!entitled(home)) throw new Error('that Home\'s pass has ended: extend it first');
       const last = db.prepare('select days from passes where home = ? order by created desc').get(home.id);
@@ -1315,7 +1351,9 @@ export function createVerifier(env = process.env, hooks = {}) {
       const id = String(homeId || '');
       if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
       return withLock(id, async () => {
-        if (!homeRow(id)) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+        const home = homeRow(id);
+        if (!home) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+        if (home.kind === 'box') throw new Error('that Home is a gate with no hub: there is no hub to watch');
         return { home: id, outcome: (await presence.install(id)) ? 'installed' : 'already installed' };
       });
     },
@@ -1324,7 +1362,20 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
       return withLock(id, async () => ({ home: id, outcome: presence.dropHome(id) ? 'uninstalled' : 'not installed' }));
     },
-    'homes status': () => presence.status(),
+    // The installed Homes as presence.mjs keeps them, and the boxes beside them (boxhomes.mjs).
+    'homes status': () => {
+      const s = presence.status();
+      return { ...s, homes: [...s.homes, ...boxHomes.commands.status()] };
+    },
+    // A gate with no hub, and its Home with its owner (boxhomes.mjs). The box's password is in the answer only.
+    'boxes add': (args) => boxHomes.add(args),
+    'boxes list': () => boxHomes.commands.list(),
+    'boxes show': (args) => boxHomes.commands.show(args),
+    'boxes button': (args) => boxHomes.commands.button(args),
+    // Under the Home's lock, as homes delete is, so a deletion can't leave a login made again.
+    'boxes renew': (args) => withLock(String(args?.home ?? ''), () => boxHomes.commands.renew(args)),
+    'boxes alerts': () => boxHomes.commands.alerts(),
+    'boxes seen': (args) => boxHomes.commands.seen(args),
     // The private deep check (health.mjs): {ok, db, mqtt: {client: connected}, people_key}.
     'health check': () => {
       let answers = false;
@@ -1345,16 +1396,16 @@ export function createVerifier(env = process.env, hooks = {}) {
   /**
    * One command as cli.mjs sends it, {op, args, by}: [status, {ok, result} |
    * {error}]. Every command is a support audit row (support.mjs): [by] who ran
-   * it on the host, as cli.mjs read it. Except `homes status` and `health check`:
-   * they only read, and the monitor runs them every five minutes (288 rows a day
-   * each would bury the rest).
+   * it on the host, as cli.mjs read it. Except `homes status`, `health check` and
+   * `boxes alerts`: they only read, and the monitor runs them every five minutes
+   * (288 rows a day each would bury the rest).
    */
   async function command(body) {
     const op = body && ops[body.op];
     if (!op) return [404, { error: 'no such command' }];
     const by = typeof body.by === 'string' && body.by ? body.by.slice(0, 64) : 'unknown';
     const args = body.args && typeof body.args === 'object' ? body.args : {};
-    const audited = body.op !== 'homes status' && body.op !== 'health check';
+    const audited = !['homes status', 'health check', 'boxes alerts'].includes(body.op);
     let result;
     try {
       result = await op({ ...args, by });
@@ -1400,6 +1451,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     signin,
     svc,
     presence,
+    boxLink,
     press,
     links,
     support,
@@ -1427,8 +1479,11 @@ export function createVerifier(env = process.env, hooks = {}) {
         fs.chmodSync(cfg.adminSocket, 0o600);
       }
       // In the background: retried until the broker takes it, never holding up the routes.
-      svc.start(db.prepare('select id from homes').all().map((h) => h.id));
+      // A box's Home has no role home-<id> to fix.
+      svc.start(db.prepare("select id from homes where kind is not 'box'").all().map((h) => h.id));
       presence.start();
+      boxHomes.endLost();
+      boxLink.start();
       // The first sweep once serving (a deletion's clearing can take minutes).
       await sweep().catch((e) => log(`verifier: sweep: ${e.message}`));
       if (cfg.sweepMs > 0) {
@@ -1443,6 +1498,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       clearInterval(sweepTimer);
       svc.stop();
       presence.stop();
+      boxLink.stop();
       await sweeping?.catch(() => {});
       for (const s of [adminServer, internal, server]) if (s.listening) await new Promise((r) => s.close(r));
       admin && admin.end(true);

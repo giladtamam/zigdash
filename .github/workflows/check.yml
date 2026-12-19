@@ -88,6 +88,21 @@ jobs:
       - name: Support Worker tests
         run: node --test tool/support-worker/test/*.test.mjs
 
+  # A gate with no hub: the programs that run on its Shelly, on a stand-in for
+  # one, with the server's part (relay/shelly), and the judge of its trial.
+  shelly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: The Shelly's programs, their installer, and the whole way of a press
+        run: for t in run more install chain fuzz; do node relay/shelly/test/$t.mjs || exit 1; done
+      - name: The judge of the trial, and the questions of its first hour
+        run: node relay/trial/compare.test.mjs && node relay/trial/probe.test.mjs
+
   verifier:
     runs-on: ubuntu-latest
     timeout-minutes: 10
