@@ -10,6 +10,7 @@ import '../onboarding/demo_home.dart' show demoGeneration;
 import '../discovery/models/z2m_device.dart';
 import 'device_profile.dart';
 import 'device_state_refresher.dart';
+import 'device_topics.dart';
 
 import '../../data/repositories/connection_repo.dart';
 import '../../data/repositories/dashboard_repo.dart';
@@ -124,7 +125,9 @@ final deviceHealthProvider = StreamProvider.autoDispose
     if (rest.startsWith('bridge/')) return;
     if (rest.endsWith('/availability')) {
       availability[rest.substring(0, rest.length - 13)] = m.payload;
-    } else if (!rest.contains('/') && m.payload.isNotEmpty) {
+    } else if (reportName(m.topic, base) != null && m.payload.isNotEmpty) {
+      // A name may have a "/" in it (kitchen/relay); requests and the
+      // bridge are not reports (slash-names.md §2).
       states[rest] = (payload: m.payload, at: m.receivedAt);
       // Demo values are current, never last known (see demo_home.dart).
       if (m.connectionGeneration == generation ||
@@ -234,7 +237,8 @@ final batteryAlertsProvider =
 
 /// Streams a map of `friendlyName -> latest raw state JSON` for all devices
 /// under [base]. Used by the scene-capture flow to snapshot device state.
-/// Subscribes to `$base/#`, ignoring `bridge/*` and `/availability` topics.
+/// Subscribes to `$base/#` and keeps what [reportName] calls a report: no
+/// bridge, availability or requests, and names may have a "/" in them.
 final deviceStatesProvider = StreamProvider.autoDispose
     .family<Map<String, String>, DeviceHealthArgs>((ref, args) async* {
   final mgr = await ref.read(mqttManagerProvider(args.connectionId).future);
@@ -248,12 +252,9 @@ final deviceStatesProvider = StreamProvider.autoDispose
   ref.onDispose(() => mgr.unsubscribe(pattern));
 
   await for (final msg in stream) {
-    final topic = msg.topic;
-    if (topic.length <= base.length + 1) continue;
-    final rest = topic.substring(base.length + 1);
-    if (rest.startsWith('bridge')) continue;
-    if (rest.contains('/')) continue; // availability, /set echoes, etc.
-    stateByName[rest] = msg.payload;
+    final name = reportName(msg.topic, base);
+    if (name == null) continue;
+    stateByName[name] = msg.payload;
     yield Map.unmodifiable(stateByName);
   }
 });

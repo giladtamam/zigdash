@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../devices/device_topics.dart';
 import '../settings/providers/settings_controller.dart';
 
 /// One state message from a device of the Home: its friendly name and the
@@ -12,9 +13,10 @@ typedef WallStateEvent = ({int seq, String name, Map<String, Object?> state});
 
 typedef WallSensorArgs = ({String connectionId, String base});
 
-/// Every device state message under the Home's base topic (no bridge
-/// topics, no availability), for wake on motion and alarm takeover
-/// (wall-tablet-2.9.md §4, §6). Listened to only while one of them is on.
+/// Every device's report under the Home's base topic ([reportName]: no
+/// bridge, availability or requests, and names may have a "/" in them), for
+/// wake on motion and alarm takeover (wall-tablet-2.9.md §4, §6). Only JSON
+/// objects come. Listened to only while one of them is on.
 final wallStateEventsProvider = StreamProvider.autoDispose
     .family<WallStateEvent, WallSensorArgs>((ref, args) async* {
       final mgr = await ref.read(mqttManagerProvider(args.connectionId).future);
@@ -23,10 +25,8 @@ final wallStateEventsProvider = StreamProvider.autoDispose
       ref.onDispose(() => mgr.unsubscribe(pattern));
       var seq = 0;
       await for (final msg in stream) {
-        final topic = msg.topic;
-        if (topic.length <= args.base.length + 1) continue;
-        final name = topic.substring(args.base.length + 1);
-        if (name.startsWith('bridge') || name.contains('/')) continue;
+        final name = reportName(msg.topic, args.base);
+        if (name == null) continue;
         final Object? decoded;
         try {
           decoded = jsonDecode(msg.payload);
