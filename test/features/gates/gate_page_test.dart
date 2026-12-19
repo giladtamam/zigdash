@@ -887,7 +887,7 @@ void main() {
         final nodes = find.semantics.byPredicate((node) {
           final data = node.getSemanticsData();
           return !node.isMergedIntoParent &&
-              data.hasFlag(SemanticsFlag.isButton) &&
+              data.flagsCollection.isButton &&
               data.label == label;
         }).evaluate();
         expect(nodes, hasLength(1), reason: label);

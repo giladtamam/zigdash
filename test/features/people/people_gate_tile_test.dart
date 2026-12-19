@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show SemanticsFlag;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -407,7 +406,7 @@ void main() {
         final nodes = find.semantics.byPredicate((node) {
           final data = node.getSemanticsData();
           return !node.isMergedIntoParent &&
-              data.hasFlag(SemanticsFlag.isButton) &&
+              data.flagsCollection.isButton &&
               data.label == label;
         }).evaluate();
         expect(nodes, hasLength(1), reason: label);
