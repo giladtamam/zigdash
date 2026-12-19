@@ -2178,6 +2178,7 @@
   "peopleLimitsSent": "Отправлено",
   "gateHistoryPeople": "People",
   "gateHistoryNamePeople": "{name} · People",
+  "gateHistoryToday": "{count} сегодня",
   "peopleBrokerAddLogin": "Ваш хаб пускает всех. Добавьте на хабе пользователя и пароль, затем введите их здесь.",
   "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, затем Save",
   "peopleBrokerPassword": "Пароль",

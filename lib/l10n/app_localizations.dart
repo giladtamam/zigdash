@@ -12702,6 +12702,12 @@ abstract class AppLocalizations {
   /// **'{name} · People'**
   String gateHistoryNamePeople(String name);
 
+  /// Chip on the gate page's History row: how many times the gate opened today (a gate with no sensor: presses the relay confirmed). A number and the word for today only, no noun.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} today'**
+  String gateHistoryToday(int count);
+
   /// People's broker-login guide, screen 1: the hub's broker takes logins with no password. The owner adds a user and password on the hub, then types them in the two fields below.
   ///
   /// In en, this message translates to:

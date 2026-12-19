@@ -2742,6 +2742,8 @@
   "@gateHistoryPeople": {"description": "Gate history row's second line: the press came through ZigGate people, from a person or link with no name."},
   "gateHistoryNamePeople": "{name} · People",
   "@gateHistoryNamePeople": {"description": "Gate history row's second line: the press came through ZigGate people. name: the person's or link's name.", "placeholders": {"name": {"type": "String"}}},
+  "gateHistoryToday": "{count} today",
+  "@gateHistoryToday": {"description": "Chip on the gate page's History row: how many times the gate opened today (a gate with no sensor: presses the relay confirmed). A number and the word for today only, no noun.", "placeholders": {"count": {"type": "int"}}},
   "peopleBrokerAddLogin": "Your hub lets anyone in. Add a user and password on your hub, then type them here.",
   "@peopleBrokerAddLogin": {"description": "People's broker-login guide, screen 1: the hub's broker takes logins with no password. The owner adds a user and password on the hub, then types them in the two fields below."},
   "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, then Save",

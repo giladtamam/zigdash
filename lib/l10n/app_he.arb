@@ -2247,6 +2247,7 @@
   "peopleLimitsSent": "נשלח",
   "gateHistoryPeople": "People",
   "gateHistoryNamePeople": "{name} · People",
+  "gateHistoryToday": "{count} היום",
   "peopleBrokerAddLogin": "הרכזת שלכם מכניסה כל אחד. הוסיפו ברכזת משתמש וסיסמה, ואז הקלידו אותם כאן.",
   "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, ואז Save",
   "peopleBrokerPassword": "סיסמה",

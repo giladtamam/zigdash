@@ -2144,6 +2144,7 @@
   "peopleLimitsSent": "Enviado",
   "gateHistoryPeople": "People",
   "gateHistoryNamePeople": "{name} · People",
+  "gateHistoryToday": "{count} hoje",
   "peopleBrokerAddLogin": "Seu hub deixa qualquer um entrar. Adicione um usuário e uma senha no hub e digite-os aqui.",
   "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, depois Save",
   "peopleBrokerPassword": "Senha",

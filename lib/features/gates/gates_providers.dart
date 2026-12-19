@@ -115,6 +115,14 @@ final gatesOneTapProvider = Provider.family<Set<String>, String>(
 /// The phone's clock as the gate tiles read it (tests replace it).
 final gateNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
+/// The app's monotonic clock for gate presses: the press clients' and the
+/// People tile's, so a press's line runs on one clock wherever it is drawn
+/// (gate-polish.md §2). Tests replace it with one that `pump` moves.
+final gateClockProvider = Provider<Duration Function()>((ref) {
+  final watch = Stopwatch()..start();
+  return () => watch.elapsed;
+});
+
 /// A Home's gate presses, shared by every surface for the session (one
 /// press per gate at a time).
 final gatePressClientProvider = FutureProvider.family<GatePressClient, String>((
@@ -127,6 +135,7 @@ final gatePressClientProvider = FutureProvider.family<GatePressClient, String>((
     mgr: mgr,
     phoneId: gatePhoneId(prefs),
     phoneName: () => gatePhoneName(prefs),
+    elapsed: ref.watch(gateClockProvider),
   );
   ref.onDispose(client.dispose);
   return client;
@@ -247,11 +256,13 @@ final gateSensorProvider = StreamProvider.autoDispose
     });
 
 /// What a gate's tile draws from the hub, and how it presses: [press] is
-/// null until the Home's press client is up.
+/// null until the Home's press client is up. [run]: the accepted press
+/// while it shows Pressed, for the line on the button.
 typedef GateTileLive = ({
   GateEngine engine,
   GateSensorState? sensor,
   GatePressResult last,
+  GatePressRun? run,
   Future<GatePressResult?> Function({required bool hold})? press,
 });
 
@@ -286,6 +297,7 @@ GateTileLive gateTileLive(WidgetRef ref, String connectionId, GateEntry entry) {
     engine: engine,
     sensor: sensorState,
     last: client?.shown(entry.ieee, keep: keep) ?? GatePressResult.none,
+    run: client?.run(entry.ieee),
     press: client == null || gate == null
         ? null
         : ({required bool hold}) =>

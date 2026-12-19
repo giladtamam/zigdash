@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show SemanticsFlag;
 
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +16,9 @@ import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/alerts/alerts_config.dart';
 import 'package:zigdash/alerts/alerts_service.dart' show alertsConfigProvider;
+import 'package:zigdash/data/database/daos/device_registry_dao.dart';
 import 'package:zigdash/data/database/database.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/data/repositories/dashboard_repo.dart';
@@ -169,6 +173,28 @@ List<Override> _overrides({
   bool? brokerOpen,
   List<Z2mDevice>? devices,
 }) => [
+  // The battery watch and the door sensor's row use the device registry,
+  // whose flags hang off the Home's row.
+  appDatabaseProvider.overrideWith((ref) {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    unawaited(
+      db
+          .into(db.connections)
+          .insert(
+            ConnectionsCompanion.insert(
+              id: 'c1',
+              name: 'Home',
+              host: 'x',
+              port: 1883,
+              protocol: MqttProtocol.tcp,
+              createdAt: DateTime(2026, 12, 1),
+              updatedAt: DateTime(2026, 12, 1),
+            ),
+          ),
+    );
+    ref.onDispose(db.close);
+    return db;
+  }),
   if (now != null) gateNowProvider.overrideWithValue(now),
   peopleBrokerCheckProvider.overrideWithValue(
     (_, {pinnedIp}) async => brokerOpen,
@@ -232,6 +258,7 @@ Widget _app(
   bool withTile = false,
   bool tileLocked = true,
   Future<void>? setupOpen,
+  GlobalKey<NavigatorState>? pushPage,
 }) {
   final page = GatePage(
     connectionId: 'c1',
@@ -261,6 +288,18 @@ Widget _app(
           return null;
         },
   );
+  final tile = SizedBox(
+    width: 380,
+    child: Material(
+      child: PanelTile(
+        connectionId: 'c1',
+        dashboardId: 'd1',
+        topicPrefix: 'zigbee2mqtt',
+        panel: _panel(),
+        locked: tileLocked,
+      ),
+    ),
+  );
   return ProviderScope(
     overrides: overrides,
     child: MaterialApp(
@@ -273,24 +312,14 @@ Widget _app(
         ).copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: withTile
-          ? Column(
-              children: [
-                SizedBox(
-                  width: 380,
-                  child: Material(
-                    child: PanelTile(
-                      connectionId: 'c1',
-                      dashboardId: 'd1',
-                      topicPrefix: 'zigbee2mqtt',
-                      panel: _panel(),
-                      locked: tileLocked,
-                    ),
-                  ),
-                ),
-                Expanded(child: page),
-              ],
-            )
+      navigatorKey: pushPage,
+      // [pushPage]: the dashboard's tile alone, and the page pushed over it
+      // by `pushNamed('/gate')`, as the app does (its tile goes offstage).
+      routes: {if (pushPage != null) '/gate': (_) => page},
+      home: pushPage != null
+          ? Scaffold(body: Column(children: [tile]))
+          : withTile
+          ? Column(children: [tile, Expanded(child: page)])
           : page,
     ),
   );
@@ -367,6 +396,7 @@ void main() {
     bool? brokerOpen,
     List<Override> extra = const [],
     List<Z2mDevice>? devices,
+    GlobalKey<NavigatorState>? pushPage,
   }) async {
     addTearDown(hub.dispose);
     await tester.pumpWidget(
@@ -389,6 +419,7 @@ void main() {
         textScale: textScale,
         withTile: withTile,
         tileLocked: tileLocked,
+        pushPage: pushPage,
       ),
     );
     await settle(tester);
@@ -841,6 +872,154 @@ void main() {
         } finally {
           debugDefaultTargetPlatformOverride = null;
         }
+      });
+    });
+
+    // TalkBack keeps its focus on a node only while that node lives
+    // (gate-polish.md §2).
+    group('the button keeps one screen-reader node', () {
+      const hold = 'Long-press to press the gate. May stop or close the gate';
+      const onePress = 'Press the gate. May stop or close the gate';
+
+      // The node a phone's screen reader gets for the button. The chip may
+      // say the same word, but it is no button.
+      int buttonNode(WidgetTester tester, String label) {
+        final nodes = find.semantics.byPredicate((node) {
+          final data = node.getSemanticsData();
+          return !node.isMergedIntoParent &&
+              data.flagsCollection.isButton &&
+              data.label == label;
+        }).evaluate();
+        expect(nodes, hasLength(1), reason: label);
+        return nodes.single.id;
+      }
+
+      Future<void> answerOk(WidgetTester tester) async {
+        hub.send(GateTopics.result(_ieee), {
+          'id': presses().last['id'],
+          'ok': true,
+          'hub': now.millisecondsSinceEpoch,
+        });
+        await settle(tester);
+      }
+
+      testWidgets('a sensor that goes silent and is heard again: Open gate, '
+          'the hold with "Last seen" above it and the warning under it, and '
+          'Open gate again', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await show(tester, _gates(sensor: true));
+        await engineLive(tester);
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        final id = buttonNode(tester, 'Open gate');
+
+        // Silent for over 3 h, with the Engine reporting all along, as a
+        // running hub does: the button never goes away.
+        for (var minute = 0; minute < 185; minute++) {
+          await later(tester, const Duration(minutes: 1));
+          hub.send(EngineTopics.state, _state, at: now);
+          await settle(tester);
+        }
+        expect(find.textContaining('Last seen'), findsOneWidget);
+        expect(find.text('May stop or close the gate'), findsOneWidget);
+        expect(buttonNode(tester, hold), id);
+
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        expect(find.textContaining('Last seen'), findsNothing);
+        expect(buttonNode(tester, 'Open gate'), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+
+      testWidgets('no sensor: the hold, Pressing…, Pressed and the hold', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await show(tester, _gates());
+        await engineLive(tester);
+        final id = buttonNode(tester, hold);
+        final touch = await tester.startGesture(
+          tester.getCenter(find.text('Hold to press')),
+        );
+        await tester.pump(const Duration(milliseconds: 1100));
+        await touch.up();
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, hold), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+
+      testWidgets('one tap: Press, Pressing…, Pressed and Press', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await setGateOneTap(prefs, 'c1', _ieee, on: true);
+        await show(tester, _gates());
+        await engineLive(tester);
+        final id = buttonNode(tester, onePress);
+        await tester.tap(find.text('Press'));
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, onePress), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+
+      testWidgets('a sensor: Open gate, Pressing…, Pressed and Open gate', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await show(tester, _gates(sensor: true));
+        await engineLive(tester);
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        final id = buttonNode(tester, 'Open gate');
+        await tester.tap(find.text('Open gate'));
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(find.text('Opening'), findsOneWidget);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, 'Open gate'), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+
+      testWidgets("the dashboard's tile, through its panel: Open gate, "
+          'Pressing…, Pressed and Open gate', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await show(
+          tester,
+          _gates(sensor: true),
+          pushPage: GlobalKey<NavigatorState>(),
+        );
+        await engineLive(tester);
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        final id = buttonNode(tester, 'Open gate');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(PanelTile),
+            matching: find.text('Open gate'),
+          ),
+        );
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, 'Open gate'), id);
+        semantics.dispose();
+        await _done(tester);
       });
     });
 
@@ -1445,6 +1624,111 @@ void main() {
       await _done(tester);
     });
 
+    group('opens today (gate-polish.md §4)', () {
+      final today = find.byKey(const Key('gate-history-today'));
+      Map<String, Object?> opened(DateTime t) => {
+        't': t.millisecondsSinceEpoch,
+        'g': _ieee,
+        'k': 'o',
+      };
+
+      Future<void> showAt(
+        WidgetTester tester,
+        DateTime at,
+        List<Map<String, Object?>> log, {
+        bool sensor = true,
+      }) async {
+        now = at;
+        addTearDown(hub.dispose);
+        await tester.pumpWidget(
+          _app(
+            _overrides(
+              gates: _gates(sensor: sensor),
+              prefs: prefs,
+              hub: hub,
+              now: () => now,
+            ),
+          ),
+        );
+        await settle(tester);
+        await engineKeepsLog(tester, log: log);
+      }
+
+      testWidgets('"3 today" before the chevron; gone once midnight passes '
+          'and the minute timer redraws the page', (tester) async {
+        await showAt(tester, DateTime(2026, 12, 18, 23, 58), [
+          opened(DateTime(2026, 12, 17, 23)),
+          opened(DateTime(2026, 12, 18, 7)),
+          opened(DateTime(2026, 12, 18, 8)),
+          opened(DateTime(2026, 12, 18, 9)),
+        ]);
+        expect(find.text('History'), findsOneWidget);
+        expect(find.text('3 today'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('3 today')).dx,
+          lessThan(
+            tester
+                .getTopLeft(
+                  find.descendant(
+                    of: find.ancestor(
+                      of: find.text('History'),
+                      matching: find.byType(ListTile),
+                    ),
+                    matching: find.byIcon(Icons.chevron_right),
+                  ),
+                )
+                .dx,
+          ),
+        );
+        // Nothing but the clock moves: the page's minute timer redraws it.
+        await later(tester, const Duration(minutes: 1));
+        expect(find.text('3 today'), findsOneWidget);
+        await later(tester, const Duration(minutes: 2));
+        expect(find.text('History'), findsOneWidget);
+        expect(today, findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets('a gate with no sensor: the presses the relay confirmed, '
+          'not one with no answer nor a refusal', (tester) async {
+        Map<String, Object?> entry(DateTime t, String k, {String? w}) => {
+          't': t.millisecondsSinceEpoch,
+          'g': _ieee,
+          'k': k,
+          'w': ?w,
+        };
+        await showAt(tester, DateTime(2026, 12, 18, 12), [
+          entry(DateTime(2026, 12, 17, 22), 'p'),
+          entry(DateTime(2026, 12, 18, 7), 'p'),
+          entry(DateTime(2026, 12, 18, 8), 'p', w: 'no_answer'),
+          entry(DateTime(2026, 12, 18, 9), 'x', w: 'busy'),
+          entry(DateTime(2026, 12, 18, 10), 'p'),
+        ], sensor: false);
+        expect(find.text('2 today'), findsOneWidget);
+        await _done(tester);
+      });
+
+      testWidgets('none when nothing opened today', (tester) async {
+        await showAt(tester, DateTime(2026, 12, 18, 12), [
+          opened(DateTime(2026, 12, 17, 9)),
+        ]);
+        expect(find.text('History'), findsOneWidget);
+        expect(today, findsNothing);
+        await _done(tester);
+      });
+
+      testWidgets("none when the log can't show all of today (its first "
+          'entry is from today)', (tester) async {
+        await showAt(tester, DateTime(2026, 12, 18, 12), [
+          opened(DateTime(2026, 12, 18, 7)),
+          opened(DateTime(2026, 12, 18, 8)),
+        ]);
+        expect(find.text('History'), findsOneWidget);
+        expect(today, findsNothing);
+        await _done(tester);
+      });
+    });
+
     testWidgets('History shows the newest row of this gate', (tester) async {
       await showWith(tester);
       final t = DateTime(now.year, now.month, now.day, 18, 21);
@@ -1704,6 +1988,12 @@ void main() {
           ),
         ),
         GoRoute(
+          path: '/connections/:id/devices/:ieee',
+          builder: (_, state) => Scaffold(
+            body: Text('device ${state.pathParameters['ieee']}'),
+          ),
+        ),
+        GoRoute(
           path: '/connections/:id/gates/:ieee/history',
           builder: (_, state) => GateHistoryScreen(
             connectionId: state.pathParameters['id']!,
@@ -1771,6 +2061,19 @@ void main() {
       expect(find.text('Automations tab'), findsOneWidget);
       expect(find.byType(GatePage), findsNothing);
     }
+
+    testWidgets("the door sensor's battery row opens the sensor's own page "
+        '(gate-polish.md §3)', (tester) async {
+      await showRouted(tester, _gates(sensor: true));
+      await engineLive(tester);
+      hub.send(_doorTopic, {'contact': true, 'battery': 10}, at: now);
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('gate-sensor-battery')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('device $_door'), findsOneWidget);
+      await _done(tester);
+    });
 
     testWidgets('an Engine without gates, heard live: Hub needs an update; '
         'Update goes to Automations', (tester) async {
@@ -2140,6 +2443,382 @@ void main() {
       });
     });
   });
+
+  group("the door sensor's battery (gate-polish.md §3)", () {
+    final row = find.byKey(const Key('gate-sensor-battery'));
+
+    Future<void> sensorSays(WidgetTester tester, int battery) async {
+      hub.send(_doorTopic, {'contact': true, 'battery': battery}, at: now);
+      await settle(tester);
+    }
+
+    testWidgets('low at its first reading: the row, first in the card of '
+        'rows, with the chip', (tester) async {
+      await show(
+        tester,
+        _gates(sensor: true),
+        extra: [gateNoticeRowProvider.overrideWith((ref, _) => GateNoticeRow.off)],
+      );
+      await engineLive(tester);
+      expect(row, findsNothing);
+      await sensorSays(tester, 10);
+      expect(row, findsOneWidget);
+      for (final part in [
+        find.text('Door sensor'),
+        find.text('Battery low'),
+        find.byIcon(Icons.battery_alert),
+        find.byIcon(Icons.chevron_right),
+      ]) {
+        expect(find.descendant(of: row, matching: part), findsOneWidget);
+      }
+      // A problem goes first: above Gate alerts, in the same card.
+      final card = find.ancestor(of: row, matching: find.byType(Card)).first;
+      expect(find.descendant(of: card, matching: _alertsSwitch), findsOneWidget);
+      expect(
+        tester.getTopLeft(row).dy,
+        lessThan(tester.getTopLeft(_alertsSwitch).dy),
+      );
+      await _done(tester);
+    });
+
+    testWidgets('low after a good reading: the row; above 20 % again: gone', (
+      tester,
+    ) async {
+      await show(tester, _gates(sensor: true));
+      await engineLive(tester);
+      await sensorSays(tester, 90);
+      expect(row, findsNothing);
+      await sensorSays(tester, 15);
+      expect(row, findsOneWidget);
+      await sensorSays(tester, 100);
+      expect(row, findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets("seen on the sensor's page while still low: the row stays", (
+      tester,
+    ) async {
+      await show(tester, _gates(sensor: true));
+      await engineLive(tester);
+      await sensorSays(tester, 90);
+      await sensorSays(tester, 15);
+      expect(row, findsOneWidget);
+      // What the sensor's page does when it opens (device_page.dart).
+      final dao = DeviceRegistryDao(
+        ProviderScope.containerOf(
+          tester.element(find.byType(GatePage)),
+        ).read(appDatabaseProvider),
+      );
+      expect(await tester.runAsync(() => dao.watchBatteryAlerts('c1').first),
+          {_door});
+      await tester.runAsync(() => dao.acknowledgeBattery('c1', _door));
+      await settle(tester);
+      expect(await tester.runAsync(() => dao.watchBatteryAlerts('c1').first),
+          isEmpty);
+      expect(row, findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets("no row on a gate with no sensor, even when that device's "
+        'battery is low', (tester) async {
+      await show(tester, _gates());
+      await engineLive(tester);
+      await sensorSays(tester, 5);
+      expect(row, findsNothing);
+      expect(find.text('Battery low'), findsNothing);
+      await _done(tester);
+    });
+  });
+
+  group('the press you can see, with the page over the tile '
+      '(gate-polish.md §2)', () {
+    final line = find.byKey(const Key('gate-press-line'));
+    final glow = find.byKey(const Key('gate-press-glow'));
+    final onTile = find.byType(PanelTile);
+    final onPage = find.byType(GatePage);
+    // The press client's clock (gateClockProvider), moved with the time
+    // the test pumps.
+    var clock = Duration.zero;
+    late List<Object?> clicks;
+    // An animation ends at the first frame after its time.
+    const frame = Duration(milliseconds: 16);
+
+    setUp(() {
+      clock = Duration.zero;
+      clicks = [];
+    });
+
+    Future<void> wait(WidgetTester tester, Duration d) async {
+      clock += d;
+      now = now.add(d);
+      await tester.pump(d);
+    }
+
+    double lineDone(WidgetTester tester, Finder within) =>
+        tester.getSize(find.descendant(of: within, matching: line)).width /
+        tester
+            .getSize(
+              find.descendant(of: within, matching: find.byType(FilledButton)),
+            )
+            .width;
+
+    double lineOpacity(WidgetTester tester, Finder within) => tester
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.descendant(of: within, matching: line),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    /// Counts the haptic clicks in [clicks].
+    void countClicks(WidgetTester tester) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            clicks.add(call.arguments);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+    }
+
+    /// The dashboard's tile with a closed gate, its page pushed over it.
+    Future<GlobalKey<NavigatorState>> pageOverTile(WidgetTester tester) async {
+      countClicks(tester);
+      final nav = GlobalKey<NavigatorState>();
+      await show(
+        tester,
+        _gates(sensor: true),
+        pushPage: nav,
+        extra: [gateClockProvider.overrideWithValue(() => clock)],
+      );
+      await engineLive(tester);
+      hub.send(_doorTopic, {'contact': true}, at: now);
+      await settle(tester);
+      expect(find.descendant(of: onTile, matching: find.text('Open gate')),
+          findsOneWidget);
+      unawaited(nav.currentState!.pushNamed('/gate'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester);
+      // The tile is under the page, offstage: one Open gate on screen.
+      expect(onTile, findsNothing);
+      expect(find.text('Open gate'), findsOneWidget);
+      return nav;
+    }
+
+    Future<void> answer(WidgetTester tester, {bool ok = true}) async {
+      hub.send(GateTopics.result(_ieee), {
+        'id': presses().single['id'],
+        'ok': ok,
+        if (ok) 'hub': now.millisecondsSinceEpoch else 'why': 'busy',
+      });
+      await settle(tester);
+    }
+
+    Future<void> pressOk(WidgetTester tester) async {
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      await answer(tester);
+    }
+
+    /// The gate's page alone, the gate closed when it has a sensor.
+    Future<void> pageAlone(WidgetTester tester, HomeGates gates) async {
+      countClicks(tester);
+      await show(
+        tester,
+        gates,
+        extra: [gateClockProvider.overrideWithValue(() => clock)],
+      );
+      await engineLive(tester);
+      hub.send(_doorTopic, {'contact': true}, at: now);
+      await settle(tester);
+    }
+
+    testWidgets('a press on the page: one click, and its line; Back 0.4 s '
+        "later: the tile's line is at 40 % and ends on time", (tester) async {
+      final nav = await pageOverTile(tester);
+      await pressOk(tester);
+      expect(clicks, ['HapticFeedbackType.lightImpact']);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(lineDone(tester, onPage), lessThan(0.05));
+
+      await wait(tester, const Duration(milliseconds: 400));
+      expect(lineDone(tester, onPage), closeTo(0.4, 0.03));
+      nav.currentState!.pop();
+      await tester.pump();
+      // Back on screen as the page slides away: where the clock says.
+      expect(lineDone(tester, onTile), closeTo(0.4, 0.03));
+      expect(lineOpacity(tester, onTile), 1);
+
+      await wait(tester, const Duration(milliseconds: 600));
+      await wait(tester, frame);
+      expect(lineOpacity(tester, onTile), 0);
+      await wait(tester, const Duration(milliseconds: 300));
+      await wait(tester, frame);
+      expect(find.descendant(of: onTile, matching: line), findsNothing);
+      expect(clicks, hasLength(1));
+      await _done(tester);
+    });
+
+    testWidgets('Back 1.5 s later: the tile says Pressed with its tick; no '
+        'line, no glow, nothing fades', (tester) async {
+      final nav = await pageOverTile(tester);
+      await pressOk(tester);
+      await wait(tester, const Duration(milliseconds: 1500));
+      nav.currentState!.pop();
+      await tester.pump();
+      await wait(tester, const Duration(milliseconds: 100));
+      expect(find.descendant(of: onTile, matching: find.text('Pressed')),
+          findsOneWidget);
+      expect(find.descendant(of: onTile, matching: find.byIcon(Icons.check)),
+          findsOneWidget);
+      expect(find.descendant(of: onTile, matching: line), findsNothing);
+      expect(find.descendant(of: onTile, matching: glow), findsNothing);
+      await wait(tester, const Duration(seconds: 1));
+      expect(find.descendant(of: onTile, matching: line), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('no click for a refused press, nor for a second press that '
+        'was dropped', (tester) async {
+      await pageOverTile(tester);
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      // The tile's own press while the page's waits: dropped (one client).
+      final tilePress = tester
+          .widgetList<GateActionButton>(
+            find.byType(GateActionButton, skipOffstage: false),
+          )
+          .first
+          .onPress;
+      tilePress!();
+      await settle(tester);
+      expect(presses(), hasLength(1));
+      // Refused: someone else's press is on.
+      hub.send(GateTopics.result(_ieee), {
+        'id': presses().single['id'],
+        'ok': false,
+        'why': 'busy',
+      });
+      await settle(tester);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(clicks, isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets('an ok that came after "no answer": Pressed, with no click '
+        'and no line', (tester) async {
+      await pageOverTile(tester);
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      await wait(tester, const Duration(seconds: 8));
+      expect(find.text('Try again'), findsOneWidget);
+      hub.send(GateTopics.result(_ieee), {
+        'id': presses().single['id'],
+        'ok': true,
+        'hub': now.millisecondsSinceEpoch,
+      });
+      await settle(tester);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.descendant(of: onPage, matching: line), findsNothing);
+      expect(find.descendant(of: onPage, matching: glow), findsNothing);
+      expect(clicks, isEmpty);
+      await _done(tester);
+    });
+
+    testWidgets("with the page over the tile, the press's outcome is one live "
+        'region, on the page', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pageOverTile(tester);
+      await pressOk(tester);
+      final live = find.semantics.byFlag(SemanticsFlag.isLiveRegion);
+      expect(live.evaluate(), hasLength(1));
+      expect(live.evaluate().single.label, contains('Opening'));
+      semantics.dispose();
+      await _done(tester);
+    });
+
+    testWidgets('a hold press: one click, the tick and the line', (
+      tester,
+    ) async {
+      await pageAlone(tester, _gates());
+      final hold = await tester.startGesture(
+        tester.getCenter(find.text('Hold to press')),
+      );
+      await tester.pump(const Duration(milliseconds: 1100));
+      await hold.up();
+      await settle(tester);
+      await answer(tester);
+      expect(clicks, ['HapticFeedbackType.lightImpact']);
+      // A hold's chip says Pressed too: the button's word, with its tick.
+      expect(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.text('Pressed'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsOneWidget);
+      await _done(tester);
+    });
+
+    testWidgets('a gate or garage controller: one click and the tick, no '
+        'line and no glow (it has no press length)', (tester) async {
+      await pageAlone(tester, _gates(sensor: true, kind: 'trigger'));
+      await pressOk(tester);
+      expect(clicks, ['HapticFeedbackType.lightImpact']);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets("the line runs the gate's own press length (2 s)", (
+      tester,
+    ) async {
+      await pageAlone(tester, _gates(sensor: true, pressSeconds: 2));
+      await pressOk(tester);
+      await wait(tester, const Duration(seconds: 1));
+      expect(lineDone(tester, onPage), closeTo(0.5, 0.03));
+      expect(lineOpacity(tester, onPage), 1);
+      await wait(tester, const Duration(seconds: 1));
+      await wait(tester, frame);
+      expect(lineOpacity(tester, onPage), 0);
+      await _done(tester);
+    });
+
+    testWidgets("the page's chip is a live region for a refusal, and not "
+        'while nothing happened', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final live = find.semantics.byFlag(SemanticsFlag.isLiveRegion);
+      await pageAlone(tester, _gates(sensor: true));
+      expect(find.text('Closed'), findsOneWidget);
+      expect(live.evaluate(), isEmpty);
+      await tester.tap(find.text('Open gate'));
+      await settle(tester);
+      await answer(tester, ok: false);
+      expect(find.text('Not pressed'), findsOneWidget);
+      expect(live.evaluate(), hasLength(1));
+      expect(live.evaluate().single.label, contains('Not pressed'));
+      expect(clicks, isEmpty);
+      semantics.dispose();
+      await _done(tester);
+    });
+  });
 }
 
 /// No Home row: the guide opened from the page shows screen 1, empty.
@@ -2152,6 +2831,7 @@ class _NoHome implements ConnectionRepo {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
 }
 
 final _remoteLogin = RemoteHome(homeId: 'h1', url: 'https://relay.example', username: 'u', password: 'p', key: Uint8List(32));

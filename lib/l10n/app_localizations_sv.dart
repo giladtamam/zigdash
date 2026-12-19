@@ -7336,6 +7336,11 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String gateHistoryToday(int count) {
+    return '$count i dag';
+  }
+
+  @override
   String get peopleBrokerAddLogin =>
       'Din hubb släpper in vem som helst. Lägg till en användare och ett lösenord på hubben och skriv in dem här.';
 

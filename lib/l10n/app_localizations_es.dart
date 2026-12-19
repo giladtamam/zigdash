@@ -7369,6 +7369,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String gateHistoryToday(int count) {
+    return '$count hoy';
+  }
+
+  @override
   String get peopleBrokerAddLogin =>
       'Tu hub deja entrar a cualquiera. Añade un usuario y una contraseña en el hub y escríbelos aquí.';
 

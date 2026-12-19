@@ -2183,6 +2183,7 @@
   "peopleLimitsSent": "Skickat",
   "gateHistoryPeople": "People",
   "gateHistoryNamePeople": "{name} · People",
+  "gateHistoryToday": "{count} i dag",
   "peopleBrokerAddLogin": "Din hubb släpper in vem som helst. Lägg till en användare och ett lösenord på hubben och skriv in dem här.",
   "peopleBrokerAddLoginSmlight": "SMLIGHT: Settings › MQTT › MQTT User Settings, sedan Save",
   "peopleBrokerPassword": "Lösenord",
