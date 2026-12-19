@@ -1,0 +1,1 @@
+Gate presses you can see. After the hub confirms a press, the button shows a tick and "Pressed", a thin line runs along it while the relay is pressed, and the phone gives a light click. The gate's page now warns when the door sensor's battery is low and shows how many times the gate opened today. With TalkBack, a press's result is read once and the focus stays on the button.
