@@ -1207,5 +1207,175 @@ void main() {
       );
       semantics.dispose();
     });
+
+    // TalkBack keeps its focus on a node only while that node lives. One
+    // that went with the tap's button sent the focus to the gate's name on
+    // a phone, which read the outcome a second time.
+    group('the button keeps one screen-reader node through a press', () {
+      const mayClose = 'May stop or close the gate';
+
+      // The node a phone's screen reader gets: a merged node goes to it as
+      // the node it is merged into, with the label and actions under it.
+      SemanticsFinder readerNode(String label) => find.semantics.byPredicate(
+        (node) =>
+            !node.isMergedIntoParent && node.getSemanticsData().label == label,
+      );
+
+      Future<int> nodeAfter(
+        WidgetTester tester,
+        GateTileView view,
+        String label,
+      ) async {
+        await _pump(
+          tester,
+          view,
+          onPress: () {},
+          onHoldPress: () {},
+          onOpenDetails: () {},
+          run: view.action == GateAction.pressed ? runAt(Duration.zero) : null,
+          pressSeconds: 1,
+        );
+        final nodes = readerNode(label).evaluate();
+        expect(nodes, hasLength(1), reason: label);
+        return nodes.single.id;
+      }
+
+      testWidgets('Open gate, Pressing…, Pressed (with its line), Open gate', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final id = await nodeAfter(
+          tester,
+          const GateTileView(GateChip.closed, GateAction.tap),
+          'Open gate',
+        );
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(await nodeAfter(tester, pressed.asOutcome, 'Pressed'), id);
+        expect(line, findsOneWidget);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(GateChip.closed, GateAction.tap),
+            'Open gate',
+          ),
+          id,
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('Open gate, Pressing…, Try again', (tester) async {
+        final semantics = tester.ensureSemantics();
+        final id = await nodeAfter(
+          tester,
+          const GateTileView(GateChip.open, GateAction.tap),
+          'Open gate',
+        );
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(
+              GateChip.notPressed,
+              GateAction.tryAgain,
+            ).asOutcome,
+            'Try again',
+          ),
+          id,
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('one tap: Press, Pressing…, Pressed, Press', (tester) async {
+        final semantics = tester.ensureSemantics();
+        const press = 'Press the gate. $mayClose';
+        final id = await nodeAfter(tester, pressView, press);
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(GateChip.pressed, GateAction.pressed).asOutcome,
+            'Pressed',
+          ),
+          id,
+        );
+        expect(await nodeAfter(tester, pressView, press), id);
+        semantics.dispose();
+      });
+
+      testWidgets('the hold: Hold, Pressing…, Pressed, Hold', (tester) async {
+        final semantics = tester.ensureSemantics();
+        const hold = 'Long-press to press the gate. $mayClose';
+        const holdView = GateTileView(
+          GateChip.noSensor,
+          GateAction.hold,
+          GateWarning.mayClose,
+        );
+        final id = await nodeAfter(tester, holdView, hold);
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(GateChip.pressed, GateAction.pressed).asOutcome,
+            'Pressed',
+          ),
+          id,
+        );
+        expect(await nodeAfter(tester, holdView, hold), id);
+        semantics.dispose();
+      });
+
+      testWidgets('the one node still presses: a tap on Open gate and on '
+          "Press, a long press on the hold; Pressing… and Pressed can't", (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        var taps = 0;
+        var held = 0;
+        Future<void> pump(GateTileView view) => _pump(
+          tester,
+          view,
+          onPress: () => taps++,
+          onHoldPress: () => held++,
+        );
+
+        await pump(const GateTileView(GateChip.closed, GateAction.tap));
+        tester.semantics.tap(readerNode('Open gate'));
+        expect(taps, 1);
+
+        await pump(pressView);
+        tester.semantics.tap(readerNode('Press the gate. $mayClose'));
+        expect(held, 1);
+
+        await pump(
+          const GateTileView(
+            GateChip.noSensor,
+            GateAction.hold,
+            GateWarning.mayClose,
+          ),
+        );
+        tester.semantics.longPress(
+          readerNode('Long-press to press the gate. $mayClose'),
+        );
+        expect(held, 2);
+
+        for (final (view, label) in [
+          (pressing, 'Pressing…'),
+          (pressed, 'Pressed'),
+        ]) {
+          await pump(view);
+          expect(
+            readerNode(label).evaluate().single,
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: false,
+              hasTapAction: false,
+              hasLongPressAction: false,
+            ),
+          );
+        }
+        semantics.dispose();
+      });
+    });
   });
 }

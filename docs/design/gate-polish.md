@@ -263,6 +263,13 @@ What is read:
 - **One reader at a time:** with the page pushed over the dashboard, the tile is off the screen-reader tree (the page covers it), so
   only one live region is there. A test checks this.
 - The button keeps its labels as today. The haptic and the visual tick need no words.
+- **The button keeps one node through a press.** `GateActionButton` puts a `MergeSemantics` around its button in every state. A
+  press swaps the widgets under it: the tap's button, Pressing… and Pressed with their line, the hold's button, and back. The
+  screen reader still gets the same node, so its focus stays on the button.
+  - Without it, TalkBack lost the node at the press and moved its focus to the gate's name, then read the outcome a second time.
+    Its double tap then opened the gate's page instead of pressing. This was found on the emulator on 2026-12-19.
+  - The live version keeps the focus on a tap ("Open gate" stays one button there). Its one tap and its hold lose the focus too,
+    and the fix covers them as well.
 
 Whether the device actually speaks is checked by hand before release (§6 step 4).
 
@@ -287,7 +294,8 @@ Whether the device actually speaks is checked by hand before release (§6 step 4
   - the line is drawn only while its value is above 0 and below 1.
   The "Pressed" case is a disabled `FilledButton` with `disabledBackgroundColor: roles.active`,
   `disabledForegroundColor: roles.onActive` and the `animationDuration` above. It draws the tick, the glow and the line. Its label is
-  one line, drawn a little smaller where a language's word doesn't fit (§11). Every other case is unchanged.
+  one line, drawn a little smaller where a language's word doesn't fit (§11). Every other case is unchanged, and every case is
+  built inside one `MergeSemantics` (Screen readers, above).
 - `GateTileView.outcome` is set in `gateTileView()`'s `switch (last)` (`gate_tile_view.dart:257–295`). The tile's header
   `Semantics` and the page's chip read it.
 - In `people_gate_tile.dart`: the run from `gateClockProvider`, the haptic in `_press`, and the live regions on the chip and the
