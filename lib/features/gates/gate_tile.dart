@@ -291,7 +291,8 @@ class _GateActionButtonState extends State<GateActionButton>
   @override
   Widget build(BuildContext context) {
     if (widget.view.action == GateAction.none) return const SizedBox.shrink();
-    // One screen-reader node in every state (gate-polish.md §2). A press
+    // One screen-reader node in every state with a button (gate-polish.md
+    // §2; `none` has neither). A press
     // swaps the widgets under it: the tap's button, Pressing… and Pressed
     // with their line, the hold's button, and back. A node that went with
     // them would send TalkBack's focus to the gate's name, read again.

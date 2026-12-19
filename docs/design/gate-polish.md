@@ -269,12 +269,14 @@ What is read:
 - **The button keeps one node through a press.** `GateActionButton` puts a `MergeSemantics` around its button in every state that
   has one. A press swaps the widgets under it: the tap's button, Pressing… and Pressed with their line, the hold's button, and
   back. The screen reader still gets the same node, so its focus stays on the button.
-  - On the gate's page the button is also keyed. The "Last seen" line above it and the warning under it come and go with the
-    sensor, and an unkeyed button between them was built anew.
-  - Without it, TalkBack lost the node at the press and moved its focus to the gate's name, then read the outcome a second time.
-    Its double tap then opened the gate's page instead of pressing. This was found on the emulator on 2026-12-19.
+  - Without the `MergeSemantics`, TalkBack lost the node at the press and moved its focus to the gate's name, then read the outcome
+    a second time. Its double tap then opened the gate's page instead of pressing. This was found on the emulator on 2026-12-19.
   - The live version keeps the focus on a tap ("Open gate" stays one button there). Its one tap and its hold lose the focus too,
     and the fix covers them as well.
+  - On the gate's page the button is also keyed. The "Last seen" line above it and the warning under it come and go with the
+    sensor, and an unkeyed button between them was built anew.
+  - The People tile's button was keyed before this work. Nothing above it comes and goes (its answer line comes under it), so no
+    test can fail without that key: it stays as a guard.
 
 Whether the device actually speaks was checked by hand before release (§6 step 4). The readings are in §11.
 
@@ -477,10 +479,12 @@ The cost: no count on the first day a Home's log exists, and none on a day with 
 3. C: about 1 evening.
 4. Words in 13 languages. Then emulator screenshots of all three, light and dark, on a phone and a tablet. Then a TalkBack run on the
    emulator: one reading per outcome, none for "Pressing…" or the return, and what is read on Back from the page and on a scroll
-   within the 3 s. All of this before anything is uploaded.
+   within the 3 s. All of this before anything is uploaded. Two parts didn't run, for the reasons in §11: the scroll, and the
+   People tile on a device. §2 accepts either reading of the scroll, and tests cover the People tile's node. The owner hears of
+   both before saying yes to the release.
 5. The built work is scored by an independent agent, 9 or more. Then a release with the owner's go: Android first, iOS after
-   (VoiceOver checked with the simulator's Accessibility Inspector). This release takes version code 168 (3.18.0);
-   `fix/demo-home` moves to 169 or more.
+   (VoiceOver checked with the simulator's Accessibility Inspector). This release takes version code 168 (3.18.0): the owner's
+   go was for the next Android release, and the owner parked `fix/demo-home`, which moves to 169 or more.
 
 About 5.5 evenings in all. There is no new analytics event: these change how a press and a page read, not what anyone does.
 
@@ -602,3 +606,17 @@ The owner said "go with your recommendation", so the recommended answers stand u
 | Back after a press on the page had no reading to compare | §2 "Coming back on screen" says what is read and why |
 | The plan still said the run was to come, "every state" counted none, and the scroll wasn't recorded | §2, "Where it is in the code" and §11 corrected; the scroll is recorded as not run |
 | The enabled states' role and actions were untested | `gate_tile_test.dart`: "the one node still presses…" checks the role, the enabled state and the action of every state |
+
+## 14. The second review (9/10 at `cab93fbe`, no must-fix) and where each point went
+
+After it, only two tests, a comment and plan text changed, so it was not scored again.
+
+| Point | Where |
+|---|---|
+| In §2, "Without it" read as the page's key | §2 says "Without the `MergeSemantics`", and the key's bullets come after it |
+| Step 4 still asked for a scroll within the 3 s, and the People tile didn't run on a device | Step 4 says what ran and what didn't, §11 says why, and the owner is told with the release question |
+| No test fails without the People tile's `people-press` key | §2: nothing above that button comes and goes, so the key stays as a guard, with no test |
+| The button's comment said "every state", and `none` has no button | `gate_tile.dart`: "every state with a button" |
+| No page test for Open gate through a press | `gate_page_test.dart`: "a sensor: Open gate, Pressing…, Pressed and Open gate". It fails without the `MergeSemantics` |
+| The tile's node tests pump `GateTile` alone, not through the dashboard's panel | `gate_page_test.dart`: "the dashboard's tile, through its panel…", with the real `PanelTile`. It fails without the `MergeSemantics` |
+| Version code 168 for this release and 169 or more for `fix/demo-home`: the owner's choice? | §6 step 5: the owner's go was for the next Android release, and the owner parked `fix/demo-home` |

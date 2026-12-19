@@ -972,6 +972,55 @@ void main() {
         semantics.dispose();
         await _done(tester);
       });
+
+      testWidgets('a sensor: Open gate, Pressing…, Pressed and Open gate', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await show(tester, _gates(sensor: true));
+        await engineLive(tester);
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        final id = buttonNode(tester, 'Open gate');
+        await tester.tap(find.text('Open gate'));
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(find.text('Opening'), findsOneWidget);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, 'Open gate'), id);
+        semantics.dispose();
+        await _done(tester);
+      });
+
+      testWidgets("the dashboard's tile, through its panel: Open gate, "
+          'Pressing…, Pressed and Open gate', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await show(
+          tester,
+          _gates(sensor: true),
+          pushPage: GlobalKey<NavigatorState>(),
+        );
+        await engineLive(tester);
+        hub.send(_doorTopic, {'contact': true}, at: now);
+        await settle(tester);
+        final id = buttonNode(tester, 'Open gate');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(PanelTile),
+            matching: find.text('Open gate'),
+          ),
+        );
+        await settle(tester);
+        expect(buttonNode(tester, 'Pressing…'), id);
+        await answerOk(tester);
+        expect(buttonNode(tester, 'Pressed'), id);
+        await later(tester, const Duration(seconds: 4));
+        expect(buttonNode(tester, 'Open gate'), id);
+        semantics.dispose();
+        await _done(tester);
+      });
     });
 
     testWidgets("Engine off: Can't reach the gate, nothing to press, and no "
