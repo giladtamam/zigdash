@@ -8,7 +8,9 @@ import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/dashboard_repo.dart';
 import 'package:zigdash/data/repositories/panel_repo.dart';
+import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/devices/device_registry.dart';
+import 'package:zigdash/features/devices/device_tiles.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 
@@ -199,5 +201,129 @@ void main() {
 
     expect((await PanelDao(db).getById(viaDashboard))!.deviceIeee, '0x5');
     expect((await PanelDao(db).getById(other))!.deviceIeee, isNull);
+  });
+
+  group('a device tile follows what its device can do', () {
+    const ieee = '0x6083dafffe1c0000';
+    const contact = <Object?>[
+      {
+        'type': 'binary',
+        'name': 'contact',
+        'property': 'contact',
+        'access': 1,
+        'value_on': false,
+        'value_off': true,
+      },
+      {
+        'type': 'numeric',
+        'name': 'battery',
+        'property': 'battery',
+        'access': 1,
+        'unit': '%',
+        'category': 'diagnostic',
+      },
+    ];
+    const linkOnly = <Object?>[
+      {
+        'type': 'numeric',
+        'name': 'linkquality',
+        'property': 'linkquality',
+        'access': 1,
+        'category': 'diagnostic',
+      },
+    ];
+    Z2mDevice door(List<Object?> exposes, {String? model = 'SNZB-04P'}) =>
+        Z2mDevice(
+          friendlyName: 'main door',
+          type: 'EndDevice',
+          ieeeAddress: ieee,
+          vendor: model == null ? null : 'SONOFF',
+          model: model,
+          supported: model != null,
+          rawExposes: exposes,
+        );
+    Future<String> tileOf(Z2mDevice d) => createDeviceTile(
+          panels,
+          dashboardId: dash,
+          base: 'zigbee2mqtt',
+          device: d,
+          sortOrder: 0,
+        );
+    Future<DeviceTileConfig> config(String id) async {
+      final p = (await PanelDao(db).getById(id))!;
+      return PanelConfig.decode(p.type, p.config) as DeviceTileConfig;
+    }
+
+    test('a tile made while the sensor was half-read shows it once read',
+        () async {
+      final id = await tileOf(door(const [], model: null));
+      expect((await config(id)).profile.deviceClass, DeviceClass.generic);
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(contact)]);
+
+      final c = await config(id);
+      expect(c.profile.deviceClass, DeviceClass.contact);
+      expect(c.profile.feature('contact'), isNotNull);
+      expect(c.model, 'SONOFF SNZB-04P');
+    });
+
+    test('a device with nothing to show never empties a tile', () async {
+      final id = await tileOf(door(contact));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(const [], model: null)]);
+      await registry.sync('c1', 'zigbee2mqtt', [door(linkOnly, model: null)]);
+
+      final c = await config(id);
+      expect(c.profile.deviceClass, DeviceClass.contact);
+      expect(c.model, 'SONOFF SNZB-04P');
+    });
+
+    test('a tile that is right is not written again', () async {
+      final id = await tileOf(door(contact));
+      final before = (await PanelDao(db).getById(id))!;
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(contact)]);
+
+      final after = (await PanelDao(db).getById(id))!;
+      expect(after.config, before.config);
+      expect(after.updatedAt, before.updatedAt);
+    });
+
+    test('what the device can do changed: the tile takes it', () async {
+      final id = await tileOf(door(contact));
+      const withTamper = <Object?>[
+        ...contact,
+        {
+          'type': 'binary',
+          'name': 'tamper',
+          'property': 'tamper',
+          'access': 1,
+          'value_on': true,
+          'value_off': false,
+        },
+      ];
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(withTamper)]);
+
+      expect((await config(id)).profile.feature('tamper'), isNotNull);
+    });
+
+    test('a tile of another kind keeps its own settings', () async {
+      final id = await panels.create(
+        dashboardId: dash,
+        name: 'Door',
+        type: PanelType.toggle,
+        topic: 'set',
+        subscribeTopic: '',
+        topicPrefixOverride: 'zigbee2mqtt/main door',
+        deviceIeee: ieee,
+        config: PanelConfig.defaultFor(PanelType.toggle),
+      );
+      final before = (await PanelDao(db).getById(id))!.config;
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(contact)]);
+
+      expect((await PanelDao(db).getById(id))!.config, before);
+    });
   });
 }

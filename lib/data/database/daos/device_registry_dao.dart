@@ -111,6 +111,12 @@ class DeviceRegistryDao extends DatabaseAccessor<AppDatabase>
       (update(panels)..where((p) => p.id.equals(panelId)))
           .write(PanelsCompanion(deviceIeee: Value(ieee)));
 
+  /// A device tile's copy of what its device can do (DeviceRegistry.sync).
+  Future<void> setConfig(String panelId, String config) =>
+      (update(panels)..where((p) => p.id.equals(panelId))).write(
+          PanelsCompanion(
+              config: Value(config), updatedAt: Value(DateTime.now())));
+
   Future<void> setName(String panelId, String name) =>
       (update(panels)..where((p) => p.id.equals(panelId))).write(
           PanelsCompanion(name: Value(fitName(name)), updatedAt: Value(DateTime.now())));
