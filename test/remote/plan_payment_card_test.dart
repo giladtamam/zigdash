@@ -1,0 +1,186 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zigdash/features/pro/plus_screen.dart';
+import 'package:zigdash/features/pro/pro.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/remote/founder.dart';
+import 'package:zigdash/remote/plan_keeper.dart';
+import 'package:zigdash/remote/plan_payment_card.dart';
+import 'package:zigdash/remote/remote_setup.dart' show planTokenHash;
+
+final _t0 = DateTime(2026, 12, 20, 12);
+
+FounderStatus _home({String? kind = 'plus', bool issue = true, bool ended = false, bool deleted = false}) =>
+    FounderStatus(
+        kind: kind,
+        expiresAt: DateTime(2027, 1, 20),
+        paymentIssue: issue,
+        ended: ended,
+        deleted: deleted,
+        fetchedAt: _t0);
+
+class _Keeper implements PlanKeeper {
+  int runs = 0;
+
+  @override
+  Future<Map<String, PlanKept>> run() async {
+    runs++;
+    return const {};
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  final card = find.byKey(const Key('plan-payment-card'));
+
+  Future<List<Uri>> show(
+    WidgetTester tester, {
+    bool plusBuild = true,
+    ProKind kind = ProKind.plus,
+    bool mine = true,
+    FounderStatus? status,
+    bool none = false,
+  }) async {
+    FlutterSecureStorage.setMockInitialValues({
+      if (mine) 'remote_plan_sent::c1': planTokenHash('sub-token'),
+    });
+    final opened = <Uri>[];
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        proPlusBuildProvider.overrideWithValue(plusBuild),
+        proKindProvider.overrideWith((ref) => kind),
+        founderStatusProvider.overrideWith((ref, _) async => none ? null : status ?? _home()),
+        plusLinkOpenerProvider.overrideWithValue((uri) async => opened.add(uri)),
+      ],
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: PlanPaymentCard(connectionId: 'c1')),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    return opened;
+  }
+
+  testWidgets("the Home answers payment_issue: the line, and one button to Google Play's subscriptions",
+      (tester) async {
+    final opened = await show(tester);
+    expect(card, findsOneWidget);
+    expect(find.text("Your payment didn't go through."), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.byType(FilledButton)), findsOneWidget);
+    await tester.tap(find.text('Fix it in Google Play'));
+    await tester.pump();
+    expect(opened, [Uri.parse(plusManageUrl)]);
+    expect(plusManageUrl,
+        'https://play.google.com/store/account/subscriptions?sku=zigdash_plus&package=com.giladtamam.zigdash');
+  });
+
+  testWidgets('a plus Home that is paid: nothing', (tester) async {
+    await show(tester, status: _home(issue: false));
+    expect(card, findsNothing);
+  });
+
+  testWidgets('an ended or deleted Home: the ended screens speak, not this card', (tester) async {
+    await show(tester, status: _home(ended: true));
+    expect(card, findsNothing);
+    await show(tester, status: _home(deleted: true));
+    expect(card, findsNothing);
+  });
+
+  testWidgets('a phone that joined by QR code has nothing to fix: nothing', (tester) async {
+    await show(tester, mine: false);
+    expect(card, findsNothing);
+  });
+
+  testWidgets('an owner of Pro is never told to pay', (tester) async {
+    await show(tester, kind: ProKind.owner);
+    expect(card, findsNothing);
+  });
+
+  testWidgets("a Home of Pro, a founder's Home or no remote at all: nothing", (tester) async {
+    await show(tester, status: _home(kind: null));
+    expect(card, findsNothing);
+    await show(tester, status: _home(kind: 'founder'));
+    expect(card, findsNothing);
+    await show(tester, none: true);
+    expect(card, findsNothing);
+  });
+
+  testWidgets('outside the Play build: nothing, whatever the Home says', (tester) async {
+    await show(tester, plusBuild: false);
+    expect(card, findsNothing);
+  });
+
+  test('what shows it, as a rule', () {
+    expect(planPaymentShows(_home()), isTrue);
+    expect(planPaymentShows(null), isFalse);
+    expect(planPaymentShows(_home(issue: false)), isFalse);
+    expect(planPaymentShows(_home(ended: true)), isFalse);
+    expect(planPaymentShows(_home(kind: 'founder')), isFalse);
+    // Kept across a restart with the Home's status.
+    expect(planPaymentShows(FounderStatus.fromJson(jsonDecode(jsonEncode(_home().toJson())))), isTrue);
+  });
+
+  group('the keeper runs by itself', () {
+    Future<(_Keeper, ProviderContainer)> start(WidgetTester tester, {required bool plusBuild, ProKind kind = ProKind.none}) async {
+      final keeper = _Keeper();
+      final c = ProviderContainer(overrides: [
+        proPlusBuildProvider.overrideWithValue(plusBuild),
+        proKindProvider.overrideWith((ref) => kind),
+        proStatusProvider.overrideWithValue(ProStatus.locked),
+        planKeeperProvider.overrideWithValue(keeper),
+      ]);
+      addTearDown(c.dispose);
+      final sub = c.listen(planKeeperRunnerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await tester.pump();
+      return (keeper, c);
+    }
+
+    testWidgets('at the start, at every resume, and when Play says this phone holds Plus', (tester) async {
+      final (keeper, c) = await start(tester, plusBuild: true);
+      expect(keeper.runs, 1);
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pump();
+      expect(keeper.runs, 2);
+      c.read(proKindProvider.notifier).state = ProKind.plus;
+      await tester.pump();
+      expect(keeper.runs, 3);
+      // An owner's answer starts nothing.
+      c.read(proKindProvider.notifier).state = ProKind.owner;
+      await tester.pump();
+      expect(keeper.runs, 3);
+    });
+
+    testWidgets('outside the Play build nothing runs, ever', (tester) async {
+      final (keeper, _) = await start(tester, plusBuild: false);
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pump();
+      expect(keeper.runs, 0);
+    });
+  });
+}

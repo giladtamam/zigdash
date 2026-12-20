@@ -186,10 +186,14 @@ class PlanKeeper {
       // and this phone never posts for it again.
       await _setup.founderStatus(id);
     }
-    _changed?.call(id);
+    if (!wasBad || r != PlanPostResult.done) _changed?.call(id);
     if (r != PlanPostResult.done) return PlanKept.refused;
     if (wasBad) {
-      final after = await _store.readFounder(id);
+      // The answer to a post is `{kind, expires_at}` only: whether the
+      // payment still fails is the status route's to say, so it is asked
+      // once more, and the card stays up until the relay says it is paid.
+      final after = await _setup.founderStatus(id);
+      _changed?.call(id);
       if (after != null && after.plus && !after.ended && !after.paymentIssue) {
         _fixed?.call();
       }

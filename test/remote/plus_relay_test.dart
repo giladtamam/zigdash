@@ -499,29 +499,41 @@ void main() {
     for (final (name, ended, issue) in [('ended', true, false), ('payment_issue', false, true)]) {
       test('the same token and the relay says $name: posted, since nothing else would tell the server', () async {
         await bound();
-        answers[_get] = [(200, _plus(ended: ended, issue: issue))];
+        answers[_get] = [(200, _plus(ended: ended, issue: issue)), (200, _plus())];
         answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
         expect(await keeper.run(), {'c1': PlanKept.posted});
-        expect(paths(), [_get, _plan]);
+        // The post's answer doesn't say whether it is paid: the status does.
+        expect(paths(), [_get, _plan, _get]);
         final s = (await store.readFounder('c1'))!;
         expect([s.ended, s.paymentIssue], [false, false]);
         expect(fixed, 1, reason: 'the fixed step is counted once');
+        expect(changed, ['c1', 'c1']);
         // Once per pass, and nothing more within the hour.
         expect(await keeper.run(), {'c1': PlanKept.waited});
-        expect(paths(), [_get, _plan]);
+        expect(paths(), [_get, _plan, _get]);
       });
     }
 
     test('still not paid after the post: tried again no more than hourly', () async {
       await bound();
       answers[_get] = [(200, _plus(issue: true))];
-      answers[_plan] = [(200, {..._plus(issue: true)})];
+      // In a grace period the token is still valid, so the post succeeds.
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
       expect(await keeper.run(), {'c1': PlanKept.posted});
       expect(fixed, 0);
+      expect((await store.readFounder('c1'))!.paymentIssue, isTrue, reason: 'the card stays until it is paid');
       expect(await keeper.run(), {'c1': PlanKept.waited});
       now = _t0.add(const Duration(hours: 2));
       expect(await keeper.run(), {'c1': PlanKept.posted});
-      expect(paths(), [_get, _plan, _get, _plan]);
+      expect(paths(), [_get, _plan, _get, _get, _plan, _get]);
+    });
+
+    test('posted, and then the relay cannot say: nothing is counted as fixed', () async {
+      await bound();
+      answers[_get] = [(200, _plus(issue: true)), (500, null)];
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+      expect(await keeper.run(), {'c1': PlanKept.posted});
+      expect(fixed, 0);
     });
 
     test('a refused token is not posted again at every resume', () async {

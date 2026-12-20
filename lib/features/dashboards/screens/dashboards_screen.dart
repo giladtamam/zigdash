@@ -40,6 +40,7 @@ import '../widgets/export_dialog.dart';
 import '../../../alerts/alerts_paused_banner.dart';
 import '../../../engine/automations_paused_chip.dart';
 import '../widgets/history_on_card.dart';
+import '../../../remote/plan_payment_card.dart';
 import '../../pro/pro.dart' show proFlavor;
 import '../../pro/pro_trial_card.dart';
 import '../widgets/poll_card.dart';
@@ -311,6 +312,9 @@ class _DashboardsTabbed extends ConsumerWidget {
                     DemoBanner(connectionId: connectionId),
                     if (!kiosk) ...[
                       const UpdateBanner(),
+                      // Plus (Play build): the Home's payment didn't go
+                      // through. Nothing for anyone else.
+                      PlanPaymentCard(connectionId: connectionId),
                       HaImportOfferCard(connectionId: connectionId),
                       AnalyticsConsentCard(connectionId: connectionId),
                       // 3.6: Turn on History first; the next one-time card
