@@ -157,6 +157,7 @@ void main() {
     bool realOwner = false,
     bool remoteRow = false,
     FounderStatus? relayFounder,
+    FounderStatus? Function()? relayFounderNow,
   }) async {
     addTearDown(hub.dispose);
     FlutterSecureStorage.setMockInitialValues({
@@ -202,7 +203,7 @@ void main() {
       founderNowProvider.overrideWithValue(() => _now),
       founderStatusProvider.overrideWith((ref, _) async {
         relayAsks++;
-        return relayFounder;
+        return relayFounderNow != null ? relayFounderNow() : relayFounder;
       }),
       mqttManagerProvider.overrideWith((ref, _) async => hub),
       if (!realOwner) peopleOwnedHomeProvider.overrideWith((ref, _) => owned == null ? Future.value(null) : owned()),
@@ -302,6 +303,37 @@ void main() {
       expect(find.byKey(const Key('plan-get-plus')), findsOneWidget);
       expect(remoteButton, findsNothing);
       expect(find.byType(PeopleScreen), findsNothing);
+    });
+
+    testWidgets('2. "Get Plus" brought the Home back: the page decides again, and People opens', (tester) async {
+      prefs.setBool(peopleOnKey('c1'), true);
+      hub.endpoint = MqttEndpoint.relay;
+      final paidTo = _now.subtract(const Duration(days: 1));
+      final ended = FounderStatus(kind: 'plus', expiresAt: paidTo, ended: true, fetchedAt: _now);
+      var relay = ended;
+      final c = await open(tester,
+          sold: false,
+          owned: () async => _owned,
+          founder: ended,
+          relayFounderNow: () => relay,
+          extra: [
+            proPlusBuildProvider.overrideWithValue(true),
+            proKindProvider.overrideWith((ref) => ProKind.plus),
+            proStatusProvider.overrideWithValue(ProStatus.unlocked),
+          ]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-route-plan-ended')), findsOneWidget);
+      // The relay still says ended (a look that changes nothing): the line stays.
+      c.invalidate(founderStatusProvider('c1'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-route-plan-ended')), findsOneWidget);
+      // The upgrade's answer is kept, and the status is read again (runFounderUpgrade).
+      relay = FounderStatus(kind: 'plus', expiresAt: _now.add(const Duration(days: 30)), fetchedAt: _now);
+      await const FlutterSecureStorage().write(key: 'remote_founder::c1', value: jsonEncode(relay.toJson()));
+      c.invalidate(founderStatusProvider('c1'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-route-plan-ended')), findsNothing);
+      expect(find.byType(PeopleScreen), findsOneWidget);
     });
 
     testWidgets("a plus Home that runs goes on past row 2 without a purchase on this phone, whatever its clock says",

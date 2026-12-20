@@ -232,9 +232,26 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     return peopleOnKept(prefs, _id) || (prefs.getBool(peopleOnKey(_id)) != false && !owned.offline);
   }
 
+  /// "Get Plus" brought the Home back (or the relay says it runs again):
+  /// the page decides once more. Only from the plan-ended line; every
+  /// other state keeps to what was decided.
+  void _planBack(FounderStatus? status) {
+    if (_shows != _Shows.planEnded || status == null) return;
+    if (status.deleted || status.endedAt(ref.read(founderNowProvider)())) return;
+    _planEnded = null;
+    _show(_Shows.deciding);
+    unawaited(_decide());
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Only on the plan-ended line: nothing else here asks for the status.
+    if (_shows == _Shows.planEnded) {
+      ref.listen<AsyncValue<FounderStatus?>>(founderStatusProvider(_id), (_, next) {
+        if (!next.isLoading && next.hasValue) _planBack(next.value);
+      });
+    }
     return switch (_shows) {
       _Shows.turnOn => PeopleFlow(connectionId: _id),
       _Shows.people => PeopleScreen(home: _owned!.home, connectionId: _id, name: _owned!.name),
