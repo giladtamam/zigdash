@@ -798,20 +798,23 @@ Google Play handles the payment, the free trial, renewals and cancelling
 under its own privacy policy; ZigDash never sees your payment details. On
 your phone the app keeps only whether Google Play last listed Pro or Plus
 and when, so Plus keeps working for up to 7 days without an answer from
-Google Play; that file is not included in Android backups.
+Google Play. This sits in the app's settings on your phone and, like them,
+can be part of your phone's own Android backup; it holds no purchase token.
 
 If you turn on Remote control with Plus, the app sends the Google Play
 purchase token of your subscription to the relay. Unlike for Pro, the relay
 keeps this token, encrypted with a key that is not in its database or its
 backups, next to a one-way hash of it, because it has to ask Google Play
-again (at most hourly) whether the plan is still paid, in its grace period,
+again (in a regular check, at most hourly, and when your phone reports a
+change) whether the plan is still paid, in its grace period,
 on hold or ended, and until when. It keeps Google Play's answer (the state
 and the paid-until date) with the Home. The token identifies a purchase, not
 you: the relay never learns your Google account, name or payment details.
 When a plan ends, the Home is switched off and, unless you subscribe again,
 deleted with its token at least 90 days later, as described under Remote
-control. The `pro` usage event (below, if usage data is on) also says which
-plan was tapped (month or year), whether Google Play's free trial was on
+control. The `pro` usage event (in the table above, if usage data is on) also says
+which plan was tapped (month or year, or that the phone holds the one-time
+Pro), whether Google Play's free trial was on
 the button, and that a plan lapsed or came back; never the price, the
 currency or the token.
 
@@ -819,7 +822,8 @@ currency or the token.
 
 Remote control is off until you turn it on for a Home (Settings › Home ›
 Remote control). It is part of ZigDash Pro in the Google Play and App Store
-versions, or of a founder's pass (below). When
+versions, of ZigDash Plus in the Google Play version, or of a founder's pass
+(below). When
 you turn it on:
 
 - **How it works.** ZigDash Engine on your hub keeps one connection open to
