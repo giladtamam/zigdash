@@ -340,13 +340,62 @@ void main() {
       expect(freshDeviceTileConfig(tile, door(linkOnly)), isNull);
     });
 
-    test('a copy that cannot be read is replaced', () async {
+    for (final bad in ['not json', '[]', '{"model": 7}', '{"profile": 7}']) {
+      test('a copy that cannot be read is replaced: $bad', () async {
+        final id = await tileOf(door(contact));
+        await dao.setConfig(id, bad);
+
+        await registry.sync('c1', 'zigbee2mqtt', [door(contact)]);
+
+        expect((await config(id)).profile.deviceClass, DeviceClass.contact);
+      });
+    }
+
+    test('a button made half-read takes its battery once read', () async {
+      const button = <Object?>[
+        {'type': 'numeric', 'name': 'battery', 'property': 'battery', 'access': 1, 'unit': '%', 'category': 'diagnostic'},
+        {'type': 'enum', 'name': 'action', 'property': 'action', 'access': 1, 'values': ['single', 'double', 'long'], 'category': 'diagnostic'},
+        ...linkOnly,
+      ];
+      final id = await tileOf(door(const [], model: null));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(button)]);
+
+      final c = await config(id);
+      expect(c.profile.feature('battery'), isNotNull);
+      expect(c.model, 'SONOFF SNZB-04P');
+      final tile = (await PanelDao(db).getById(id))!;
+      expect(freshDeviceTileConfig(tile, door(button)), isNull);
+      // Read again, with less to show: what the tile has stays.
+      await registry.sync('c1', 'zigbee2mqtt', [door(linkOnly, model: null)]);
+      expect((await config(id)).profile.feature('battery'), isNotNull);
+    });
+
+    test('a tile with no model keeps what it shows when it takes the model',
+        () async {
+      final id = await tileOf(door(contact, model: null));
+      expect((await config(id)).model, isNull);
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(linkOnly)]);
+
+      final c = await config(id);
+      expect(c.model, 'SONOFF SNZB-04P');
+      expect(c.profile.deviceClass, DeviceClass.contact);
+    });
+
+    test('a device that lost its model leaves the tile its model', () async {
       final id = await tileOf(door(contact));
-      await dao.setConfig(id, '{"profile": 7}');
+      const withTamper = <Object?>[
+        ...contact,
+        {'type': 'binary', 'name': 'tamper', 'property': 'tamper', 'access': 1, 'value_on': true, 'value_off': false},
+      ];
 
-      await registry.sync('c1', 'zigbee2mqtt', [door(contact)]);
+      await registry.sync(
+          'c1', 'zigbee2mqtt', [door(withTamper, model: null)]);
 
-      expect((await config(id)).profile.deviceClass, DeviceClass.contact);
+      final c = await config(id);
+      expect(c.profile.feature('tamper'), isNotNull);
+      expect(c.model, 'SONOFF SNZB-04P');
     });
 
     test('an expose that cannot be read stops nothing', () async {

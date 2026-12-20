@@ -104,8 +104,8 @@ class DeviceRegistry {
 /// that joined half-read has nothing to show then, and Zigbee2MQTT fills it
 /// in later (or changes it with an update). The new copy for [tile], or null
 /// when the one it has is right. A device with nothing to show now (being
-/// read again, or no longer supported) never empties a tile: it can only
-/// give a tile that has no model its model.
+/// read again, or no longer supported) never takes from a tile that has
+/// something: it can only give a tile that has no model its model.
 @visibleForTesting
 DeviceTileConfig? freshDeviceTileConfig(Panel tile, Z2mDevice device) {
   DeviceTileConfig? has;
@@ -124,8 +124,13 @@ DeviceTileConfig? freshDeviceTileConfig(Panel tile, Z2mDevice device) {
     // and the rest of the sync goes on.
     return null;
   }
-  if (profile.normal.isEmpty) {
-    return has != null && has.model == null && model != null
+  // Nothing but its battery and signal, as a button has: enough for a tile
+  // that has nothing (or a copy that can't be read), never a reason to take
+  // from one that has more.
+  if (profile.normal.isEmpty &&
+      has != null &&
+      (has.profile.features.isNotEmpty || profile.features.isEmpty)) {
+    return has.model == null && model != null
         ? DeviceTileConfig(profile: has.profile, model: model)
         : null;
   }
