@@ -7687,4 +7687,125 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Impossible de joindre l\'App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash est gratuit et open source, développé par une seule personne. Plus fait vivre l\'app et ses serveurs.';
+
+  @override
+  String get plusGetRemote =>
+      'Contrôle à distance de partout, via le relais ZigDash';
+
+  @override
+  String get plusGetPeopleChat => 'Personnes et Chat';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price par mois';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price par an';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return '$days jours gratuits, puis $price par mois';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return '$days jours gratuits, puis $price par an';
+  }
+
+  @override
+  String get plusRenews => 'Se renouvelle jusqu\'à ce que vous annuliez.';
+
+  @override
+  String get plusManage => 'Gérer dans Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'Après un changement dans Google Play, ouvrez ZigDash une fois.';
+
+  @override
+  String get plusOwner => 'Vous avez tout, pour de bon.';
+
+  @override
+  String get plusOn => 'ZigDash Plus est actif.';
+
+  @override
+  String get plusAbout =>
+      'Contrôle à distance, Personnes, historique plus long et plus';
+
+  @override
+  String get plusPending =>
+      'Votre paiement est en attente dans Google Play. Plus s\'active dès qu\'il est validé.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play ne peut pas vendre Plus sur ce téléphone pour le moment.';
+
+  @override
+  String get plusTrialKeep => 'Garder avec Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Votre abonnement est terminé. Tout est conservé jusqu\'au $date.';
+  }
+
+  @override
+  String get plusEndedNoDate =>
+      'Votre abonnement est terminé. Tout est conservé pour l\'instant.';
+
+  @override
+  String get plusGet => 'Obtenir Plus';
+
+  @override
+  String get plusSee => 'Voir Plus';
+
+  @override
+  String get plusPaymentFailed => 'Votre paiement n\'a pas abouti.';
+
+  @override
+  String get plusFixInPlay => 'Corriger dans Google Play';
+
+  @override
+  String get peoplePlanEnded =>
+      'L\'abonnement de cette maison est terminé. Prévenez le propriétaire.';
+
+  @override
+  String get plusHomeBack => 'Cette maison est de nouveau active.';
+
+  @override
+  String get plusHomeTaken => 'Votre Plus sert déjà une autre maison.';
+
+  @override
+  String get plusHomeFailed =>
+      'Impossible de réactiver cette maison. Réessayez plus tard.';
+
+  @override
+  String get plusHistoryLocked =>
+      'L\'historique plus long fait partie de ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Les relevés sur l\'horloge, le réveil au mouvement, l\'horaire de nuit et les alarmes font partie de ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash est gratuit et open source, développé par une seule personne. Plus apporte des automatisations illimitées, l\'historique sur 7 et 30 jours et les extras de la tablette murale. Vos automatisations continuent de fonctionner quel que soit votre choix.';
+
+  @override
+  String get plusRemoteNeeds => 'Le contrôle à distance fait partie de Plus.';
+
+  @override
+  String get plusChatRowNo => 'Inclus dans ZigDash Plus';
 }

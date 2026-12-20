@@ -7664,4 +7664,123 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Nie udało się połączyć z App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash jest darmowy i otwartoźródłowy, tworzy go jedna osoba. Plus utrzymuje aplikację i jej serwery.';
+
+  @override
+  String get plusGetRemote =>
+      'Zdalne sterowanie z dowolnego miejsca, przez przekaźnik ZigDash';
+
+  @override
+  String get plusGetPeopleChat => 'Osoby i Czat';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price miesięcznie';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price rocznie';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return '$days dni za darmo, potem $price miesięcznie';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return '$days dni za darmo, potem $price rocznie';
+  }
+
+  @override
+  String get plusRenews => 'Odnawia się, dopóki nie anulujesz.';
+
+  @override
+  String get plusManage => 'Zarządzaj w Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'Po zmianie w Google Play otwórz ZigDash jeden raz.';
+
+  @override
+  String get plusOwner => 'Masz wszystko, na zawsze.';
+
+  @override
+  String get plusOn => 'ZigDash Plus jest włączony.';
+
+  @override
+  String get plusAbout => 'Zdalne sterowanie, Osoby, dłuższa historia i więcej';
+
+  @override
+  String get plusPending =>
+      'Twoja płatność czeka w Google Play. Plus włączy się, gdy przejdzie.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play nie może teraz sprzedać Plus na tym telefonie.';
+
+  @override
+  String get plusTrialKeep => 'Zachowaj z Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Twój plan się skończył. Wszystko jest przechowywane do $date.';
+  }
+
+  @override
+  String get plusEndedNoDate =>
+      'Twój plan się skończył. Na razie wszystko jest przechowywane.';
+
+  @override
+  String get plusGet => 'Kup Plus';
+
+  @override
+  String get plusSee => 'Zobacz Plus';
+
+  @override
+  String get plusPaymentFailed => 'Twoja płatność nie przeszła.';
+
+  @override
+  String get plusFixInPlay => 'Napraw w Google Play';
+
+  @override
+  String get peoplePlanEnded =>
+      'Plan tego domu się skończył. Powiedz właścicielowi.';
+
+  @override
+  String get plusHomeBack => 'Ten dom znów działa.';
+
+  @override
+  String get plusHomeTaken => 'Twój Plus obsługuje już inny dom.';
+
+  @override
+  String get plusHomeFailed =>
+      'Nie udało się przywrócić tego domu. Spróbuj ponownie później.';
+
+  @override
+  String get plusHistoryLocked => 'Dłuższa historia jest częścią ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Odczyty na zegarze, wybudzanie ruchem, harmonogram nocny i alarmy są częścią ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash jest darmowy i otwartoźródłowy, tworzy go jedna osoba. Plus daje nieograniczone automatyzacje, historię z 7 i 30 dni oraz dodatki do tabletu ściennego. Twoje automatyzacje działają dalej bez względu na wybór.';
+
+  @override
+  String get plusRemoteNeeds => 'Zdalne sterowanie jest częścią Plus.';
+
+  @override
+  String get plusChatRowNo => 'Część ZigDash Plus';
 }

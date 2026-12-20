@@ -7626,4 +7626,122 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Kunde inte nå App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash är gratis och öppen källkod, byggd av en person. Plus håller appen och dess servrar igång.';
+
+  @override
+  String get plusGetRemote => 'Fjärrstyrning var du än är, via ZigDash-reläet';
+
+  @override
+  String get plusGetPeopleChat => 'Personer och Chat';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price per månad';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price per år';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return '$days dagar gratis, sedan $price per månad';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return '$days dagar gratis, sedan $price per år';
+  }
+
+  @override
+  String get plusRenews => 'Förnyas tills du säger upp.';
+
+  @override
+  String get plusManage => 'Hantera i Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'Öppna ZigDash en gång efter en ändring i Google Play.';
+
+  @override
+  String get plusOwner => 'Du har allt, för gott.';
+
+  @override
+  String get plusOn => 'ZigDash Plus är på.';
+
+  @override
+  String get plusAbout => 'Fjärrstyrning, Personer, längre historik och mer';
+
+  @override
+  String get plusPending =>
+      'Din betalning väntar i Google Play. Plus slås på när den går igenom.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play kan inte sälja Plus på den här telefonen just nu.';
+
+  @override
+  String get plusTrialKeep => 'Behåll det med Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Din plan har upphört. Allt sparas till $date.';
+  }
+
+  @override
+  String get plusEndedNoDate =>
+      'Din plan har upphört. Allt sparas tills vidare.';
+
+  @override
+  String get plusGet => 'Skaffa Plus';
+
+  @override
+  String get plusSee => 'Visa Plus';
+
+  @override
+  String get plusPaymentFailed => 'Din betalning gick inte igenom.';
+
+  @override
+  String get plusFixInPlay => 'Åtgärda i Google Play';
+
+  @override
+  String get peoplePlanEnded =>
+      'Planen för det här hemmet har upphört. Säg till ägaren.';
+
+  @override
+  String get plusHomeBack => 'Det här hemmet är igång igen.';
+
+  @override
+  String get plusHomeTaken => 'Ditt Plus används redan för ett annat hem.';
+
+  @override
+  String get plusHomeFailed =>
+      'Det gick inte att aktivera hemmet igen. Försök senare.';
+
+  @override
+  String get plusHistoryLocked => 'Längre historik ingår i ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Mätvärden på klockan, väckning vid rörelse, nattschemat och larm ingår i ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash är gratis och öppen källkod, byggd av en person. Plus ger obegränsat antal automationer, historik för 7 och 30 dagar och väggplattans extrafunktioner. Dina automationer fortsätter att köras oavsett vad du väljer.';
+
+  @override
+  String get plusRemoteNeeds => 'Fjärrstyrning ingår i Plus.';
+
+  @override
+  String get plusChatRowNo => 'Ingår i ZigDash Plus';
 }

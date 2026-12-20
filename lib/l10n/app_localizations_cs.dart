@@ -7630,4 +7630,122 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Nepodařilo se spojit s App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash je zdarma a open source, vyvíjí ho jeden člověk. Plus udržuje aplikaci i její servery v chodu.';
+
+  @override
+  String get plusGetRemote => 'Ovládání odkudkoli přes ZigDash relay';
+
+  @override
+  String get plusGetPeopleChat => 'Lidé a Chat';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price měsíčně';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price ročně';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return '$days dní zdarma, potom $price měsíčně';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return '$days dní zdarma, potom $price ročně';
+  }
+
+  @override
+  String get plusRenews => 'Obnovuje se, dokud ji nezrušíte.';
+
+  @override
+  String get plusManage => 'Spravovat v Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'Po změně v Google Play jednou otevřete ZigDash.';
+
+  @override
+  String get plusOwner => 'Máte všechno, napořád.';
+
+  @override
+  String get plusOn => 'ZigDash Plus je zapnutý.';
+
+  @override
+  String get plusAbout => 'Ovládání na dálku, Lidé, delší historie a další';
+
+  @override
+  String get plusPending =>
+      'Vaše platba čeká v Google Play. Plus se zapne, až projde.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play teď na tomto telefonu nemůže Plus prodat.';
+
+  @override
+  String get plusTrialKeep => 'Ponechat s Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Váš plán skončil. Všechno zůstává uložené do $date.';
+  }
+
+  @override
+  String get plusEndedNoDate =>
+      'Váš plán skončil. Všechno zatím zůstává uložené.';
+
+  @override
+  String get plusGet => 'Získat Plus';
+
+  @override
+  String get plusSee => 'Zobrazit Plus';
+
+  @override
+  String get plusPaymentFailed => 'Vaše platba neprošla.';
+
+  @override
+  String get plusFixInPlay => 'Opravit v Google Play';
+
+  @override
+  String get peoplePlanEnded =>
+      'Plán této domácnosti skončil. Dejte vědět majiteli.';
+
+  @override
+  String get plusHomeBack => 'Tato domácnost zase běží.';
+
+  @override
+  String get plusHomeTaken => 'Vaše Plus už provozuje jinou domácnost.';
+
+  @override
+  String get plusHomeFailed =>
+      'Tuto domácnost se nepodařilo obnovit. Zkuste to později.';
+
+  @override
+  String get plusHistoryLocked => 'Delší historie je součástí ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Hodnoty na hodinách, probuzení pohybem, noční rozvrh a alarmy jsou součástí ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash je zdarma a open source, vyvíjí ho jeden člověk. Plus přináší neomezené automatizace, historii za 7 a 30 dní a doplňky pro nástěnný tablet. Vaše automatizace běží dál, ať se rozhodnete jakkoli.';
+
+  @override
+  String get plusRemoteNeeds => 'Ovládání na dálku je součástí Plus.';
+
+  @override
+  String get plusChatRowNo => 'Součást ZigDash Plus';
 }
