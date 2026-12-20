@@ -126,6 +126,28 @@ dynsec 15 clients and 7 roles.
 To actually restore: see the header of `deploy/backup-db.sh`; restore the
 database only when a migration broke it (a restore loses Homes made since).
 
+## ZigDash Plus (docs/design/pro-subscription.md)
+
+A Home of a Play subscription (`kind = 'plus'`). The verifier keeps the
+purchase token sealed, asks Google Play about it in the sweep (hourly near
+its end, then daily, then weekly), switches the Home off when the plan ends
+and on again when it is back.
+
+1. The plan key, once, before the first deploy with Plus (mode 600, uid 1000;
+   not in the database or its backups; keep a copy offline for good: without
+   it no stored token can be read, and every Plus request answers 503):
+   `openssl rand -base64 32 | sudo install -m 600 -o 1000 -g 1000 /dev/stdin deploy/secrets/plan-key`
+2. Compose sets `PLAN_KEY_FILE`, `PLAY_PLUS_PRODUCT` and `PLUS`. `PLUS=off`
+   pauses Plus: nothing new is admitted, and every plus Home stays as it is.
+3. The owner's commands, from `deploy/`:
+
+   | command | what it does |
+   | --- | --- |
+   | `docker compose exec verifier node cli.mjs plans list` | every plus Home with its state and paid-until date |
+   | `... plans show <home id>` | one Home's plan |
+   | `... plans check <home id>` | asks Google Play now |
+   | `... plans extend <home id> <days>` | on until then whatever Play says; 0 takes it back |
+
 ## Founders' passes (docs/design/founders-pass.md)
 
 Remote control and Chat for one Home, for 90 days from the day its code is

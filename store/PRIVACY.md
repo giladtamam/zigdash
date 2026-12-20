@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 15 December 2026 (an invite can also be accepted by signing in with the invited email address while it is open; a Home's members are kept until the owner removes them or they delete their account, as the app has no way to leave a Home; the app sends nothing new; replaces the policy of 14 December 2026)
+**Effective date:** 21 December 2026 (ZigDash Plus, a subscription in the Google Play version, takes the place of the one-time ZigDash Pro for new buyers; for a subscriber's Home with Remote control the relay keeps the Google Play purchase token, encrypted, to ask Google Play whether the plan is still paid; replaces the policy of 15 December 2026)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -788,6 +788,32 @@ From 3.6 the Google Play version offers 14 days of Pro to try, once per
 install, when History first records (or, for a Home that already recorded,
 when you start it). No payment is taken and nothing renews. The trial's dates
 stay on your phone, in a file that is not included in Android backups.
+
+## ZigDash Plus (Google Play version)
+
+ZigDash Plus is an optional subscription, by the month or the year, in the
+Google Play version. It holds everything ZigDash Pro holds, and it is what
+new buyers get in place of the one-time Pro; whoever bought Pro keeps it.
+Google Play handles the payment, the free trial, renewals and cancelling
+under its own privacy policy; ZigDash never sees your payment details. On
+your phone the app keeps only whether Google Play last listed Pro or Plus
+and when, so Plus keeps working for up to 7 days without an answer from
+Google Play; that file is not included in Android backups.
+
+If you turn on Remote control with Plus, the app sends the Google Play
+purchase token of your subscription to the relay. Unlike for Pro, the relay
+keeps this token, encrypted with a key that is not in its database or its
+backups, next to a one-way hash of it, because it has to ask Google Play
+again (at most hourly) whether the plan is still paid, in its grace period,
+on hold or ended, and until when. It keeps Google Play's answer (the state
+and the paid-until date) with the Home. The token identifies a purchase, not
+you: the relay never learns your Google account, name or payment details.
+When a plan ends, the Home is switched off and, unless you subscribe again,
+deleted with its token at least 90 days later, as described under Remote
+control. The `pro` usage event (below, if usage data is on) also says which
+plan was tapped (month or year), whether Google Play's free trial was on
+the button, and that a plan lapsed or came back; never the price, the
+currency or the token.
 
 ## Remote control (from 3.1)
 
