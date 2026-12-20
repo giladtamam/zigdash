@@ -397,8 +397,11 @@ token with `store: "apple"` is 402 `no_plan`). `product` says which product
   knows no valid plan for the token. `state` when Play named one: `hold`,
   `paused`, `expired`, `pending`, `canceled`, `unacknowledged`, `other`.
 - 402 `no Pro purchase`: as today (no `product`, or `zigdash_pro`).
-- 503 `plus_off` (`PLUS=off`), `plan key missing`, `Play did not answer`.
-  Nothing was changed; ask again later.
+- 409 `purchase_has_home`: the token's Home is no plus Home any more (it
+  took a purchase of Pro); that purchase pairs it.
+- 503 `plus_off` (`PLUS=off`), `plan key missing`, `Play did not answer`,
+  `try again` (the Home changed while Play was asked). Nothing was changed;
+  ask again later.
 
 ### POST /v1/homes/<id>/plan (and its alias /upgrade)
 
@@ -431,8 +434,11 @@ per Home (429 `too many attempts`); each one asks Play.
   - any other token: Play is asked about the Home's stored token **now**.
     Still valid: 409 `home_has_plan`. No longer valid (ended, on hold,
     unknown to Play): 200, the Home is bound to the new token.
-  - 503 `plus_off`, `plan key missing`, `Play did not answer`: nothing
-    changed.
+  - 503 `plus_off`, `plan key missing`, `Play did not answer`, `try again`:
+    nothing changed.
+  - a token that is no valid plan and is the Home's own (now on hold, or
+    over) is 402 `no_plan` too, and the Home ends with that answer, not at
+    the next sweep.
 - 401 `not a phone of this home`, 410 `deleted`, 400 `purchaseToken missing`.
 
 ### GET /v1/homes/<id>
@@ -442,7 +448,9 @@ Phone login. `{kind, expires_at, ended}` as today, and for a plus Home
 is absent otherwise, never `false`). A Home on hold is `ended: true` **and**
 `payment_issue: true`. For kind `plus`, `expires_at` is the end of the paid
 period plus 3 days while the plan is valid, and the real end once `ended`;
-"kept until" is `expires_at` + 90 days.
+"kept until" is `expires_at` + 90 days (the server deletes no earlier, and
+only after Play confirmed the end within the last 8 days and the Home was
+off for 7).
 
 ### An ended plus Home
 
@@ -507,7 +515,7 @@ new token with no `~`.
 
     node cli.mjs plans list
     node cli.mjs plans show <home id>
-    node cli.mjs plans extend <home id> <days>   # on until then whatever Play says; 0 takes it back
+    node cli.mjs plans extend <home id> <days>   # on until then whatever Play says, never earlier than a date it has; 0 takes it back
     node cli.mjs plans check <home id>           # asks Play now
 
 `health check` gains `plus` (false with `PLUS=off`), `plan_key` and

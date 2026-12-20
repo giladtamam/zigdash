@@ -1661,12 +1661,13 @@ export function createVerifier(env = process.env, hooks = {}) {
     'plans list': () => ({ plans: db.prepare("select p.home from plans p join homes h on h.id = p.home where h.kind = 'plus' order by h.created").all().map((p) => planView(p.home)) }),
     'plans show': ({ home: homeId } = {}) => planView(plusHomeId(homeId)),
     // On until [days] from now whatever Play says (a refund dispute, a gift): the sweep keeps
-    // the date and never writes over it. 0 takes the extension back.
+    // the date and never writes over it. Never earlier than a date it already has (an earlier
+    // extension, or the days a founder's pass still had). 0 takes the extension back.
     'plans extend': async ({ home: homeId, days: d } = {}) => {
       const id = plusHomeId(homeId);
       const n = days(d, null);
       if (n === null) throw new Error(`days: a whole number from 0 to ${DAYS_MAX}`);
-      const until = n === 0 ? null : now() + n * DAY;
+      const until = n === 0 ? null : Math.max(planRow(id).extend_until ?? 0, now() + n * DAY);
       db.prepare('update plans set extend_until = ? where home = ?').run(until, id);
       db.prepare('update homes set expires_at = ? where id = ?').run(Math.max(planRow(id).expires_at, until ?? 0), id);
       await settleHome(id);

@@ -882,6 +882,7 @@ test('plans extend: on until then whatever Play says; the sweep keeps the date a
   const until = s.clock + 30 * DAY;
   const shown = await s.v.ops['plans extend']({ home: E, days: 30 });
   assert.deepEqual([shown.extend_until, shown.on_until, shown.ends, shown.on], [until, until, s.clock + 13 * DAY, true]);
+  assert.equal((await s.v.ops['plans extend']({ home: E, days: 5 })).extend_until, until, 'never earlier than the date it has');
 
   s.play.set('tok-e', sub('EXPIRED', s.clock));
   s.clock += 8 * DAY;
