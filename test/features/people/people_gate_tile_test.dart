@@ -179,6 +179,16 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('the plan ended between the list and the press: said, and the button is off', (tester) async {
+    await pump(tester);
+    verifier.answers.add(PeoplePress.planEnded);
+    await tapOpen(tester);
+    expect(find.text("This home's plan has ended. Tell the owner."), findsOneWidget);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(peoplePressText(PeoplePress.planEnded, l10n), "This home's plan has ended. Tell the owner.");
+    await drain(tester);
+  });
+
   testWidgets('offline: the offline state; an offline answer too', (tester) async {
     await pump(tester, offline: true);
     expect(find.text("Can't reach the gate"), findsOneWidget);

@@ -13139,6 +13139,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reach the App Store.'**
   String get proPlayUnreachableIos;
+
+  /// No description provided for @plusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash Plus'**
+  String get plusTitle;
+
+  /// No description provided for @plusBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus'**
+  String get plusBadge;
+
+  /// No description provided for @plusIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash is free and open source, built by one person. Plus keeps the app and its servers going.'**
+  String get plusIntro;
+
+  /// No description provided for @plusGetRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control from anywhere, through the ZigDash relay'**
+  String get plusGetRemote;
+
+  /// No description provided for @plusGetPeopleChat.
+  ///
+  /// In en, this message translates to:
+  /// **'People and Chat'**
+  String get plusGetPeopleChat;
+
+  /// No description provided for @plusMonthPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} a month'**
+  String plusMonthPrice(String price);
+
+  /// No description provided for @plusYearPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} a year'**
+  String plusYearPrice(String price);
+
+  /// No description provided for @plusTrialThenMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days free, then {price} a month'**
+  String plusTrialThenMonth(int days, String price);
+
+  /// No description provided for @plusTrialThenYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days free, then {price} a year'**
+  String plusTrialThenYear(int days, String price);
+
+  /// No description provided for @plusRenews.
+  ///
+  /// In en, this message translates to:
+  /// **'Renews until you cancel.'**
+  String get plusRenews;
+
+  /// No description provided for @plusManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage in Google Play'**
+  String get plusManage;
+
+  /// No description provided for @plusAfterChange.
+  ///
+  /// In en, this message translates to:
+  /// **'After a change in Google Play, open ZigDash once.'**
+  String get plusAfterChange;
+
+  /// No description provided for @plusOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'You have everything, for good.'**
+  String get plusOwner;
+
+  /// No description provided for @plusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash Plus is on.'**
+  String get plusOn;
+
+  /// No description provided for @plusAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control, People, longer history and more'**
+  String get plusAbout;
+
+  /// No description provided for @plusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is waiting in Google Play. Plus turns on when it goes through.'**
+  String get plusPending;
+
+  /// No description provided for @plusCantSell.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play can\'t sell Plus on this phone right now.'**
+  String get plusCantSell;
+
+  /// No description provided for @plusTrialKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it with Plus'**
+  String get plusTrialKeep;
+
+  /// No description provided for @plusEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan ended. Everything is kept until {date}.'**
+  String plusEnded(String date);
+
+  /// No description provided for @plusEndedNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan ended. Everything is kept for now.'**
+  String get plusEndedNoDate;
+
+  /// No description provided for @plusGet.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Plus'**
+  String get plusGet;
+
+  /// No description provided for @plusSee.
+  ///
+  /// In en, this message translates to:
+  /// **'See Plus'**
+  String get plusSee;
+
+  /// No description provided for @plusPaymentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment didn\'t go through.'**
+  String get plusPaymentFailed;
+
+  /// No description provided for @plusFixInPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix it in Google Play'**
+  String get plusFixInPlay;
+
+  /// No description provided for @peoplePlanEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'This home\'s plan has ended. Tell the owner.'**
+  String get peoplePlanEnded;
+
+  /// No description provided for @plusHomeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'This home is back on.'**
+  String get plusHomeBack;
+
+  /// No description provided for @plusHomeTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Plus already runs another home.'**
+  String get plusHomeTaken;
+
+  /// No description provided for @plusHomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t bring this home back. Try again later.'**
+  String get plusHomeFailed;
+
+  /// No description provided for @plusHistoryLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Longer history is part of ZigDash Plus.'**
+  String get plusHistoryLocked;
+
+  /// No description provided for @plusWallNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings on the clock, wake on motion, the night schedule and alarms are part of ZigDash Plus.'**
+  String get plusWallNote;
+
+  /// No description provided for @plusAutoCeilingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash is free and open source, built by one person. Plus gives unlimited automations, history for 7 and 30 days and the wall tablet extras. Your automations keep running whatever you choose.'**
+  String get plusAutoCeilingBody;
+
+  /// No description provided for @plusRemoteNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control is part of Plus.'**
+  String get plusRemoteNeeds;
+
+  /// No description provided for @plusChatRowNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of ZigDash Plus'**
+  String get plusChatRowNo;
+
+  /// Link to the Terms of Use on the ZigDash Plus screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of use'**
+  String get plusTerms;
 }
 
 class _AppLocalizationsDelegate

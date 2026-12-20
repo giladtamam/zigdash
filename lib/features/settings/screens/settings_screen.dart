@@ -310,13 +310,10 @@ class SettingsScreen extends ConsumerWidget {
               if (ref.watch(proShownProvider))
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
-                  title: Text(l10n.proTitle),
-                  subtitle: Text(
-                    ref.watch(proStatusProvider) == ProStatus.unlocked
-                        ? l10n.proUnlocked
-                        // 3.6: the trial's days left, while it runs.
-                        : proTrialDaysLeftText(ref, l10n) ?? l10n.proAbout,
-                  ),
+                  // The Play build sells Plus; an owner of today's Pro
+                  // keeps seeing "Pro" (pro-subscription.md).
+                  title: Text(proRowTitle(ref, l10n)),
+                  subtitle: Text(proRowSubtitle(ref, l10n)),
                   onTap: () => openPro(context, from: ProFrom.settings),
                 ),
               if (ref.watch(analyticsAvailableProvider))
@@ -504,4 +501,30 @@ class _SectionHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The Settings row's title: "ZigDash Pro" where the one-time Pro is sold
+/// and for its owner everywhere; "ZigDash Plus" in the Play build otherwise.
+String proRowTitle(WidgetRef ref, AppLocalizations l10n) =>
+    ref.watch(proPlusBuildProvider) &&
+        ref.watch(proKindProvider) != ProKind.owner
+    ? l10n.plusTitle
+    : l10n.proTitle;
+
+/// What the Settings row says below it.
+String proRowSubtitle(WidgetRef ref, AppLocalizations l10n) {
+  final unlocked = ref.watch(proStatusProvider) == ProStatus.unlocked;
+  if (!ref.watch(proPlusBuildProvider)) {
+    return unlocked
+        ? l10n.proUnlocked
+        // 3.6: the trial's days left, while it runs.
+        : proTrialDaysLeftText(ref, l10n) ?? l10n.proAbout;
+  }
+  if (unlocked) {
+    return ref.watch(proKindProvider) == ProKind.owner
+        ? l10n.plusOwner
+        : l10n.plusOn;
+  }
+  // A local trial started before Plus, while it still runs.
+  return proTrialDaysLeftText(ref, l10n) ?? l10n.plusAbout;
 }

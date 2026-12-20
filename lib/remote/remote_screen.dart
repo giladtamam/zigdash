@@ -211,7 +211,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       _busy = false;
       _error = switch (r) {
         RemoteSetupResult.ready => null,
-        RemoteSetupResult.noPro => l10n.remoteNeedsPro,
+        RemoteSetupResult.noPro => plusSoldIn(context) ? l10n.plusRemoteNeeds : l10n.remoteNeedsPro,
         RemoteSetupResult.notAtHome => l10n.remoteNotAtHome,
         RemoteSetupResult.unreachable => l10n.remoteUnreachable,
         RemoteSetupResult.refused || RemoteSetupResult.homeInUse => l10n.remoteRefused,
@@ -532,12 +532,11 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
           ] else if (state == RemoteState.passEnded) ...[
             // Reconnect hub and Phones are gone: the relay refuses both
             // until the Home moves to Pro.
-            FounderProLine(
+            endedHomeLine(
+              context,
               key: const Key('remote-pass-ended'),
               connectionId: id,
-              text: founder?.expiresAt == null
-                  ? l10n.founderEndedNoDate
-                  : l10n.founderEnded(founderDate(context, founder!.expiresAt!)),
+              status: founder,
               from: _proFrom,
             ),
             const SizedBox(height: 8),
@@ -555,7 +554,13 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
             ],
             // 7 days before the end, or Pro bought elsewhere: the date and
             // the way on.
-            if (founder != null && founder.activeAt(now) && (founder.endsSoonAt(now) || pro) && founder.expiresAt != null) ...[
+            // A founder's pass only: a plus Home renews, and never shows
+            // "ends soon" or "Use Pro".
+            if (founder != null &&
+                founder.founder &&
+                founder.activeAt(now) &&
+                (founder.endsSoonAt(now) || pro) &&
+                founder.expiresAt != null) ...[
               FounderProLine(
                 key: const Key('remote-founder-line'),
                 connectionId: id,
@@ -735,7 +740,13 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
           FilledButton(
             key: const Key('remote-see-pro'),
             onPressed: _seePro,
-            child: Text(price == null ? l10n.autoCeilingSeePro : l10n.remoteSeePro(price)),
+            child: Text(
+              plusSoldIn(context)
+                  ? l10n.plusSee
+                  : price == null
+                  ? l10n.autoCeilingSeePro
+                  : l10n.remoteSeePro(price),
+            ),
           ),
         ];
       case RemoteState.noEngine:

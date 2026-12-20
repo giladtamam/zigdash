@@ -26,6 +26,7 @@ import 'package:zigdash/features/people/people_on_screen.dart';
 import 'package:zigdash/features/people/people_route.dart';
 import 'package:zigdash/features/people/people_row.dart';
 import 'package:zigdash/features/people/people_screen.dart';
+import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
@@ -283,6 +284,37 @@ void main() {
       await open(tester, sold: false, founder: FounderStatus(kind: 'founder', expiresAt: _now.subtract(const Duration(days: 1)), fetchedAt: _now));
       await tester.pumpAndSettle();
       expect(remoteButton, findsOneWidget);
+    });
+
+    testWidgets('2. a plus Home whose plan ended: said here, with Get Plus in the Play build', (tester) async {
+      final paidTo = _now.subtract(const Duration(days: 1));
+      await open(tester,
+          sold: false,
+          founder: FounderStatus(kind: 'plus', expiresAt: paidTo, ended: true, fetchedAt: _now),
+          extra: [
+            proPlusBuildProvider.overrideWithValue(true),
+            proKindProvider.overrideWith((ref) => ProKind.none),
+            proStatusProvider.overrideWithValue(ProStatus.locked),
+          ]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-route-plan-ended')), findsOneWidget);
+      expect(find.textContaining('Your plan ended. Everything is kept until'), findsOneWidget);
+      expect(find.byKey(const Key('plan-get-plus')), findsOneWidget);
+      expect(remoteButton, findsNothing);
+      expect(find.byType(PeopleScreen), findsNothing);
+    });
+
+    testWidgets("a plus Home that runs goes on past row 2 without a purchase on this phone, whatever its clock says",
+        (tester) async {
+      prefs.setBool(peopleOnKey('c1'), true);
+      hub.endpoint = MqttEndpoint.relay;
+      await open(tester,
+          sold: false,
+          owned: () async => _owned,
+          founder: FounderStatus(kind: 'plus', expiresAt: _now.subtract(const Duration(days: 30)), fetchedAt: _now));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      expect(find.byKey(const Key('people-route-plan-ended')), findsNothing);
     });
 
     testWidgets('2. unreadable secure storage: the People page, with no endless spinner', (tester) async {

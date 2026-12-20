@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/alerts/alert_event.dart';
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_homes.dart' show PeopleHome;
 import 'package:zigdash/remote/remote_home.dart';
 
 // The vector, from Node's crypto as relay/verifier/people.mjs checks it:
@@ -566,6 +567,36 @@ void main() {
         expect([for (final h in homes) h.name], ['Beach house', null, null], reason: 'no name: absent');
         answers['GET /v1/people/home'] = (200, {'homes': [], 'pending': 2});
         expect((await client.homes()).$3, 2);
+      });
+
+      test("a Home whose plan ended says so, instead of offline; kept on the phone as that", () async {
+        answers['GET /v1/people/home'] = (200, {
+          'homes': [
+            {'home': '0123456789abcdef', 'role': 'member', 'gates': [{'key': 'g1', 'name': 'Front'}], 'plan_ended': true},
+            {'home': 'fedcba9876543210', 'role': 'member', 'gates': []},
+          ],
+        });
+        final (r, homes, _) = await client.homes();
+        expect(r, PeopleCall.ok);
+        expect([for (final h in homes) (h.planEnded, h.offline)], [(true, false), (false, false)]);
+        final kept = PeopleHome.fromJson(jsonDecode(jsonEncode(homes.first.toJson())))!;
+        expect(kept.planEnded, isTrue);
+        expect(homes.last.toJson().containsKey('plan_ended'), isFalse);
+      });
+
+      test('plan_ended: a press, a new link and a new invite each say the plan ended', () async {
+        answers['POST /v1/people/press'] = (200, {'ok': false, 'why': 'plan_ended'});
+        expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.planEnded);
+        answers['POST /v1/people/press'] = (402, {'error': 'plan_ended'});
+        expect(await client.press('0123456789abcdef', 'g1', 'id2'), PeoplePress.planEnded);
+        answers['POST /v1/people/links'] = (402, {'error': 'plan_ended'});
+        expect(await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 1, presses: 1),
+            (PeopleLinkMade.planEnded, null));
+        answers['POST /v1/people/invites'] = (402, {'error': 'plan_ended'});
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@example.com'), PeopleInvited.planEnded);
+        // Any other 402 is a refusal as before.
+        answers['POST /v1/people/invites'] = (402, {'error': 'other'});
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@example.com'), PeopleInvited.refused);
       });
 
       test('home name: the owner puts it, signed', () async {

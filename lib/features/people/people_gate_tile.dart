@@ -49,6 +49,8 @@ String? peoplePressText(PeoplePress r, AppLocalizations l10n) => switch (r) {
       PeoplePress.tooMany => l10n.peoplePressWait,
       PeoplePress.pending => l10n.peopleHomePending,
       PeoplePress.unreachable => l10n.peopleUnreachable,
+      // The plan ended between the list and the press.
+      PeoplePress.planEnded => l10n.peoplePlanEnded,
       PeoplePress.ok || PeoplePress.offline => null,
     };
 
@@ -155,6 +157,8 @@ class _PeopleGateTileState extends ConsumerState<PeopleGateTile> {
       PeoplePress.ok => const GateTileView(GateChip.pressed, GateAction.pressed),
       PeoplePress.offline => const GateTileView(GateChip.cantReachGate, GateAction.tap),
       PeoplePress.unreachable => GateTileView(_chip(state), GateAction.tryAgain),
+      // Pressing again changes nothing until the owner brings the plan back.
+      PeoplePress.planEnded => GateTileView(_chip(state), GateAction.none),
       _ => GateTileView(_chip(state), GateAction.tap),
     };
   }

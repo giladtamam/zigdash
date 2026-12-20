@@ -131,7 +131,16 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> with Widget
       ),
     );
     final pending = home != null && home.pending;
-    final noGates = !pending && home != null && home.gates.isEmpty && !_refreshing && failed == null && !home.offline;
+    // The Home's plan ended (pro-subscription.md): said plainly, instead of
+    // gates that can't be pressed or "offline".
+    final planEnded = !pending && home != null && home.planEnded;
+    final noGates = !pending &&
+        home != null &&
+        home.gates.isEmpty &&
+        !_refreshing &&
+        failed == null &&
+        !home.offline &&
+        !home.planEnded;
     // Asked again by itself only while it waits: never offline (the verifier
     // waits for an away hub on every ask), never once gates show.
     _poll.waiting = pending || noGates;
@@ -149,6 +158,14 @@ class _PeopleHomeScreenState extends ConsumerState<PeopleHomeScreen> with Widget
               padding: const EdgeInsets.only(top: 8),
               child: Text(failed, key: const Key('people-home-failed'), style: TextStyle(color: theme.colorScheme.error)),
             ),
+          check,
+        ]
+        else if (planEnded) ...[
+          line(
+            // An owner is not told to tell the owner.
+            home.role == 'owner' ? l10n.plusEndedNoDate : l10n.peoplePlanEnded,
+            const Key('people-home-plan-ended'),
+          ),
           check,
         ]
         // Gates already known stay on screen while it asks again.

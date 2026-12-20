@@ -8,6 +8,8 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.InAppMessageParams
+import com.android.billingclient.api.InAppMessageResult
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
@@ -18,21 +20,32 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * ZigDash Pro through Google Play Billing (docs/design/history-2.7.md), in
- * the Play build only: the foss build has a stub and no billing library.
- * The purchase and acknowledgement rules live in [PurchaseFlow]
- * (docs/design/pro-billing-fixes.md); this class wires them to Play.
+ * ZigDash Plus and today's Pro through Google Play Billing
+ * (docs/design/pro-subscription.md), in the Play build only: the foss build
+ * has a stub and no billing library. The purchase and acknowledgement rules
+ * live in [PurchaseFlow] (docs/design/pro-billing-fixes.md); this class
+ * wires them to Play.
  *
- * Channel "zigdash/billing", answers as in the plan's contract:
+ * Two products give everything: `zigdash_pro` (one-time, no longer sold,
+ * owned for good) and the subscription `zigdash_plus` with the base plans
+ * `month` and `year`. Only Plus is sold; the owner wins when both are held.
+ *
+ * Channel "zigdash/billing", answers as in the plans' contract:
  *  - status -> unlocked | unlocked_unacked | pending | locked |
- *              unavailable[:code] | error[:code]
- *  - offer  -> what Play sells Pro for now: price, priceMicros, currency,
- *              and during a discount offer fullPriceMicros, percent, endMs
- *              and offerId (3.4.4); null when unknown
- *  - buy    -> a status answer, or cancelled | changed (the price shown is
- *              no longer what Play sells: nothing was launched) | busy
+ *              unavailable[:code] | error[:code]; the one-time purchases
+ *              are asked first, then the subscription, and a failed query
+ *              is `error`, never `locked`
+ *  - plan   -> owner | plus | none | error
+ *  - offer  -> {month: {...}, year: {...}}, each base plan Play sells this
+ *              account: price, priceMicros, currency, period (ISO 8601) and
+ *              trialDays when this account may still take the free trial;
+ *              a plan Play doesn't list is absent; null when unknown
+ *  - buy    -> {plan: month | year}: a status answer, or cancelled | busy
  *  - settle -> answers a buy that still waits from a fresh status
- *  - token  -> the purchase token of an owned Pro, "" if none
+ *  - token    -> the owner's purchase token, else the subscription's, "" if none
+ *  - purchase -> {token, product} for the same winning purchase, null if none
+ *  - messages -> Play's own "fix your payment" message, for everyone who
+ *              is not an owner (called when the app comes back)
  * Kotlin to Dart: statusChanged (unlocked, unlocked_unacked, pending or
  * locked, once Play confirmed it) and ackFailed (a Play code name).
  *
@@ -52,6 +65,7 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
     private val client: BillingClient = BillingClient.newBuilder(activity.applicationContext)
         .setListener(this)
         .enablePendingPurchases(
+            // A subscription's first payment may wait too.
             PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
         )
         .enableAutoServiceReconnection()
@@ -68,38 +82,28 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
                 })
 
             override fun queryPurchases(done: (Int, List<OwnedPurchase>) -> Unit) =
-                client.queryPurchasesAsync(
-                    QueryPurchasesParams.newBuilder()
-                        .setProductType(BillingClient.ProductType.INAPP).build()
-                ) { r, purchases -> done(r.responseCode, own(purchases)) }
+                purchases(BillingClient.ProductType.INAPP, PurchaseFlow.PRO, done)
+
+            override fun querySubscriptions(done: (Int, List<OwnedPurchase>) -> Unit) =
+                purchases(BillingClient.ProductType.SUBS, PurchaseFlow.PLUS, done)
 
             override fun queryProduct(done: (Int, ProductDetails?) -> Unit) =
                 product(done)
 
-            override fun priceChanged(product: ProductDetails, offerId: String?, priceMicros: Long?): Boolean {
-                val now = current(product)
-                val nowId = if (now?.discountDisplayInfo != null) now.offerId else null
-                return priceMicros != null &&
-                    (now == null || now.priceAmountMicros != priceMicros || nowId != offerId)
-            }
-
-            override fun launch(product: ProductDetails): Int {
+            override fun launch(product: ProductDetails, plan: String): Int {
                 val a = activity
                 if (closed || a == null || a.isFinishing || a.isDestroyed) {
                     return PurchaseFlow.ACTIVITY_GONE
                 }
-                val one = BillingFlowParams.ProductDetailsParams.newBuilder()
-                    .setProductDetails(product)
-                // Play's new product model wants the token of the option
-                // being bought; the old single-offer answer has none to give.
-                val token = current(product)?.offerToken
-                if (!product.oneTimePurchaseOfferDetailsList.isNullOrEmpty() &&
-                    !token.isNullOrEmpty()
-                ) {
-                    one.setOfferToken(token)
-                }
+                val offer = PurchaseFlow.choose(offers(product, plan))
+                    ?: return PurchaseFlow.ITEM_UNAVAILABLE
                 val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(
-                    listOf(one.build())
+                    listOf(
+                        BillingFlowParams.ProductDetailsParams.newBuilder()
+                            .setProductDetails(product)
+                            .setOfferToken(offer.token)
+                            .build()
+                    )
                 ).build()
                 return try {
                     client.launchBillingFlow(a, params).responseCode
@@ -112,6 +116,27 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
                 client.acknowledgePurchase(
                     AcknowledgePurchaseParams.newBuilder().setPurchaseToken(token).build()
                 ) { r -> done(r.responseCode) }
+
+            override fun showMessages(changed: () -> Unit) {
+                val a = activity
+                if (closed || a == null || a.isFinishing || a.isDestroyed) return
+                try {
+                    client.showInAppMessages(
+                        a,
+                        InAppMessageParams.newBuilder()
+                            .addInAppMessageCategoryToShow(
+                                InAppMessageParams.InAppMessageCategoryId.TRANSACTIONAL
+                            ).build(),
+                    ) { r ->
+                        if (r.responseCode ==
+                            InAppMessageResult.InAppMessageResponseCode.SUBSCRIPTION_STATUS_UPDATED
+                        ) {
+                            changed()
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
         },
         post = { main.post(it) },
         schedule = { ms, block ->
@@ -126,16 +151,21 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "status" -> flow.status { reply(result, it) }
-                "buy" -> flow.buy(
-                    call.argument<String>("offerId"),
-                    call.argument<Number>("priceMicros")?.toLong(),
-                ) { reply(result, it) }
+                "plan" -> flow.plan { reply(result, it) }
+                "buy" -> flow.buy(call.argument<String>("plan")) { reply(result, it) }
+                "messages" -> {
+                    flow.messages()
+                    result.success(null)
+                }
                 "settle" -> {
                     flow.settle()
                     result.success(null)
                 }
                 "offer" -> offer { o -> main.post { reply(result, o) } }
-                "token" -> token { t -> main.post { reply(result, t) } }
+                "token" -> flow.token { reply(result, it) }
+                "purchase" -> flow.purchase { p ->
+                    reply(result, if (p == null) null else mapOf("token" to p.token, "product" to p.product))
+                }
                 else -> result.notImplemented()
             }
         }
@@ -149,16 +179,25 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
         }
     }
 
+    /** Our two products' purchases, each named by its product. */
     private fun own(purchases: List<Purchase>?): List<OwnedPurchase> =
-        purchases.orEmpty().filter { PRODUCT in it.products }
-            .map { OwnedPurchase(it.purchaseToken, it.purchaseState, it.isAcknowledged) }
+        purchases.orEmpty().mapNotNull { p ->
+            val product = PRODUCTS.firstOrNull { it in p.products } ?: return@mapNotNull null
+            OwnedPurchase(p.purchaseToken, p.purchaseState, p.isAcknowledged, product)
+        }
 
+    private fun purchases(type: String, product: String, done: (Int, List<OwnedPurchase>) -> Unit) =
+        client.queryPurchasesAsync(
+            QueryPurchasesParams.newBuilder().setProductType(type).build()
+        ) { r, purchases -> done(r.responseCode, own(purchases).filter { it.product == product }) }
+
+    /** The Plus product: the only one sold. */
     private fun product(block: (Int, ProductDetails?) -> Unit) {
         val params = QueryProductDetailsParams.newBuilder().setProductList(
             listOf(
                 QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(PRODUCT)
-                    .setProductType(BillingClient.ProductType.INAPP)
+                    .setProductId(PurchaseFlow.PLUS)
+                    .setProductType(BillingClient.ProductType.SUBS)
                     .build()
             )
         ).build()
@@ -172,69 +211,44 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
         }
     }
 
-    /**
-     * The way Pro is sold to this user right now: a discount offer whose
-     * time window holds, else the plain buy option. A rental is not Pro.
-     * Null when Play lists nothing this app can sell.
-     */
-    private fun current(details: ProductDetails): ProductDetails.OneTimePurchaseOfferDetails? {
-        val all = details.oneTimePurchaseOfferDetailsList
-            ?.filter { it.rentalDetails == null }
-            .orEmpty()
-        if (all.isEmpty()) return details.oneTimePurchaseOfferDetails
-        val now = System.currentTimeMillis()
-        val discounted = all.filter { o ->
-            val w = o.validTimeWindow
-            o.discountDisplayInfo != null && o.fullPriceMicros != null &&
-                (w == null || (now >= (w.startTimeMillis ?: Long.MIN_VALUE) &&
-                    now < (w.endTimeMillis ?: Long.MAX_VALUE)))
+    /** What Play lists for base plan [plan] to this account. */
+    private fun offers(details: ProductDetails, plan: String): List<PlanOffer> =
+        details.subscriptionOfferDetails.orEmpty().filter { it.basePlanId == plan }.map { o ->
+            PlanOffer(
+                o.offerToken,
+                o.offerId,
+                o.pricingPhases.pricingPhaseList.map {
+                    PlanPhase(
+                        it.priceAmountMicros, it.billingPeriod, it.billingCycleCount,
+                        it.formattedPrice, it.priceCurrencyCode,
+                    )
+                },
+            )
         }
-        return discounted.minByOrNull { it.priceAmountMicros }
-            ?: all.firstOrNull { it.discountDisplayInfo == null }
-            ?: all.first()
-    }
 
-    /** Pro's price for this user, with the sale's details during one. */
+    /** The two base plans as Play sells them to this account now. */
     private fun offer(done: (Map<String, Any?>?) -> Unit) = flow.connected { code ->
         if (code != BillingClient.BillingResponseCode.OK) {
             done(null)
             return@connected
         }
         product { _, details ->
-            val o = details?.let(::current)
-            if (o == null) {
+            if (details == null) {
                 done(null)
                 return@product
             }
-            val sale = o.discountDisplayInfo != null && o.fullPriceMicros != null
-            done(
-                mapOf(
-                    "price" to o.formattedPrice,
-                    "priceMicros" to o.priceAmountMicros,
-                    "currency" to o.priceCurrencyCode,
-                    "fullPriceMicros" to if (sale) o.fullPriceMicros else null,
-                    "percent" to if (sale) o.discountDisplayInfo?.percentageDiscount else null,
-                    "endMs" to if (sale) o.validTimeWindow?.endTimeMillis else null,
-                    "offerId" to if (sale) o.offerId else null,
+            val plans = PurchaseFlow.PLANS.mapNotNull { plan ->
+                val o = PurchaseFlow.choose(offers(details, plan)) ?: return@mapNotNull null
+                val price = PurchaseFlow.recurring(o) ?: return@mapNotNull null
+                plan to mapOf(
+                    "price" to price.formattedPrice,
+                    "priceMicros" to price.priceMicros,
+                    "currency" to price.currency,
+                    "period" to price.period,
+                    "trialDays" to PurchaseFlow.trialDays(o),
                 )
-            )
-        }
-    }
-
-    /** The purchase token of an owned Pro, for the ZigDash relay (3.1); "" if none. */
-    private fun token(done: (String) -> Unit) = flow.connected { code ->
-        if (code != BillingClient.BillingResponseCode.OK) {
-            done("")
-            return@connected
-        }
-        client.queryPurchasesAsync(
-            QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.INAPP).build()
-        ) { r, purchases ->
-            val owned = purchases.firstOrNull {
-                PRODUCT in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED
-            }
-            done(if (r.responseCode == BillingClient.BillingResponseCode.OK && owned != null) owned.purchaseToken else "")
+            }.toMap()
+            done(plans.ifEmpty { null })
         }
     }
 
@@ -260,7 +274,7 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
 
     companion object {
         const val CHANNEL = "zigdash/billing"
-        const val PRODUCT = "zigdash_pro"
+        val PRODUCTS = listOf(PurchaseFlow.PRO, PurchaseFlow.PLUS)
 
         /** Wires Pro for this engine; close it when the engine goes. */
         fun register(activity: Activity, messenger: BinaryMessenger): AutoCloseable =

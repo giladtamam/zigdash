@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
+import 'relay_wire.dart';
 import 'remote_home.dart';
 import 'remote_setup.dart';
 
@@ -18,53 +19,80 @@ class FounderStatus {
     this.expiresAt,
     this.ended = false,
     this.deleted = false,
+    this.paymentIssue = false,
     required this.fetchedAt,
   });
 
-  /// "founder" for a pass; null for a Home bought with Pro.
+  /// "founder" for a pass, "plus" for a Home on a ZigDash Plus subscription
+  /// (docs/design/pro-subscription.md); null for a Home bought with Pro.
   final String? kind;
 
-  /// When the pass ends; null for a Pro Home.
+  /// When the pass ends; for a plus Home, the end of the paid period (plus
+  /// the relay's slack) or, once ended, when it ended. Null for a Pro Home.
   final DateTime? expiresAt;
 
-  /// The relay said the pass has ended (or answered 402 `pass_ended`).
+  /// The relay said the pass or plan has ended (or answered 402
+  /// `pass_ended` / `plan_ended`).
   final bool ended;
 
   /// The relay deleted the Home (410 `deleted`).
   final bool deleted;
 
+  /// A plus Home whose payment didn't go through (grace period or on hold).
+  final bool paymentIssue;
+
   /// When the relay last said so.
   final DateTime fetchedAt;
 
-  bool get founder => kind == 'founder';
+  bool get founder => kind == RelayKind.founder;
 
-  /// The pass is over at [now]: the relay said so, or its end has passed.
-  bool endedAt(DateTime now) =>
-      founder && (ended || deleted || (expiresAt != null && !now.isBefore(expiresAt!)));
+  /// A Home on a subscription: its own kind, not a founder's pass.
+  bool get plus => kind == RelayKind.plus;
 
-  /// Remote control and Chat work through the pass at [now].
-  bool activeAt(DateTime now) => founder && !deleted && !endedAt(now);
+  /// A Home the relay keeps for a time (a pass or a plan), where a paired
+  /// phone needs no purchase of its own.
+  bool get timed => founder || plus;
 
-  /// The last 7 days of the pass: both screens show the date and Get Pro.
+  /// Over at [now]. A pass has a fixed end: the relay said so, or its end
+  /// has passed. A plan renews, so a plus Home is ended only when the relay
+  /// says so, never by this phone's clock.
+  bool endedAt(DateTime now) => switch (kind) {
+        RelayKind.founder => ended || deleted || (expiresAt != null && !now.isBefore(expiresAt!)),
+        RelayKind.plus => ended || deleted,
+        _ => false,
+      };
+
+  /// Remote control and Chat work through the pass or the plan at [now].
+  bool activeAt(DateTime now) => timed && !deleted && !endedAt(now);
+
+  /// The last 7 days of a pass: both screens show the date and Get Pro.
+  /// Never for a plus Home: it renews.
   bool endsSoonAt(DateTime now) =>
-      activeAt(now) && expiresAt != null && expiresAt!.difference(now) <= const Duration(days: 7);
+      founder && activeAt(now) && expiresAt != null && expiresAt!.difference(now) <= const Duration(days: 7);
+
+  /// Until when the relay keeps an ended plus Home; null when it gave no end.
+  DateTime? get keptUntil => plus ? expiresAt?.add(relayKeptFor) : null;
 
   FounderStatus copyWith({bool? ended, bool? deleted, DateTime? fetchedAt}) => FounderStatus(
         kind: kind,
         expiresAt: expiresAt,
         ended: ended ?? this.ended,
         deleted: deleted ?? this.deleted,
+        paymentIssue: paymentIssue,
         fetchedAt: fetchedAt ?? this.fetchedAt,
       );
 
-  /// From `GET /v1/homes/<id>`: `{kind, expires_at, ended}`, or the
-  /// founder answer of `POST /v1/homes`.
+  static String? _kind(Object? k) => k == RelayKind.founder || k == RelayKind.plus ? k as String : null;
+
+  /// From `GET /v1/homes/<id>`: `{kind, expires_at, ended, payment_issue}`,
+  /// or the answer of `POST /v1/homes` and `/plan`.
   static FounderStatus fromRelay(Map<String, Object?> j, DateTime now) {
-    final ms = j['expires_at'];
+    final ms = j[RelayField.expiresAt];
     return FounderStatus(
-      kind: j['kind'] == 'founder' ? 'founder' : null,
+      kind: _kind(j[RelayField.kind]),
       expiresAt: ms is num ? DateTime.fromMillisecondsSinceEpoch(ms.toInt()) : null,
-      ended: j['ended'] == true,
+      ended: j[RelayField.ended] == true,
+      paymentIssue: j[RelayField.paymentIssue] == true,
       fetchedAt: now,
     );
   }
@@ -74,6 +102,7 @@ class FounderStatus {
         'expires_at': expiresAt?.millisecondsSinceEpoch,
         'ended': ended,
         'deleted': deleted,
+        'payment_issue': paymentIssue,
         'fetched_at': fetchedAt.millisecondsSinceEpoch,
       };
 
@@ -83,10 +112,11 @@ class FounderStatus {
     if (fetched is! num) return null;
     final ms = j['expires_at'];
     return FounderStatus(
-      kind: j['kind'] == 'founder' ? 'founder' : null,
+      kind: _kind(j['kind']),
       expiresAt: ms is num ? DateTime.fromMillisecondsSinceEpoch(ms.toInt()) : null,
       ended: j['ended'] == true,
       deleted: j['deleted'] == true,
+      paymentIssue: j['payment_issue'] == true,
       fetchedAt: DateTime.fromMillisecondsSinceEpoch(fetched.toInt()),
     );
   }
@@ -145,9 +175,10 @@ final founderRefreshProvider = Provider<Future<void> Function(String connectionI
     });
 
 /// Whether remote control is offered for [connectionId]: where Pro is sold,
-/// and for a founder's Home even where Play billing isn't available.
+/// and for a founder's or a plus Home even where Play billing isn't
+/// available (a paired phone needs no purchase of its own there).
 final remoteSoldForProvider = Provider.autoDispose.family<bool, String>((ref, connectionId) =>
-    ref.watch(remoteSoldProvider) || (ref.watch(founderStatusProvider(connectionId)).valueOrNull?.founder ?? false));
+    ref.watch(remoteSoldProvider) || (ref.watch(founderStatusProvider(connectionId)).valueOrNull?.timed ?? false));
 
 /// "Get Pro" was tapped on a founder line for this Home: when that purchase
 /// succeeds, the Home moves to it (`/upgrade`). Kept until the relay

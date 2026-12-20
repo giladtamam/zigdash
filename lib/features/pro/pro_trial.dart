@@ -32,6 +32,21 @@ final proTrialOfferedProvider = Provider<bool>(
   (_) => proTrialOfferedFor(proFlavor, live: proLive),
 );
 
+/// Whether a new local trial may still start or be offered here. Not in a
+/// build that sells ZigDash Plus (docs/design/pro-subscription.md): new
+/// installs get the store's own 7-day trial instead. A trial already
+/// running there still counts and ends as promised
+/// ([proTrialOfferedProvider] keeps saying so).
+bool proTrialStartsFor({required bool offered, required bool plus}) =>
+    offered && !plus;
+
+final proTrialStartsProvider = Provider<bool>(
+  (ref) => proTrialStartsFor(
+    offered: ref.watch(proTrialOfferedProvider),
+    plus: ref.watch(proPlusBuildProvider),
+  ),
+);
+
 /// Where a trial began: right after setup, from the History card later, a
 /// History sheet, or the offer to a Home that already recorded.
 enum ProTrialFrom { finish, card, sheet, offer }
@@ -224,7 +239,8 @@ class ProTrialController extends Notifier<ProTrial> {
     _arm();
   }
 
-  bool get _offered => ref.read(proTrialOfferedProvider);
+  /// Whether a trial may start here: never where Plus is sold.
+  bool get _offered => ref.read(proTrialStartsProvider);
 
   bool get _bought => ref.read(proStatusProvider) == ProStatus.unlocked;
 
