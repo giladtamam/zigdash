@@ -417,6 +417,7 @@ void main() {
       (404, null): PlanPostResult.gone,
       (410, 'deleted'): PlanPostResult.gone,
       (503, null): PlanPostResult.tryLater,
+      (429, 'too many attempts'): PlanPostResult.tryLater,
       (500, null): PlanPostResult.tryLater,
       (0, null): PlanPostResult.tryLater,
       (400, null): PlanPostResult.refused,
@@ -570,6 +571,29 @@ void main() {
       now = _t0.add(const Duration(minutes: 2));
       expect(await keeper.run(), {'c1': PlanKept.posted});
       expect(paths(), [_get, _plan, _get, _get, _plan, _get]);
+    });
+
+    test('a grace period with the phone opened every two minutes: three quick looks, then every 15 minutes', () async {
+      await bound();
+      answers[_get] = [(200, _plus(issue: true))];
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+      var posts = 0;
+      for (var m = 0; m <= 60; m += 2) {
+        now = _t0.add(Duration(minutes: m));
+        if ((await keeper.run())['c1'] == PlanKept.posted) posts++;
+      }
+      // Minutes 0, 2, 4 quick; then 20, 36, 52: under the relay's ten an hour.
+      expect(posts, 6);
+      // Play says the card was fixed: no wait, and the quick looks start over.
+      answers[_get] = [(200, _plus(issue: true)), (200, _plus())];
+      now = _t0.add(const Duration(minutes: 61));
+      expect(await keeper.run(playSpoke: true), {'c1': PlanKept.posted});
+      expect(fixed, 1);
+      expect(prefs.getInt(planRetriesKey('c1')), 1);
+      // Fine again: the count is gone with the next look.
+      now = _t0.add(const Duration(hours: 3));
+      expect(await keeper.run(), {'c1': PlanKept.fine});
+      expect(prefs.getInt(planRetriesKey('c1')), isNull);
     });
 
     for (final (name, ended, issue) in [('ended', true, false), ('payment_issue', false, true)]) {

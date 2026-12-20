@@ -470,7 +470,8 @@ class RemoteSetup {
         await _noteEnd(connectionId, deleted: true);
         return PlanPostResult.gone;
     }
-    return status == 0 || status >= 500 ? PlanPostResult.tryLater : PlanPostResult.refused;
+    // 429: the relay's hourly limit for this Home. Later, not refused.
+    return status == 0 || status == 429 || status >= 500 ? PlanPostResult.tryLater : PlanPostResult.refused;
   }
 
   /// The Home's phones on the relay, as this phone sees them; null when the

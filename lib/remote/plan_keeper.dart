@@ -31,6 +31,17 @@ const planCheckEvery = Duration(hours: 1);
 /// their card in Google Play and comes back is not kept waiting an hour.
 const planRetryEvery = Duration(minutes: 1);
 
+/// How many looks in a row are that quick ([planRetryEvery]); after them a
+/// Home that still waits is looked at every [planRetrySlowEvery], so a
+/// phone opened often during a grace period never uses up the relay's
+/// hourly limit for `POST /plan`, and the post that follows a fixed card
+/// (Play says so: no wait at all) is not refused.
+const planQuickRetries = 3;
+const planRetrySlowEvery = Duration(minutes: 15);
+
+/// How many looks in a row found this Home waiting to be put right.
+String planRetriesKey(String connectionId) => 'plan_retries::$connectionId';
+
 /// What one pass did for a Home (for tests).
 enum PlanKept {
   /// Not this phone's to post: no Plus bound by this phone, not a plus
@@ -173,11 +184,16 @@ class PlanKeeper {
   /// the relay's last answer to this token was "no such purchase"; else an
   /// hour.
   Future<Duration> _every(String id, String? tried) async {
-    if (tried != null && tried.startsWith('${PlanPostResult.noPurchase.name}:')) return planRetryEvery;
+    final quick = (_prefs.getInt(planRetriesKey(id)) ?? 0) < planQuickRetries;
     try {
       final kept = await _store.readFounder(id);
-      if (kept != null && (kept.ended || kept.paymentIssue)) return planRetryEvery;
+      if (kept != null && (kept.ended || kept.paymentIssue)) {
+        return quick ? planRetryEvery : planRetrySlowEvery;
+      }
     } catch (_) {}
+    // A refused token on a Home that is fine: a few quick looks, then the
+    // usual hour.
+    if (quick && tried != null && tried.startsWith('${PlanPostResult.noPurchase.name}:')) return planRetryEvery;
     return planCheckEvery;
   }
 
@@ -197,7 +213,12 @@ class PlanKeeper {
     final now = _now().millisecondsSinceEpoch;
     // A new token (month to year, a resubscribe after a lapse) that the
     // relay hasn't answered yet: posted now.
-    if (hash != sent && !triedThis) return _post(id, token, hash, wasBad: false);
+    if (hash != sent && !triedThis) {
+      await _prefs.remove(planRetriesKey(id));
+      return _post(id, token, hash, wasBad: false);
+    }
+    // Play itself said something changed: the quick looks start over.
+    if (playSpoke) await _prefs.remove(planRetriesKey(id));
 
     final last = _prefs.getInt(planCheckedKey(id));
     if (!playSpoke && last != null && now >= last && now - last < (await _every(id, tried)).inMilliseconds) {
@@ -207,8 +228,14 @@ class PlanKeeper {
     if (status == null) return PlanKept.unreachable;
     await _prefs.setInt(planCheckedKey(id), now);
     _changed?.call(id);
-    if (!status.plus || status.deleted) return PlanKept.fine;
-    if (!status.ended && !status.paymentIssue) return PlanKept.fine;
+    final refusedToken = tried != null && tried.startsWith('${PlanPostResult.noPurchase.name}:');
+    final bad = status.plus && !status.deleted && (status.ended || status.paymentIssue);
+    if (bad || refusedToken) {
+      await _prefs.setInt(planRetriesKey(id), (_prefs.getInt(planRetriesKey(id)) ?? 0) + 1);
+    } else {
+      await _prefs.remove(planRetriesKey(id));
+    }
+    if (!bad) return PlanKept.fine;
     // This token already has another Home: posting it again changes nothing.
     if (triedThis && tried.startsWith('${PlanPostResult.purchaseHasHome.name}:')) {
       return PlanKept.refused;
