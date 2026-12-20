@@ -11,6 +11,7 @@
 //                            belongs to, with only the gates People may take (`people` true in its
 //                            last pong, refreshed by a ping when over 60 s old); a Home with no pong
 //                            to be had (hub away, People off) is {home, role, gates: [], offline: true};
+//                            a plus Home whose plan ended {home, role, gates: [], plan_ended: true} instead;
 //                            one the phone waits on its owner's approval for {home, role, gates: [], pending: true};
 //                            a phone approved for none gets {homes: [], pending: <count>}, no ids or roles;
 //                            name is the owner's for the Home (invites.mjs), absent when they set none,
@@ -37,7 +38,7 @@ const STATES = new Set(['open', 'closed', 'unknown']);
  * The gate routes on [people] (createPeople's) and [svc] (createSvc's).
  * [now] is the clock, the one svc's lastPong is kept in.
  */
-export function createGates(people, svc, { now = Date.now } = {}) {
+export function createGates(people, svc, { now = Date.now, planEnded = () => false } = {}) {
   const asked = new Map(); // person -> when they last asked for a state
 
   /** The Home's gates from a pong at most 60 s old (pinging for one if needed), or null when none can be had. */
@@ -83,14 +84,16 @@ export function createGates(people, svc, { now = Date.now } = {}) {
           const name = people.homeName(home);
           return name == null ? { home } : { home, name };
         };
-        const asked = await Promise.all(signed.homes.map(async ({ home }) => ({ home, gates: await gatesOf(home) })));
+        // A plus Home whose plan ended isn't asked: its hub's login is off.
+        const asked = await Promise.all(signed.homes.map(async ({ home }) => ({ home, gates: planEnded(home) ? null : await gatesOf(home) })));
         // Read again after the hubs' waits: signed out, removed or no longer approved meanwhile.
         if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
         const homes = [];
         for (const { home, gates } of asked) {
           const role = people.roleNow(signed, home);
           if (role !== 'owner' && role !== 'member') continue;
-          homes.push(gates ? { ...named(home), role, gates: forPeople(gates) } : { ...named(home), role, gates: [], offline: true });
+          if (planEnded(home)) homes.push({ ...named(home), role, gates: [], plan_ended: true });
+          else homes.push(gates ? { ...named(home), role, gates: forPeople(gates) } : { ...named(home), role, gates: [], offline: true });
         }
         // Pending ones read again too: still waiting for approval in each.
         const pending = signed.pendingHomes.filter(({ home }) => people.roleNow(signed, home) === 'pending');
@@ -121,7 +124,7 @@ export function createGates(people, svc, { now = Date.now } = {}) {
         if (role === 'pending') return [403, { error: 'pending' }];
         return role === 'owner' || role === 'member' ? null : [403, { error: 'not a member' }];
       };
-      const gates = await gatesOf(home);
+      const gates = planEnded(home) ? null : await gatesOf(home);
       let refused = still();
       if (refused) return send(res, ...refused);
       if (!gates) return send(res, 200, { state: 'unavailable' });

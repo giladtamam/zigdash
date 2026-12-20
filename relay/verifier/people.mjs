@@ -592,7 +592,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
      * The /v1/people/ routes. [send] and [phoneOf] are server.mjs's. False
      * when the request isn't for one of them.
      */
-    async handle(req, res, { send, phoneOf }) {
+    async handle(req, res, { send, phoneOf, planEnded = () => false }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
       if (!['DELETE /v1/people/me', 'POST /v1/people/owner', 'POST /v1/people/signout'].includes(route)) return false;
@@ -634,6 +634,8 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (!(await phoneOf(req, home))) return send(res, 401, { error: 'not a phone of this home' });
       // The phone's login was checked off the event loop: it may have been signed out meanwhile.
       if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
+      // People isn't turned on for a plus Home whose plan ended.
+      if (planEnded(home)) return send(res, 402, { error: 'plan_ended' });
       if (people.claimOwner(signed.person.id, home, signed.phone.id) === 'owned') return send(res, 409, { error: 'owned' });
       return send(res, 200, { home, role: 'owner' });
     },
