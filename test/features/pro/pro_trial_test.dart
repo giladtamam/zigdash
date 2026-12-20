@@ -14,6 +14,8 @@ import 'package:zigdash/features/pro/pro_trial_card.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
+import 'plus_words.dart';
+
 class _Sink implements AnalyticsSink {
   final sent = <String>[];
   @override
@@ -330,6 +332,33 @@ void main() {
       expect(file, [null], reason: 'nothing started, nothing written');
     });
 
+    testWidgets('where Plus is sold: a trial that just started says so without naming Pro', (tester) async {
+      final started = ProTrial(loaded: true, start: DateTime(2026, 12, 1, 8)).toJson();
+      await pump(tester, stored: started, plus: true);
+      expect(find.byKey(const Key('pro-trial-card')), findsOneWidget);
+      expect(find.text('Plus is on for 14 days'), findsOneWidget);
+      expectNoProWords(tester);
+    });
+
+    testWidgets('where Pro is sold: the same two cards name Pro, as before', (tester) async {
+      final started = ProTrial(loaded: true, start: DateTime(2026, 12, 1, 8)).toJson();
+      await pump(tester, stored: started);
+      expectShown(tester, 'Pro is on for 14 days');
+    });
+
+    testWidgets('where Pro is sold: the ending card names Pro, as before', (tester) async {
+      final started = ProTrial(
+        loaded: true,
+        start: DateTime(2026, 12, 1, 8),
+        startNoticeSeen: true,
+        used: const {ProTrialUse.history},
+      ).toJson();
+      await pump(tester, stored: started, now: DateTime(2026, 12, 13, 9));
+      expectShown(tester, 'Your Pro trial ends in 2 days');
+      expectShown(tester, 'new automations past three need Pro.');
+      expectShown(tester, 'Keep Pro · €7.99');
+    });
+
     testWidgets('where Plus is sold: a trial that runs ends as promised, and its card says Keep it with Plus', (
       tester,
     ) async {
@@ -340,8 +369,10 @@ void main() {
         used: const {ProTrialUse.history},
       ).toJson();
       await pump(tester, stored: started, now: DateTime(2026, 12, 13, 9), plus: true);
-      expect(find.text('Your Pro trial ends in 2 days'), findsOneWidget);
+      expect(find.text('Your Plus trial ends in 2 days'), findsOneWidget);
+      expect(find.textContaining('new automations past three need Plus.'), findsOneWidget);
       expect(find.text('Keep it with Plus'), findsOneWidget);
+      expectNoProWords(tester);
       expect(find.textContaining('€7.99'), findsNothing);
       await tester.tap(find.text('Keep it with Plus'));
       await tester.pumpAndSettle();

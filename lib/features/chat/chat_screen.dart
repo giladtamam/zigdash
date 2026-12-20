@@ -20,7 +20,7 @@ import '../devices/device_registry.dart' show linkedIeeesProvider;
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../discovery/providers/discovery_provider.dart'
     show bridgeDevicesStreamProvider;
-import '../pro/pro.dart' show proPlusBuildProvider;
+import '../pro/pro.dart' show plusWordsProvider, proPlusBuildProvider;
 import '../pro/pro_screen.dart' show openPro;
 import 'chat_api.dart';
 import 'chat_controls.dart';
@@ -135,6 +135,7 @@ String _fail(
   int? triesLeft, {
   bool founder = false,
   bool plusHome = false,
+  bool plus = false,
 }) => switch (why) {
   ChatFail.notAtHome => l10n.chatLinkAway,
   ChatFail.engineOld => l10n.chatEngineOld,
@@ -146,6 +147,8 @@ String _fail(
         ? l10n.plusEndedNoDate
         : founder
         ? l10n.chatFailPassEnded
+        : plus
+        ? l10n.plusChatFailPurchase
         : l10n.chatFailPurchase,
   ChatFail.passEnded =>
     plusHome ? l10n.plusEndedNoDate : l10n.chatFailPassEnded,
@@ -455,7 +458,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           children: [
             ListTile(
               key: const Key('chat-not-ready'),
-              title: Text(chatRowReason(l10n, state)),
+              title: Text(
+                chatRowReason(
+                  l10n,
+                  state,
+                  plus: ref.watch(proPlusBuildProvider),
+                  plusHome: founder?.plus ?? false,
+                ),
+              ),
               trailing: state == ChatRowState.noRemote
                   ? const Icon(Icons.chevron_right)
                   : null,
@@ -579,6 +589,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                             null,
                             founder: isFounder,
                             plusHome: founder?.plus ?? false,
+                            plus: ref.watch(plusWordsProvider),
                           ),
                   ),
                 )
@@ -668,6 +679,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         _triesLeft,
                         founder: isFounder,
                         plusHome: founder?.plus ?? false,
+                        plus: ref.watch(plusWordsProvider),
                       ),
                       key: const Key('chat-error'),
                       style: TextStyle(color: theme.colorScheme.error),
@@ -683,8 +695,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     child: FounderProLine(
                       key: const Key('chat-founder-line'),
                       connectionId: _id,
-                      text: l10n.founderEndsOn(
+                      text: founderEndsOnText(
+                        l10n,
                         founderDate(context, founder.expiresAt!),
+                        plus: ref.watch(plusWordsProvider),
                       ),
                       from: ProFrom.settings,
                     ),
@@ -805,6 +819,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             _triesLeft,
             founder: founder,
             plusHome: plusHome,
+            plus: ref.watch(plusWordsProvider),
           ),
           key: const Key('chat-error'),
           style: TextStyle(color: theme.colorScheme.error),
@@ -867,6 +882,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             _triesLeft,
             founder: founder,
             plusHome: plusHome,
+            plus: ref.watch(plusWordsProvider),
           ),
           key: const Key('chat-error'),
           style: TextStyle(color: theme.colorScheme.error),

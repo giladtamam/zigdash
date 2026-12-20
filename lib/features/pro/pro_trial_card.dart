@@ -103,10 +103,13 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
       });
     }
     final price = ref.watch(proPriceProvider).valueOrNull;
+    // A trial started before Plus still runs where Plus is sold: its card
+    // names what is sold there.
+    final plus = ref.watch(proPlusBuildProvider);
 
     final (title, body, actions) = switch (shows) {
       ProTrialCardShows.started => (
-        l10n.proTrialStartedTitle,
+        plus ? l10n.plusTrialStartedTitle : l10n.proTrialStartedTitle,
         '${l10n.proTrialWhat} ${l10n.proTrialNoPayment}',
         <Widget>[
           TextButton(
@@ -136,8 +139,8 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
         ],
       ),
       ProTrialCardShows.ending => (
-        l10n.proTrialEndingTitle,
-        _endingBody(l10n, trial),
+        plus ? l10n.plusTrialEndingTitle : l10n.proTrialEndingTitle,
+        _endingBody(l10n, trial, plus: plus),
         <Widget>[
           TextButton(
             key: const Key('pro-trial-ending-not-now'),
@@ -148,7 +151,7 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
             key: const Key('pro-trial-keep'),
             onPressed: () => openPro(context, from: ProFrom.trialEnd),
             child: Text(
-              ref.watch(proPlusBuildProvider)
+              plus
                   ? l10n.plusTrialKeep
                   : price == null
                   ? l10n.proBuy
@@ -187,7 +190,7 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
     );
   }
 
-  String _endingBody(AppLocalizations l10n, ProTrial trial) {
+  String _endingBody(AppLocalizations l10n, ProTrial trial, {required bool plus}) {
     final used = [
       if (trial.used.contains(ProTrialUse.history)) l10n.proTrialUsedHistory,
       if (trial.used.contains(ProTrialUse.wall)) l10n.proTrialUsedWall,
@@ -197,7 +200,7 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
     final first = used.isEmpty
         ? l10n.proTrialWhat
         : l10n.proTrialYouUsed(used.join(', '));
-    return '$first ${l10n.proTrialAfterEnd}';
+    return '$first ${plus ? l10n.plusTrialAfterEnd : l10n.proTrialAfterEnd}';
   }
 }
 

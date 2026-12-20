@@ -31,7 +31,12 @@ String founderUpgradeText(AppLocalizations l10n, FounderUpgradeResult r, {bool p
 
 /// Whether what this phone holds, or would buy, is Plus: the Play build,
 /// for everyone but an owner of today's Pro.
-bool plusWordsFor(WidgetRef ref) => ref.read(proPlusBuildProvider) && ref.read(proKindProvider) != ProKind.owner;
+bool plusWordsFor(WidgetRef ref) => ref.read(plusWordsProvider);
+
+/// "Your founder's pass ends on `date`", naming what keeps the Home going:
+/// Plus where that is what this phone holds or would buy ([plus]).
+String founderEndsOnText(AppLocalizations l10n, String date, {required bool plus}) =>
+    plus ? l10n.plusFounderEndsOn(date) : l10n.founderEndsOn(date);
 
 /// Moves the Home to this phone's purchase (the person asked for it), then
 /// says how it went.
@@ -127,7 +132,7 @@ class _FounderProLineState extends ConsumerState<FounderProLine> {
           FilledButton(
             key: const Key('founder-use-pro'),
             onPressed: _busy ? null : _usePro,
-            child: Text(l10n.founderUsePro),
+            child: Text(ref.watch(plusWordsProvider) ? l10n.plusUse : l10n.founderUsePro),
           )
         else if (buy)
           FilledButton(
@@ -226,30 +231,35 @@ Widget endedHomeLine(
     return PlanEndedLine(key: key, connectionId: connectionId, keptUntil: status.keptUntil, from: from);
   }
   final l10n = context.l10n;
+  final plus = ProviderScope.containerOf(context, listen: false).read(plusWordsProvider);
   return FounderProLine(
     key: key,
     connectionId: connectionId,
     text: status?.expiresAt == null
-        ? l10n.founderEndedNoDate
+        ? (plus ? l10n.plusFounderEndedNoDate : l10n.founderEndedNoDate)
+        : plus
+        ? l10n.plusFounderEnded(founderDate(context, status!.expiresAt!))
         : l10n.founderEnded(founderDate(context, status!.expiresAt!)),
     from: from,
   );
 }
 
-/// "Use your Pro purchase for this Home?": true only on a yes.
+/// "Use your Pro purchase for this Home?": true only on a yes. Where the
+/// purchase is a Plus subscription, it says Plus.
 Future<bool?> confirmFounderUpgrade(BuildContext context) {
   final l10n = context.l10n;
+  final plus = ProviderScope.containerOf(context, listen: false).read(plusWordsProvider);
   return showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(l10n.founderUseProTitle),
-      content: Text(l10n.founderUseProBody),
+      title: Text(plus ? l10n.plusUseTitle : l10n.founderUseProTitle),
+      content: Text(plus ? l10n.plusUseBody : l10n.founderUseProBody),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel)),
         FilledButton(
           key: const Key('founder-use-pro-ok'),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(l10n.founderUsePro),
+          child: Text(plus ? l10n.plusUse : l10n.founderUsePro),
         ),
       ],
     ),

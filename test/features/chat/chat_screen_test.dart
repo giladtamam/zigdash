@@ -23,6 +23,8 @@ import 'package:zigdash/remote/remote_setup.dart';
 import 'chat_controls_test.dart' as fx;
 import 'chat_fakes.dart';
 
+import '../pro/plus_words.dart';
+
 class _Sink implements AnalyticsSink {
   final sent = <String>[];
   @override
@@ -462,6 +464,60 @@ void main() {
         expect(find.text(text), findsOneWidget);
       });
     }
+  });
+
+  group('the Play build without Plus says Plus, never Pro', () {
+    Widget row() => Scaffold(body: ListView(children: const [ChatSettingsRow(connectionId: 'c1')]));
+    final plus = [
+      proPlusBuildProvider.overrideWithValue(true),
+      proKindProvider.overrideWith((ref) => ProKind.none),
+    ];
+
+    testWidgets("Home settings' Chat row", (tester) async {
+      await _open(tester, state: ChatRowState.noPro, child: row(), extra: plus);
+      expect(find.text('Part of ZigDash Plus'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 2);
+    });
+
+    testWidgets('the Chat screen itself, opened without Plus', (tester) async {
+      await _open(tester, state: ChatRowState.noPro, extra: plus);
+      expect(find.descendant(of: find.byKey(const Key('chat-not-ready')), matching: find.text('Part of ZigDash Plus')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 2);
+    });
+
+    testWidgets("a founder's pass in its last days: Plus keeps Chat", (tester) async {
+      await _open(tester,
+          founder: FounderStatus(kind: 'founder', expiresAt: _now.add(const Duration(days: 3)), fetchedAt: _now),
+          extra: plus);
+      expect(find.byKey(const Key('chat-founder-line')), findsOneWidget);
+      expect(find.textContaining('ZigDash Plus keeps remote control and Chat'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets("a Home whose purchase Google Play doesn't confirm", (tester) async {
+      await _open(tester, ticketFails: ChatFail.purchase, extra: plus);
+      await _tap(tester, find.byKey(const Key('chat-link')));
+      expect(find.text("Google Play doesn't confirm a ZigDash Plus purchase for this Home."), findsWidgets);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets('where Pro is sold, each says what it always said', (tester) async {
+      await _open(tester, state: ChatRowState.noPro);
+      expectShown(tester, 'Part of ZigDash Pro (not included in the trial)');
+    });
+
+    testWidgets("where Pro is sold, a founder's last days name Pro", (tester) async {
+      await _open(tester,
+          founder: FounderStatus(kind: 'founder', expiresAt: _now.add(const Duration(days: 3)), fetchedAt: _now));
+      expectShown(tester, 'ZigDash Pro keeps remote control and Chat, with nothing to set up again.');
+    });
+
+    testWidgets("where Pro is sold, an unconfirmed purchase names Pro", (tester) async {
+      await _open(tester, ticketFails: ChatFail.purchase);
+      await _tap(tester, find.byKey(const Key('chat-link')));
+      expectShown(tester, "Google Play doesn't confirm a ZigDash Pro purchase for this Home.");
+    });
   });
 
   group('a Home on Plus', () {

@@ -33,6 +33,8 @@ import 'package:zigdash/remote/remote_phones.dart';
 import 'package:zigdash/remote/remote_screen.dart';
 import 'package:zigdash/remote/remote_setup.dart';
 
+import '../features/pro/plus_words.dart';
+
 class _Sink implements AnalyticsSink {
   final sent = <String>[];
   @override
@@ -428,6 +430,175 @@ void _plusTests() {
     await tester.tap(find.byKey(const Key('plan-get-plus')));
     await tester.pumpAndSettle();
     expect(find.text("Couldn't bring this home back. Try again later."), findsOneWidget);
+  });
+
+  // Finding 1 of the Plus review: where Plus is sold, nothing sells Pro.
+  group('the Play build without Plus says Plus, never Pro or "one payment"', () {
+    testWidgets('the steps and the ways, before anything is bought', (tester) async {
+      await _page(tester, extra: plus());
+      expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      expect(find.byKey(const Key('remote-way-own')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('remote-steps')), matching: find.text('ZigDash Plus')), findsOneWidget);
+      expect(find.text('By the month or the year'), findsOneWidget);
+      expect(find.textContaining('Part of Plus.'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('remote-see-pro')), matching: find.text('See Plus')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 8);
+    });
+
+    testWidgets('away from home', (tester) async {
+      await _page(tester, connected: false, extra: plus());
+      expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+    });
+
+    testWidgets('with the Engine missing', (tester) async {
+      await _page(tester, phase: HubEnginePhase.notInstalled, extra: plus());
+      expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+    });
+
+    testWidgets('a sale on the one-time Pro is never drawn there', (tester) async {
+      await _page(tester,
+          offer: ProOffer(
+              price: '€4.79',
+              priceMicros: 4790000,
+              fullPriceMicros: 7990000,
+              currency: 'EUR',
+              percent: 40,
+              ends: _now.add(const Duration(days: 400))),
+          extra: plus());
+      expect(find.text('By the month or the year'), findsOneWidget);
+      expect(find.textContaining('€'), findsNothing);
+      expectNoProWords(tester, atLeast: 8);
+    });
+
+    testWidgets('the setup refused for want of a purchase', (tester) async {
+      final relay = _Relay()..setUpAnswers = [RemoteSetupResult.noPro];
+      await _page(tester, pro: ProStatus.unlocked, relay: relay, extra: plus());
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      expect(find.text('Remote control is part of Plus.'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+    });
+
+    testWidgets("a founder's pass in its last days: Plus keeps the Home", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))), founderOffered: true, extra: plus());
+      expect(find.textContaining('ZigDash Plus keeps remote control and Chat'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('founder-get-pro')), matching: find.text('Get Plus')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets("a founder's pass that ended: Plus brings the Home back", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ends: _now.subtract(const Duration(days: 3)), ended: true), founderOffered: true,
+          extra: plus());
+      expect(find.textContaining('ZigDash Plus brings remote control and Chat back'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets("a founder's pass that ended, with no date", (tester) async {
+      await _page(tester,
+          login: _login, founder: FounderStatus(kind: 'founder', ended: true, fetchedAt: _now), founderOffered: true,
+          extra: plus());
+      expect(find.text("Your founder's pass ended. ZigDash Plus brings remote control and Chat back, with nothing to set up again."),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets("a founder's Home that was removed: Set up with Plus", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ended: true, deleted: true), founderOffered: true, relay: _Relay(), extra: plus());
+      expect(find.descendant(of: find.byKey(const Key('remote-set-up-with-pro')), matching: find.text('Set up with Plus')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 3);
+    });
+
+    testWidgets("with Plus on this phone, a founder's Home: Use Plus for this Home, and the question says Plus",
+        (tester) async {
+      final relay = _Relay();
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))),
+          founderOffered: true, relay: relay, extra: plus(kind: ProKind.plus));
+      expect(find.descendant(of: find.byKey(const Key('founder-use-pro')), matching: find.text('Use Plus for this Home')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+      await tester.tap(find.byKey(const Key('founder-use-pro')));
+      await tester.pumpAndSettle();
+      expect(find.text('Use your Plus purchase for this Home?'), findsOneWidget);
+      expect(find.textContaining('move to your Plus purchase'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('founder-use-pro-ok')), matching: find.text('Use Plus for this Home')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+      await tester.tap(find.byKey(const Key('founder-use-pro-ok')));
+      await tester.pumpAndSettle();
+      expect(relay.calls, ['upgrade']);
+      expect(find.text('This home is back on.'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets('the question alone, asked by the Play build without Plus', (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: plus(),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) =>
+                TextButton(onPressed: () => confirmFounderUpgrade(context), child: const Text('ask')),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('ask'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Use your Plus purchase for this Home?'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets('an owner of Pro keeps reading Pro where it says what they own', (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))),
+          founderOffered: true, relay: _Relay(), extra: plus(kind: ProKind.owner));
+      expect(find.textContaining('ZigDash Pro keeps remote control and Chat'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('founder-use-pro')));
+      await tester.pumpAndSettle();
+      expect(find.text('Use your Pro purchase for this Home?'), findsOneWidget);
+    });
+
+    // The mirror: a build that sells Pro (the App Store's, foss) is untouched.
+    testWidgets('where Pro is sold, the steps and the ways say what they always said', (tester) async {
+      await _page(tester, price: null);
+      expectShown(tester, 'ZigDash Pro');
+      expectShown(tester, 'One payment, no monthly fee');
+      expectShown(tester, "Through ZigDash's encrypted relay. No VPN, nothing to open on your router. Part of Pro.");
+      expectShown(tester, 'See Pro');
+    });
+
+    testWidgets("where Pro is sold, a founder's pass in its last days names Pro", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))), founderOffered: true);
+      expectShown(tester, 'ZigDash Pro keeps remote control and Chat, with nothing to set up again.');
+      expectShown(tester, 'Get Pro');
+    });
+
+    testWidgets("where Pro is sold, a removed founder's Home says Set up with Pro", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ended: true, deleted: true), founderOffered: true, relay: _Relay());
+      expectShown(tester, 'Set up with Pro');
+    });
+
+    testWidgets('where Pro is sold, an ended pass and the question name Pro', (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.subtract(const Duration(days: 3)), ended: true),
+          founderOffered: true, relay: _Relay());
+      expectShown(tester, 'ZigDash Pro brings remote control and Chat back');
+      await tester.tap(find.byKey(const Key('founder-use-pro')));
+      await tester.pumpAndSettle();
+      expectShown(tester, 'Use your Pro purchase for this Home?');
+      expectShown(tester, 'A purchase covers one Home.');
+      expectShown(tester, 'Use Pro for this Home');
+    });
   });
 
   testWidgets("an owner of Pro is never asked to get Plus: the Home moves to the purchase they have", (tester) async {
