@@ -9,6 +9,8 @@
 //   POST   /v1/people/links {home, gate, label, days, presses}
 //                           -> {id, url, expires}: gate a People gate of the Home (from a pong at most
 //                              60 s old; 403 not a gate for people, 503 offline when none can be had);
+//                              none for a gate with no hub yet (403 not a gate for people): its page
+//                              can't tell when its button was pressed
 //                              days 1–7, presses 1–10, label 1–30 letters, digits and spaces (400 each);
 //                              409 too many when the Home has 20 live links
 //   GET    /v1/people/links?home=
@@ -148,9 +150,9 @@ export function pageLang(acceptLanguage) {
 /**
  * The link routes on [db] for [people] (createPeople's), [svc] (createSvc's)
  * and [press] (createPress's). [now] is the clock svc's lastPong is kept in;
- * [notices] createNotices's, or null.
+ * [notices] createNotices's, or null; [isBox](home): whether it is a gate with no hub (boxhomes.mjs).
  */
-export function createLinks(db, people, svc, press, { now = Date.now, base = LINK_BASE, notices = null } = {}) {
+export function createLinks(db, people, svc, press, { now = Date.now, base = LINK_BASE, notices = null, isBox = () => false } = {}) {
   db.exec(`
     create table if not exists people_links (id text primary key, home text, gate text, gate_name text, label text,
       hash text unique, creator text, created integer, expires_at integer, presses integer, used integer default 0,
@@ -304,6 +306,8 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     if (!Number.isInteger(json.days) || json.days < 1 || json.days > 7) return [400, { error: 'days' }];
     if (!Number.isInteger(json.presses) || json.presses < 1 || json.presses > 10) return [400, { error: 'presses' }];
     if (typeof json.gate !== 'string' || !json.gate || json.gate.length > 200) return [400, { error: 'gate missing' }];
+    // A gate with no hub: no link yet, and nothing asked.
+    if (isBox(home)) return [403, { error: 'not a gate for people' }];
     const gates = await gatesOf(home);
     if (!gates) return [503, { error: 'offline' }];
     const g = gates.find((x) => x && typeof x === 'object' && x.key === json.gate && x.people === true);

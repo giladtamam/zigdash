@@ -4,6 +4,10 @@
 # "recovered", 3 failing runs in a row alert again at once); a short
 # "recovered" message after two passes in a row following an alert. Once a day
 # (HEARTBEAT_HOUR) an "alive" message, so a dead cron or bot is noticed too.
+# The gates with no hub (relay/README.md, "Gates with no hub"): each open alert
+# a check of its own, box-<first 6 of the box's id>-<kind>-<id of the oldest
+# open alert of that kind>, and a box offline for 30 minutes told as an
+# installed Home's hub is, in words of its own.
 #
 # Run on the host from root's crontab, with the settings in a root-only file:
 #   */5 * * * * set -a; . /etc/zigdash-monitor.env; set +a; flock -n /run/zigdash-monitor.lock sh /opt/zigdash-relay/deploy/monitor.sh 2>&1 | logger -t zigdash-monitor
@@ -15,22 +19,27 @@
 #   MQTT_HOST, MQTT_PORT  the broker as hubs reach it, TLS (relay.zigdash.app, 8883)
 #   HTTPS_PORT            Caddy's port on the same host, for the certificate check (443)
 #   CERT_MIN_DAYS         certificates must be valid this many more days (10)
-#   VERIFIER_CONTAINER    for the log checks, the installed Homes and the verifier's
-#                         health check (zigdash-relay-verifier-1)
+#   VERIFIER_CONTAINER    for the log checks, the installed Homes, the verifier's
+#                         health check and the boxes' alerts (zigdash-relay-verifier-1)
 #   UPLOAD_STAMP          touched by backup-db.sh after each off-box upload
 #                         (/var/backups/zigdash-verifier/uploaded.stamp)
 #   UPLOAD_MAX_MINUTES    the stamp's allowed age (1560 = 26 h)
 #   STATE_DIR             per-check state (/var/lib/zigdash-monitor)
 #   QUIET_SECONDS         at most one alert per check in this time (3600), for
-#                         health, mqtt and verifier
+#                         health, mqtt, verifier and a box's closing (box-*-closing-*;
+#                         without the early second alert)
 #   QUIET_LONG_SECONDS    the same for the slow checks: cert, backup, email,
-#                         email-key, email-cap, notice-cap, presence (86400)
+#                         email-key, email-cap, notice-cap, presence, boxes and a
+#                         box's other alerts (86400)
 #   HEARTBEAT_HOUR, HEARTBEAT_TZ   the daily "alive" message (9, Asia/Jerusalem)
 #   PRESENCE_DOWN_SECONDS     the verifier's presence client may be away this long (900)
-#   PRESENCE_OFFLINE_SECONDS  an installed Home's hub offline longer than this is told (1800)
+#   PRESENCE_OFFLINE_SECONDS  an installed Home's hub, or a box, offline longer than this is told (1800)
 #   PRESENCE_SETTLE_SECONDS   no Home is judged this soon after the presence client connected (60)
-#   MONITOR_ONLY          presence, verifier or logs: runs that check alone
-#                         (deploy/test/monitor-presence.sh, deploy/test/monitor-checks.sh)
+#   MONITOR_ONLY          presence, verifier, logs, boxes or alive (the daily
+#                         message): runs that alone (deploy/test/monitor-presence.sh,
+#                         deploy/test/monitor-checks.sh). No test runs the whole
+#                         watch: it opens real connections to the relay from
+#                         python, which no stub catches.
 #   RETRY_SECONDS         the wait before a failing check's one retry (5; the tests set 0)
 # Output (what was sent, what fails, an hourly "all ok") goes to syslog through
 # the cron line. Needs curl, python3, docker, find and coreutils' timeout.
@@ -55,14 +64,16 @@ umask 077
 mkdir -p "$state"
 
 # Sends $1 to the owner; succeeds only when Telegram answers ok. The token goes
-# to curl on stdin (-K -), so it never shows in the process list.
+# to curl on stdin (-K -), so it never shows in the process list. Here and in
+# fail, printf prints the text, not echo: dash's echo would break the line at a
+# \n in it and stop at a \c.
 send() {
   answer=$(printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_BOT_TOKEN" |
     timeout 20 curl -sS --max-time 15 -K - --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
       --data-urlencode "text=$1")
   case "$answer" in
-    *'"ok":true'*) echo "sent: $1 (message_id $(printf '%s' "$answer" | grep -o '"message_id":[0-9]*' | cut -d: -f2))" ;;
-    *) echo "not sent: $1"; return 1 ;;
+    *'"ok":true'*) printf 'sent: %s (message_id %s)\n' "$1" "$(printf '%s' "$answer" | grep -o '"message_id":[0-9]*' | cut -d: -f2)" ;;
+    *) printf 'not sent: %s\n' "$1"; return 1 ;;
   esac
 }
 
@@ -80,7 +91,7 @@ send() {
 count() { cat "$state/$1" 2>/dev/null || echo 0; }
 fail() { # fail NAME MESSAGE
   failed=1
-  echo "failing: $1: $2"
+  printf 'failing: %s: %s\n' "$1" "$2"
   rm -f "$state/$1.passes"
   touch "$state/$1.failing"
   fails=$(( $(count "$1.fails") + 1 ))
@@ -89,6 +100,7 @@ fail() { # fail NAME MESSAGE
   last=$(count "$1.last")
   case "$1" in
     health|mqtt|verifier) q=$quiet; realert=$realert_fails ;;
+    box-*-closing-*) q=$quiet; realert=999999 ;;   # a box's closing: every hour, no early re-alert
     *) q=$quiet_long; realert=999999 ;;   # slow checks: once a day, no early re-alert
   esac
   if [ $((now - last)) -ge "$q" ] || { [ -f "$state/$1.recovered" ] && [ "$fails" -ge "$realert" ]; }; then
@@ -146,13 +158,21 @@ first10() {
 # A Home's state is unknown when its hub has no presence on the relay (Remote
 # control off, or not seen since the presence client connected): never told.
 # A verifier restart tells nothing: the time a state changed is stored, and
-# the same state arriving again does not move it. Defined here, run after (f).
+# the same state arriving again does not move it.
+# The gates with no hub are rows too (kind 'box'; verifier/boxhomes.mjs), in
+# messages of their own: there is no hub. A box is told once offline, once
+# back, as a hub; but for a box unknown only says that the server can't tell
+# just now (its own line to the broker is down, or came up less than a minute
+# ago), so it changes nothing, where a hub's outage told earlier is closed
+# quietly. Like a hub, a box is judged only while the presence client is
+# connected. Defined here, run after (f).
 presence_check() {
   # A failing call, or an answer that isn't the expected JSON (an older verifier
   # prints its usage): nothing to do; a dead verifier is check (a).
   json=$(timeout 20 docker exec "$verifier" node cli.mjs homes status --json 2>/dev/null) || return 0
-  # "up SECONDS-CONNECTED" or "down 0", then "HOME STATE SECONDS-IN-STATE" per
-  # Home, the times taken against the verifier's own clock (its `now`, in ms).
+  # "up SECONDS-CONNECTED" or "down 0", then "HOME STATE SECONDS-IN-STATE KIND"
+  # per Home (KIND hub or box), the times taken against the verifier's own clock
+  # (its `now`, in ms).
   homes=$(printf '%s' "$json" | timeout 20 python3 -c '
 import json, re, sys
 d = json.load(sys.stdin)
@@ -163,12 +183,12 @@ if d["connected"] and type(d["connected_since"]) is not int:
     sys.exit(1)
 out = ["up %d" % ((now - d["connected_since"]) // 1000) if d["connected"] else "down 0"]
 for h in rows:
-    home, state, at = h["home"], h["state"], h["changed_at"]
-    if not re.fullmatch("[0-9a-f]{16}", home):
+    home, state, at, kind = h["home"], h["state"], h["changed_at"], h.get("kind")
+    if not re.fullmatch("[0-9a-f]{16}", home) or kind not in (None, "box"):
         sys.exit(1)
     if state not in ("online", "offline") or type(at) is not int:
         state, at = "unknown", now
-    out.append("%s %s %d" % (home, state, (now - at) // 1000))
+    out.append("%s %s %d %s" % (home, state, (now - at) // 1000, kind or "hub"))
 print("\n".join(out))
 ' 2>/dev/null) || return 0
   head=$(printf '%s\n' "$homes" | head -n 1)
@@ -181,7 +201,7 @@ print("\n".join(out))
     case $since in ''|*[!0-9]*) since=$t; echo "$t" > "$state/presence.down_since" ;; esac
     away=$(( t - since ))
     if [ "$away" -ge "$presence_down" ]; then
-      fail presence "The verifier's presence client has not been connected to the broker for $((away / 60)) minutes: an installed Home's hub going offline is not told until it is (docker logs $verifier, lines with 'verifier presence')."
+      fail presence "The verifier's presence client has not been connected to the broker for $((away / 60)) minutes: an installed Home's hub or a gate with no hub going offline is not told until it is (docker logs $verifier, lines with 'verifier presence')."
     fi
     return 0
   fi
@@ -191,16 +211,22 @@ print("\n".join(out))
   [ "${head#* }" -ge "$presence_settle" ] || return 0
   listed=" "
   off="" off_n=0 back="" back_n=0   # this run's news: "HOME:SECONDS ..." and "HOME ..."
-  while read -r home st age; do
+  boff="" boff_n=0 bback="" bback_n=0   # the same for the boxes
+  while read -r home st age kind; do
     [ "$home" != up ] && [ -n "$home" ] || continue
     listed="$listed$home "
     f="$state/presence-home.$home"
-    case "$st" in
-      offline)
+    case "$kind $st" in
+      "hub offline")
         if [ ! -f "$f" ] && [ "$age" -gt "$presence_offline" ]; then off="$off$home:$age " off_n=$((off_n + 1)); fi ;;
-      online)
+      "hub online")
         if [ -f "$f" ]; then back="$back$home " back_n=$((back_n + 1)); fi ;;
-      *) rm -f "$f" ;;   # unknown: nothing told, and an outage told earlier is closed quietly
+      "box offline")
+        if [ ! -f "$f" ] && [ "$age" -gt "$presence_offline" ]; then boff="$boff$home:$age " boff_n=$((boff_n + 1)); fi ;;
+      "box online")
+        if [ -f "$f" ]; then bback="$bback$home " bback_n=$((bback_n + 1)); fi ;;
+      box\ *) ;;   # a box unknown: the server can't tell just now; nothing changes
+      *) rm -f "$f" ;;   # a hub unknown: nothing told, and an outage told earlier is closed quietly
     esac
   done <<EOF
 $homes
@@ -221,6 +247,23 @@ EOF
   fi
   if [ "$back_n" -gt 0 ] && send "ZigDash relay: $msg"; then
     for h in $back; do rm -f "$state/presence-home.$h"; done
+  fi
+  if [ "$boff_n" -eq 1 ]; then
+    e=${boff% }
+    msg="the gate with no hub $(first6 "${e%%:*}") has been offline for $((${e#*:} / 60)) minutes: its power, its Wi-Fi or its internet."
+  else
+    msg="$boff_n gates with no hub have been offline for over $((presence_offline / 60)) minutes (their power, their Wi-Fi or their internet): $(first10 "$boff")."
+  fi
+  if [ "$boff_n" -gt 0 ] && send "ZigDash relay: $msg"; then
+    for e in $boff; do date +%s > "$state/presence-home.${e%%:*}"; done
+  fi
+  if [ "$bback_n" -eq 1 ]; then
+    msg="the gate with no hub $(first6 "${bback% }") is back."
+  else
+    msg="$bback_n gates with no hub are back: $(first10 "$bback")."
+  fi
+  if [ "$bback_n" -gt 0 ] && send "ZigDash relay: $msg"; then
+    for h in $bback; do rm -f "$state/presence-home.$h"; done
   fi
   # Homes no longer installed.
   for f in "$state"/presence-home.*; do
@@ -247,6 +290,7 @@ NAMES = {
     "admin": "the broker admin client (new Homes and phones)",
     "svc": "the People relay client (gate presses)",
     "presence": "the presence client (installed Homes)",
+    "boxes": "the client for gates with no hub",
 }
 try:
     d = json.loads(sys.stdin.read())
@@ -318,13 +362,114 @@ logs_check() {
   fi
 }
 
+# (i) The gates with no hub's open alerts (verifier/boxhomes.mjs; `boxes alerts`
+# over its admin socket): {now, alerts: [{id, box, kind, text, began, ended}]},
+# the oldest first for each box and kind. A failed docker exec, or an answer
+# that isn't that JSON (tried twice), fails `boxes`, once a day, and begins or
+# ends no box's check. Otherwise each box and kind with something open is a
+# check of its own, named after its oldest open alert,
+#   box-<first 6 of the box's id>-<kind>-<that alert's id>
+# failing while that alert is open: a closing told every hour, the other kinds
+# once a day (fail's rule). A new name is a new check, so the first alert after
+# the owner marked the ones before seen (`boxes seen`) is told at once. Once its
+# alert is no longer the oldest open one, the check ends without a message and
+# its state files go. What a Shelly sent is never trusted, though the verifier
+# has cleaned it: every control character in it becomes a space, a double quote a
+# single one, and it is cut at 300 characters (Telegram takes 4096 in all).
+# Defined here, run after (h).
+BOX_STATES='silent settings heat battery presses'   # kinds that are states: open until marked seen, with an end
+boxes_ask() {
+  json=$(timeout 20 docker exec "$verifier" node cli.mjs boxes alerts --json 2>/dev/null) || return 1
+  # "NAME MESSAGE" per box and kind with an open alert.
+  rows=$(printf '%s' "$json" | PYTHONIOENCODING=utf-8 BOX_STATES="$BOX_STATES" timeout 20 python3 -c '
+import json, os, re, sys, unicodedata
+d = json.load(sys.stdin)
+now, alerts = d["now"], d["alerts"]
+if type(now) is not int or type(alerts) is not list:
+    sys.exit(1)
+groups = {}
+for a in alerts:
+    if type(a) is not dict or type(a["id"]) is not int or not 0 <= a["id"] < 2**63 or type(a["text"]) is not str:
+        sys.exit(1)
+    if type(a["box"]) is not str or not re.fullmatch("[0-9a-f]{16}", a["box"]):
+        sys.exit(1)
+    if type(a["kind"]) is not str or not re.fullmatch("[a-z]{1,20}", a["kind"]):   # also a kind this script does not know: once a day
+        sys.exit(1)
+    if type(a["began"]) is not int or (a["ended"] is not None and type(a["ended"]) is not int):
+        sys.exit(1)
+    groups.setdefault((a["box"], a["kind"]), []).append(a)
+def ago(t):
+    m = max(0, now - t) // 60000
+    if m < 120:
+        return "%d minute%s" % (m, "" if m == 1 else "s")
+    if m < 2880:
+        return "%d hours" % (m // 60)
+    return "%d days" % (m // 1440)
+def clean(s):
+    s = "".join(" " if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") else c for c in s)
+    return re.sub(" +", " ", s).strip()[:300].replace("\"", "\u0027")
+states = os.environ["BOX_STATES"].split()
+for (box, kind), xs in sorted(groups.items()):
+    a = min(xs, key=lambda x: x["id"])   # not by `began`: the server may have set its clock back since
+    text, when = a["text"], "It began %s ago" % ago(a["began"])
+    if kind in states:   # each is a piece of the same state: the last one says what was wrong by then, and it goes on while one of them does
+        text = max(xs, key=lambda x: x["id"])["text"]
+        ends = [x["ended"] for x in xs]
+        when += ", and is not over yet" if None in ends else ", and was over %s ago" % ago(max(ends))
+    print("box-%s-%s-%d The gate with no hub %s: %s, \"%s\". %s. %d of this kind open (boxes show, then boxes seen)." % (
+        box[:6], kind, a["id"], box[:6], kind, clean(text), when, len(xs)))
+' 2>/dev/null)
+}
+boxes_check() {
+  if ! twice boxes_ask; then
+    fail boxes "The open alerts of the gates with no hub could not be read (docker exec $verifier node cli.mjs boxes alerts --json): none is told until they can."
+    return 0
+  fi
+  pass boxes
+  open=" "
+  while read -r name msg; do
+    [ -n "$name" ] || continue
+    open="$open$name "
+    fail "$name" "$msg"
+  done <<EOF
+$rows
+EOF
+  # Checks whose alert is no longer the oldest open one: ended quietly, every file gone.
+  for f in "$state"/box-*; do
+    [ -e "$f" ] || continue
+    name=${f##*/}
+    name=${name%%.*}
+    case "$open" in *" $name "*) ;; *) rm -f "$state/$name".* ;; esac
+  done
+  return 0
+}
+
+# Once a day, in the hour HEARTBEAT_HOUR (owner's time): alive, with the upload's
+# age and the checks failing now. Defined here, run last.
+alive_check() {
+  tz="${HEARTBEAT_TZ:-Asia/Jerusalem}"
+  want=$(printf '%s' "${HEARTBEAT_HOUR:-9}" | sed 's/^0*//')
+  if [ "$(TZ="$tz" date +%-H)" -eq "${want:-0}" ] && [ "$(cat "$state/heartbeat.day" 2>/dev/null)" != "$(TZ="$tz" date +%F)" ]; then
+    if up=$(stat -c %Y "$upload_stamp" 2>/dev/null); then
+      age="$(( ($(date +%s) - up) / 3600 )) h ago"
+    else
+      age="never"
+    fi
+    down=$(cd "$state" && ls -- *.failing 2>/dev/null | sed 's/\.failing$//' | tr '\n' ' ' | sed 's/ *$//')
+    send "ZigDash relay monitor alive. Last backup upload: $age.${down:+ Failing now: $down}" &&
+      TZ="$tz" date +%F > "$state/heartbeat.day"
+  fi
+}
+
 # A value it doesn't know runs nothing: never the whole watch by mistake.
 case "${MONITOR_ONLY:-}" in
   '') ;;
   presence) presence_check; exit "$failed" ;;
   verifier) verifier_run; exit "$failed" ;;
   logs) logs_check; exit "$failed" ;;
-  *) echo "MONITOR_ONLY is presence, verifier or logs, not '$MONITOR_ONLY'" >&2; exit 2 ;;
+  boxes) boxes_check; exit "$failed" ;;
+  alive) alive_check; exit "$failed" ;;
+  *) echo "MONITOR_ONLY is presence, verifier, logs, boxes or alive, not '$MONITOR_ONLY'" >&2; exit 2 ;;
 esac
 
 # (a) The verifier answers 200 through Caddy.
@@ -410,19 +555,11 @@ presence_check
 # (h) The verifier's health check: defined above.
 verifier_run
 
-# Once a day, in the hour HEARTBEAT_HOUR (owner's time): alive, with the upload's age.
-tz="${HEARTBEAT_TZ:-Asia/Jerusalem}"
-want=$(printf '%s' "${HEARTBEAT_HOUR:-9}" | sed 's/^0*//')
-if [ "$(TZ="$tz" date +%-H)" -eq "${want:-0}" ] && [ "$(cat "$state/heartbeat.day" 2>/dev/null)" != "$(TZ="$tz" date +%F)" ]; then
-  if up=$(stat -c %Y "$upload_stamp" 2>/dev/null); then
-    age="$(( ($(date +%s) - up) / 3600 )) h ago"
-  else
-    age="never"
-  fi
-  down=$(cd "$state" && ls -- *.failing 2>/dev/null | sed 's/\.failing$//' | tr '\n' ' ' | sed 's/ *$//')
-  send "ZigDash relay monitor alive. Last backup upload: $age.${down:+ Failing now: $down}" &&
-    TZ="$tz" date +%F > "$state/heartbeat.day"
-fi
+# (i) The gates with no hub's alerts: defined above.
+boxes_check
+
+# The daily "alive" message: defined above.
+alive_check
 
 # One "all ok" line in syslog an hour, so a quiet log still shows the runs.
 if [ "$failed" = 0 ] && [ -z "$(find "$state/ok.logged" -mmin -60 2>/dev/null)" ]; then
