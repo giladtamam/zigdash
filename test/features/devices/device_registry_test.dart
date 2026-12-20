@@ -280,13 +280,107 @@ void main() {
 
     test('a tile that is right is not written again', () async {
       final id = await tileOf(door(contact));
-      final before = (await PanelDao(db).getById(id))!;
+      final tile = (await PanelDao(db).getById(id))!;
+
+      expect(freshDeviceTileConfig(tile, door(contact)), isNull);
+    });
+
+    test('a rich device is right after one copy: no write at each message',
+        () async {
+      const rich = <Object?>[
+        {
+          'type': 'light',
+          'features': [
+            {'type': 'binary', 'name': 'state', 'property': 'state_l1', 'access': 7, 'value_on': 'ON', 'value_off': 'OFF', 'endpoint': 'l1'},
+            {'type': 'numeric', 'name': 'brightness', 'property': 'brightness_l1', 'access': 7, 'value_min': 0, 'value_max': 254, 'endpoint': 'l1'},
+            {'type': 'numeric', 'name': 'color_temp', 'property': 'color_temp', 'access': 7, 'unit': 'mired', 'value_min': 153.5, 'value_max': 500},
+            {'type': 'composite', 'name': 'color_xy', 'property': 'color', 'access': 7, 'features': [
+              {'type': 'numeric', 'name': 'x', 'property': 'x', 'access': 7},
+              {'type': 'numeric', 'name': 'y', 'property': 'y', 'access': 7},
+            ]},
+          ],
+        },
+        {'type': 'enum', 'name': 'power_on_behavior', 'property': 'power_on_behavior', 'access': 7, 'values': ['off', 'on', 1, true], 'category': 'config'},
+        {'type': 'cover', 'features': [
+          {'type': 'enum', 'name': 'state', 'property': 'state', 'access': 3, 'values': ['OPEN', 'CLOSE', 'STOP']},
+          {'type': 'numeric', 'name': 'position', 'property': 'position', 'access': 7, 'value_min': 0, 'value_max': 100, 'unit': '%'},
+        ]},
+        ...linkOnly,
+      ];
+      final id = await tileOf(door(const [], model: null));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(rich)]);
+
+      final tile = (await PanelDao(db).getById(id))!;
+      expect((await config(id)).profile.normal, isNotEmpty);
+      expect(freshDeviceTileConfig(tile, door(rich)), isNull);
+    });
+
+    test('only the model changed: the tile takes it', () async {
+      final id = await tileOf(door(contact));
+
+      await registry.sync(
+          'c1', 'zigbee2mqtt', [door(contact, model: 'SNZB-04PR2')]);
+
+      final c = await config(id);
+      expect(c.model, 'SONOFF SNZB-04PR2');
+      expect(c.profile.deviceClass, DeviceClass.contact);
+    });
+
+    test('a tile with no model takes it from a device with nothing to show',
+        () async {
+      final id = await tileOf(door(const [], model: null));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(linkOnly)]);
+
+      final c = await config(id);
+      expect(c.model, 'SONOFF SNZB-04P');
+      expect(c.profile.deviceClass, DeviceClass.generic);
+      final tile = (await PanelDao(db).getById(id))!;
+      expect(freshDeviceTileConfig(tile, door(linkOnly)), isNull);
+    });
+
+    test('a copy that cannot be read is replaced', () async {
+      final id = await tileOf(door(contact));
+      await dao.setConfig(id, '{"profile": 7}');
 
       await registry.sync('c1', 'zigbee2mqtt', [door(contact)]);
 
-      final after = (await PanelDao(db).getById(id))!;
-      expect(after.config, before.config);
-      expect(after.updatedAt, before.updatedAt);
+      expect((await config(id)).profile.deviceClass, DeviceClass.contact);
+    });
+
+    test('an expose that cannot be read stops nothing', () async {
+      final id = await tileOf(door(contact));
+      const odd = <Object?>[
+        {'type': 'numeric', 'name': 'x', 'property': 'x', 'access': 'one', 'value_min': 'low'},
+        7,
+        'text',
+      ];
+      final other = await panels.create(
+        dashboardId: dash,
+        name: 'Lamp',
+        type: PanelType.toggle,
+        topic: 'set',
+        subscribeTopic: '',
+        topicPrefixOverride: 'zigbee2mqtt/lamp',
+        config: PanelConfig.defaultFor(PanelType.toggle),
+      );
+
+      await registry.sync(
+          'c1', 'zigbee2mqtt', [door(odd), _dev('lamp', '0x1')]);
+
+      expect((await config(id)).profile.deviceClass, DeviceClass.contact);
+      expect((await PanelDao(db).getById(other))!.deviceIeee, '0x1');
+    });
+
+    test('two tiles of one device both take it', () async {
+      final a = await tileOf(door(const [], model: null));
+      final b = await tileOf(door(const [], model: null));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(contact)]);
+
+      expect((await config(a)).profile.deviceClass, DeviceClass.contact);
+      expect((await config(b)).profile.deviceClass, DeviceClass.contact);
     });
 
     test('what the device can do changed: the tile takes it', () async {

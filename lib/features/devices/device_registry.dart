@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database/daos/device_registry_dao.dart';
@@ -60,7 +61,7 @@ class DeviceRegistry {
           }
         }
         if (device != null && tile.type == PanelType.device) {
-          final fresh = _freshConfig(tile, device);
+          final fresh = freshDeviceTileConfig(tile, device);
           if (fresh != null) await _dao.setConfig(tile.id, fresh.encode());
         }
         continue;
@@ -103,17 +104,30 @@ class DeviceRegistry {
 /// that joined half-read has nothing to show then, and Zigbee2MQTT fills it
 /// in later (or changes it with an update). The new copy for [tile], or null
 /// when the one it has is right. A device with nothing to show now (being
-/// read again, or no longer supported) never empties a tile.
-DeviceTileConfig? _freshConfig(Panel tile, Z2mDevice device) {
-  final profile = classifyExposes(device.rawExposes);
-  if (profile.normal.isEmpty) return null;
-  final model = deviceModelLabel(device);
+/// read again, or no longer supported) never empties a tile: it can only
+/// give a tile that has no model its model.
+@visibleForTesting
+DeviceTileConfig? freshDeviceTileConfig(Panel tile, Z2mDevice device) {
   DeviceTileConfig? has;
   try {
     final c = PanelConfig.decode(tile.type, tile.config);
     if (c is DeviceTileConfig) has = c;
   } catch (_) {
     // A copy that can't be read is replaced.
+  }
+  final model = deviceModelLabel(device);
+  final DeviceProfile profile;
+  try {
+    profile = classifyExposes(device.rawExposes);
+  } catch (_) {
+    // An expose we can't read (an add-on's own): the tile stays as it is,
+    // and the rest of the sync goes on.
+    return null;
+  }
+  if (profile.normal.isEmpty) {
+    return has != null && has.model == null && model != null
+        ? DeviceTileConfig(profile: has.profile, model: model)
+        : null;
   }
   if (has != null &&
       json.encode(has.profile.toJson()) == json.encode(profile.toJson()) &&
