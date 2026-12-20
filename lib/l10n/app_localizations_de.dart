@@ -7805,5 +7805,57 @@ class AppLocalizationsDe extends AppLocalizations {
   String get plusChatRowNo => 'Teil von ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Monatlich oder jährlich';
+
+  @override
+  String get plusWayRelayBody =>
+      'Über das verschlüsselte ZigDash-Relay. Kein VPN, nichts am Router zu öffnen. Teil von Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Dieses Zuhause von überall steuern, mit Plus';
+
+  @override
+  String get plusSetUp => 'Mit Plus einrichten';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Dein Gründer-Pass endet am $date. Mit ZigDash Plus bleiben Fernsteuerung und Chat, ohne etwas neu einzurichten.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Dein Gründer-Pass ist am $date abgelaufen. ZigDash Plus bringt Fernsteuerung und Chat zurück, ohne etwas neu einzurichten.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Dein Gründer-Pass ist abgelaufen. ZigDash Plus bringt Fernsteuerung und Chat zurück, ohne etwas neu einzurichten.';
+
+  @override
+  String get plusUseTitle => 'Deinen Plus-Kauf für dieses Zuhause verwenden?';
+
+  @override
+  String get plusUseBody =>
+      'Fernsteuerung und Chat dieses Zuhauses gehen auf deinen Plus-Kauf über: dieselben Telefone und Chat-Verknüpfungen, nichts neu einzurichten. Ein Kauf gilt für ein Zuhause.';
+
+  @override
+  String get plusUse => 'Plus für dieses Zuhause verwenden';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus ist 14 Tage lang an';
+
+  @override
+  String get plusTrialEndingTitle => 'Dein Plus-Test endet in 2 Tagen';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Danach bleibt alles, was du eingerichtet hast; Wochen- und Monatsansicht und neue Automationen ab der vierten brauchen Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play bestätigt keinen Kauf von ZigDash Plus für dieses Zuhause.';
+
+  @override
   String get plusTerms => 'Nutzungsbedingungen';
 }

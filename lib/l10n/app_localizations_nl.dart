@@ -7779,5 +7779,56 @@ class AppLocalizationsNl extends AppLocalizations {
   String get plusChatRowNo => 'Onderdeel van ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Per maand of per jaar';
+
+  @override
+  String get plusWayRelayBody =>
+      'Via de versleutelde relay van ZigDash. Geen VPN, niets openzetten op je router. Onderdeel van Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle => 'Bedien dit huis overal, met Plus';
+
+  @override
+  String get plusSetUp => 'Instellen met Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Je oprichterspas loopt af op $date. Met ZigDash Plus houd je bediening op afstand en Chat, zonder iets opnieuw in te stellen.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Je oprichterspas is afgelopen op $date. ZigDash Plus brengt bediening op afstand en Chat terug, zonder iets opnieuw in te stellen.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Je oprichterspas is afgelopen. ZigDash Plus brengt bediening op afstand en Chat terug, zonder iets opnieuw in te stellen.';
+
+  @override
+  String get plusUseTitle => 'Je Plus-aankoop voor dit huis gebruiken?';
+
+  @override
+  String get plusUseBody =>
+      'Bediening op afstand en Chat van dit huis gaan over op je Plus-aankoop: dezelfde telefoons en Chat-koppelingen, niets opnieuw in te stellen. Eén aankoop dekt één huis.';
+
+  @override
+  String get plusUse => 'Plus voor dit huis gebruiken';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus staat 14 dagen aan';
+
+  @override
+  String get plusTrialEndingTitle => 'Je Plus-proef eindigt over 2 dagen';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Daarna blijft alles wat je instelde; de week- en maandweergave en nieuwe automatiseringen na de derde vragen Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play bevestigt geen aankoop van ZigDash Plus voor dit huis.';
+
+  @override
   String get plusTerms => 'Gebruiksvoorwaarden';
 }

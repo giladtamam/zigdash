@@ -7750,5 +7750,57 @@ class AppLocalizationsCs extends AppLocalizations {
   String get plusChatRowNo => 'Součást ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Měsíčně nebo ročně';
+
+  @override
+  String get plusWayRelayBody =>
+      'Přes šifrované relé ZigDash. Bez VPN, na routeru není třeba nic otevírat. Součást Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Ovládejte tuto domácnost odkudkoli, s Plus';
+
+  @override
+  String get plusSetUp => 'Nastavit s Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Zakladatelská propustka končí $date. Se ZigDash Plus dálkové ovládání a Chat zůstanou, bez nového nastavování.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Zakladatelská propustka skončila $date. ZigDash Plus vrátí dálkové ovládání a Chat, bez nového nastavování.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Zakladatelská propustka skončila. ZigDash Plus vrátí dálkové ovládání a Chat, bez nového nastavování.';
+
+  @override
+  String get plusUseTitle => 'Použít nákup Plus pro tento domov?';
+
+  @override
+  String get plusUseBody =>
+      'Dálkové ovládání a Chat tohoto domova přejdou na váš nákup Plus: stejné telefony i propojení Chatu, nic se znovu nenastavuje. Jeden nákup platí pro jeden domov.';
+
+  @override
+  String get plusUse => 'Použít Plus pro tento domov';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus je zapnuté na 14 dní';
+
+  @override
+  String get plusTrialEndingTitle => 'Zkušební doba Plus končí za 2 dny';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Potom vše, co jste nastavili, zůstane; týdenní a měsíční pohled a nové automatizace nad tři potřebují Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play nepotvrzuje nákup ZigDash Plus pro tento domov.';
+
+  @override
   String get plusTerms => 'Podmínky použití';
 }

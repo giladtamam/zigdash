@@ -7776,5 +7776,57 @@ class AppLocalizationsPt extends AppLocalizations {
   String get plusChatRowNo => 'Parte do ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Por mês ou por ano';
+
+  @override
+  String get plusWayRelayBody =>
+      'Pelo relay criptografado do ZigDash. Sem VPN, nada para abrir no roteador. Parte do Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Controle esta casa de qualquer lugar, com Plus';
+
+  @override
+  String get plusSetUp => 'Configurar com o Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Seu passe de fundador termina em $date. Com o ZigDash Plus você mantém o controle remoto e o Chat, sem configurar nada de novo.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Seu passe de fundador terminou em $date. O ZigDash Plus traz de volta o controle remoto e o Chat, sem configurar nada de novo.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Seu passe de fundador terminou. O ZigDash Plus traz de volta o controle remoto e o Chat, sem configurar nada de novo.';
+
+  @override
+  String get plusUseTitle => 'Usar sua compra do Plus para esta casa?';
+
+  @override
+  String get plusUseBody =>
+      'O controle remoto e o Chat desta casa passam para sua compra do Plus: os mesmos telefones e vínculos do Chat, nada para configurar de novo. Uma compra cobre uma casa.';
+
+  @override
+  String get plusUse => 'Usar o Plus para esta casa';
+
+  @override
+  String get plusTrialStartedTitle => 'O Plus está ativo por 14 dias';
+
+  @override
+  String get plusTrialEndingTitle => 'Seu teste do Plus termina em 2 dias';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Depois, tudo o que você configurou fica; as vistas de semana e mês e as novas automações acima de três precisam do Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'O Google Play não confirma uma compra do ZigDash Plus para esta casa.';
+
+  @override
   String get plusTerms => 'Termos de utilização';
 }

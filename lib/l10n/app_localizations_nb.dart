@@ -7736,5 +7736,58 @@ class AppLocalizationsNb extends AppLocalizations {
   String get plusChatRowNo => 'En del av ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Per måned eller per år';
+
+  @override
+  String get plusWayRelayBody =>
+      'Via ZigDash sitt krypterte relé. Ingen VPN, ingenting å åpne i ruteren. En del av Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Styr dette hjemmet fra hvor som helst, med Plus';
+
+  @override
+  String get plusSetUp => 'Sett opp med Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Grunnleggerpasset ditt slutter $date. Med ZigDash Plus beholder du fjernstyring og Chat, uten å sette opp noe på nytt.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Grunnleggerpasset ditt sluttet $date. ZigDash Plus gir deg fjernstyring og Chat tilbake, uten å sette opp noe på nytt.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Grunnleggerpasset ditt er slutt. ZigDash Plus gir deg fjernstyring og Chat tilbake, uten å sette opp noe på nytt.';
+
+  @override
+  String get plusUseTitle => 'Bruke Plus-kjøpet ditt for dette hjemmet?';
+
+  @override
+  String get plusUseBody =>
+      'Fjernstyring og Chat for dette hjemmet flyttes til Plus-kjøpet ditt: de samme telefonene og Chat-koblingene, ingenting å sette opp på nytt. Ett kjøp dekker ett hjem.';
+
+  @override
+  String get plusUse => 'Bruk Plus for dette hjemmet';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus er på i 14 dager';
+
+  @override
+  String get plusTrialEndingTitle =>
+      'Plus-prøveperioden din slutter om 2 dager';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Etterpå blir alt du har satt opp, værende; uke- og månedsvisningen og nye automasjoner utover tre krever Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play bekrefter ikke et kjøp av ZigDash Plus for dette hjemmet.';
+
+  @override
   String get plusTerms => 'Bruksvilkår';
 }

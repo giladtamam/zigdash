@@ -7644,5 +7644,56 @@ class AppLocalizationsHe extends AppLocalizations {
   String get plusChatRowNo => 'חלק מ-ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'לפי חודש או לפי שנה';
+
+  @override
+  String get plusWayRelayBody =>
+      'דרך הממסר המוצפן של ZigDash. בלי VPN ובלי לפתוח שום דבר בנתב. חלק מ־Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle => 'שליטה בבית הזה מכל מקום, עם Plus';
+
+  @override
+  String get plusSetUp => 'הגדרה עם Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'כרטיס המייסדים מסתיים ב-$date. עם ZigDash Plus השליטה מרחוק והצ\'אט נשארים, בלי להגדיר שום דבר מחדש.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'כרטיס המייסדים הסתיים ב-$date. ZigDash Plus מחזיר את השליטה מרחוק ואת הצ\'אט, בלי להגדיר שום דבר מחדש.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'כרטיס המייסדים הסתיים. ZigDash Plus מחזיר את השליטה מרחוק ואת הצ\'אט, בלי להגדיר שום דבר מחדש.';
+
+  @override
+  String get plusUseTitle => 'להשתמש ברכישת ה-Plus לבית הזה?';
+
+  @override
+  String get plusUseBody =>
+      'השליטה מרחוק והצ\'אט של הבית הזה יעברו לרכישת ה-Plus: אותם טלפונים ואותם קישורי צ\'אט, בלי להגדיר שום דבר מחדש. רכישה אחת מכסה בית אחד.';
+
+  @override
+  String get plusUse => 'שימוש ב-Plus לבית הזה';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus פעיל ל-14 יום';
+
+  @override
+  String get plusTrialEndingTitle => 'הניסיון של Plus מסתיים בעוד יומיים';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'אחרי שהוא מסתיים, כל מה שהגדרתם נשאר; תצוגות השבוע והחודש ואוטומציות חדשות מעבר לשלוש דורשות Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play לא מאשר רכישה של ZigDash Plus לבית הזה.';
+
+  @override
   String get plusTerms => 'תנאי שימוש';
 }

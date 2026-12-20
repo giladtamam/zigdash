@@ -7765,5 +7765,58 @@ class AppLocalizationsRu extends AppLocalizations {
   String get plusChatRowNo => 'Входит в ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Помесячно или на год';
+
+  @override
+  String get plusWayRelayBody =>
+      'Через зашифрованный ретранслятор ZigDash. Без VPN, на роутере ничего открывать не нужно. Входит в Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Управляйте этим домом откуда угодно, с Plus';
+
+  @override
+  String get plusSetUp => 'Настроить с Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Пропуск основателя заканчивается $date. С ZigDash Plus удалённое управление и Chat останутся, ничего не нужно настраивать заново.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Пропуск основателя закончился $date. ZigDash Plus вернёт удалённое управление и Chat, ничего не нужно настраивать заново.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Пропуск основателя закончился. ZigDash Plus вернёт удалённое управление и Chat, ничего не нужно настраивать заново.';
+
+  @override
+  String get plusUseTitle => 'Использовать покупку Plus для этого дома?';
+
+  @override
+  String get plusUseBody =>
+      'Удалённое управление и Chat этого дома перейдут на вашу покупку Plus: те же телефоны и привязки Chat, ничего не нужно настраивать заново. Одна покупка — один дом.';
+
+  @override
+  String get plusUse => 'Использовать Plus для этого дома';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus включён на 14 дней';
+
+  @override
+  String get plusTrialEndingTitle =>
+      'Пробный период Plus закончится через 2 дня';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'После него всё настроенное останется; виды за неделю и месяц и новые автоматизации сверх трёх требуют Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play не подтверждает покупку ZigDash Plus для этого дома.';
+
+  @override
   String get plusTerms => 'Условия использования';
 }

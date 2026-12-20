@@ -7810,5 +7810,57 @@ class AppLocalizationsFr extends AppLocalizations {
   String get plusChatRowNo => 'Inclus dans ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Au mois ou à l\'année';
+
+  @override
+  String get plusWayRelayBody =>
+      'Par le relais chiffré de ZigDash. Pas de VPN, rien à ouvrir sur votre routeur. Inclus dans Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Commandez ce domicile de partout, avec Plus';
+
+  @override
+  String get plusSetUp => 'Configurer avec Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Votre pass fondateur se termine le $date. Avec ZigDash Plus, vous gardez le contrôle à distance et Chat, sans rien reconfigurer.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Votre pass fondateur s\'est terminé le $date. ZigDash Plus rétablit le contrôle à distance et Chat, sans rien reconfigurer.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Votre pass fondateur est terminé. ZigDash Plus rétablit le contrôle à distance et Chat, sans rien reconfigurer.';
+
+  @override
+  String get plusUseTitle => 'Utiliser votre achat Plus pour cette maison ?';
+
+  @override
+  String get plusUseBody =>
+      'Le contrôle à distance et Chat de cette maison passent sur votre achat Plus : les mêmes téléphones et liens Chat, rien à reconfigurer. Un achat couvre une maison.';
+
+  @override
+  String get plusUse => 'Utiliser Plus pour cette maison';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus est activé pour 14 jours';
+
+  @override
+  String get plusTrialEndingTitle => 'Votre essai Plus se termine dans 2 jours';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Ensuite, tout ce que vous avez configuré reste ; les vues semaine et mois et les nouvelles automatisations au-delà de trois demandent Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play ne confirme aucun achat de ZigDash Plus pour cette maison.';
+
+  @override
   String get plusTerms => 'Conditions d\'utilisation';
 }

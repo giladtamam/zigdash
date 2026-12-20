@@ -13338,6 +13338,90 @@ abstract class AppLocalizations {
   /// **'Part of ZigDash Plus'**
   String get plusChatRowNo;
 
+  /// No description provided for @plusStepNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'By the month or the year'**
+  String get plusStepNeeded;
+
+  /// No description provided for @plusWayRelayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Through ZigDash\'s encrypted relay. No VPN, nothing to open on your router. Part of Plus.'**
+  String get plusWayRelayBody;
+
+  /// No description provided for @plusRemoteSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Control this home from anywhere, with Plus'**
+  String get plusRemoteSettingsSubtitle;
+
+  /// No description provided for @plusSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up with Plus'**
+  String get plusSetUp;
+
+  /// No description provided for @plusFounderEndsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your founder\'s pass ends on {date}. ZigDash Plus keeps remote control and Chat, with nothing to set up again.'**
+  String plusFounderEndsOn(String date);
+
+  /// No description provided for @plusFounderEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your founder\'s pass ended on {date}. ZigDash Plus brings remote control and Chat back, with nothing to set up again.'**
+  String plusFounderEnded(String date);
+
+  /// No description provided for @plusFounderEndedNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your founder\'s pass ended. ZigDash Plus brings remote control and Chat back, with nothing to set up again.'**
+  String get plusFounderEndedNoDate;
+
+  /// No description provided for @plusUseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your Plus purchase for this Home?'**
+  String get plusUseTitle;
+
+  /// No description provided for @plusUseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control and Chat for this Home move to your Plus purchase: the same phones and Chat links, nothing to set up again. A purchase covers one Home.'**
+  String get plusUseBody;
+
+  /// No description provided for @plusUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Plus for this Home'**
+  String get plusUse;
+
+  /// No description provided for @plusTrialStartedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus is on for 14 days'**
+  String get plusTrialStartedTitle;
+
+  /// No description provided for @plusTrialEndingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Plus trial ends in 2 days'**
+  String get plusTrialEndingTitle;
+
+  /// No description provided for @plusTrialAfterEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'After it ends, everything you set up stays; the week and month views and new automations past three need Plus.'**
+  String get plusTrialAfterEnd;
+
+  /// No description provided for @plusChatFailPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play doesn\'t confirm a ZigDash Plus purchase for this Home.'**
+  String get plusChatFailPurchase;
+
   /// Link to the Terms of Use on the ZigDash Plus screen.
   ///
   /// In en, this message translates to:

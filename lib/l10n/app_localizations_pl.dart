@@ -7785,5 +7785,58 @@ class AppLocalizationsPl extends AppLocalizations {
   String get plusChatRowNo => 'Część ZigDash Plus';
 
   @override
+  String get plusStepNeeded => 'Co miesiąc lub co rok';
+
+  @override
+  String get plusWayRelayBody =>
+      'Przez szyfrowany przekaźnik ZigDash. Bez VPN, bez otwierania czegokolwiek na routerze. Część Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Steruj tym domem z dowolnego miejsca, z Plus';
+
+  @override
+  String get plusSetUp => 'Skonfiguruj z Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Przepustka założyciela kończy się $date. Z ZigDash Plus zachowasz sterowanie zdalne i Chat, bez ponownej konfiguracji.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Przepustka założyciela skończyła się $date. ZigDash Plus przywróci sterowanie zdalne i Chat, bez ponownej konfiguracji.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Przepustka założyciela się skończyła. ZigDash Plus przywróci sterowanie zdalne i Chat, bez ponownej konfiguracji.';
+
+  @override
+  String get plusUseTitle => 'Użyć zakupu Plus dla tego domu?';
+
+  @override
+  String get plusUseBody =>
+      'Sterowanie zdalne i Chat tego domu przejdą na Twój zakup Plus: te same telefony i powiązania Chatu, nic do ponownej konfiguracji. Jeden zakup obejmuje jeden dom.';
+
+  @override
+  String get plusUse => 'Użyj Plus dla tego domu';
+
+  @override
+  String get plusTrialStartedTitle => 'Plus działa przez 14 dni';
+
+  @override
+  String get plusTrialEndingTitle =>
+      'Twój okres próbny Plus kończy się za 2 dni';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Potem wszystko, co ustawiłeś, zostaje; widoki tygodnia i miesiąca oraz nowe automatyzacje powyżej trzech wymagają Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play nie potwierdza zakupu ZigDash Plus dla tego domu.';
+
+  @override
   String get plusTerms => 'Warunki korzystania';
 }
