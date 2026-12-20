@@ -395,6 +395,47 @@ void main() {
       expect(freshDeviceTileConfig(tile, door(linkOnly)), isNull);
     });
 
+    test('a list that is longer but lacks what the tile has changes nothing',
+        () async {
+      const other = <Object?>[
+        {'type': 'numeric', 'name': 'battery', 'property': 'battery', 'access': 1, 'unit': '%', 'category': 'diagnostic'},
+        {'type': 'enum', 'name': 'action', 'property': 'action', 'access': 1, 'values': ['single'], 'category': 'diagnostic'},
+      ];
+      final id = await tileOf(door(linkOnly));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(other)]);
+
+      final c = await config(id);
+      expect(c.profile.feature('linkquality'), isNotNull);
+      expect(c.profile.feature('battery'), isNull);
+    });
+
+    test('the same properties with other details change nothing', () async {
+      const changed = <Object?>[
+        {'type': 'numeric', 'name': 'linkquality', 'property': 'linkquality', 'access': 1, 'unit': 'lqi', 'value_max': 255, 'category': 'diagnostic'},
+      ];
+      final id = await tileOf(door(linkOnly));
+      final tile = (await PanelDao(db).getById(id))!;
+
+      expect(freshDeviceTileConfig(tile, door(changed)), isNull);
+    });
+
+    test('a tile that shows a door keeps it when the list has it as a detail',
+        () async {
+      const demoted = <Object?>[
+        {'type': 'binary', 'name': 'contact', 'property': 'contact', 'access': 1, 'value_on': false, 'value_off': true, 'category': 'diagnostic'},
+        {'type': 'numeric', 'name': 'battery', 'property': 'battery', 'access': 1, 'unit': '%', 'category': 'diagnostic'},
+        {'type': 'numeric', 'name': 'voltage', 'property': 'voltage', 'access': 1, 'unit': 'mV', 'category': 'diagnostic'},
+      ];
+      final id = await tileOf(door(contact));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(demoted)]);
+
+      final c = await config(id);
+      expect(c.profile.deviceClass, DeviceClass.contact);
+      expect(c.profile.feature('voltage'), isNull);
+    });
+
     test('a copy that cannot be read is replaced by a button too', () async {
       final id = await tileOf(door(contact));
       await dao.setConfig(id, 'not json');
