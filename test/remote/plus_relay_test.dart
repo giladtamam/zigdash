@@ -589,10 +589,35 @@ void main() {
       now = _t0.add(const Duration(minutes: 61));
       expect(await keeper.run(playSpoke: true), {'c1': PlanKept.posted});
       expect(fixed, 1);
-      expect(prefs.getInt(planRetriesKey('c1')), 1);
-      // Fine again: the count is gone with the next look.
-      now = _t0.add(const Duration(hours: 3));
+      // Paid again: the count is gone at once, so the next failed payment
+      // gets its quick looks.
+      expect(prefs.getInt(planRetriesKey('c1')), isNull);
+    });
+
+    test('Fix it in Google Play was tapped: back two minutes later, the Home is looked at whatever the waits were', () async {
+      await bound();
+      answers[_get] = [(200, _plus(issue: true))];
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+      for (var m = 0; m <= 20; m += 2) {
+        now = _t0.add(Duration(minutes: m));
+        await keeper.run();
+      }
+      now = _t0.add(const Duration(minutes: 22));
+      expect(await keeper.run(), {'c1': PlanKept.waited});
+      await planLookSoon(prefs, 'c1');
+      answers[_get] = [(200, _plus(issue: true)), (200, _plus())];
+      now = _t0.add(const Duration(minutes: 24));
+      expect(await keeper.run(), {'c1': PlanKept.posted});
+      expect(fixed, 1);
+    });
+
+    test('a token the relay refused, then bound from the Remote screen: the old answer is forgotten', () async {
+      await bound(token: 'sub-token-1');
+      await prefs.setString(planTriedKey('c1'), '${PlanPostResult.noPurchase.name}:${planTokenHash(purchase!)}');
+      await store.writePlanSent('c1', planTokenHash(purchase!));
+      answers[_get] = [(200, _plus())];
       expect(await keeper.run(), {'c1': PlanKept.fine});
+      expect(prefs.getString(planTriedKey('c1')), isNull);
       expect(prefs.getInt(planRetriesKey('c1')), isNull);
     });
 
@@ -723,12 +748,20 @@ void main() {
       expect(paths(), [_plan, _get]);
     });
 
-    test('503 (Plus switched off) records nothing: the next resume tries again, and nothing locks', () async {
+    test('503 or 429 for a new token records no answer: tried again with the waits, never at every resume', () async {
       await bound(token: 'old-token');
-      answers[_plan] = [(503, null)];
-      expect(await keeper.run(), {'c1': PlanKept.tryLater});
-      expect(await keeper.run(), {'c1': PlanKept.tryLater});
-      expect(paths(), [_plan, _plan]);
+      answers[_plan] = [(503, null), (429, {'error': 'too many attempts'})];
+      var posts = 0;
+      for (var m = 0; m <= 60; m += 2) {
+        now = _t0.add(Duration(minutes: m));
+        if ((await keeper.run())['c1'] == PlanKept.tryLater) posts++;
+      }
+      // Minutes 0, 2, 4 quick; then 20, 36, 52: under the relay's ten an hour.
+      expect(posts, 6);
+      expect(paths(), List.filled(6, _plan));
+      // Play speaks: no wait.
+      now = _t0.add(const Duration(minutes: 61));
+      expect(await keeper.run(playSpoke: true), {'c1': PlanKept.tryLater});
       final s = (await store.readFounder('c1'))!;
       expect([s.plus, s.ended], [true, false]);
       expect(prefs.getString(planTriedKey('c1')), isNull);

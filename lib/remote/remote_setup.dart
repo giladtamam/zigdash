@@ -431,7 +431,8 @@ class RemoteSetup {
         await _noteEnd(connectionId, deleted: true);
         return FounderUpgradeResult.deleted;
     }
-    return status >= 500 ? FounderUpgradeResult.unreachable : FounderUpgradeResult.refused;
+    // 429: the relay's hourly limit for this Home. Later, not refused.
+    return status >= 500 || status == 429 ? FounderUpgradeResult.unreachable : FounderUpgradeResult.refused;
   }
 
   /// Binds the Home to this phone's Plus [token] (`POST /v1/homes/<id>/plan`).

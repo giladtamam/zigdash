@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import 'package:zigdash/features/pro/plus_screen.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -83,6 +85,34 @@ void main() {
     expect(opened, [Uri.parse(plusManageUrl)]);
     expect(plusManageUrl,
         'https://play.google.com/store/account/subscriptions?sku=zigdash_plus&package=com.giladtamam.zigdash');
+  });
+
+  testWidgets('the tap forgets the waits, so the Home is looked at on the way back', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      planCheckedKey('c1'): _t0.millisecondsSinceEpoch,
+      planRetriesKey('c1'): 5,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    FlutterSecureStorage.setMockInitialValues({'remote_plan_sent::c1': planTokenHash('sub-token')});
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        proPlusBuildProvider.overrideWithValue(true),
+        proKindProvider.overrideWith((ref) => ProKind.plus),
+        founderStatusProvider.overrideWith((ref, _) async => _home()),
+        plusLinkOpenerProvider.overrideWithValue((uri) async {}),
+      ],
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: PlanPaymentCard(connectionId: 'c1')),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fix it in Google Play'));
+    await tester.pump();
+    expect(prefs.getInt(planCheckedKey('c1')), isNull);
+    expect(prefs.getInt(planRetriesKey('c1')), isNull);
   });
 
   testWidgets('a plus Home that is paid: nothing', (tester) async {

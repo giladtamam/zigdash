@@ -42,6 +42,19 @@ const planRetrySlowEvery = Duration(minutes: 15);
 /// How many looks in a row found this Home waiting to be put right.
 String planRetriesKey(String connectionId) => 'plan_retries::$connectionId';
 
+/// The hash of a token whose post got no answer (the relay down, Plus
+/// switched off, its hourly limit): posted again with the same waits, not
+/// at every resume.
+String planLaterKey(String connectionId) => 'plan_later::$connectionId';
+
+/// The person is on their way to Google Play to fix a payment: the next
+/// resume looks at once, whatever the waits were.
+Future<void> planLookSoon(SharedPreferences prefs, String connectionId) async {
+  await prefs.remove(planCheckedKey(connectionId));
+  await prefs.remove(planRetriesKey(connectionId));
+  await prefs.remove(planLaterKey(connectionId));
+}
+
 /// What one pass did for a Home (for tests).
 enum PlanKept {
   /// Not this phone's to post: no Plus bound by this phone, not a plus
@@ -213,14 +226,25 @@ class PlanKeeper {
     final now = _now().millisecondsSinceEpoch;
     // A new token (month to year, a resubscribe after a lapse) that the
     // relay hasn't answered yet: posted now.
+    final last = _prefs.getInt(planCheckedKey(id));
     if (hash != sent && !triedThis) {
-      await _prefs.remove(planRetriesKey(id));
+      // Its last post got no answer: the same waits as below, so an outage
+      // never uses up the relay's hourly limit for this Home.
+      if (_prefs.getString(planLaterKey(id)) == hash) {
+        if (playSpoke) await _prefs.remove(planRetriesKey(id));
+        final quick = (_prefs.getInt(planRetriesKey(id)) ?? 0) < planQuickRetries;
+        final wait = quick ? planRetryEvery : planRetrySlowEvery;
+        if (!playSpoke && last != null && now >= last && now - last < wait.inMilliseconds) {
+          return PlanKept.waited;
+        }
+      } else {
+        await _prefs.remove(planRetriesKey(id));
+      }
       return _post(id, token, hash, wasBad: false);
     }
     // Play itself said something changed: the quick looks start over.
     if (playSpoke) await _prefs.remove(planRetriesKey(id));
 
-    final last = _prefs.getInt(planCheckedKey(id));
     if (!playSpoke && last != null && now >= last && now - last < (await _every(id, tried)).inMilliseconds) {
       return PlanKept.waited;
     }
@@ -228,8 +252,14 @@ class PlanKeeper {
     if (status == null) return PlanKept.unreachable;
     await _prefs.setInt(planCheckedKey(id), now);
     _changed?.call(id);
-    final refusedToken = tried != null && tried.startsWith('${PlanPostResult.noPurchase.name}:');
+    var refusedToken = tried != null && tried.startsWith('${PlanPostResult.noPurchase.name}:');
     final bad = status.plus && !status.deleted && (status.ended || status.paymentIssue);
+    if (refusedToken && !bad && hash == sent) {
+      // The token the relay once refused is the one the Home runs on now
+      // (bound from the Remote screen since): the old answer is forgotten.
+      await _prefs.remove(planTriedKey(id));
+      refusedToken = false;
+    }
     if (bad || refusedToken) {
       await _prefs.setInt(planRetriesKey(id), (_prefs.getInt(planRetriesKey(id)) ?? 0) + 1);
     } else {
@@ -245,10 +275,18 @@ class PlanKeeper {
 
   Future<PlanKept> _post(String id, String token, String hash, {required bool wasBad}) async {
     final r = await _setup.postPlan(id, token);
-    // No answer, or Plus switched off on the server: nothing is recorded,
-    // and the next resume tries again.
-    if (r == PlanPostResult.tryLater) return PlanKept.tryLater;
     final now = _now().millisecondsSinceEpoch;
+    if (r == PlanPostResult.tryLater) {
+      // No answer, Plus switched off, or the relay's hourly limit: no
+      // answer is recorded for the token, only when it was tried.
+      await _prefs.setString(planLaterKey(id), hash);
+      await _prefs.setInt(planCheckedKey(id), now);
+      if (!wasBad) {
+        await _prefs.setInt(planRetriesKey(id), (_prefs.getInt(planRetriesKey(id)) ?? 0) + 1);
+      }
+      return PlanKept.tryLater;
+    }
+    await _prefs.remove(planLaterKey(id));
     await _prefs.setString(planTriedKey(id), '${r.name}:$hash');
     await _prefs.setInt(planCheckedKey(id), now);
     if (r == PlanPostResult.homeIsOwner || r == PlanPostResult.homeIsFounder) {
@@ -258,6 +296,7 @@ class PlanKeeper {
     }
     if (!wasBad || r != PlanPostResult.done) _changed?.call(id);
     if (r != PlanPostResult.done) return PlanKept.refused;
+    if (!wasBad) await _prefs.remove(planRetriesKey(id));
     if (wasBad) {
       // The answer to a post is `{kind, expires_at}` only: whether the
       // payment still fails is the status route's to say, so it is asked
@@ -265,6 +304,7 @@ class PlanKeeper {
       final after = await _setup.founderStatus(id);
       _changed?.call(id);
       if (after != null && after.plus && !after.ended && !after.paymentIssue) {
+        await _prefs.remove(planRetriesKey(id));
         _fixed?.call();
       }
     }
