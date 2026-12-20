@@ -1,8 +1,9 @@
 # ZigDash Plus: Pro becomes a subscription
 
-Rev 4, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
-Scored by an independent reviewer: rev 2 = 5/10, rev 3 = 6/10. Rev 4 closes
-the eight findings on rev 3 (marked R1 to R8; F1 to F10 are rev 2's).
+Rev 5, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
+Scored by an independent reviewer: rev 2 = 5/10, rev 3 = 6/10, rev 4 = 7/10.
+Rev 5 closes the four findings on rev 4 (marked S1 to S4; R1 to R8 are rev
+3's, F1 to F10 rev 2's).
 
 ## Why
 
@@ -64,7 +65,11 @@ the owner refunds such a purchase by hand.
   subscriber's screen has one link, "Manage in Google Play". A resubscribe
   made there after a lapse gives a new token that the server cannot find from
   the old one (Play links new to old only), so **the owner opens the app once
-  and the Home is back**; the ended screens say so. Accepted (R3). Play's
+  and the Home is back**; the ended screens say so. Accepted (R3). The same
+  holds if Play's own screen ever lets someone change month to year there:
+  Play ends the old token at once, the sweep switches the Home off, and it is
+  back when the app is next opened (S2). The Plus screen says, beside the
+  link: "After a change in Google Play, open ZigDash once." Play's
   server notifications (Pub/Sub) are the later step if this turns out to hurt;
   they are a new service and are not built now.
 
@@ -98,6 +103,10 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
    revoked, `expires_at` is set to now**, with no slack (R7).
 4. Token change (F2). Play issues a new token on month to year (with
    `linkedPurchaseToken`) and on a resubscribe after expiry (unlinked).
+   - Rebinding is one function used by both routes below: it writes the new
+     token to `plans`, sets `homes.token_hash` and `expires_at`, and if the
+     Home was switched off switches it on and tells the chat service, as the
+     sweep does for a pass that is valid again (S2).
    - `POST /v1/homes` with a plus token whose `linkedPurchaseToken` is bound
      to a Home returns **that** Home (rebinds it), never a second one.
    - `POST /v1/homes/<id>/plan` (phone login, `{store, purchaseToken}`)
@@ -106,13 +115,21 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
      holds today's Pro becomes kind null and its `plans` row is deleted), so
      `/upgrade` becomes an alias of it and `FounderUpgrader` (founder.dart:160)
      keeps working (F6).
+   - **`/plan` never makes a Home worse (S1).** A Home of kind null (today's
+     Pro) is never turned into plus or touched by a plus token: 409
+     `home_is_owner`. A founder Home becomes plus or kind null only through
+     the asked upgrade (the consent step `/upgrade` has today,
+     founder.dart:154), never by the automatic post.
    - `POST /v1/homes` and `/plan` answer `{kind, expires_at}` (server.mjs:1014
      answers neither today), and the app stores them (R5).
-   - The app posts `/plan` by itself whenever the token it holds differs from
-     the one it last sent for a Home, **and whenever its own billing says
-     unlocked while `GET /v1/homes/<id>` says `ended` or `payment_issue`**
-     (a card fixed from Google's email keeps the same token, so nothing else
-     would tell the server) (R3).
+   - The app posts `/plan` by itself **only for a Home whose stored kind is
+     `plus`** (S1), at every start and resume (S2: today the Home is read
+     only on the Remote and Chat screens), when the phone holds a valid Plus
+     and either its token differs from the one last sent for that Home, or
+     `GET /v1/homes/<id>` says `ended` or `payment_issue` (a card fixed from
+     Google's email keeps the same token, so nothing else would tell the
+     server) (R3). At most once per resume, and no more than hourly when
+     nothing changed.
 5. Sweep (the existing hourly one): **every hour** for a plus Home in grace,
    on hold, or ended less than 30 days ago (so a card fixed outside the app
    brings the Home back within the hour, R3); once a day when `expires_at` is
@@ -203,7 +220,13 @@ founder (R5):
   the server now answers, stops hardcoding `kind: null` after an upgrade, and
   `_noteRefusal` handles `plan_ended`.
 - `chatTicket` sends no purchase token for a plus Home (the server asks
-  `entitled`), so Chat works on a second phone paired to the Home.
+  `entitled`), and `chatRowStateOf` (chat_linker.dart:289-292, 310) lets a
+  phone paired to an active plus Home in without a purchase of its own, as it
+  does for a founder Home, so Chat works on a second phone (S3).
+- `chat_api.dart:134` and `_noteEnd` handle `plan_ended` beside `pass_ended`;
+  `remote_setup.dart:262` no longer assumes `'founder'` for an empty cache
+  (it asks the server); `resumeFounderUpgrade` (founder_ui.dart:51) also runs
+  for an ended plus Home whose owner now holds Plus or Pro (S3).
 - Ended plan, on `remote_screen.dart:478`, `chat_linker.dart:311` and
   `people_route.dart:134`: "Your plan ended. Everything is kept until <date>"
   with one button, "Get Plus".
@@ -232,8 +255,11 @@ Analytics: the `pro` event gains `plan` (`month`, `year`, `owner`), `trial`
 
 ## Words (before the Play submission, not after) (F8, F10)
 
-- lib/l10n, 13 languages: every key that names Pro as the thing on sale or
-  promises one payment. Known: `proTitle`, `proAbout`, `proScreenIntro`,
+- lib/l10n, 13 languages. **The shared `pro*` keys are not rewritten before
+  stage 5 (S4)**: the App Store build's Pro screen (pro_screen.dart:206-330)
+  reads them while it still sells one-time Pro. The Play build gets new
+  `plus*` keys and its own screen; the old keys are deleted with stage 5.
+  Keys the Play build must stop showing or replace with a `plus*` twin: `proTitle`, `proAbout`, `proScreenIntro`,
   `proGet*`, `proRemoteFair`, `proOnce*`, `proBuy*`, `proRestore*`,
   `proSale*`, `proTrial*`, `founder*`, `remoteSeePro`, `autoCeiling*`,
   `chatRowNoPro`; the list is closed by a grep for "Pro" in app_en.arb at the
