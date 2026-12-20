@@ -1,6 +1,6 @@
-# ZigDash Plus: a subscription for what runs on our server
+# ZigDash Plus: Pro becomes a subscription
 
-Rev 1, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
+Rev 2, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
 
 ## Why
 
@@ -8,49 +8,49 @@ Remote and People run on the owner's server (relay.zigdash.app, the verifier).
 Pro is a one-time 7.99 EUR and promises them for life. The owner cannot promise
 a lifetime service for one payment.
 
-## Owner's answers this plan is built on (2026-12-20)
+## Owner's decisions this plan is built on (2026-12-20)
 
-1. The subscription holds **Remote and unlimited automations**. History for 7
-   and 30 days and the wall tablet extras stay a one-time purchase.
-   (Read from "remove and automation"; confirm.)
-2. **People** (invites, shared gates) is part of the subscription.
-3. Monthly 2.99 EUR **and** a yearly price. 24.99 was only an example: D2.
+1. **No one-time Pro is sold any more. Only Plus**, a subscription that holds
+   everything Pro holds today: History for 7 and 30 days, the wall tablet
+   extras, unlimited automations, Remote, People, Chat.
+2. Monthly 2.99 EUR and a yearly price (24.99 proposed, D2).
+3. Everyone who owns Pro today keeps everything, for good.
 4. Start now.
-5. Everyone who owns Pro today keeps everything, for good.
 
 ## What is sold after this
 
-| | Free | Pro (one-time, as today) | Plus (2.99/month or yearly) | Owners of today's Pro |
-|---|---|---|---|---|
-| Dashboards, devices, 3 automations, alerts, widgets | yes | yes | yes | yes |
-| History 7/30 days, wall tablet extras | | yes | | yes |
-| More than 3 automations | | | yes | yes |
-| Remote, People, Chat | | | yes | yes |
+| | Free | Plus (2.99/month or yearly) | Owners of today's Pro |
+|---|---|---|---|
+| Dashboards, devices, 3 automations, alerts, widgets | yes | yes | yes |
+| History 7/30 days, wall tablet extras | | yes | yes |
+| More than 3 automations | | yes | yes |
+| Remote, People, Chat | | yes | yes |
 
-Working name "ZigDash Plus" (D1). Plus does not include Pro and Pro does not
-include Plus: two plain products, no bundle.
+Plus is the same set of features as Pro, so the app keeps **one** entitlement.
 
 ## The rule for "today's Pro"
 
 Product id `zigdash_pro` means everything, forever, on every store. It is never
-reinterpreted. The reduced one-time Pro is a **new** product, `zigdash_pro_home`
-(same 7.99, D3). `zigdash_pro` stops being sold:
+reinterpreted, and it stops being sold:
 
 - Play: deactivated the day the new Android version is at 100%. Old builds then
   find no product; they already hide Pro in that case (`ProStatus.unavailable`).
 - App Store: stays on sale until the iOS version with Plus ships (stage 5).
   Whoever buys it there until then is an owner of today's Pro. Accepted leak:
   iOS sold 0 Pro in the 30 days read on 2026-12-06.
+- Between the new Android version going live and the deactivation, an old
+  build can still sell `zigdash_pro`. Accepted: those buyers are owners too.
 
-**Check before relying on it (stage 0):** with a licence tester who owns
-`zigdash_pro`, deactivate the product on the internal track's test product and
-confirm `queryPurchasesAsync` still returns it and the verifier's
-`productsv2` call still says PURCHASED. Public reports disagree, Google's docs
-don't say. If owners stop reading as owned, fallback: keep `zigdash_pro`
-active, and the server and app treat it as today's Pro only when its purchase
-time is before the cut date (Play `purchaseCompletionTime`, Apple
-`originalPurchaseDate`); the cut date is set 30 days after the new version is
-live so old builds stop mattering.
+**Check before relying on it (stage 0):** with a licence tester who owns a
+one-time test product, deactivate it and confirm `queryPurchasesAsync` still
+returns it and `productsv2` still says PURCHASED. Public reports disagree and
+Google's docs don't say. If owners stop reading as owned, the product is not
+deactivated: it stays active, the new app never offers it, and old builds are
+closed out with the existing in-app update prompt plus a cut date on the
+server (a `zigdash_pro` bought after the date, by Play `purchaseCompletionTime`
+or Apple `originalPurchaseDate`, is refused with 402 `needs_plus` and the
+owner refunds it by hand). The cut date is 30 days after the new version is
+live.
 
 ## Server (relay/verifier)
 
@@ -84,8 +84,6 @@ Changes:
    or lapsed Home taking Plus. (`/upgrade` stays for `zigdash_pro`.)
 6. The Chat ticket path (server.mjs:1090) asks `entitled(home)` for a plus
    Home instead of `purchaseValid(token)`.
-7. `zigdash_pro_home` is refused everywhere with 402 `needs_plus`.
-
 Lapse (ON_HOLD, EXPIRED, refunded): the Home is switched off like an ended
 founder's pass: Remote and People stop, nothing is deleted for 90 days, and
 it comes back at once when the plan is paid (`/plan` or the sweep).
@@ -100,51 +98,52 @@ it comes back at once when the plan is paid (`/plan` or the sweep).
 
 ## App
 
-Two entitlements where there is one:
+One entitlement, two ways to hold it. `proStatusProvider` answers `unlocked`
+for an owned `zigdash_pro` **or** an active `zigdash_plus`; every gate in the
+app stays where it is (history_sheet, wall_display, wall_display_sheet,
+automations_screen, remote_screen, founder_ui, chat_linker, Settings). A new
+`proKindProvider` (`owner`, `plus`, `none`) is read only by the Pro screen,
+the payment card and analytics. The foss build stays fully unlocked.
 
-- `proStatusProvider` (kept): History and wall. True for `zigdash_pro` and
-  `zigdash_pro_home`.
-- `plusProvider` (new): Remote, People, Chat, automations past three. True for
-  `zigdash_pro` or an active `zigdash_plus`. The foss build stays fully
-  unlocked.
-
-Billing channel (ProBilling.kt, PurchaseFlow.kt): the same contract, asked per
-product: `status`, `offer`, `buy`, `token` take a product argument (`pro`,
-`plus`); `offer` for plus returns both base plans. Play Billing 8 is already
-in; subscriptions need `enablePendingPurchases` unchanged and
-`QueryPurchasesParams` for SUBS. Acknowledge rules in PurchaseFlow apply to
-both.
-
-Gates that move from Pro to Plus: `remote_screen.dart` (300, 417, 461),
-`founder_ui.dart`, `chat_linker.dart:307`, `automations_screen.dart` (627,
-797), the Settings row.
+Billing channel (ProBilling.kt, PurchaseFlow.kt), same contract:
+- `status`: owned `zigdash_pro` first, then `zigdash_plus` (SUBS query). The
+  answer words don't change; a subscription in grace answers `unlocked`, on
+  hold or expired answers `locked`. A second key `plan` says `owner`, `month`
+  or `year`.
+- `offer`: the two base plans of `zigdash_plus` (price, period); the
+  one-time offer and its discount fields go.
+- `buy` takes `month` or `year`. `token` returns the owner's token if there is
+  one, else the subscription's.
+- Acknowledge rules in PurchaseFlow apply to the subscription as they are.
 
 Screens (one action per screen):
-- The Pro screen loses the Remote and automations lines and "every later
-  feature at no extra cost"; it keeps "One payment".
-- A Plus screen, opened from Remote, People and the fourth automation: three
-  lines of what you get, two buttons (month, year), the renewal sentence the
-  stores require, "Manage in Google Play".
-- Owners of today's Pro never see the Plus screen. Their Pro screen says
-  "You have everything, for good."
+- The Pro screen becomes the Plus screen: what you get, two buttons (month,
+  year), the renewal sentence the stores require, "Manage in Google Play".
+  "One payment, no subscription" and "every later feature at no extra cost"
+  go.
+- An owner of today's Pro sees: "You have everything, for good." No buttons.
+- One card while Play reports a payment problem (see Lapse).
 
-The 14-day trial keeps covering History, wall and automations (all local, no
-cost); when it ends, automations past three ask for Plus instead of Pro.
-Remote stays out of the trial, as today. The sale card and `proOffer` stay
-with the one-time Pro.
+The 14-day trial stays as it is (History, wall, automations; local, no cost;
+Remote stays out). Its ending card says "Keep it with Plus" with the monthly
+price. The Devices-tab sale card and the one-time discount code paths are
+removed (a one-time sale no longer exists).
 
 Never broken by a lapse: automations already made keep running on the hub and
-stay editable; only adding one past three asks for Plus (the rule the trial
-already uses).
+stay editable, and the 30 days of History data stay on the hub; only the
+7/30-day views, the wall extras, adding an automation past three, Remote and
+People ask for Plus again (the rule the trial already uses).
 
-Analytics: `plus` event with step (`shown`, `tapped`, `bought`, `lapsed`,
-`fixed`), plan (`month`, `year`), from. No new data kinds.
+Analytics: the `pro` event keeps its steps and gains `plan` (`month`, `year`,
+`owner`) and the steps `lapsed` and `fixed`. No new data kinds.
 
 ## Texts that promise one payment (must change with the release)
 
-- lib/l10n: `proAbout`, `proScreenIntro`, `proGetFuture`, `proGetAutomations`,
-  `proGetRemote`, `proRemoteFair`, `proOnce`, `proOnceIos`, `proTrialWhat`,
-  `proTrialUsedAutomation`, `proTrialAfterEnd`, in 13 languages.
+- lib/l10n: `proAbout`, `proScreenIntro`, `proGetFuture`, `proGetRemote`,
+  `proRemoteFair`, `proOnce`, `proOnceIos`, `proBuy`, `proBuyPrice`,
+  `proRestore*`, `proSale*`, `proTrialNoPayment`, `proTrialKeep`,
+  `proTrialAfterEnd`, in 13 languages. The word "Pro" becomes "Plus"
+  wherever it is the thing on sale; owners keep seeing "Pro".
 - Play listing: the short description ("no monthly fee") and line 33 of the
   full description, in every listed language; App Store pages with stage 5.
 - landing/: index.html lines 59, 94, 115 and their translations (6 files).
@@ -156,7 +155,7 @@ Analytics: `plus` event with step (`shown`, `tapped`, `bought`, `lapsed`,
 ## Stages
 
 0. **Store facts, no code shipped** (2 days): create `zigdash_plus` (two base
-   plans) and `zigdash_pro_home` in Play as drafts; licence tester checks:
+   plans) in Play as a draft; licence tester checks:
    deactivated product still owned; token on month to year; token on
    resubscribe after expiry; what `subscriptionsv2` returns in grace and on
    hold (test subscriptions renew in minutes). Count Homes of kind null on
@@ -164,7 +163,7 @@ Analytics: `plus` event with step (`shown`, `tapped`, `bought`, `lapsed`,
 1. **Verifier** (4 days): the changes above with tests beside
    founders.test.mjs; fake store states through the existing hooks. Deployed
    before the app; old apps see no change.
-2. **Android app** (6 days): billing channel, `plusProvider`, gates, the Plus
+2. **Android app** (5 days): billing channel, `proKindProvider`, the Plus
    screen, the payment card, texts in 13 languages, tests; seen in the app
    with a licence tester on the internal track.
 3. **Words** (1 day): listing, site, README, privacy policy.
@@ -175,7 +174,7 @@ Analytics: `plus` event with step (`shown`, `tapped`, `bought`, `lapsed`,
    app presenting its newest signed transaction at start (no new key), with
    App Store Server Notifications as a later step if lapses are missed.
 
-About 18 working days. It displaces the "first three paid gates" focus; the
+About 17 working days; 12 without iOS. It displaces the "first three paid gates" focus; the
 owner chose now.
 
 ## Read
@@ -190,8 +189,7 @@ promise).
 
 - D1. The name: "ZigDash Plus" (proposed).
 - D2. The yearly price: 24.99 EUR (proposed; two months free would be 29.90).
-- D3. One-time Pro without Remote and automations: stay at 7.99 (proposed) or
-  go to 4.99.
+- D3. (Closed 2026-12-20: no one-time Pro.)
 - D4. A paid gate install includes Remote and People for 12 months (proposed),
   then 2.99 a month.
 - D5. A free trial on Plus from the store (7 days, proposed: none at first, so
