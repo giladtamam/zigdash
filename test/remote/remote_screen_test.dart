@@ -497,6 +497,20 @@ void _plusTests() {
       expectNoProWords(tester, atLeast: 4);
     });
 
+    testWidgets('Play names an owner a moment after the start: the ended line then says Pro, as its button does',
+        (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.subtract(const Duration(days: 3)), ended: true),
+          founderOffered: true, relay: _Relay(), extra: plus());
+      expect(find.textContaining('ZigDash Plus brings remote control and Chat back'), findsOneWidget);
+      ProviderScope.containerOf(tester.element(find.byType(RemoteScreen))).read(proKindProvider.notifier).state =
+          ProKind.owner;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ZigDash Pro brings remote control and Chat back'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('founder-use-pro')), matching: find.text('Use Pro for this Home')),
+          findsOneWidget);
+    });
+
     testWidgets("a founder's pass that ended, with no date", (tester) async {
       await _page(tester,
           login: _login, founder: FounderStatus(kind: 'founder', ended: true, fetchedAt: _now), founderOffered: true,

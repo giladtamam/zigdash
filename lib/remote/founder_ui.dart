@@ -231,16 +231,22 @@ Widget endedHomeLine(
     return PlanEndedLine(key: key, connectionId: connectionId, keptUntil: status.keptUntil, from: from);
   }
   final l10n = context.l10n;
-  final plus = ProviderScope.containerOf(context, listen: false).read(plusWordsProvider);
-  return FounderProLine(
+  final date = status?.expiresAt == null ? null : founderDate(context, status!.expiresAt!);
+  // Watched: Play names an owner a moment after the start.
+  return Consumer(
     key: key,
-    connectionId: connectionId,
-    text: status?.expiresAt == null
-        ? (plus ? l10n.plusFounderEndedNoDate : l10n.founderEndedNoDate)
-        : plus
-        ? l10n.plusFounderEnded(founderDate(context, status!.expiresAt!))
-        : l10n.founderEnded(founderDate(context, status!.expiresAt!)),
-    from: from,
+    builder: (context, ref, _) {
+      final plus = ref.watch(plusWordsProvider);
+      return FounderProLine(
+        connectionId: connectionId,
+        text: date == null
+            ? (plus ? l10n.plusFounderEndedNoDate : l10n.founderEndedNoDate)
+            : plus
+            ? l10n.plusFounderEnded(date)
+            : l10n.founderEnded(date),
+        from: from,
+      );
+    },
   );
 }
 

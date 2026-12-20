@@ -517,6 +517,9 @@ void main() {
       SharedPreferences.setMockInitialValues({plusSeenAtKey: _ms(_now)});
       final p = await SharedPreferences.getInstance();
       expect(plusCacheHolds(p, _now.subtract(const Duration(days: 30))), isFalse);
+      // The look itself kept that time: asked again, the answer is the same.
+      expect(plusCacheHolds(p, _now.subtract(const Duration(days: 30))), isFalse);
+      expect(plusCacheHolds(p, _now.subtract(const Duration(days: 29))), isFalse);
     });
 
     test('a clock that was wrongly ahead locks nobody once Play answers '

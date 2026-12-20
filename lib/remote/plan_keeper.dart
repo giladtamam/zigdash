@@ -208,14 +208,7 @@ class PlanKeeper {
     await _prefs.setInt(planCheckedKey(id), now);
     _changed?.call(id);
     if (!status.plus || status.deleted) return PlanKept.fine;
-    if (!status.ended && !status.paymentIssue) {
-      // A new token the store didn't know a moment ago (Play's servers can
-      // lag behind the phone): offered again, no more than every minute.
-      if (hash != sent && triedThis && tried.startsWith('${PlanPostResult.noPurchase.name}:')) {
-        return _post(id, token, hash, wasBad: false);
-      }
-      return PlanKept.fine;
-    }
+    if (!status.ended && !status.paymentIssue) return PlanKept.fine;
     // This token already has another Home: posting it again changes nothing.
     if (triedThis && tried.startsWith('${PlanPostResult.purchaseHasHome.name}:')) {
       return PlanKept.refused;

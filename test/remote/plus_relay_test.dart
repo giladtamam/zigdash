@@ -650,19 +650,19 @@ void main() {
       now = _t0.add(const Duration(seconds: 50));
       expect(await keeper.run(), {'c1': PlanKept.waited});
       expect(paths(), [_plan]);
-      // Play's servers may have lagged behind the phone: offered again a
-      // minute on, and no sooner.
+      // A minute on the Home is looked at again (not an hour on): it is
+      // fine, so the refused token is not posted a second time.
       now = _t0.add(const Duration(minutes: 2));
       answers[_get] = [(200, _plus())];
-      expect(await keeper.run(), {'c1': PlanKept.refused});
-      expect(paths(), [_plan, _get, _plan]);
+      expect(await keeper.run(), {'c1': PlanKept.fine});
+      expect(paths(), [_plan, _get]);
+      // Once the Home needs it (its old plan ended), the token is offered again.
       now = _t0.add(const Duration(minutes: 4));
+      answers[_get] = [(200, _plus(ended: true)), (200, _plus())];
       answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
       expect(await keeper.run(), {'c1': PlanKept.posted});
+      expect(paths(), [_plan, _get, _get, _plan, _get]);
       expect(await store.readPlanSent('c1'), planTokenHash('sub-token-1'));
-      // Taken: the hourly look is back.
-      now = _t0.add(const Duration(minutes: 30));
-      expect(await keeper.run(), {'c1': PlanKept.waited});
     });
 
     test('purchase_has_home: that token is never posted for this Home again', () async {

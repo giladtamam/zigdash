@@ -144,8 +144,8 @@ bool plusCacheHolds(SharedPreferences prefs, DateTime now) {
   } else if (seen == null || ms > seen) {
     unawaited(prefs.setInt(plusClockMaxKey, ms).then((_) {}, onError: (_) {}));
   }
-  // Kept by a build from before the mark: a clock before the answer itself.
-  if (seen == null && ms < at) return false;
+  // No time kept since the answer, and a clock before the answer itself.
+  if (latest < at) return false;
   return latest - at < plusCachedFor.inMilliseconds;
 }
 
