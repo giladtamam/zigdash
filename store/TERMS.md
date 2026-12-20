@@ -36,10 +36,11 @@ extras.
 - **Payment issues and when a plan ends:** If a renewal payment fails, the
   store gives a grace period and account hold to update your payment method.
   Once a plan ends, local control on your home network continues to work,
-  while Remote control, People, and ZigDash Chat stop until you subscribe
-  again. Our relay keeps your Home's setup for **90 days** after a plan ends
-  so resubscribing picks up where you left off; after 90 days the Home's
-  relay record is deleted.
+  while the Plus features (Remote control, People, ZigDash Chat, extended
+  history, wall-display extras, and automations beyond the free ones) stop
+  until you subscribe again. Our relay keeps your Home's setup for at least
+  **90 days** after a plan ends so resubscribing picks up where you left
+  off; after that the Home's relay record is deleted.
 - **Refunds:** Billing and refunds are handled by Google Play (or Apple)
   under the store's refund policy.
 
