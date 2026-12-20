@@ -29,6 +29,8 @@ ProTrialCardShows? proTrialCardFor(WidgetRef ref, String connectionId) {
   if (home == null || isDemoConnection(home.host)) return null;
   final now = ref.read(proTrialNowProvider)();
   if (trial.start == null) {
+    // Where Plus is sold no local trial is offered: the store has its own.
+    if (!ref.watch(proTrialStartsProvider)) return null;
     if (trial.offerAnswered || trial.pendingFrom != null) return null;
     final viaPage = transportOf(home.transport) == ConnectionTransport.z2mPage;
     final online = viaPage
@@ -72,7 +74,10 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
         .watch(connectionByIdProvider(widget.connectionId))
         .valueOrNull;
     final viaPage = transportOf(home?.transport) == ConnectionTransport.z2mPage;
-    if (!viaPage && home != null && !isDemoConnection(home.host)) {
+    if (!viaPage &&
+        home != null &&
+        !isDemoConnection(home.host) &&
+        ref.watch(proTrialStartsProvider)) {
       final online = ref
           .watch(historyRecorderOnlineProvider(widget.connectionId))
           .valueOrNull;
@@ -142,7 +147,13 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
           FilledButton(
             key: const Key('pro-trial-keep'),
             onPressed: () => openPro(context, from: ProFrom.trialEnd),
-            child: Text(price == null ? l10n.proBuy : l10n.proTrialKeep(price)),
+            child: Text(
+              ref.watch(proPlusBuildProvider)
+                  ? l10n.plusTrialKeep
+                  : price == null
+                  ? l10n.proBuy
+                  : l10n.proTrialKeep(price),
+            ),
           ),
         ],
       ),

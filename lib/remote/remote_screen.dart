@@ -211,7 +211,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       _busy = false;
       _error = switch (r) {
         RemoteSetupResult.ready => null,
-        RemoteSetupResult.noPro => l10n.remoteNeedsPro,
+        RemoteSetupResult.noPro => plusSoldIn(context) ? l10n.plusRemoteNeeds : l10n.remoteNeedsPro,
         RemoteSetupResult.notAtHome => l10n.remoteNotAtHome,
         RemoteSetupResult.unreachable => l10n.remoteUnreachable,
         RemoteSetupResult.refused || RemoteSetupResult.homeInUse => l10n.remoteRefused,
@@ -735,7 +735,13 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
           FilledButton(
             key: const Key('remote-see-pro'),
             onPressed: _seePro,
-            child: Text(price == null ? l10n.autoCeilingSeePro : l10n.remoteSeePro(price)),
+            child: Text(
+              plusSoldIn(context)
+                  ? l10n.plusSee
+                  : price == null
+                  ? l10n.autoCeilingSeePro
+                  : l10n.remoteSeePro(price),
+            ),
           ),
         ];
       case RemoteState.noEngine:

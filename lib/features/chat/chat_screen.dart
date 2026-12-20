@@ -20,6 +20,7 @@ import '../devices/device_registry.dart' show linkedIeeesProvider;
 import '../devices/devices_providers.dart' show homeBaseTopicProvider;
 import '../discovery/providers/discovery_provider.dart'
     show bridgeDevicesStreamProvider;
+import '../pro/pro.dart' show proPlusBuildProvider;
 import '../pro/pro_screen.dart' show openPro;
 import 'chat_api.dart';
 import 'chat_controls.dart';
@@ -43,9 +44,13 @@ final chatLaunchProvider = Provider<Future<bool> Function(Uri)>(
 );
 
 /// What a not-ready Home says instead of Chat.
-String chatRowReason(AppLocalizations l10n, ChatRowState state) =>
+String chatRowReason(
+  AppLocalizations l10n,
+  ChatRowState state, {
+  bool plus = false,
+}) =>
     switch (state) {
-      ChatRowState.noPro => l10n.chatRowNoPro,
+      ChatRowState.noPro => plus ? l10n.plusChatRowNo : l10n.chatRowNoPro,
       ChatRowState.noRemote => l10n.chatRowNoRemote,
       ChatRowState.noEngine => l10n.chatRowNoEngine,
       ChatRowState.passEnded => l10n.chatRowPassEnded,
@@ -105,7 +110,7 @@ class ChatSettingsRow extends ConsumerWidget {
       key: const Key('home-chat'),
       leading: const Icon(Icons.chat_outlined),
       title: Text(l10n.chatTitle),
-      subtitle: Text(chatRowReason(l10n, state)),
+      subtitle: Text(chatRowReason(l10n, state, plus: ref.watch(proPlusBuildProvider))),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );
