@@ -356,13 +356,30 @@ void main() {
       expect([s.kind, s.endedAt(_t0)], [null, false]);
     });
 
-    test('409 home_has_plan and purchase_has_home have their own answers', () async {
+    test('409 purchase_has_home has its own answer', () async {
       await store.writeFounder('c1', FounderStatus(kind: 'plus', expiresAt: _t0, ended: true, fetchedAt: _t0));
-      answers[_plan] = [(409, {'error': 'home_has_plan'})];
-      expect(await setup.upgrade('c1'), FounderUpgradeResult.hasPlan);
       answers[_plan] = [(409, {'error': 'purchase_has_home'})];
       expect(await setup.upgrade('c1'), FounderUpgradeResult.taken);
       expect((await store.readFounder('c1'))!.ended, isTrue, reason: 'a refusal changes nothing');
+      expect(paths(), [_plan]);
+    });
+
+    test('409 home_has_plan: the Home runs on another plan, and what the relay says now is kept', () async {
+      await store.writeFounder('c1', FounderStatus(kind: 'plus', expiresAt: _t0, ended: true, fetchedAt: _t0));
+      answers[_plan] = [(409, {'error': 'home_has_plan'})];
+      answers[_get] = [(200, _plus())];
+      expect(await setup.upgrade('c1'), FounderUpgradeResult.hasPlan);
+      expect(paths(), [_plan, _get]);
+      final s = (await store.readFounder('c1'))!;
+      expect([s.plus, s.ended, s.endedAt(_t0)], [true, false, false], reason: 'no longer the ended plan this phone kept');
+    });
+
+    test('409 home_has_plan with a relay that cannot say: the answer stands, what was kept stays', () async {
+      await store.writeFounder('c1', FounderStatus(kind: 'plus', expiresAt: _t0, ended: true, fetchedAt: _t0));
+      answers[_plan] = [(409, {'error': 'home_has_plan'})];
+      answers[_get] = [(500, null)];
+      expect(await setup.upgrade('c1'), FounderUpgradeResult.hasPlan);
+      expect((await store.readFounder('c1'))!.ended, isTrue);
     });
 
     test('503 is unreachable: asked again later, never a refusal', () async {
@@ -449,7 +466,10 @@ void main() {
         homes: () async => ['c1'],
         now: () => now,
         changed: changed.add,
-        fixed: () => fixed++,
+        fixed: () {
+          fixed++;
+          return true;
+        },
       );
     });
 
@@ -535,7 +555,7 @@ void main() {
       });
     }
 
-    test('still not paid after the post: tried again no more than hourly', () async {
+    test('still not paid after the post: tried again a minute on, not at every resume', () async {
       await bound();
       answers[_get] = [(200, _plus(issue: true))];
       // In a grace period the token is still valid, so the post succeeds.
@@ -543,10 +563,74 @@ void main() {
       expect(await keeper.run(), {'c1': PlanKept.posted});
       expect(fixed, 0);
       expect((await store.readFounder('c1'))!.paymentIssue, isTrue, reason: 'the card stays until it is paid');
+      // Not at every resume: a minute apart.
+      now = _t0.add(const Duration(seconds: 50));
       expect(await keeper.run(), {'c1': PlanKept.waited});
-      now = _t0.add(const Duration(hours: 2));
+      expect(paths(), [_get, _plan, _get]);
+      now = _t0.add(const Duration(minutes: 2));
       expect(await keeper.run(), {'c1': PlanKept.posted});
       expect(paths(), [_get, _plan, _get, _get, _plan, _get]);
+    });
+
+    for (final (name, ended, issue) in [('ended', true, false), ('payment_issue', false, true)]) {
+      test('$name, the card fixed in Google Play, back two minutes later: the Home is back, not an hour on', () async {
+        await bound(ended: ended, issue: issue);
+        // The first look: Play hasn't taken the payment yet.
+        answers[_get] = [(200, _plus(ended: ended, issue: issue))];
+        answers[_plan] = [(ended ? 402 : 200, ended ? {'error': 'no_plan'} : {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+        expect(await keeper.run(), {'c1': ended ? PlanKept.refused : PlanKept.posted});
+        expect(fixed, 0);
+        final before = seen.length;
+        // The subscriber fixes the card and comes back.
+        now = _t0.add(const Duration(minutes: 2));
+        answers[_get] = [(200, _plus(ended: ended, issue: issue)), (200, _plus())];
+        answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+        expect(await keeper.run(), {'c1': PlanKept.posted});
+        expect(paths().sublist(before), [_get, _plan, _get]);
+        final s = (await store.readFounder('c1'))!;
+        expect([s.ended, s.paymentIssue], [false, false]);
+        expect(fixed, 1);
+        // Fine again: the hourly look is back.
+        now = _t0.add(const Duration(minutes: 30));
+        expect(await keeper.run(), {'c1': PlanKept.waited});
+      });
+    }
+
+    test('Play itself reports a status a moment after the resume: the relay is asked at once, cooldown or not', () async {
+      await bound(issue: true);
+      answers[_get] = [(200, _plus(issue: true))];
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+      // The resume's own pass: not paid yet.
+      expect(await keeper.run(), {'c1': PlanKept.posted});
+      expect(fixed, 0);
+      final before = seen.length;
+      // Five seconds on the card is fixed in Play's message, and Play says so.
+      now = _t0.add(const Duration(seconds: 5));
+      expect(await keeper.run(), {'c1': PlanKept.waited}, reason: 'a plain pass waits');
+      answers[_get] = [(200, _plus(issue: true)), (200, _plus())];
+      expect(await keeper.run(playSpoke: true), {'c1': PlanKept.posted});
+      expect(paths().sublist(before), [_get, _plan, _get]);
+      expect(fixed, 1);
+      expect((await store.readFounder('c1'))!.paymentIssue, isFalse);
+    });
+
+    test('Play speaks to a Home that is fine and was just looked at: asked, nothing posted', () async {
+      await bound();
+      answers[_get] = [(200, _plus())];
+      expect(await keeper.run(), {'c1': PlanKept.fine});
+      expect(await keeper.run(playSpoke: true), {'c1': PlanKept.fine});
+      expect(paths(), [_get, _get]);
+    });
+
+    test('Play speaks while a pass is under way: one more pass follows it', () async {
+      await bound(issue: true);
+      answers[_get] = [(200, _plus(issue: true)), (200, _plus(issue: true)), (200, _plus(issue: true)), (200, _plus())];
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+      final first = keeper.run();
+      expect(await keeper.run(playSpoke: true), isEmpty);
+      expect(await first, {'c1': PlanKept.posted});
+      expect(paths(), [_get, _plan, _get, _get, _plan, _get]);
+      expect(fixed, 1);
     });
 
     test('posted, and then the relay cannot say: nothing is counted as fixed', () async {
@@ -563,12 +647,22 @@ void main() {
       expect(await keeper.run(), {'c1': PlanKept.refused});
       expect(await store.readPlanSent('c1'), planTokenHash('old-token'));
       expect(await keeper.run(), {'c1': PlanKept.waited});
+      now = _t0.add(const Duration(seconds: 50));
+      expect(await keeper.run(), {'c1': PlanKept.waited});
       expect(paths(), [_plan]);
-      // An hour on the Home is fine: asked, nothing posted.
-      now = _t0.add(const Duration(hours: 2));
+      // Play's servers may have lagged behind the phone: offered again a
+      // minute on, and no sooner.
+      now = _t0.add(const Duration(minutes: 2));
       answers[_get] = [(200, _plus())];
-      expect(await keeper.run(), {'c1': PlanKept.fine});
-      expect(paths(), [_plan, _get]);
+      expect(await keeper.run(), {'c1': PlanKept.refused});
+      expect(paths(), [_plan, _get, _plan]);
+      now = _t0.add(const Duration(minutes: 4));
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+      expect(await keeper.run(), {'c1': PlanKept.posted});
+      expect(await store.readPlanSent('c1'), planTokenHash('sub-token-1'));
+      // Taken: the hourly look is back.
+      now = _t0.add(const Duration(minutes: 30));
+      expect(await keeper.run(), {'c1': PlanKept.waited});
     });
 
     test('purchase_has_home: that token is never posted for this Home again', () async {

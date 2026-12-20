@@ -64,6 +64,16 @@ final proPlusBuildProvider = Provider<bool>((_) => proFlavor == 'play');
 bool plusSoldIn(BuildContext context) =>
     ProviderScope.containerOf(context, listen: false).read(proPlusBuildProvider);
 
+/// Whether the texts name Plus and not Pro: where Plus is sold, for
+/// everyone but an owner of today's Pro, who keeps reading "Pro" where it
+/// says what they own. Watched, since Play names the kind a moment after
+/// the start.
+final plusWordsProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(proPlusBuildProvider) &&
+      ref.watch(proKindProvider) != ProKind.owner,
+);
+
 /// How everything is held in the Play build: today's one-time Pro
 /// ([owner], for good), the Plus subscription ([plus]), or not at all.
 enum ProKind { owner, plus, none }
@@ -112,13 +122,56 @@ ProKind storedProKind(SharedPreferences prefs) =>
       _ => ProKind.none,
     };
 
+/// The latest clock time (ms) seen since Play last said this phone holds
+/// Plus: a clock set back can't stretch [plusCachedFor] (as the trial's
+/// `seenMax` does, pro_trial.dart). Set to that answer's own time whenever
+/// Play says Plus again, so a clock that was wrongly ahead locks nobody.
+const plusClockMaxKey = 'plus_clock_max';
+
 /// Whether the stored subscription still stands at [now] without a store
-/// answer: Play said so less than [plusCachedFor] ago.
+/// answer: Play said so less than [plusCachedFor] ago, by the latest clock
+/// time seen since ([plusClockMaxKey]), and [now] isn't before that answer.
+/// Every look keeps the latest time, so each cold start and each
+/// six-hourly check counts.
 bool plusCacheHolds(SharedPreferences prefs, DateTime now) {
   final at = prefs.getInt(plusSeenAtKey);
   if (at == null) return false;
-  return now.millisecondsSinceEpoch - at < plusCachedFor.inMilliseconds;
+  final ms = now.millisecondsSinceEpoch;
+  final seen = prefs.getInt(plusClockMaxKey);
+  var latest = ms;
+  if (seen != null && seen > ms) {
+    latest = seen;
+  } else if (seen == null || ms > seen) {
+    unawaited(prefs.setInt(plusClockMaxKey, ms).then((_) {}, onError: (_) {}));
+  }
+  // Kept by a build from before the mark: a clock before the answer itself.
+  if (seen == null && ms < at) return false;
+  return latest - at < plusCachedFor.inMilliseconds;
 }
+
+/// When (ms) `fixed` was last counted on this phone. One recovery is seen
+/// twice, by Play's answer here and by the relay's (PlanKeeper), a moment
+/// apart: it is counted once.
+const plusFixedAtKey = 'plus_fixed_at';
+const plusFixedOnceFor = Duration(days: 1);
+
+/// Whether a recovery seen at [now] is still to be counted: true once per
+/// [plusFixedOnceFor], and remembered.
+bool plusFixedCounts(SharedPreferences prefs, DateTime now) {
+  final ms = now.millisecondsSinceEpoch;
+  final last = prefs.getInt(plusFixedAtKey);
+  if (last != null && ms >= last && ms - last < plusFixedOnceFor.inMilliseconds) {
+    return false;
+  }
+  unawaited(prefs.setInt(plusFixedAtKey, ms).then((_) {}, onError: (_) {}));
+  return true;
+}
+
+/// Counts up whenever Play itself reports a status (`statusChanged`: a
+/// payment fixed in Play's own message, a purchase confirmed later), even
+/// when it changes nothing this phone shows: PlanKeeper then asks the relay
+/// at once.
+final proPlayWordProvider = StateProvider<int>((ref) => 0);
 
 /// The clock the cached subscription is read against; replaced in tests.
 final proNowProvider = Provider<DateTime Function()>((_) => DateTime.now);
@@ -710,6 +763,7 @@ class ProBilling extends Notifier<ProStatus> {
         await p.remove(proOwnedKey);
         await p.remove(proKindKey);
         await p.remove(plusSeenAtKey);
+        await p.remove(plusClockMaxKey);
         if (lapsed) await p.setString(plusLapsedKey, '1');
       });
       return;
@@ -729,17 +783,22 @@ class ProBilling extends Notifier<ProStatus> {
           await p.setString(proOwnedKey, '1');
           await p.setString(proKindKey, ProKind.owner.name);
           await p.remove(plusSeenAtKey);
+          await p.remove(plusClockMaxKey);
           await p.remove(plusLapsedKey);
         });
       case 'plus':
         _kindThisRun = ProKind.plus;
         _set(proKindProvider, ProKind.plus);
-        final back = _prefs?.getString(plusLapsedKey) == '1';
-        if (back) _track(const ProEvent(ProStep.fixed));
+        final p = _prefs;
+        final back = p?.getString(plusLapsedKey) == '1';
+        if (back && p != null && plusFixedCounts(p, _now)) {
+          _track(const ProEvent(ProStep.fixed));
+        }
         final now = _now.millisecondsSinceEpoch;
         await _write((p) async {
           await p.setString(proKindKey, ProKind.plus.name);
           await p.setInt(plusSeenAtKey, now);
+          await p.setInt(plusClockMaxKey, now);
           await p.remove(proOwnedKey);
           await p.remove(plusLapsedKey);
         });
@@ -784,6 +843,11 @@ class ProBilling extends Notifier<ProStatus> {
           await _write((p) => p.remove(proApplePendingKey));
           await _applyConfirmed(word);
           _syncChecks();
+          // Play spoke unasked: the relay is asked about this phone's Homes
+          // now, whether or not anything changed here.
+          try {
+            ref.read(proPlayWordProvider.notifier).state++;
+          } catch (_) {}
         }
       case 'ackFailed':
         _track(
@@ -1009,13 +1073,15 @@ final proPurchaseProvider = Provider<Future<String?> Function()?>((ref) {
 /// Play build: starts buying Plus's [plusMonth] or [plusYear] plan and
 /// returns the purchase's answer. Null while nothing may be bought: not the
 /// Play build, everything is held already (an owner is never asked to pay),
-/// Play hasn't said "for sale", a payment waits, or a purchase is open.
+/// Play hasn't said "for sale", a payment waits, or a purchase is open. A
+/// stored subscriber whose [plusCachedFor] ran out reads locked and may buy:
+/// Play itself refuses a second subscription.
 final plusPurchaseProvider = Provider<Future<String?> Function(String plan)?>((
   ref,
 ) {
   if (!ref.watch(proPlusBuildProvider)) return null;
   if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
-  if (ref.watch(proKindProvider) != ProKind.none) return null;
+  if (ref.watch(proKindProvider) == ProKind.owner) return null;
   if (ref.watch(proPendingProvider)) return null;
   if (ref.watch(proBuyingProvider)) return null;
   return (plan) => ref.read(proBillingProvider.notifier).buy(plan: plan);
@@ -1060,6 +1126,15 @@ typedef ProPurchase = ({String token, String? product});
 /// outside a store build or without a purchase. On the App Store build (or a
 /// test channel that only implements `token`), falls back to [proPurchaseToken]
 /// with a null product (which the server reads as Pro).
+/// The billing channel's `purchase` answer read: null without a token; a
+/// product that is missing or empty is null (the server reads that as Pro).
+ProPurchase? proPurchaseFrom(Map<Object?, Object?>? m) {
+  final t = m?['token'];
+  if (t is! String || t.isEmpty) return null;
+  final p = m?['product'];
+  return (token: t, product: p is String && p.isNotEmpty ? p : null);
+}
+
 Future<ProPurchase?> proPurchase() async {
   if (!proSold) return null;
   if (proFlavor == 'play') {
@@ -1067,10 +1142,7 @@ Future<ProPurchase?> proPurchase() async {
       final m = await _billing
           .invokeMethod<Map<Object?, Object?>>('purchase')
           .timeout(proAskLimit);
-      final t = m?['token'];
-      if (t is! String || t.isEmpty) return null;
-      final p = m?['product'];
-      return (token: t, product: p is String && p.isNotEmpty ? p : null);
+      return proPurchaseFrom(m);
     } on MissingPluginException {
       // Fall back to `token` for older test mocks that don't handle `purchase`.
     } on PlatformException {

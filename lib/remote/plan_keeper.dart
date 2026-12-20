@@ -25,13 +25,20 @@ String planTriedKey(String connectionId) => 'plan_tried::$connectionId';
 /// How often a Home whose plan didn't change is looked at.
 const planCheckEvery = Duration(hours: 1);
 
+/// How often a Home is looked at while something waits to be put right:
+/// the relay last said its plan ended or its payment didn't go through, or
+/// said the store doesn't know this phone's purchase. Someone who fixes
+/// their card in Google Play and comes back is not kept waiting an hour.
+const planRetryEvery = Duration(minutes: 1);
+
 /// What one pass did for a Home (for tests).
 enum PlanKept {
   /// Not this phone's to post: no Plus bound by this phone, not a plus
   /// Home, or no valid Plus held now.
   notMine,
 
-  /// Looked at less than [planCheckEvery] ago, and the token is the same.
+  /// Looked at less than [planCheckEvery] ago (or [planRetryEvery], while
+  /// something waits to be put right), and the token is the same.
   waited,
 
   /// The relay said the Home is fine: nothing to post.
@@ -59,8 +66,10 @@ enum PlanKept {
 /// `GET /v1/homes/<id>` says `ended` or `payment_issue` (a card fixed from
 /// Google's email keeps the same token, so nothing else would tell the
 /// server). One pass at a time, one post per Home per pass, and a Home
-/// where nothing changed is asked about no more than hourly. A 503 is "try
-/// again later" and changes nothing.
+/// where nothing changed is asked about no more than hourly; one whose plan
+/// ended or whose payment failed, every [planRetryEvery], and at once when
+/// Play itself reports a change. A 503 is "try again later" and changes
+/// nothing.
 class PlanKeeper {
   PlanKeeper({
     required RemoteHomeStore store,
@@ -72,7 +81,7 @@ class PlanKeeper {
     required Future<List<String>> Function() homes,
     DateTime Function()? now,
     void Function(String connectionId)? changed,
-    void Function()? fixed,
+    bool Function()? fixed,
   }) : _store = store,
        _setup = setup,
        _prefs = prefs,
@@ -93,49 +102,83 @@ class PlanKeeper {
   final Future<List<String>> Function() _homes;
   final DateTime Function() _now;
   final void Function(String connectionId)? _changed;
-  final void Function()? _fixed;
+  /// Counts a recovery; false when it was counted already (Play's own
+  /// answer saw the same one).
+  final bool Function()? _fixed;
 
   bool _running = false;
+  bool _again = false;
 
   /// One pass over this phone's Homes: at the app's start, at every
   /// resume, and when Play says this phone holds Plus. A pass under way is
   /// never joined by a second one.
-  Future<Map<String, PlanKept>> run() async {
+  ///
+  /// [playSpoke]: Play itself just reported a status (a payment fixed in
+  /// its own message): the relay is asked now, whenever it was last asked,
+  /// and a pass under way is followed by one more.
+  Future<Map<String, PlanKept>> run({bool playSpoke = false}) async {
     final did = <String, PlanKept>{};
-    if (_running) return did;
+    if (_running) {
+      if (playSpoke) _again = true;
+      return did;
+    }
     _running = true;
     try {
-      // Only a subscriber has anything to post; an owner's token never is.
-      if (_kind() != ProKind.plus || !_unlocked()) return did;
-      List<String> ids;
-      try {
-        ids = await _homes();
-      } catch (_) {
-        return did;
-      }
-      String? token;
-      for (final id in ids) {
-        try {
-          if (!await _mine(id)) {
-            did[id] = PlanKept.notMine;
-            continue;
-          }
-          token ??= await _token();
-          if (token == null || token.isEmpty) {
-            did[id] = PlanKept.notMine;
-            continue;
-          }
-          // Asked again: Play may have changed its mind while we waited.
-          if (_kind() != ProKind.plus) return did;
-          did[id] = await _one(id, token);
-        } catch (_) {
-          did[id] = PlanKept.unreachable;
-        }
+      did.addAll(await _pass(playSpoke));
+      while (_again) {
+        _again = false;
+        did.addAll(await _pass(true));
       }
       return did;
     } finally {
       _running = false;
+      _again = false;
     }
+  }
+
+  Future<Map<String, PlanKept>> _pass(bool playSpoke) async {
+    final did = <String, PlanKept>{};
+    // Only a subscriber has anything to post; an owner's token never is.
+    if (_kind() != ProKind.plus || !_unlocked()) return did;
+    List<String> ids;
+    try {
+      ids = await _homes();
+    } catch (_) {
+      return did;
+    }
+    String? token;
+    for (final id in ids) {
+      try {
+        if (!await _mine(id)) {
+          did[id] = PlanKept.notMine;
+          continue;
+        }
+        token ??= await _token();
+        if (token == null || token.isEmpty) {
+          did[id] = PlanKept.notMine;
+          continue;
+        }
+        // Asked again: Play may have changed its mind while we waited.
+        if (_kind() != ProKind.plus) return did;
+        did[id] = await _one(id, token, playSpoke);
+      } catch (_) {
+        did[id] = PlanKept.unreachable;
+      }
+    }
+    return did;
+  }
+
+  /// How long to leave a Home alone after the last look: a minute while
+  /// what this phone keeps says its plan ended or its payment failed, or
+  /// the relay's last answer to this token was "no such purchase"; else an
+  /// hour.
+  Future<Duration> _every(String id, String? tried) async {
+    if (tried != null && tried.startsWith('${PlanPostResult.noPurchase.name}:')) return planRetryEvery;
+    try {
+      final kept = await _store.readFounder(id);
+      if (kept != null && (kept.ended || kept.paymentIssue)) return planRetryEvery;
+    } catch (_) {}
+    return planCheckEvery;
   }
 
   /// A plus Home this phone itself bound with a Plus token.
@@ -146,7 +189,7 @@ class PlanKeeper {
     return kept != null && kept.plus && !kept.deleted;
   }
 
-  Future<PlanKept> _one(String id, String token) async {
+  Future<PlanKept> _one(String id, String token, bool playSpoke) async {
     final hash = planTokenHash(token);
     final sent = await _store.readPlanSent(id);
     final tried = _prefs.getString(planTriedKey(id));
@@ -157,7 +200,7 @@ class PlanKeeper {
     if (hash != sent && !triedThis) return _post(id, token, hash, wasBad: false);
 
     final last = _prefs.getInt(planCheckedKey(id));
-    if (last != null && now >= last && now - last < planCheckEvery.inMilliseconds) {
+    if (!playSpoke && last != null && now >= last && now - last < (await _every(id, tried)).inMilliseconds) {
       return PlanKept.waited;
     }
     final status = await _setup.founderStatus(id);
@@ -165,7 +208,14 @@ class PlanKeeper {
     await _prefs.setInt(planCheckedKey(id), now);
     _changed?.call(id);
     if (!status.plus || status.deleted) return PlanKept.fine;
-    if (!status.ended && !status.paymentIssue) return PlanKept.fine;
+    if (!status.ended && !status.paymentIssue) {
+      // A new token the store didn't know a moment ago (Play's servers can
+      // lag behind the phone): offered again, no more than every minute.
+      if (hash != sent && triedThis && tried.startsWith('${PlanPostResult.noPurchase.name}:')) {
+        return _post(id, token, hash, wasBad: false);
+      }
+      return PlanKept.fine;
+    }
     // This token already has another Home: posting it again changes nothing.
     if (triedThis && tried.startsWith('${PlanPostResult.purchaseHasHome.name}:')) {
       return PlanKept.refused;
@@ -202,6 +252,18 @@ class PlanKeeper {
   }
 }
 
+/// Counts a recovery the relay confirmed as `fixed`, once: false when
+/// Play's own answer already counted the same one ([plusFixedCounts]).
+final planFixedProvider = Provider<bool Function()>((ref) => () {
+      try {
+        if (!plusFixedCounts(ref.read(sharedPreferencesProvider), ref.read(proNowProvider)())) return false;
+        ref.read(analyticsProvider).track(const ProEvent(ProStep.fixed));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    });
+
 final planKeeperProvider = Provider<PlanKeeper>((ref) {
   return PlanKeeper(
     store: ref.watch(remoteHomeStoreProvider),
@@ -214,23 +276,21 @@ final planKeeperProvider = Provider<PlanKeeper>((ref) {
       for (final c in await ref.read(connectionsStreamProvider.future)) c.id,
     ],
     changed: (id) => ref.invalidate(founderStatusProvider(id)),
-    fixed: () {
-      try {
-        ref.read(analyticsProvider).track(const ProEvent(ProStep.fixed));
-      } catch (_) {}
-    },
+    fixed: () => ref.read(planFixedProvider)(),
   );
 });
 
 /// Runs [PlanKeeper] for as long as the app lives (read once at the app's
 /// root): at the start, at every resume, and when Play says this phone
 /// holds Plus (its answer comes a moment after the start, and after a
-/// resubscribe made in Google Play). Nothing at all outside the Play build.
+/// resubscribe made in Google Play), and whenever Play itself reports a
+/// status, changed here or not (a card fixed in Play's own message keeps
+/// the kind and the token). Nothing at all outside the Play build.
 final planKeeperRunnerProvider = Provider<void>((ref) {
   if (!ref.watch(proPlusBuildProvider)) return;
-  void run() {
+  void run({bool playSpoke = false}) {
     try {
-      unawaited(ref.read(planKeeperProvider).run().then((_) {}, onError: (_) {}));
+      unawaited(ref.read(planKeeperProvider).run(playSpoke: playSpoke).then((_) {}, onError: (_) {}));
     } catch (_) {}
   }
 
@@ -246,6 +306,9 @@ final planKeeperRunnerProvider = Provider<void>((ref) {
   });
   ref.listen<ProStatus>(proStatusProvider, (prev, status) {
     if (prev != status && status == ProStatus.unlocked) run();
+  });
+  ref.listen<int>(proPlayWordProvider, (prev, n) {
+    if (prev != n) run(playSpoke: true);
   });
   Future.microtask(run);
 });

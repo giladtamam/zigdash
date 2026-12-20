@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/remote/plan_keeper.dart' show planFixedProvider;
 
 class _Sink implements AnalyticsSink {
   final sent = <String>[];
@@ -456,6 +457,97 @@ void main() {
       expect(c.read(proBillingProvider), ProStatus.locked);
     });
 
+    test('a clock set back does not bring the 7 days back: the latest time '
+        'seen stands, at every cold start', () async {
+      _status = () => 'error';
+      final seen = _now.subtract(const Duration(days: 8));
+      final c = await _start(prefs: sub(const Duration(days: 8)));
+      expect(c.read(proBillingProvider), ProStatus.locked);
+      await _settled();
+      expect(_prefs(c).getInt(plusClockMaxKey), _ms(_now));
+      final max = _ms(_now);
+      c.dispose();
+      // The clock goes back to two days after Play's answer.
+      _now = seen.add(const Duration(days: 2));
+      final back = await _start(
+        prefs: {...sub(Duration.zero), plusSeenAtKey: _ms(seen), plusClockMaxKey: max},
+      );
+      expect(back.read(proBillingProvider), ProStatus.locked);
+      await _settled();
+      expect(back.read(proBillingProvider), ProStatus.locked);
+      expect(_prefs(back).getInt(plusClockMaxKey), max, reason: 'never lowered');
+      // Without the mark the same clock would have opened everything.
+      back.dispose();
+      final plain = await _start(
+        prefs: {...sub(Duration.zero), plusSeenAtKey: _ms(seen), plusClockMaxKey: _ms(seen)},
+      );
+      expect(plain.read(proBillingProvider), ProStatus.unlocked);
+    });
+
+    test('a clock set back while the app stays open: the six-hourly check '
+        'still runs out', () async {
+      _status = () => 'unlocked';
+      _plan = () => 'plus';
+      final c = await _start();
+      await _settled();
+      final seen = _now;
+      expect(_prefs(c).getInt(plusClockMaxKey), _ms(seen));
+      _status = () => 'error:network_error';
+      _now = seen.add(const Duration(days: 6, hours: 20));
+      await c.read(proBillingProvider.notifier).refresh();
+      expect(c.read(proBillingProvider), ProStatus.unlocked);
+      // Back to day 1, then six more hours: 7 days by the latest time seen
+      // have not passed, so it still holds; the mark is kept.
+      _now = seen.add(const Duration(days: 1));
+      await c.read(proBillingProvider.notifier).refresh();
+      expect(c.read(proBillingProvider), ProStatus.unlocked);
+      expect(_prefs(c).getInt(plusClockMaxKey), _ms(seen.add(const Duration(days: 6, hours: 20))));
+      // Forward past the mark and past day 7: locked.
+      _now = seen.add(const Duration(days: 7, minutes: 1));
+      await c.read(proBillingProvider.notifier).refresh();
+      expect(c.read(proBillingProvider), ProStatus.locked);
+      // And back again changes nothing.
+      _now = seen.add(const Duration(days: 1));
+      await c.read(proBillingProvider.notifier).refresh();
+      expect(c.read(proBillingProvider), ProStatus.locked);
+      expect(plusCacheHolds(_prefs(c), _now), isFalse);
+    });
+
+    test('a clock before Play\'s answer, with no time kept: does not hold', () async {
+      SharedPreferences.setMockInitialValues({plusSeenAtKey: _ms(_now)});
+      final p = await SharedPreferences.getInstance();
+      expect(plusCacheHolds(p, _now.subtract(const Duration(days: 30))), isFalse);
+    });
+
+    test('a clock that was wrongly ahead locks nobody once Play answers '
+        'again', () async {
+      // A look a year ahead left its mark.
+      final c = await _start(
+        prefs: {
+          ...sub(const Duration(days: 1)),
+          plusClockMaxKey: _ms(_now.add(const Duration(days: 365))),
+        },
+      );
+      _status = () => 'unlocked';
+      _plan = () => 'plus';
+      await c.read(proBillingProvider.notifier).refresh();
+      await _settled();
+      expect(_prefs(c).getInt(plusSeenAtKey), _ms(_now));
+      expect(_prefs(c).getInt(plusClockMaxKey), _ms(_now));
+      expect(plusCacheHolds(_prefs(c), _now.add(const Duration(days: 3))), isTrue);
+    });
+
+    test('whose 7 days ran out can buy: locked, and the plan buttons are '
+        'not dead', () async {
+      _status = () => 'error';
+      final c = await _start(prefs: sub(const Duration(days: 8)));
+      await _settled();
+      expect(c.read(proBillingProvider), ProStatus.locked);
+      expect(c.read(proKindProvider), ProKind.plus, reason: 'nothing stored is touched');
+      expect(c.read(plusPurchaseProvider), isNotNull);
+      expect(c.read(proBuyableProvider), isTrue);
+    });
+
     test('an owner never runs out, whatever Play fails to say', () async {
       _status = () => 'error';
       final c = await _start(
@@ -640,10 +732,107 @@ void main() {
       expect(_prefs(c).getString(plusLapsedKey), isNull);
     });
 
+    test('a lapse the relay sees too (a Home bound to this Plus): Play\'s '
+        'answer and the relay\'s count one fixed between them', () async {
+      _status = () => 'unlocked';
+      _plan = () => 'plus';
+      final c = await _start();
+      await _settled();
+      final n = c.read(proBillingProvider.notifier);
+      _status = () => 'locked';
+      await n.refresh();
+      _status = () => 'unlocked';
+      await n.refresh();
+      await _settled();
+      expect(_steps('fixed'), hasLength(1));
+      // The plan keeper's post then finds the Home paid again.
+      expect(c.read(planFixedProvider)(), isFalse);
+      expect(_steps('fixed'), hasLength(1));
+    });
+
+    test('a payment fixed in the grace period: Play never stopped listing '
+        'the plan, so only the relay sees it, and it is counted once', () async {
+      _status = () => 'unlocked';
+      _plan = () => 'plus';
+      final c = await _start();
+      await _settled();
+      expect(_steps('fixed'), isEmpty);
+      expect(c.read(planFixedProvider)(), isTrue);
+      expect(c.read(planFixedProvider)(), isFalse);
+      await c.read(proBillingProvider.notifier).refresh();
+      await _settled();
+      expect(_steps('fixed'), hasLength(1));
+    });
+
+    test('a later recovery is counted again', () async {
+      final c = await _start();
+      await _settled();
+      expect(plusFixedCounts(_prefs(c), _now), isTrue);
+      expect(plusFixedCounts(_prefs(c), _now.add(const Duration(hours: 23))), isFalse);
+      expect(plusFixedCounts(_prefs(c), _now.add(const Duration(days: 2))), isTrue);
+      // A clock set back never silences it for good.
+      expect(plusFixedCounts(_prefs(c), _now.subtract(const Duration(days: 30))), isTrue);
+    });
+
     test('someone who never subscribed is not lapsed', () async {
       await _start();
       await _settled();
       expect(_steps('lapsed'), isEmpty);
+    });
+  });
+
+  group('what Play says unasked', () {
+    test('statusChanged is passed on every time, changed here or not', () async {
+      _status = () => 'unlocked';
+      _plan = () => 'plus';
+      final c = await _start();
+      await _settled();
+      expect(c.read(proPlayWordProvider), 0);
+      await _fromKotlin('statusChanged', 'unlocked');
+      await _settled();
+      expect(c.read(proBillingProvider), ProStatus.unlocked);
+      expect(c.read(proKindProvider), ProKind.plus);
+      expect(c.read(proPlayWordProvider), 1);
+      await _fromKotlin('statusChanged', 'unlocked');
+      await _settled();
+      expect(c.read(proPlayWordProvider), 2);
+      // Not a confirmed word: nothing.
+      await _fromKotlin('statusChanged', 'error:network_error');
+      await _fromKotlin('ackFailed', 'error');
+      await _settled();
+      expect(c.read(proPlayWordProvider), 2);
+    });
+  });
+
+  group("the channel's purchase answer", () {
+    test('a token with its product', () {
+      expect(proPurchaseFrom({'token': 'tok', 'product': 'zigdash_plus'}), (
+        token: 'tok',
+        product: 'zigdash_plus',
+      ));
+      expect(proPurchaseFrom({'token': 'tok', 'product': 'zigdash_pro'})!.product, 'zigdash_pro');
+    });
+
+    test('no product, an empty one or junk reads as none (the server takes '
+        'that as Pro)', () {
+      expect(proPurchaseFrom({'token': 'tok'}), (token: 'tok', product: null));
+      expect(proPurchaseFrom({'token': 'tok', 'product': ''})!.product, isNull);
+      expect(proPurchaseFrom({'token': 'tok', 'product': 7})!.product, isNull);
+    });
+
+    test('no token is no purchase', () {
+      expect(proPurchaseFrom(null), isNull);
+      expect(proPurchaseFrom({}), isNull);
+      expect(proPurchaseFrom({'token': '', 'product': 'zigdash_plus'}), isNull);
+      expect(proPurchaseFrom({'token': 7, 'product': 'zigdash_plus'}), isNull);
+    });
+
+    test('outside a store build nothing is asked of the channel', () async {
+      // proFlavor is fixed when the app is built, and this run is the foss
+      // build: the Play branch's channel call is covered by the parse above.
+      if (proSold) return;
+      expect(await proPurchase(), isNull);
+      expect(_calls['purchase'], isNull);
     });
   });
 

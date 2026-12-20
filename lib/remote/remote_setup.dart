@@ -421,6 +421,9 @@ class RemoteSetup {
             await founderStatus(connectionId);
             return FounderUpgradeResult.done;
           case RelayError.homeHasPlan:
+            // The Home runs on another purchase's plan: what the relay says
+            // now replaces the ended plan this phone kept.
+            await founderStatus(connectionId);
             return FounderUpgradeResult.hasPlan;
         }
         return FounderUpgradeResult.taken;

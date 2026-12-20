@@ -6,10 +6,19 @@ import '../features/pro/plus_screen.dart' show openPlusInPlay;
 import '../features/pro/pro.dart';
 import 'founder.dart';
 import 'remote_home.dart';
+import 'remote_setup.dart' show remoteHomeProvider;
 
 /// Whether this phone itself bound [connectionId]'s Home with a Plus token
 /// (it keeps that token's hash): the phone whose owner can fix a payment.
+/// Read again whenever the Home's remote login or its status changes:
+/// remote control set up in this session writes the hash, then both.
 final planMineProvider = FutureProvider.autoDispose.family<bool, String>((ref, connectionId) async {
+  try {
+    await ref.watch(remoteHomeProvider(connectionId).future);
+  } catch (_) {}
+  try {
+    await ref.watch(founderStatusProvider(connectionId).future);
+  } catch (_) {}
   try {
     return await ref.watch(remoteHomeStoreProvider).readPlanSent(connectionId) != null;
   } catch (_) {

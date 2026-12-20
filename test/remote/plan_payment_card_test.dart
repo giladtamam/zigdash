@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,8 @@ import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/plan_keeper.dart';
 import 'package:zigdash/remote/plan_payment_card.dart';
-import 'package:zigdash/remote/remote_setup.dart' show planTokenHash;
+import 'package:zigdash/remote/remote_home.dart';
+import 'package:zigdash/remote/remote_setup.dart' show planTokenHash, remoteHomeProvider;
 
 final _t0 = DateTime(2026, 12, 20, 12);
 
@@ -25,10 +27,12 @@ FounderStatus _home({String? kind = 'plus', bool issue = true, bool ended = fals
 
 class _Keeper implements PlanKeeper {
   int runs = 0;
+  final spoke = <bool>[];
 
   @override
-  Future<Map<String, PlanKept>> run() async {
+  Future<Map<String, PlanKept>> run({bool playSpoke = false}) async {
     runs++;
+    spoke.add(playSpoke);
     return const {};
   }
 
@@ -117,6 +121,48 @@ void main() {
     expect(card, findsNothing);
   });
 
+  testWidgets('remote control set up in this session: the card shows without a restart', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final c = ProviderContainer(overrides: [
+      proPlusBuildProvider.overrideWithValue(true),
+      proKindProvider.overrideWith((ref) => ProKind.plus),
+      founderNowProvider.overrideWithValue(() => _t0),
+    ]);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: PlanPaymentCard(connectionId: 'c1')),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    // What setting up does: the login, the Home's status and the token's
+    // hash are kept, then the Remote screen reads the login again.
+    final store = c.read(remoteHomeStoreProvider);
+    await tester.runAsync(() async {
+      await store.write(
+          'c1',
+          RemoteHome(
+              homeId: 'h0me1d', url: 'wss://relay.example/mqtt', username: 'phone-h0me1d-ff', password: 'pw', key: Uint8List(32)));
+      await store.writeFounder('c1', _home());
+      await store.writePlanSent('c1', planTokenHash('sub-token'));
+    });
+    c.invalidate(remoteHomeProvider('c1'));
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    // Turned off again: gone, in the same session too.
+    await tester.runAsync(() async {
+      await store.delete('c1');
+      await store.deletePlanSent('c1');
+    });
+    c.invalidate(remoteHomeProvider('c1'));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+  });
+
   test('what shows it, as a rule', () {
     expect(planPaymentShows(_home()), isTrue);
     expect(planPaymentShows(null), isFalse);
@@ -165,6 +211,16 @@ void main() {
       c.read(proKindProvider.notifier).state = ProKind.owner;
       await tester.pump();
       expect(keeper.runs, 3);
+      expect(keeper.spoke, [false, false, false]);
+    });
+
+    testWidgets('and when Play itself reports a status, though nothing changed here: that pass skips the wait',
+        (tester) async {
+      final (keeper, c) = await start(tester, plusBuild: true, kind: ProKind.plus);
+      expect(keeper.spoke, [false]);
+      c.read(proPlayWordProvider.notifier).state++;
+      await tester.pump();
+      expect(keeper.spoke, [false, true]);
     });
 
     testWidgets('outside the Play build nothing runs, ever', (tester) async {
