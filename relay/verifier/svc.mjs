@@ -452,7 +452,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     },
 
     /** The /v1/people/ service routes. [send] and [phoneOf] are server.mjs's. False when the request isn't for one of them. */
-    async handle(req, res, { send, phoneOf }) {
+    async handle(req, res, { send, phoneOf, planEnded = () => false }) {
       const route = `${req.method} ${new URL(req.url, 'http://x').pathname}`;
       if (!['POST /v1/people/service', 'DELETE /v1/people/service', 'POST /v1/people/engine'].includes(route)) return false;
       const body = await readBody(req);
@@ -474,6 +474,8 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
       if (role === 'pending' && people.membership(signed.person.id, home)?.role === 'owner') return send(res, 403, { error: 'pending' });
       if (role !== 'owner') return send(res, 403, { error: 'not the owner' });
 
+      // A plus Home whose plan ended gets no new service or Engine key; turning People off still works.
+      if (route !== 'DELETE /v1/people/service' && planEnded(home)) return send(res, 402, { error: 'plan_ended' });
       if (route === 'POST /v1/people/service') return send(res, 200, { servicePub: svc.makeServiceKey(home) });
       if (route === 'DELETE /v1/people/service') {
         svc.dropHome(home);
