@@ -48,12 +48,14 @@ String chatRowReason(
   AppLocalizations l10n,
   ChatRowState state, {
   bool plus = false,
+  bool plusHome = false,
 }) =>
     switch (state) {
       ChatRowState.noPro => plus ? l10n.plusChatRowNo : l10n.chatRowNoPro,
       ChatRowState.noRemote => l10n.chatRowNoRemote,
       ChatRowState.noEngine => l10n.chatRowNoEngine,
-      ChatRowState.passEnded => l10n.chatRowPassEnded,
+      ChatRowState.passEnded =>
+        plusHome ? l10n.plusEndedNoDate : l10n.chatRowPassEnded,
       _ => l10n.chatRowReady,
     };
 
@@ -110,7 +112,16 @@ class ChatSettingsRow extends ConsumerWidget {
       key: const Key('home-chat'),
       leading: const Icon(Icons.chat_outlined),
       title: Text(l10n.chatTitle),
-      subtitle: Text(chatRowReason(l10n, state, plus: ref.watch(proPlusBuildProvider))),
+      subtitle: Text(
+        chatRowReason(
+          l10n,
+          state,
+          plus: ref.watch(proPlusBuildProvider),
+          plusHome:
+              ref.watch(founderStatusProvider(connectionId)).valueOrNull?.plus ??
+              false,
+        ),
+      ),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );
@@ -123,13 +134,21 @@ String _fail(
   ChatFail why,
   int? triesLeft, {
   bool founder = false,
+  bool plusHome = false,
 }) => switch (why) {
   ChatFail.notAtHome => l10n.chatLinkAway,
   ChatFail.engineOld => l10n.chatEngineOld,
   ChatFail.unreachable => l10n.chatFailUnreachable,
   ChatFail.login => l10n.chatFailLogin,
-  ChatFail.purchase => founder ? l10n.chatFailPassEnded : l10n.chatFailPurchase,
-  ChatFail.passEnded => l10n.chatFailPassEnded,
+  // A plus Home's 402 is its plan, not a pass and not a purchase.
+  ChatFail.purchase =>
+    plusHome
+        ? l10n.plusEndedNoDate
+        : founder
+        ? l10n.chatFailPassEnded
+        : l10n.chatFailPurchase,
+  ChatFail.passEnded =>
+    plusHome ? l10n.plusEndedNoDate : l10n.chatFailPassEnded,
   ChatFail.tooMany => l10n.chatFailTooMany,
   ChatFail.expired || ChatFail.ticket => l10n.chatFailExpired,
   ChatFail.wrongCode =>
@@ -554,7 +573,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   title: Text(
                     _linksFail == ChatFail.unreachable
                         ? l10n.chatLinkedLoadFailed
-                        : _fail(l10n, _linksFail!, null, founder: isFounder),
+                        : _fail(
+                            l10n,
+                            _linksFail!,
+                            null,
+                            founder: isFounder,
+                            plusHome: founder?.plus ?? false,
+                          ),
                   ),
                 )
               else if (links.isEmpty)
@@ -622,14 +647,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               if (ended) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: FounderProLine(
+                  child: endedHomeLine(
+                    context,
                     key: const Key('chat-pass-ended'),
                     connectionId: _id,
-                    text: founder?.expiresAt == null
-                        ? l10n.founderEndedNoDate
-                        : l10n.founderEnded(
-                            founderDate(context, founder!.expiresAt!),
-                          ),
+                    status: founder,
                     from: ProFrom.settings,
                   ),
                 ),
@@ -640,7 +662,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                       vertical: 4,
                     ),
                     child: Text(
-                      _fail(l10n, _error!, _triesLeft, founder: isFounder),
+                      _fail(
+                        l10n,
+                        _error!,
+                        _triesLeft,
+                        founder: isFounder,
+                        plusHome: founder?.plus ?? false,
+                      ),
                       key: const Key('chat-error'),
                       style: TextStyle(color: theme.colorScheme.error),
                     ),
@@ -670,9 +698,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                   engineOld: engineOld,
                   another: links?.isNotEmpty ?? false,
                   founder: isFounder,
+                  plusHome: founder?.plus ?? false,
                 ),
               ] else
-                ..._finish(l10n, theme, _pending!, founder: isFounder),
+                ..._finish(
+                  l10n,
+                  theme,
+                  _pending!,
+                  founder: isFounder,
+                  plusHome: founder?.plus ?? false,
+                ),
             ],
           ),
         ),
@@ -689,6 +724,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     required bool engineOld,
     required bool another,
     required bool founder,
+    bool plusHome = false,
   }) => [
     ListTile(
       title: Text(
@@ -763,7 +799,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Text(
-          _fail(l10n, _error!, _triesLeft, founder: founder),
+          _fail(
+            l10n,
+            _error!,
+            _triesLeft,
+            founder: founder,
+            plusHome: plusHome,
+          ),
           key: const Key('chat-error'),
           style: TextStyle(color: theme.colorScheme.error),
         ),
@@ -794,6 +836,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     ThemeData theme,
     PendingChatLink pending, {
     required bool founder,
+    bool plusHome = false,
   }) => [
     ListTile(
       key: const Key('chat-finish'),
@@ -818,7 +861,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Text(
-          _fail(l10n, _error!, _triesLeft, founder: founder),
+          _fail(
+            l10n,
+            _error!,
+            _triesLeft,
+            founder: founder,
+            plusHome: plusHome,
+          ),
           key: const Key('chat-error'),
           style: TextStyle(color: theme.colorScheme.error),
         ),

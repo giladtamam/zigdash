@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/analytics/analytics_events.dart' show RemoteFrom;
+import '../../core/analytics/analytics_events.dart' show ProFrom, RemoteFrom;
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/last_dashboard_store.dart';
 import '../../core/router/routes.dart';
@@ -13,6 +13,7 @@ import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/founder.dart';
+import '../../remote/founder_ui.dart' show PlanEndedLine;
 import '../../remote/remote_home.dart';
 import '../../remote/remote_setup.dart' show remoteFits, remoteSoldProvider;
 import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
@@ -23,7 +24,7 @@ import 'people_hub.dart';
 import 'people_screen.dart';
 
 /// What [PeopleRoutePage] shows, decided once.
-enum _Shows { deciding, remoteControl, turnOn, people }
+enum _Shows { deciding, remoteControl, planEnded, turnOn, people }
 
 /// People for a Home at one address, `/connections/:id/people`: from the
 /// gate page's People row and from People notifications. It decides once,
@@ -56,6 +57,10 @@ class PeopleRoutePage extends ConsumerStatefulWidget {
 class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
   var _shows = _Shows.deciding;
   PeopleHome? _owned;
+
+  /// The kept status of a plus Home whose plan ended, when that is why
+  /// People can't open.
+  FounderStatus? _planEnded;
 
   /// Ends the wait under way when the page goes first: its timer stops, and
   /// [_decide] goes on to find the page gone.
@@ -103,7 +108,10 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
       context.go(ref.read(lastDashboardStoreProvider).startLocation);
       return;
     }
-    if (!await _remoteWorks(home)) return _show(_Shows.remoteControl);
+    if (!await _remoteWorks(home)) {
+      // A plus Home whose plan ended: said here, with the way back.
+      return _show(_planEnded != null ? _Shows.planEnded : _Shows.remoteControl);
+    }
     final heard = await _hubState();
     if (!mounted) return;
     final atHome = ref.read(connectionEndpointProvider(_id)).asData?.value == MqttEndpoint.local;
@@ -130,8 +138,13 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     } catch (_) {}
     if (!mounted) return false;
     final now = ref.read(founderNowProvider)();
-    final sold = ref.read(remoteSoldProvider) || (founder?.founder ?? false);
+    // A paired phone of a founder's or a plus Home needs no purchase of
+    // its own, so nothing has to be sold here for remote control to work.
+    final sold = ref.read(remoteSoldProvider) || (founder?.timed ?? false);
     final gone = founder != null && (founder.deleted || founder.endedAt(now));
+    _planEnded = founder != null && founder.plus && !founder.deleted && founder.endedAt(now) && login != null
+        ? founder
+        : null;
     return remoteFits(home) && sold && login != null && !gone;
   }
 
@@ -239,6 +252,18 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
                   child: Text(l10n.remoteSetUp),
                 ),
               ],
+            ),
+          ),
+        ),
+      _Shows.planEnded => Scaffold(
+          appBar: AppBar(title: Text(l10n.peopleTitle)),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: PlanEndedLine(
+              key: const Key('people-route-plan-ended'),
+              connectionId: _id,
+              keptUntil: _planEnded?.keptUntil,
+              from: ProFrom.remoteSettings,
             ),
           ),
         ),
