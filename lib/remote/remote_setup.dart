@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha256;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
@@ -15,6 +17,7 @@ import '../mqtt/mqtt_manager.dart';
 import '../mqtt/mqtt_status.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
 import 'founder.dart';
+import 'relay_wire.dart';
 import 'remote_home.dart';
 import 'remote_seal.dart';
 
@@ -76,6 +79,9 @@ enum FounderUpgradeResult {
   /// 409 `purchase_has_home`: that purchase already has a Home.
   taken,
 
+  /// 409 `home_has_plan`: the Home has a valid plan from another purchase.
+  hasPlan,
+
   /// 401: the relay doesn't take this phone's login.
   login,
 
@@ -89,6 +95,37 @@ enum FounderUpgradeResult {
   unreachable,
   refused,
 }
+
+/// What the relay said to binding a Home to this phone's Plus
+/// (`POST /v1/homes/<id>/plan`, pro-subscription.md).
+enum PlanPostResult {
+  /// 200: the Home runs on this plan; its `{kind, expires_at}` are kept.
+  done,
+
+  /// 402 `no_purchase`: the store says this purchase isn't valid.
+  noPurchase,
+
+  /// 409 `home_is_owner`: a Home of today's Pro, never changed.
+  homeIsOwner,
+
+  /// 409 `home_has_plan`: the Home has a valid plan from another purchase.
+  homeHasPlan,
+
+  /// 409 `purchase_has_home`: this purchase already has another Home.
+  purchaseHasHome,
+
+  /// 401, 404 or 410: this phone's login, or the Home, is gone.
+  gone,
+
+  /// No answer, 503 (Plus switched off, or the store didn't answer the
+  /// server) or another 5xx: try again later; never "locked".
+  tryLater,
+  refused,
+}
+
+/// The hash a purchase token is remembered by; the token itself is never
+/// kept.
+String planTokenHash(String token) => sha256.convert(utf8.encode(token)).toString();
 
 /// One phone with remote access to a Home.
 class RemotePhone {
@@ -157,12 +194,14 @@ class RemoteSetup {
     if (token == null) return RemoteSetupResult.noPro;
     final (status, body) = await _call(
       'POST',
-      '/v1/homes',
-      body: {'purchaseToken': token, 'store': proStore, 'start_over': startOver},
+      RelayRoute.homes,
+      body: {RelayField.purchaseToken: token, RelayField.store: proStore, RelayField.startOver: startOver},
     );
-    if (status == 0) return RemoteSetupResult.unreachable;
+    // 503: Plus is switched off on the server, or the store didn't answer
+    // it. "Try again later", never "you have no Plus".
+    if (status == 0 || status == RelayStatus.tryLater) return RemoteSetupResult.unreachable;
     if (status == 402) return RemoteSetupResult.noPro;
-    if (status == 409 && body?['error'] == 'home_in_use') return RemoteSetupResult.homeInUse;
+    if (status == 409 && body?[RelayField.error] == RelayError.homeInUse) return RemoteSetupResult.homeInUse;
     if (status != 200 || body == null) return RemoteSetupResult.refused;
     final hub = body['hub'] as Map?;
     final phone = body['phone'] as Map?;
@@ -175,11 +214,32 @@ class RemoteSetup {
     await _store.write(connectionId, RemoteHome(
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
+    await _keepAnswer(connectionId, body, token);
     mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
     }), qos: mc.MqttQos.atLeastOnce);
     return RemoteSetupResult.ready;
+  }
+
+  /// Keeps the `{kind, expires_at}` the relay answered a purchase with
+  /// (`POST /v1/homes`, `/plan`, `/upgrade`), and for a plus Home that this
+  /// phone itself bound it, with which token. False when the answer names
+  /// no kind (a server from before Plus): nothing is guessed then.
+  Future<bool> _keepAnswer(String connectionId, Map<String, Object?> body, String token) async {
+    if (!body.containsKey(RelayField.kind)) return false;
+    final s = FounderStatus.fromRelay(body, _now());
+    try {
+      await _store.writeFounder(connectionId, s);
+      if (s.plus) {
+        await _store.writePlanSent(connectionId, planTokenHash(token));
+      } else {
+        await _store.deletePlanSent(connectionId);
+      }
+    } catch (_) {
+      // The status is a convenience: the relay is asked again later.
+    }
+    return true;
   }
 
   /// At home: a founder's code instead of a Pro purchase. The relay admits
@@ -246,7 +306,7 @@ class RemoteSetup {
   Future<FounderStatus?> founderStatus(String connectionId) async {
     final home = await _store.read(connectionId);
     if (home == null) return null;
-    final (status, body) = await _call('GET', '/v1/homes/${home.homeId}', auth: home);
+    final (status, body) = await _call('GET', RelayRoute.home(home.homeId), auth: home);
     if (status == 410) return _noteEnd(connectionId, deleted: true);
     if (status != 200 || body == null) return null;
     final s = FounderStatus.fromRelay(body, _now());
@@ -254,34 +314,63 @@ class RemoteSetup {
     return s;
   }
 
-  /// A 402 `pass_ended` or a 410 from a phone route: kept, so the Remote
-  /// and Chat screens say so before asking again.
+  /// A 402 `pass_ended` / `plan_ended` or a 410 from a phone route: kept,
+  /// so the Remote and Chat screens say so before asking again. A phone
+  /// that kept nothing about the Home (a second phone, a restored login)
+  /// asks the relay what the Home is instead of assuming a founder's pass;
+  /// when the relay can't say, nothing is kept and the next call asks again.
   Future<FounderStatus?> _noteEnd(String connectionId, {bool deleted = false}) async {
     final old = await _store.readFounder(connectionId);
+    if (old == null && !deleted) {
+      final asked = await founderStatus(connectionId);
+      if (asked == null || asked.deleted || asked.ended || !asked.timed) return asked;
+      // The route said ended a moment before the status did: the route wins.
+      final s = asked.copyWith(ended: true);
+      await _store.writeFounder(connectionId, s);
+      return s;
+    }
     final s = old == null
-        ? FounderStatus(kind: deleted ? null : 'founder', ended: !deleted, deleted: deleted, fetchedAt: _now())
+        ? FounderStatus(deleted: true, fetchedAt: _now())
         : old.copyWith(ended: deleted ? old.ended : true, deleted: deleted ? true : old.deleted, fetchedAt: _now());
     await _store.writeFounder(connectionId, s);
     return s;
   }
 
   Future<void> _noteRefusal(String connectionId, int status, Map<String, Object?>? body) async {
-    if (status == 402 && body?['error'] == 'pass_ended') await _noteEnd(connectionId);
+    final error = body?[RelayField.error];
+    if (status == 402 && (error == RelayError.passEnded || error == RelayError.planEnded)) {
+      await _noteEnd(connectionId);
+    }
     if (status == 410) await _noteEnd(connectionId, deleted: true);
   }
 
-  /// Moves a founder's Home to this phone's Pro purchase: same Home, phones
-  /// and Chat links. Only ever called after the person said so.
+  /// Moves a founder's Home, or an ended plus Home, to this phone's
+  /// purchase (today's Pro, or Plus): same Home, phones and Chat links.
+  /// Only ever called after the person said so. A founder's Home goes
+  /// through `/upgrade` as before; a plus Home through `/plan` (the server
+  /// keeps the first as an alias of the second). What the relay answers
+  /// the Home now is (`{kind, expires_at}`) is kept; an answer without a
+  /// kind asks the relay, and only when that fails too is the Home taken
+  /// for one of today's Pro, as it always was before Plus.
   Future<FounderUpgradeResult> upgrade(String connectionId) async {
     final home = await _store.read(connectionId);
     if (home == null) return FounderUpgradeResult.notFound;
     final token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
     if (token == null) return FounderUpgradeResult.noPurchase;
-    final (status, body) = await _call('POST', '/v1/homes/${home.homeId}/upgrade',
-        body: {'purchaseToken': token, 'store': proStore}, auth: home);
+    FounderStatus? kept;
+    try {
+      kept = await _store.readFounder(connectionId);
+    } catch (_) {}
+    final route = kept?.plus == true ? RelayRoute.plan(home.homeId) : RelayRoute.upgrade(home.homeId);
+    final (status, body) = await _call('POST', route,
+        body: {RelayField.purchaseToken: token, RelayField.store: proStore}, auth: home);
     switch (status) {
       case 200:
-        await _store.writeFounder(connectionId, FounderStatus(fetchedAt: _now()));
+        if (body == null || !await _keepAnswer(connectionId, body, token)) {
+          if (await founderStatus(connectionId) == null) {
+            await _store.writeFounder(connectionId, FounderStatus(fetchedAt: _now()));
+          }
+        }
         return FounderUpgradeResult.done;
       case 0:
         return FounderUpgradeResult.unreachable;
@@ -292,12 +381,50 @@ class RemoteSetup {
       case 404:
         return FounderUpgradeResult.notFound;
       case 409:
+        switch (body?[RelayField.error]) {
+          case RelayError.homeIsOwner:
+            // Already a Home of today's Pro: nothing to move, nothing lost.
+            await founderStatus(connectionId);
+            return FounderUpgradeResult.done;
+          case RelayError.homeHasPlan:
+            return FounderUpgradeResult.hasPlan;
+        }
         return FounderUpgradeResult.taken;
       case 410:
         await _noteEnd(connectionId, deleted: true);
         return FounderUpgradeResult.deleted;
     }
     return status >= 500 ? FounderUpgradeResult.unreachable : FounderUpgradeResult.refused;
+  }
+
+  /// Binds the Home to this phone's Plus [token] (`POST /v1/homes/<id>/plan`).
+  /// The automatic post ([PlanKeeper]) only: the caller has checked that
+  /// the token is a Plus one and that this phone bound the Home before.
+  Future<PlanPostResult> postPlan(String connectionId, String token) async {
+    final home = await _store.read(connectionId);
+    if (home == null) return PlanPostResult.gone;
+    final (status, body) = await _call('POST', RelayRoute.plan(home.homeId),
+        body: {RelayField.store: RelayStore.play, RelayField.purchaseToken: token}, auth: home);
+    switch (status) {
+      case 200:
+        if (body == null || !await _keepAnswer(connectionId, body, token)) await founderStatus(connectionId);
+        return PlanPostResult.done;
+      case 402:
+        return PlanPostResult.noPurchase;
+      case 409:
+        return switch (body?[RelayField.error]) {
+          RelayError.homeIsOwner => PlanPostResult.homeIsOwner,
+          RelayError.homeHasPlan => PlanPostResult.homeHasPlan,
+          RelayError.purchaseHasHome => PlanPostResult.purchaseHasHome,
+          _ => PlanPostResult.refused,
+        };
+      case 401 || 404:
+        return PlanPostResult.gone;
+      case 410:
+        await _noteEnd(connectionId, deleted: true);
+        return PlanPostResult.gone;
+    }
+    return status == 0 || status >= 500 ? PlanPostResult.tryLater : PlanPostResult.refused;
   }
 
   /// The Home's phones on the relay, as this phone sees them; null when the
@@ -356,7 +483,9 @@ class RemoteSetup {
   /// A ticket for ZigDash Chat (chat-linking.md §2): the relay checks this
   /// phone's login and asks Google Play about the Pro purchase again (for a
   /// founder's Home, the pass: no purchase is sent), and signs what the
-  /// chat service may do for this Home for 10 minutes. [extra] names the
+  /// chat service may do for this Home for 10 minutes. A plus Home sends
+  /// no purchase either: the relay asks whether the Home's plan stands, so
+  /// Chat works on a second phone of the Home. [extra] names the
   /// Chat client being linked, when there is one. The status is the
   /// relay's (401 a wrong login, 402 the purchase isn't valid or isn't this
   /// Home's, or `pass_ended`, 0 unreachable) with its `error`; the ticket is
@@ -371,11 +500,11 @@ class RemoteSetup {
       founder = await _store.readFounder(connectionId) ?? await founderStatus(connectionId);
     } catch (_) {}
     String? token;
-    if (founder?.founder != true) {
+    if (founder?.timed != true) {
       token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
       if (token == null) return (402, null, null);
     }
-    final (status, body) = await _call('POST', '/v1/homes/${home.homeId}/chat-ticket',
+    final (status, body) = await _call('POST', RelayRoute.chatTicket(home.homeId),
         body: {'purchase_token': ?token, ...extra}, auth: home);
     await _noteRefusal(connectionId, status, body);
     final ticket = body?['ticket'];
