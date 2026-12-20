@@ -11,6 +11,8 @@ import 'package:zigdash/features/pro/plus_screen.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/pro/pro_screen.dart';
 import 'package:zigdash/features/pro/pro_trial.dart';
+import 'package:zigdash/features/settings/screens/settings_screen.dart'
+    show privacyPolicyUrl;
 import 'package:zigdash/features/pro/sale_card.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/settings/screens/settings_screen.dart'
@@ -201,6 +203,17 @@ void main() {
       await tester.tap(find.byKey(const Key('plus-manage')));
       expect(opened, hasLength(1));
       expect(find.byKey(const Key('plus-after-change')), findsOneWidget);
+    });
+
+    testWidgets('terms of use and privacy links open their pages', (
+      tester,
+    ) async {
+      final opened = await _pump(tester);
+      await tester.ensureVisible(find.byKey(const Key('plus-terms')));
+      await tester.tap(find.byKey(const Key('plus-terms')));
+      await tester.ensureVisible(find.byKey(const Key('plus-privacy')));
+      await tester.tap(find.byKey(const Key('plus-privacy')));
+      expect(opened, [Uri.parse(plusTermsUrl), privacyPolicyUrl]);
     });
 
     testWidgets('open for this run, plan unknown: on, and nothing to tap', (

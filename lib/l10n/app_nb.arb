@@ -2289,5 +2289,6 @@
   "plusWallNote": "Målinger på klokken, vekking ved bevegelse, nattplanen og alarmer er en del av ZigDash Plus.",
   "plusAutoCeilingBody": "ZigDash er gratis og åpen kildekode, laget av én person. Plus gir ubegrenset antall automasjoner, historikk for 7 og 30 dager og ekstrafunksjonene for veggnettbrettet. Automasjonene dine fortsetter å kjøre uansett hva du velger.",
   "plusRemoteNeeds": "Fjernstyring er en del av Plus.",
-  "plusChatRowNo": "En del av ZigDash Plus"
+  "plusChatRowNo": "En del av ZigDash Plus",
+  "plusTerms": "Bruksvilkår"
 }

@@ -1252,3 +1252,7 @@ final plusOfferProvider = FutureProvider.autoDispose<PlusOffer?>((ref) async {
 const plusManageUrl =
     'https://play.google.com/store/account/subscriptions'
     '?sku=zigdash_plus&package=com.giladtamam.zigdash';
+
+/// The published Terms of Use linked from the Plus screen and store listings.
+const plusTermsUrl =
+    'https://github.com/giladtamam/zigdash/blob/main/store/TERMS.md';

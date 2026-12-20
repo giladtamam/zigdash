@@ -2905,5 +2905,7 @@
   "plusWallNote": "Readings on the clock, wake on motion, the night schedule and alarms are part of ZigDash Plus.",
   "plusAutoCeilingBody": "ZigDash is free and open source, built by one person. Plus gives unlimited automations, history for 7 and 30 days and the wall tablet extras. Your automations keep running whatever you choose.",
   "plusRemoteNeeds": "Remote control is part of Plus.",
-  "plusChatRowNo": "Part of ZigDash Plus"
+  "plusChatRowNo": "Part of ZigDash Plus",
+  "plusTerms": "Terms of use",
+  "@plusTerms": {"description": "Link to the Terms of Use on the ZigDash Plus screen."}
 }

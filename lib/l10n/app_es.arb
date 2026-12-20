@@ -2289,5 +2289,6 @@
   "plusWallNote": "Las lecturas en el reloj, activar con movimiento, el horario nocturno y las alarmas forman parte de ZigDash Plus.",
   "plusAutoCeilingBody": "ZigDash es gratis y de código abierto, hecho por una sola persona. Plus ofrece automatizaciones ilimitadas, historial de 7 y 30 días y los extras de la tableta de pared. Tus automatizaciones siguen funcionando elijas lo que elijas.",
   "plusRemoteNeeds": "El control remoto forma parte de Plus.",
-  "plusChatRowNo": "Parte de ZigDash Plus"
+  "plusChatRowNo": "Parte de ZigDash Plus",
+  "plusTerms": "Términos de uso"
 }

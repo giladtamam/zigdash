@@ -7748,4 +7748,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get plusChatRowNo => 'Součást ZigDash Plus';
+
+  @override
+  String get plusTerms => 'Podmínky použití';
 }

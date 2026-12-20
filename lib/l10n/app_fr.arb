@@ -2216,5 +2216,6 @@
   "plusWallNote": "Les relevés sur l'horloge, le réveil au mouvement, l'horaire de nuit et les alarmes font partie de ZigDash Plus.",
   "plusAutoCeilingBody": "ZigDash est gratuit et open source, développé par une seule personne. Plus apporte des automatisations illimitées, l'historique sur 7 et 30 jours et les extras de la tablette murale. Vos automatisations continuent de fonctionner quel que soit votre choix.",
   "plusRemoteNeeds": "Le contrôle à distance fait partie de Plus.",
-  "plusChatRowNo": "Inclus dans ZigDash Plus"
+  "plusChatRowNo": "Inclus dans ZigDash Plus",
+  "plusTerms": "Conditions d'utilisation"
 }

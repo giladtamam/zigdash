@@ -7642,4 +7642,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get plusChatRowNo => 'חלק מ-ZigDash Plus';
+
+  @override
+  String get plusTerms => 'תנאי שימוש';
 }

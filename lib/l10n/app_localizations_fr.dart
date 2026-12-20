@@ -7808,4 +7808,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get plusChatRowNo => 'Inclus dans ZigDash Plus';
+
+  @override
+  String get plusTerms => 'Conditions d\'utilisation';
 }

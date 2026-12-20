@@ -7763,4 +7763,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get plusChatRowNo => 'Входит в ZigDash Plus';
+
+  @override
+  String get plusTerms => 'Условия использования';
 }

@@ -2284,5 +2284,6 @@
   "plusWallNote": "Odczyty na zegarze, wybudzanie ruchem, harmonogram nocny i alarmy są częścią ZigDash Plus.",
   "plusAutoCeilingBody": "ZigDash jest darmowy i otwartoźródłowy, tworzy go jedna osoba. Plus daje nieograniczone automatyzacje, historię z 7 i 30 dni oraz dodatki do tabletu ściennego. Twoje automatyzacje działają dalej bez względu na wybór.",
   "plusRemoteNeeds": "Zdalne sterowanie jest częścią Plus.",
-  "plusChatRowNo": "Część ZigDash Plus"
+  "plusChatRowNo": "Część ZigDash Plus",
+  "plusTerms": "Warunki korzystania"
 }

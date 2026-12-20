@@ -13337,6 +13337,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Part of ZigDash Plus'**
   String get plusChatRowNo;
+
+  /// Link to the Terms of Use on the ZigDash Plus screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of use'**
+  String get plusTerms;
 }
 
 class _AppLocalizationsDelegate

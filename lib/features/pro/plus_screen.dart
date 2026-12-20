@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../l10n/app_localizations.dart';
+import '../settings/screens/settings_screen.dart' show privacyPolicyUrl;
 import 'pro.dart';
 import 'pro_screen.dart' show proRemoteLineProvider;
 import 'pro_trial.dart';
@@ -139,6 +140,23 @@ class _PlusScreenState extends ConsumerState<PlusScreen>
         key: const Key('plus-after-change'),
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall,
+      ),
+    ],
+  );
+
+  Widget _legalLinks(AppLocalizations l10n) => Wrap(
+    alignment: WrapAlignment.center,
+    spacing: 8,
+    children: [
+      TextButton(
+        key: const Key('plus-terms'),
+        onPressed: () => ref.read(plusLinkOpenerProvider)(Uri.parse(plusTermsUrl)),
+        child: Text(l10n.plusTerms),
+      ),
+      TextButton(
+        key: const Key('plus-privacy'),
+        onPressed: () => ref.read(plusLinkOpenerProvider)(privacyPolicyUrl),
+        child: Text(l10n.settingsPrivacy),
       ),
     ],
   );
@@ -303,6 +321,10 @@ class _PlusScreenState extends ConsumerState<PlusScreen>
                     )
             else
               ..._plans(context),
+            if (!owner) ...[
+              const SizedBox(height: 8),
+              _legalLinks(l10n),
+            ],
           ],
         ),
       ),
