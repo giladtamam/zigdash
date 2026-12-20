@@ -1,0 +1,1 @@
+A tile added while a sensor was still being read by Zigbee2MQTT (shown as "not supported") now updates by itself once the sensor is read: a door sensor shows Open and Closed, and a button shows its battery, without removing the tile and adding it again.
