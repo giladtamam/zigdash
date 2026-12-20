@@ -1029,6 +1029,49 @@ test('the owner\'s commands: plans list, show, check; cli.mjs', async (t) => {
 
 // ---------- PLUS=off, the migration, the fake Play ----------
 
+test('PLUS=off: the sweep leaves a plus Home that was switched off as it is; with Plus back on, Play\'s word switches it on', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-plus-off-kept-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const DB = path.join(dir, 'verifier.db');
+  const start = Date.UTC(2026, 11, 1);
+  const on = await serve(t, { dir, env: { DB } });
+  on.play.set('tok-off', sub('ACTIVE', start + 2 * DAY));
+  const h = (await on.pair('tok-off')).body;
+  on.play.set('tok-run', sub('ACTIVE', start + 2 * DAY));
+  const runs = (await on.pair('tok-run')).body;
+  on.play.set('tok-off', sub('EXPIRED', start));
+  on.clock += HOUR;
+  await on.v.ops['plans check']({ home: h.homeId });
+  const offAt = on.homeRow(h.homeId).disabled_at;
+  assert.ok(offAt, 'switched off while Plus was on');
+  await on.stop();
+
+  // Plus is switched off, for days: sweep after sweep.
+  const off = await serve(t, { dir, env: { DB, PLUS: 'off' }, start: start + 3 * DAY });
+  // (Play would say it is paid again; with PLUS=off nobody asks.)
+  off.play.set('tok-off', sub('ACTIVE', off.clock + 30 * DAY));
+  for (let i = 0; i < 3; i++) {
+    const out = await off.v.sweep();
+    assert.deepEqual([out.enabled, out.disabled, out.deleted, out.failed], [0, 0, 0, 0]);
+    off.clock += HOUR;
+  }
+  assert.equal(off.homeRow(h.homeId).disabled_at, offAt, 'not switched back on');
+  assert.deepEqual(off.asked, [], 'Play is asked nothing');
+  // One that ran keeps running, past its end: nothing lapses while Play isn't asked.
+  assert.equal(off.homeRow(runs.homeId).disabled_at, null);
+  assert.ok(off.v.entitled(runs.homeId));
+  await off.stop();
+
+  // Plus is back: Play is asked, says paid, and the sweep switches the Home on.
+  const back = await serve(t, { dir, env: { DB }, start: start + 4 * DAY });
+  back.play.set('tok-off', sub('ACTIVE', back.clock + 30 * DAY));
+  back.play.set('tok-run', sub('ACTIVE', back.clock + 30 * DAY));
+  const out = await back.v.sweep();
+  assert.equal(out.enabled, 1);
+  assert.equal(back.homeRow(h.homeId).disabled_at, null);
+  await back.stop();
+});
+
 test('PLUS=off: every Plus request is 503, Play is asked nothing, nothing lapses; owners and founders are untouched', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-plus-off-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -1069,7 +1112,8 @@ test('PLUS=off: every Plus request is 503, Play is asked nothing, nothing lapses
   assert.deepEqual(await off.status(p.homeId, p.phone), { kind: 'plus', expires_at: start + 5 * DAY, ended: false });
   assert.equal((await off.call('POST', `/v1/homes/${p.homeId}/hub`, { auth: p.phone })).status, 200);
   assert.ok(off.homeRow(gone.homeId) && off.planRow(gone.homeId), 'and none is deleted');
-  assert.equal(out.enabled, 1, 'one that was off counts as entitled too, as the image before Plus would have it');
+  assert.equal(out.enabled, 0, 'one that was switched off before stays off: Play can\'t be asked whether its plan is back');
+  assert.equal(off.homeRow(gone.homeId).disabled_at, JSON.parse(before)[1].find((h) => h.id === gone.homeId).disabled_at);
   assert.deepEqual(JSON.parse(rows())[0], JSON.parse(before)[0], 'no plan row moved');
 
   // Owners and founders: as always.

@@ -776,7 +776,11 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (await withLock(id, () => switchHome(id, false))) out.disabled++;
     });
     await each(db.prepare('select id from homes where disabled_at is not null').all(), async (id) => {
-      if (!entitled(homeRow(id))) return;
+      const h = homeRow(id);
+      if (!entitled(h)) return;
+      // With PLUS=off every plus Home counts as entitled, so that nothing lapses; one that was
+      // switched off before stays as it is, since Play can't be asked whether its plan is back.
+      if (h.kind === 'plus' && !cfg.plusOn) return;
       if (await withLock(id, () => switchHome(id, true))) { out.enabled++; await tellChat('/v1/internal/home-changed', id); }
     });
     await each(db.prepare('select home as id from tombstones where notified_at is null').all(), async (id) => {
