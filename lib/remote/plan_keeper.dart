@@ -1,0 +1,247 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/analytics/analytics.dart';
+import '../data/repositories/connection_repo.dart';
+import '../features/pro/pro.dart';
+import '../features/settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
+import 'founder.dart';
+import 'remote_home.dart';
+import 'remote_setup.dart';
+
+/// When (ms) this phone last asked the relay about a Home's plan and
+/// nothing had changed: it is asked at most once an hour.
+String planCheckedKey(String connectionId) => 'plan_checked::$connectionId';
+
+/// `<answer>:<token hash>`: the last token this phone posted for the Home
+/// and what the relay said to it, so a token the relay refused is not
+/// posted again at every resume.
+String planTriedKey(String connectionId) => 'plan_tried::$connectionId';
+
+/// How often a Home whose plan didn't change is looked at.
+const planCheckEvery = Duration(hours: 1);
+
+/// What one pass did for a Home (for tests).
+enum PlanKept {
+  /// Not this phone's to post: no Plus bound by this phone, not a plus
+  /// Home, or no valid Plus held now.
+  notMine,
+
+  /// Looked at less than [planCheckEvery] ago, and the token is the same.
+  waited,
+
+  /// The relay said the Home is fine: nothing to post.
+  fine,
+
+  /// The relay was asked and didn't answer.
+  unreachable,
+
+  /// Posted; the relay's answer.
+  posted,
+  refused,
+  tryLater,
+}
+
+/// Keeps a plus Home bound to this phone's Plus without anyone opening the
+/// Remote screen (docs/design/pro-subscription.md, Server 4, findings S1,
+/// S2, T1, R3): `POST /v1/homes/<id>/plan`, by itself, only
+///  - for a Home whose stored kind is `plus`,
+///  - that this phone itself bound with a Plus token before (it keeps that
+///    token's hash; a phone that joined by QR code has none, never posts),
+///  - while this phone holds a valid Plus: Play's `plan` said `plus`. An
+///    owner's token is never posted from here: that would turn a plus Home
+///    into one of today's Pro with nobody having said yes;
+/// and then only when the token differs from the one last sent, or
+/// `GET /v1/homes/<id>` says `ended` or `payment_issue` (a card fixed from
+/// Google's email keeps the same token, so nothing else would tell the
+/// server). One pass at a time, one post per Home per pass, and a Home
+/// where nothing changed is asked about no more than hourly. A 503 is "try
+/// again later" and changes nothing.
+class PlanKeeper {
+  PlanKeeper({
+    required RemoteHomeStore store,
+    required RemoteSetup setup,
+    required SharedPreferences prefs,
+    required ProKind Function() kind,
+    required bool Function() unlocked,
+    required Future<String?> Function() token,
+    required Future<List<String>> Function() homes,
+    DateTime Function()? now,
+    void Function(String connectionId)? changed,
+    void Function()? fixed,
+  }) : _store = store,
+       _setup = setup,
+       _prefs = prefs,
+       _kind = kind,
+       _unlocked = unlocked,
+       _token = token,
+       _homes = homes,
+       _now = now ?? DateTime.now,
+       _changed = changed,
+       _fixed = fixed;
+
+  final RemoteHomeStore _store;
+  final RemoteSetup _setup;
+  final SharedPreferences _prefs;
+  final ProKind Function() _kind;
+  final bool Function() _unlocked;
+  final Future<String?> Function() _token;
+  final Future<List<String>> Function() _homes;
+  final DateTime Function() _now;
+  final void Function(String connectionId)? _changed;
+  final void Function()? _fixed;
+
+  bool _running = false;
+
+  /// One pass over this phone's Homes: at the app's start, at every
+  /// resume, and when Play says this phone holds Plus. A pass under way is
+  /// never joined by a second one.
+  Future<Map<String, PlanKept>> run() async {
+    final did = <String, PlanKept>{};
+    if (_running) return did;
+    _running = true;
+    try {
+      // Only a subscriber has anything to post; an owner's token never is.
+      if (_kind() != ProKind.plus || !_unlocked()) return did;
+      List<String> ids;
+      try {
+        ids = await _homes();
+      } catch (_) {
+        return did;
+      }
+      String? token;
+      for (final id in ids) {
+        try {
+          if (!await _mine(id)) {
+            did[id] = PlanKept.notMine;
+            continue;
+          }
+          token ??= await _token();
+          if (token == null || token.isEmpty) {
+            did[id] = PlanKept.notMine;
+            continue;
+          }
+          // Asked again: Play may have changed its mind while we waited.
+          if (_kind() != ProKind.plus) return did;
+          did[id] = await _one(id, token);
+        } catch (_) {
+          did[id] = PlanKept.unreachable;
+        }
+      }
+      return did;
+    } finally {
+      _running = false;
+    }
+  }
+
+  /// A plus Home this phone itself bound with a Plus token.
+  Future<bool> _mine(String id) async {
+    if (await _store.read(id) == null) return false;
+    if (await _store.readPlanSent(id) == null) return false;
+    final kept = await _store.readFounder(id);
+    return kept != null && kept.plus && !kept.deleted;
+  }
+
+  Future<PlanKept> _one(String id, String token) async {
+    final hash = planTokenHash(token);
+    final sent = await _store.readPlanSent(id);
+    final tried = _prefs.getString(planTriedKey(id));
+    final triedThis = tried != null && tried.endsWith(':$hash');
+    final now = _now().millisecondsSinceEpoch;
+    // A new token (month to year, a resubscribe after a lapse) that the
+    // relay hasn't answered yet: posted now.
+    if (hash != sent && !triedThis) return _post(id, token, hash, wasBad: false);
+
+    final last = _prefs.getInt(planCheckedKey(id));
+    if (last != null && now >= last && now - last < planCheckEvery.inMilliseconds) {
+      return PlanKept.waited;
+    }
+    final status = await _setup.founderStatus(id);
+    if (status == null) return PlanKept.unreachable;
+    await _prefs.setInt(planCheckedKey(id), now);
+    _changed?.call(id);
+    if (!status.plus || status.deleted) return PlanKept.fine;
+    if (!status.ended && !status.paymentIssue) return PlanKept.fine;
+    // This token already has another Home: posting it again changes nothing.
+    if (triedThis && tried.startsWith('${PlanPostResult.purchaseHasHome.name}:')) {
+      return PlanKept.refused;
+    }
+    return _post(id, token, hash, wasBad: true);
+  }
+
+  Future<PlanKept> _post(String id, String token, String hash, {required bool wasBad}) async {
+    final r = await _setup.postPlan(id, token);
+    // No answer, or Plus switched off on the server: nothing is recorded,
+    // and the next resume tries again.
+    if (r == PlanPostResult.tryLater) return PlanKept.tryLater;
+    final now = _now().millisecondsSinceEpoch;
+    await _prefs.setString(planTriedKey(id), '${r.name}:$hash');
+    await _prefs.setInt(planCheckedKey(id), now);
+    if (r == PlanPostResult.homeIsOwner) {
+      // The Home is one of today's Pro: its stored kind follows the relay,
+      // and this phone never posts for it again.
+      await _setup.founderStatus(id);
+    }
+    _changed?.call(id);
+    if (r != PlanPostResult.done) return PlanKept.refused;
+    if (wasBad) {
+      final after = await _store.readFounder(id);
+      if (after != null && after.plus && !after.ended && !after.paymentIssue) {
+        _fixed?.call();
+      }
+    }
+    return PlanKept.posted;
+  }
+}
+
+final planKeeperProvider = Provider<PlanKeeper>((ref) {
+  return PlanKeeper(
+    store: ref.watch(remoteHomeStoreProvider),
+    setup: ref.watch(remoteSetupProvider),
+    prefs: ref.watch(sharedPreferencesProvider),
+    kind: () => ref.read(proKindProvider),
+    unlocked: () => ref.read(proStatusProvider) == ProStatus.unlocked,
+    token: proPurchaseToken,
+    homes: () async => [
+      for (final c in await ref.read(connectionsStreamProvider.future)) c.id,
+    ],
+    changed: (id) => ref.invalidate(founderStatusProvider(id)),
+    fixed: () {
+      try {
+        ref.read(analyticsProvider).track(const ProEvent(ProStep.fixed));
+      } catch (_) {}
+    },
+  );
+});
+
+/// Runs [PlanKeeper] for as long as the app lives (read once at the app's
+/// root): at the start, at every resume, and when Play says this phone
+/// holds Plus (its answer comes a moment after the start, and after a
+/// resubscribe made in Google Play). Nothing at all outside the Play build.
+final planKeeperRunnerProvider = Provider<void>((ref) {
+  if (!ref.watch(proPlusBuildProvider)) return;
+  void run() {
+    try {
+      unawaited(ref.read(planKeeperProvider).run().then((_) {}, onError: (_) {}));
+    } catch (_) {}
+  }
+
+  AppLifecycleListener? life;
+  try {
+    life = AppLifecycleListener(onResume: run);
+  } catch (_) {
+    // No Flutter binding (plain unit tests): no resume to listen to.
+  }
+  ref.onDispose(() => life?.dispose());
+  ref.listen<ProKind>(proKindProvider, (_, kind) {
+    if (kind == ProKind.plus) run();
+  });
+  ref.listen<ProStatus>(proStatusProvider, (prev, status) {
+    if (prev != status && status == ProStatus.unlocked) run();
+  });
+  Future.microtask(run);
+});
