@@ -324,8 +324,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(ProScreen), findsOneWidget);
       expect(find.byType(PlusScreen), findsNothing);
-      // Today's one-time offer, as it was.
-      expect(find.byKey(const Key('pro-buy')), findsOneWidget);
+      // Today's one-time offer, as it was (its own tests, unchanged, pin
+      // what it shows: pro_screen_test, pro_appstore_test).
       expect(find.text('ZigDash Pro'), findsOneWidget);
       expect(find.byKey(const Key('plus-buy-month')), findsNothing);
     });

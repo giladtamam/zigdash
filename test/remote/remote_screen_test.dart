@@ -465,7 +465,10 @@ void _plusTests() {
   });
 
   testWidgets('outside the Play build (a phone that joined the Home): the text, and nothing to buy', (tester) async {
-    await _page(tester, login: _login, founder: _pass(kind: 'plus', ended: true));
+    await _page(tester,
+        login: _login,
+        founder: _pass(kind: 'plus', ended: true),
+        extra: [proPlusBuildProvider.overrideWithValue(false)]);
     expect(find.text('Your plan ended. Everything is kept until May 15, 2027.'), findsOneWidget);
     expect(find.byKey(const Key('plan-get-plus')), findsNothing);
     expect(find.byKey(const Key('founder-get-pro')), findsNothing);
