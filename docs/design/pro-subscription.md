@@ -1,8 +1,9 @@
 # ZigDash Plus: Pro becomes a subscription
 
-Rev 6, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
+Rev 6.1, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
 Scored by an independent reviewer: rev 2 = 5/10, rev 3 = 6/10, rev 4 = 7/10,
-rev 5 = 8/10. Rev 6 closes the three findings on rev 5 (marked T1 to T3; S1
+rev 5 = 8/10, rev 6 = 9/10 (its two findings, U1 and U2, are closed in 6.1).
+Rev 6 closes the three findings on rev 5 (marked T1 to T3; S1
 to S4 are rev 4's; R1 to R8 are rev
 3's, F1 to F10 rev 2's).
 
@@ -124,7 +125,11 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
      valid, `/plan` accepts only the token it already holds or one whose
      `linkedPurchaseToken` chain leads to it; any other Plus token is refused
      with 409 `home_has_plan`. An unlinked token is accepted only when the
-     Home's plan has ended or is on hold.
+     Home's plan has ended or is on hold. Before refusing, the server asks
+     Play about the Home's stored token **now**: the 409 is given only if Play
+     still says it is valid (503 if Play does not answer). Otherwise someone
+     who resubscribed right after an expiry would be refused against the 3
+     days of slack and switched off at the next sweep (U2).
    - **`/plan` never makes a Home worse (S1).** A Home of kind null (today's
      Pro) is never turned into plus or touched by a plus token: 409
      `home_is_owner`. A founder Home becomes plus or kind null only through
@@ -233,6 +238,13 @@ A lapsed subscriber must lose the local features (F3). Today `_ackedThisRun`
 Client kinds (F1): `founder.dart:39,65,86` turns every kind but `'founder'`
 into null. `FounderStatus` learns `'plus'` as its **own** kind, not as a
 founder (R5):
+- **A plus Home is ended only when the server says so (U1).** `endedAt`
+  (founder.dart:42-43) ends a Home when the phone's clock passes
+  `expiresAt`; right for a pass with a fixed end, wrong for a plan that
+  renews (its `expiresAt` is only this period plus 3 days, and the status is
+  cached for 24 h, founder.dart:115-127). For kind `plus` only the server's
+  `ended` and `deleted` answers count; `expiresAt` is used for nothing but the
+  "kept until" date once ended. People, Chat and Remote all read this.
 - "pass ends soon" and "Use Pro" prompts (`endsSoonAt`, remote_screen.dart:558,
   chat_screen.dart:646) stay founder only; a plus Home renews every month and
   must never show them.
