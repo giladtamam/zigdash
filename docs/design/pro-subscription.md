@@ -357,3 +357,158 @@ server parts stay either way (they are what ends the lifetime promise).
 
 Web payments, family sharing, promo codes for Plus, a price change for people
 already subscribed, an in-app plan switch.
+
+## Appendix: wire contract (stage 1)
+
+What the verifier answers once stage 1 is deployed. Everything an app before
+Plus sends keeps its answer, with three additions it ignores: `kind` and
+`expires_at` on `POST /v1/homes` and on `/upgrade`.
+
+Server settings: `PLAY_PLUS_PRODUCT` (`zigdash_plus`), `PLAN_KEY_FILE` (32
+random bytes in hex or base64, mode 600; without it every Plus request is
+503 `plan key missing`, also with `VERIFY=fake`), `PLUS=off`.
+
+### Bodies
+
+`store` is `play` for Plus (the App Store has no Plus before stage 5: a Plus
+token with `store: "apple"` is 402 `no_plan`). `product` says which product
+`purchaseToken` is, so the server asks Play once:
+
+- `"zigdash_plus"`: only the subscription is checked.
+- `"zigdash_pro"`: only the one-time purchase is checked.
+- left out (apps before Plus): Pro, exactly as before. A Plus token is never
+  recognised without `product`.
+
+### POST /v1/homes
+
+`{store, purchaseToken, product?, start_over?}`, no login.
+`start_over` works as it does today (`home_in_use`, `phone limit reached`).
+
+- 200 `{homeId, hub, phone, kind, expires_at}`. `kind` is `null` (today's
+  Pro), `"plus"` or `"founder"`; `expires_at` is a time in ms, `null` for
+  kind null. With `payment_issue: true` when the plan is in its grace period.
+- A Plus token already bound to a Home, or whose `linkedPurchaseToken` chain
+  (up to 5 steps, each asked from Play) leads to a Home, answers **that**
+  Home and binds it to the new token. Otherwise a new Home of kind `plus`.
+- **This route renews the hub's login and adds a phone every time.** It is
+  for pairing only. To tell the server about a changed token or a fixed
+  payment, post `/plan`.
+- 402 `{error: "no_plan", state?}`: `product` was `zigdash_plus` and Play
+  knows no valid plan for the token. `state` when Play named one: `hold`,
+  `paused`, `expired`, `pending`, `canceled`, `unacknowledged`, `other`.
+- 402 `no Pro purchase`: as today (no `product`, or `zigdash_pro`).
+- 503 `plus_off` (`PLUS=off`), `plan key missing`, `Play did not answer`.
+  Nothing was changed; ask again later.
+
+### POST /v1/homes/<id>/plan (and its alias /upgrade)
+
+Phone login. `{store, purchaseToken, product?, upgrade?}`. At most 10 an hour
+per Home (429 `too many attempts`); each one asks Play.
+
+- 200 `{kind, expires_at}` (and `payment_issue: true` in grace). The Home is
+  switched back on if it was off.
+- With a **Pro** token (`product` left out or `zigdash_pro`): a founder or
+  plus Home becomes kind null for good and its plan row is deleted; answer
+  `{kind: null, expires_at: null}`. A kind-null Home given its own token
+  again: the same answer. Refusals as today: 402 `no_purchase`, 409
+  `purchase_has_home`, 400 `not a founder home` (a kind-null Home, another
+  Pro purchase).
+- With a **Plus** token (`product: "zigdash_plus"`):
+  - 409 `home_is_owner`: the Home is kind null. Never changed by a Plus
+    token; Play is not even asked.
+  - 409 `home_is_founder`: a founder Home, on `/plan`, without
+    `"upgrade": true`. The asked upgrade sends `upgrade: true` (or posts
+    `/upgrade`, where it is implied); the automatic post never does. A
+    founder Home that becomes plus keeps the days its pass still had: it
+    stays on until the later of the two ends.
+  - 402 `{error: "no_plan", state?}`: the token is no valid plan.
+  - 409 `purchase_has_home`: the token, or the chain of tokens it replaced,
+    belongs to another Home.
+  - the token the Home already holds: 200, the plan is read again from Play
+    (this is how a fixed card brings a Home back at once).
+  - a token whose `linkedPurchaseToken` chain leads to the Home's token: 200,
+    the Home is bound to it.
+  - any other token: Play is asked about the Home's stored token **now**.
+    Still valid: 409 `home_has_plan`. No longer valid (ended, on hold,
+    unknown to Play): 200, the Home is bound to the new token.
+  - 503 `plus_off`, `plan key missing`, `Play did not answer`: nothing
+    changed.
+- 401 `not a phone of this home`, 410 `deleted`, 400 `purchaseToken missing`.
+
+### GET /v1/homes/<id>
+
+Phone login. `{kind, expires_at, ended}` as today, and for a plus Home
+`payment_issue: true` while Play says IN_GRACE_PERIOD or ON_HOLD (the field
+is absent otherwise, never `false`). A Home on hold is `ended: true` **and**
+`payment_issue: true`. For kind `plus`, `expires_at` is the end of the paid
+period plus 3 days while the plan is valid, and the real end once `ended`;
+"kept until" is `expires_at` + 90 days.
+
+### An ended plus Home
+
+`plan_ended` wherever a founder Home answers `pass_ended`, and on the People
+routes:
+
+| Route | Answer |
+|---|---|
+| `POST /v1/homes/<id>/hub`, `POST /v1/homes/<id>/phones` | 402 `plan_ended` |
+| `POST /v1/homes/<id>/chat-ticket` with link topics | 402 `plan_ended` (without topics: a ticket, to list and remove links) |
+| `POST /v1/people/invites`, `POST /v1/people/links` | 402 `plan_ended` |
+| `POST /v1/people/owner`, `POST /v1/people/service`, `POST /v1/people/engine` | 402 `plan_ended` |
+| `GET /v1/people/home` | the Home as `{home, name?, role, gates: [], plan_ended: true}` (no `offline`) |
+| `POST /v1/people/press` | 200 `{why: "plan_ended"}` |
+| `GET /v1/people/state` | 200 `{state: "unavailable"}`, as an offline Home |
+| `GET /l/<token>`, `POST /l/<token>/press` | 402, a page "This home's plan has ended. Tell the owner."; no press is used |
+
+Listing, revoking and removing (invites, links, members, the service key)
+keep working. A plus Home's Chat ticket needs no `purchase_token` (one sent
+is ignored), like a founder Home's.
+
+### PLUS=off
+
+Every request that carries `product: "zigdash_plus"` answers 503 `plus_off`.
+Plus Homes stay exactly as they are and count as entitled (nothing lapses
+while it is off); Pro tokens, kind-null Homes and founder Homes work as
+always.
+
+### Fake tokens (VERIFY=fake)
+
+`test-pro-…` is a Pro purchase, as before. A Plus token is
+
+    test-plus-<state>-<anything>[~<linked token>]
+
+Everything after the first `~` is the `linkedPurchaseToken` (which may itself
+carry a `~`, for a chain). `<state>`:
+
+| `<state>` | Play's answer |
+|---|---|
+| `active` | ACTIVE, paid until 30 days from now (every time it is asked) |
+| `grace` | IN_GRACE_PERIOD, until 3 days from now |
+| `canceled` | CANCELED, paid until 10 days from now |
+| `hold` | ON_HOLD |
+| `paused` | PAUSED |
+| `expired` | EXPIRED |
+| `pending` | PENDING |
+| `unacked` | ACTIVE, not acknowledged, bought 4 days ago (not valid) |
+| `until<unix seconds>` | ACTIVE until that time, EXPIRED after it |
+| `down` | Play does not answer (503) |
+
+Any other token is no purchase. A token's state can be changed while the
+server runs, as Play would change it, with the admin command (fake only, kept
+in memory):
+
+    node cli.mjs plans fake <token> <state>     # any state above; `clear` undoes it
+
+Month to year is `test-plus-active-B~test-plus-active-A` after
+`plans fake test-plus-active-A expired`. A resubscribe after an expiry is a
+new token with no `~`.
+
+### The owner's commands
+
+    node cli.mjs plans list
+    node cli.mjs plans show <home id>
+    node cli.mjs plans extend <home id> <days>   # on until then whatever Play says; 0 takes it back
+    node cli.mjs plans check <home id>           # asks Play now
+
+`health check` gains `plus` (false with `PLUS=off`), `plan_key` and
+`last_plan_sweep_ok` (ms; null with `PLUS=off`).
