@@ -1,8 +1,8 @@
 # ZigDash Plus: Pro becomes a subscription
 
-Rev 3, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
-Rev 2 was scored 5/10 by an independent reviewer; rev 3 closes its ten
-findings (marked F1 to F10 where they land) and adds the store trial.
+Rev 4, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
+Scored by an independent reviewer: rev 2 = 5/10, rev 3 = 6/10. Rev 4 closes
+the eight findings on rev 3 (marked R1 to R8; F1 to F10 are rev 2's).
 
 ## Why
 
@@ -60,8 +60,13 @@ the owner refunds such a purchase by hand.
   each with a 7-day free trial offer for new subscribers. **Pause is switched
   off.** Grace period at its longest for each base plan (the exact days are
   read in the console in stage 0), account hold on.
-- Resubscribe and plan change happen in Play's own subscription screen
-  ("Manage in Google Play"); the app does not build its own plan switch (F2).
+- The app offers no switch between month and year in this version (F2). A
+  subscriber's screen has one link, "Manage in Google Play". A resubscribe
+  made there after a lapse gives a new token that the server cannot find from
+  the old one (Play links new to old only), so **the owner opens the app once
+  and the Home is back**; the ended screens say so. Accepted (R3). Play's
+  server notifications (Pub/Sub) are the later step if this turns out to hurt;
+  they are a new service and are not built now.
 
 ## Server (relay/verifier)
 
@@ -87,8 +92,10 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
    - ACTIVE or IN_GRACE_PERIOD, or
    - CANCELED with `expiryTime` still ahead (paid until then) (F2).
    ON_HOLD, PAUSED, EXPIRED, PENDING and a revoked purchase are not valid.
-   Acknowledged, or bought less than 3 days ago. `expires_at` = `expiryTime`
-   plus 3 days of slack for a store outage. A free trial reads as ACTIVE.
+   Acknowledged, or bought less than 3 days ago. A free trial reads as ACTIVE.
+   `expires_at` = `expiryTime` plus 3 days of slack for a store outage while
+   the plan is valid; **the moment Play answers ON_HOLD, EXPIRED, PAUSED or
+   revoked, `expires_at` is set to now**, with no slack (R7).
 4. Token change (F2). Play issues a new token on month to year (with
    `linkedPurchaseToken`) and on a resubscribe after expiry (unlinked).
    - `POST /v1/homes` with a plus token whose `linkedPurchaseToken` is bound
@@ -96,27 +103,41 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
    - `POST /v1/homes/<id>/plan` (phone login, `{store, purchaseToken}`)
      rebinds the Home to a valid token no other Home holds. It accepts
      `zigdash_plus` and `zigdash_pro` (a founder or plus Home whose owner
-     holds today's Pro becomes kind null), so `/upgrade` becomes an alias of
-     it and `FounderUpgrader` (founder.dart:160) keeps working (F6).
+     holds today's Pro becomes kind null and its `plans` row is deleted), so
+     `/upgrade` becomes an alias of it and `FounderUpgrader` (founder.dart:160)
+     keeps working (F6).
+   - `POST /v1/homes` and `/plan` answer `{kind, expires_at}` (server.mjs:1014
+     answers neither today), and the app stores them (R5).
    - The app posts `/plan` by itself whenever the token it holds differs from
-     the one it last sent for a Home, and after the store reports a recovered
-     payment, so recovery is at once and not at the next sweep.
-5. Sweep: once a day for each plus Home whose `expires_at` is within 4 days or
-   whose state is not ACTIVE, once a week for the rest. Play unreachable
-   changes nothing; the failure is logged in a fixed line, and monitor.sh
-   gains a check for that line older than 24 h (F7).
+     the one it last sent for a Home, **and whenever its own billing says
+     unlocked while `GET /v1/homes/<id>` says `ended` or `payment_issue`**
+     (a card fixed from Google's email keeps the same token, so nothing else
+     would tell the server) (R3).
+5. Sweep (the existing hourly one): **every hour** for a plus Home in grace,
+   on hold, or ended less than 30 days ago (so a card fixed outside the app
+   brings the Home back within the hour, R3); once a day when `expires_at` is
+   within 4 days; once a week for the rest. Play unreachable changes nothing.
+   `health check` gains `plan_key` (the key file reads) and
+   `last_plan_sweep_ok` (a time); monitor.sh alerts when that time is older
+   than 24 h (its log window is only 6 minutes, so no log check) (F7, R8).
 6. Lapse: the Home is switched off like an ended pass. Remote and People stop;
    nothing is deleted. A lapsed plus Home is deleted after 90 days like an
    ended pass, with an email-free warning: the app shows the date.
-   While lapsed (F6): `invites.mjs`, `links.mjs`, `people.mjs` and `svc.mjs`
-   refuse new invites and links with 402 `plan_ended`; `press.mjs` answers an
-   invited person "this home's plan has ended, tell the owner", not "offline".
+   While lapsed (F6, R6): `invites.mjs`, `links.mjs`, `people.mjs` and
+   `svc.mjs` refuse new invites and links with 402 `plan_ended`. An invited
+   person is told the truth on every path, as wire codes and not prose:
+   `GET /v1/people/home` (gates.mjs:93) answers `plan_ended: true` instead of
+   `offline: true`; `press.mjs` answers `why: 'plan_ended'`; a web link
+   (links.mjs:245) shows an ended page. `people_client.dart:960`,
+   `people_home_screen.dart:174` and `people_gate_tile.dart:153` learn
+   `planEnded`: "This home's plan has ended. Tell the owner."
 7. The Chat ticket path (server.mjs:1090) asks `entitled(home)` for a plus
    Home, not `purchaseValid(token)`.
 8. `GET /v1/homes/<id>` gains `payment_issue: true` while the plan is
    IN_GRACE_PERIOD or ON_HOLD (F4).
 9. Operations (F7): `cli.mjs plans list | show <home> | extend <home> <days> |
-   check <home>`; a setting `PLUS=off` that makes every plus request answer
+   check <home>`; `extend` writes `extend_until`, which the sweep respects and
+   never overwrites (R7); a setting `PLUS=off` that makes every plus request answer
    503 and skips the sweep (owners and founders untouched). Migration: new
    columns and the table are added in place, every row kept; rollback is
    `PLUS=off` or the previous image, since old code ignores the new table and
@@ -135,8 +156,16 @@ they are. `proKindProvider` (`owner`, `plus`, `none`) is read by the Plus
 screen, the Settings row (owners keep seeing "Pro"), the payment card and
 analytics. The foss build stays fully unlocked.
 
+**iOS is not touched before stage 5 (R2).** The Dart billing code is shared by
+both stores. Everything below is behind `proFlavor == 'play'`; the App Store
+build keeps today's one-time offer, buy, Pro screen, sale card and local
+trial exactly as they are until stage 5, and CI builds both flavors.
+
 Billing channel (ProBilling.kt, PurchaseFlow.kt). The answer stays one string;
-a new method `plan` answers `owner`, `month`, `year` or `none` (F9):
+a new method `plan` answers `owner`, `plus` or `none` (F9). Play's `Purchase`
+does not say which base plan was bought (R1): month or year is taken from the
+buy tap for analytics, and from the server (`subscriptionsv2` offer details)
+where a screen needs it.
 - `status` asks INAPP, then SUBS. **If the INAPP query fails the answer is
   `error`, never `locked`**: an owner must never be offered Plus because Play
   hiccuped (F9). Owner wins when both are held.
@@ -144,8 +173,11 @@ a new method `plan` answers `owner`, `month`, `year` or `none` (F9):
   account is still eligible). The one-time offer and discount fields go.
 - `buy` takes `month` or `year`. `token` returns the owner's token, else the
   subscription's.
-- On resume, for a subscriber: `showInAppMessages(TRANSACTIONAL)`, Play's own
-  "fix your payment" message (F4). The app cannot read grace from the
+- On resume, for everyone who is not an owner: `showInAppMessages(
+  TRANSACTIONAL)`, Play's own "fix your payment" message; Play shows nothing
+  when there is nothing to fix. Not only for subscribers: a plan on hold is
+  no longer listed by `queryPurchasesAsync`, so the app would read `none`
+  exactly when the message is needed (F4, R4). The app cannot read grace from the
   `Purchase` object; for a Home on the relay the card "Your payment didn't go
   through. Fix it in Google Play" comes from `payment_issue`.
 
@@ -155,14 +187,28 @@ A lapsed subscriber must lose the local features (F3). Today `_ackedThisRun`
 - `owner`: unchanged, the cached flag is for good.
 - `plus`: asked again on every resume and every 6 hours while open; the
   cached flag holds for at most 7 days without a store answer, then the app
-  reads locked until Play answers. A wall tablet that stays open is covered by
-  the 6-hour check.
+  reads locked until Play answers. The 7 days are enforced inside
+  `applyStatus`'s `error` branch too (pro.dart:431), so a wall tablet that
+  stays open and offline also runs out (R7).
+- A phone that has `pro_owned = '1'` from before this version and no stored
+  kind is an `owner` (R7): nobody who bought Pro is ever re-asked.
 
 Client kinds (F1): `founder.dart:39,65,86` turns every kind but `'founder'`
-into null. `FounderStatus` learns `'plus'`, and the three screens that read it
-(`remote_screen.dart:478`, `chat_linker.dart:311`, `people_route.dart:134`)
-show an ended plan as "Your plan ended. Everything is kept until <date>" with
-one button, "Get Plus".
+into null. `FounderStatus` learns `'plus'` as its **own** kind, not as a
+founder (R5):
+- "pass ends soon" and "Use Pro" prompts (`endsSoonAt`, remote_screen.dart:558,
+  chat_screen.dart:646) stay founder only; a plus Home renews every month and
+  must never show them.
+- `remote_setup.dart` (175, 269, 284, 374) stores the `kind` and `expires_at`
+  the server now answers, stops hardcoding `kind: null` after an upgrade, and
+  `_noteRefusal` handles `plan_ended`.
+- `chatTicket` sends no purchase token for a plus Home (the server asks
+  `entitled`), so Chat works on a second phone paired to the Home.
+- Ended plan, on `remote_screen.dart:478`, `chat_linker.dart:311` and
+  `people_route.dart:134`: "Your plan ended. Everything is kept until <date>"
+  with one button, "Get Plus".
+The list is closed by a grep for `FounderStatus` and `.founder` at the start
+of stage 2.
 
 Screens (one action per screen):
 - The Plus screen: what you get, two buttons (month, year), and on the screen
@@ -171,11 +217,11 @@ Screens (one action per screen):
   centre, required). The store rules are read again before it is drawn.
 - An owner of today's Pro sees "You have everything, for good." No buttons.
 
-Trials: new installs get only the store's 7-day trial. `pro_trial.dart` stops
+Trials (Play build): new installs get only the store's 7-day trial. `pro_trial.dart` stops
 offering and starting the local trial (the offer card and the heartbeat
 start); a trial already running ends as promised, and its ending card says
 "Keep it with Plus". The Devices-tab sale card and the one-time discount paths
-are removed.
+are off in the Play build and removed with stage 5.
 
 Never broken by a lapse: automations already made keep running on the hub and
 stay editable; the 30 days of History data stay; only the 7/30-day views, the
@@ -192,8 +238,8 @@ Analytics: the `pro` event gains `plan` (`month`, `year`, `owner`), `trial`
   `proSale*`, `proTrial*`, `founder*`, `remoteSeePro`, `autoCeiling*`,
   `chatRowNoPro`; the list is closed by a grep for "Pro" in app_en.arb at the
   start of stage 2 (about 92 lines).
-- Play listing, 13 languages: the short description and lines 33 **and 47**
-  of the full description.
+- Play listing, 13 languages: the short description and lines 15, 24, 33 and
+  47 of the full description (Pro by name, the 14-day trial, one payment).
 - landing/: every page found by a grep for one payment, one-time, no monthly
   and no subscription, in all languages (gate, zigbee-shutter, gate-opener,
   wall-tablet, zigbee2mqtt-android, de and the rest).
@@ -214,7 +260,10 @@ Analytics: the `pro` event gains `plan` (`month`, `year`, `owner`), `trial`
 2. **Android app** (7 to 9 days): channel, `proKindProvider`, the re-check
    rule, client kinds, the Plus screen, texts, tests; seen in the app with a
    licence tester on the internal track (buy, trial, cancel, payment decline
-   with Play's test cards, month to year, reinstall, owner on a second phone).
+   and recovery with Play's test cards, resubscribe from Google Play,
+   reinstall, an owner on a second phone, Chat on a second phone of a plus
+   Home, an invited person on a lapsed Home). The App Store flavor is built
+   and its Pro screen checked unchanged.
 3. **Words** (2 to 3 days).
 4. **Release**: privacy policy, verifier deploy, Android at 100%, deactivate
    `zigdash_pro`, site deploy. Each with its own go.
@@ -238,8 +287,10 @@ server parts stay either way (they are what ends the lifetime promise).
 
 ## Accepted, on purpose
 
-- A local 14-day trial already running can be reset by clearing the app's
-  data, as today; it is no longer offered to new installs.
+- The local 14-day trial is no longer started by the new build; clearing the
+  app's data there ends a running one. Only an old APK can still start one.
+- After a resubscribe made in Google Play, the Home comes back when the owner
+  opens the app once.
 - A subscriber who goes offline keeps the local features for up to 7 days.
 - The fallback cut date's local-only hole (above).
 - iOS keeps selling one-time Pro until stage 5.
