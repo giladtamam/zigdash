@@ -35,6 +35,8 @@ abstract final class RelayRoute {
 abstract final class RelayField {
   static const store = 'store';
   static const purchaseToken = 'purchaseToken';
+  static const product = 'product';
+  static const upgrade = 'upgrade';
   static const startOver = 'start_over';
   static const kind = 'kind';
   static const expiresAt = 'expires_at';
@@ -47,6 +49,13 @@ abstract final class RelayField {
 
   /// A press's answer: why it wasn't done.
   static const why = 'why';
+}
+
+/// The product a purchase token belongs to ([RelayField.product]).
+/// Without `product`, the server checks Pro only.
+abstract final class RelayProduct {
+  static const pro = 'zigdash_pro';
+  static const plus = 'zigdash_plus';
 }
 
 /// What a Home is ([RelayField.kind]); JSON null is a Home of today's Pro.
@@ -71,11 +80,17 @@ abstract final class RelayError {
   /// Home's plan has ended.
   static const planEnded = 'plan_ended';
 
-  /// 402 from `/plan`: the store says the purchase isn't valid.
+  /// 402 from `/plan` with a Pro token: the store says the purchase isn't valid.
   static const noPurchase = 'no_purchase';
+
+  /// 402 from `POST /v1/homes` or `/plan` with a Plus token: Play knows no valid plan.
+  static const noPlan = 'no_plan';
 
   /// 409 from `/plan`: the Home is one of today's Pro and is never changed.
   static const homeIsOwner = 'home_is_owner';
+
+  /// 409 from `/plan` without `upgrade: true`: the Home is a founder's pass.
+  static const homeIsFounder = 'home_is_founder';
 
   /// 409 from `/plan`: the Home has a valid plan from another purchase.
   static const homeHasPlan = 'home_has_plan';

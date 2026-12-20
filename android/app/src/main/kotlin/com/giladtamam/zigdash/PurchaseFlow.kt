@@ -231,18 +231,24 @@ class PurchaseFlow<P>(
         }
     }
 
-    /** The owner's purchase token, else the subscription's; "" when none or unknown. */
-    fun token(done: (String) -> Unit) = connected { code ->
+    /**
+     * The owner's purchase, else the subscription's, with its product id;
+     * null when none or unknown.
+     */
+    fun purchase(done: (OwnedPurchase?) -> Unit) = connected { code ->
         if (code != OK) {
-            done("")
+            done(null)
             return@connected
         }
         held { qc, pro, plus ->
             val p = if (qc != OK) null else
                 pro.firstOrNull { it.state == PURCHASED } ?: plus.firstOrNull { it.state == PURCHASED }
-            done(p?.token ?: "")
+            done(p)
         }
     }
+
+    /** The owner's purchase token, else the subscription's; "" when none or unknown. */
+    fun token(done: (String) -> Unit) = purchase { done(it?.token ?: "") }
 
     /**
      * The app came back: Play's own payment message, for everyone who is not

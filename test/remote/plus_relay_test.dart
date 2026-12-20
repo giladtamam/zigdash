@@ -71,6 +71,7 @@ void main() {
   late RemoteHomeStore store;
   late _Mgr mgr;
   late String? purchase;
+  late String? purchaseProduct;
   late DateTime now;
   late RemoteSetup setup;
 
@@ -101,12 +102,13 @@ void main() {
     store = RemoteHomeStore(const FlutterSecureStorage());
     mgr = _Mgr();
     purchase = 'sub-token-1';
+    purchaseProduct = RelayProduct.plus;
     now = _t0;
     setup = RemoteSetup(
       store,
       (_) async => mgr,
       api: 'http://127.0.0.1:${server.port}',
-      purchaseToken: () async => purchase,
+      purchase: () async => purchase == null ? null : (token: purchase!, product: purchaseProduct),
       nonce: () => 'nonce-1-abcdefghijkl',
       now: () => now,
     );
@@ -166,7 +168,12 @@ void main() {
     test('the relay says what the Home is, and that is kept: plus', () async {
       answers['POST /v1/homes'] = [(200, _admitted())];
       expect(await setup.setUp('c1'), RemoteSetupResult.ready);
-      expect(seen.single.$3, {'purchaseToken': 'sub-token-1', 'store': proStore, 'start_over': false});
+      expect(seen.single.$3, {
+        'purchaseToken': 'sub-token-1',
+        'store': proStore,
+        'product': RelayProduct.plus,
+        'start_over': false,
+      });
       final s = (await store.readFounder('c1'))!;
       expect([s.plus, s.expiresAt, s.ended], [true, _paidTo.toLocal(), false]);
       // This phone bound it: the token is remembered by its hash only.
@@ -175,8 +182,15 @@ void main() {
     });
 
     test("an owner's Home: kind null, and nothing marks it for the automatic post", () async {
+      purchaseProduct = RelayProduct.pro;
       answers['POST /v1/homes'] = [(200, _admitted(kind: null))];
       expect(await setup.setUp('c1'), RemoteSetupResult.ready);
+      expect(seen.single.$3, {
+        'purchaseToken': 'sub-token-1',
+        'store': proStore,
+        'product': RelayProduct.pro,
+        'start_over': false,
+      });
       final s = (await store.readFounder('c1'))!;
       expect([s.kind, s.timed], [null, false]);
       expect(await store.readPlanSent('c1'), isNull);
@@ -287,7 +301,12 @@ void main() {
       answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
       expect(await setup.upgrade('c1'), FounderUpgradeResult.done);
       expect(seen.single.$1, _plan);
-      expect(seen.single.$3, {'purchaseToken': 'sub-token-1', 'store': proStore});
+      expect(seen.single.$3, {
+        'purchaseToken': 'sub-token-1',
+        'store': proStore,
+        'product': RelayProduct.plus,
+        'upgrade': true,
+      });
       final s = (await store.readFounder('c1'))!;
       expect([s.plus, s.ended, s.expiresAt], [true, false, _paidTo.toLocal()]);
       expect(await store.readPlanSent('c1'), planTokenHash('sub-token-1'));
@@ -365,13 +384,15 @@ void main() {
       final (path, auth, body) = seen.single;
       expect(path, _plan);
       expect(auth, 'Basic ${base64.encode(utf8.encode('${_login.username}:${_login.password}'))}');
-      expect(body, {'store': 'play', 'purchaseToken': 'sub-token-2'});
+      expect(body, {'store': 'play', 'purchaseToken': 'sub-token-2', 'product': RelayProduct.plus});
       expect(await store.readPlanSent('c1'), planTokenHash('sub-token-2'));
     });
 
     final refusals = <(int, String?), PlanPostResult>{
+      (402, 'no_plan'): PlanPostResult.noPurchase,
       (402, 'no_purchase'): PlanPostResult.noPurchase,
       (409, 'home_is_owner'): PlanPostResult.homeIsOwner,
+      (409, 'home_is_founder'): PlanPostResult.homeIsFounder,
       (409, 'home_has_plan'): PlanPostResult.homeHasPlan,
       (409, 'purchase_has_home'): PlanPostResult.purchaseHasHome,
       (409, 'other'): PlanPostResult.refused,
@@ -474,7 +495,7 @@ void main() {
       answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
       expect(await keeper.run(), {'c1': PlanKept.posted});
       expect(paths(), [_plan]);
-      expect(seen.single.$3, {'store': 'play', 'purchaseToken': 'sub-token-1'});
+      expect(seen.single.$3, {'store': 'play', 'purchaseToken': 'sub-token-1', 'product': RelayProduct.plus});
       expect(await store.readPlanSent('c1'), planTokenHash('sub-token-1'));
       expect(changed, ['c1']);
       // The next resume: same token, looked at a moment ago.
@@ -568,6 +589,17 @@ void main() {
       answers[_get] = [(200, {'kind': null, 'expires_at': null, 'ended': false})];
       expect(await keeper.run(), {'c1': PlanKept.refused});
       expect((await store.readFounder('c1'))!.kind, isNull);
+      now = _t0.add(const Duration(hours: 2));
+      expect(await keeper.run(), {'c1': PlanKept.notMine});
+      expect(paths(), [_plan, _get]);
+    });
+
+    test('home_is_founder: the stored kind follows the relay, and this phone never posts for it again', () async {
+      await bound(token: 'old-token');
+      answers[_plan] = [(409, {'error': 'home_is_founder'})];
+      answers[_get] = [(200, {'kind': 'founder', 'expires_at': _paidTo.millisecondsSinceEpoch, 'ended': false})];
+      expect(await keeper.run(), {'c1': PlanKept.refused});
+      expect((await store.readFounder('c1'))!.founder, isTrue);
       now = _t0.add(const Duration(hours: 2));
       expect(await keeper.run(), {'c1': PlanKept.notMine});
       expect(paths(), [_plan, _get]);

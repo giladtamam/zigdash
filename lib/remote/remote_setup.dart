@@ -102,11 +102,14 @@ enum PlanPostResult {
   /// 200: the Home runs on this plan; its `{kind, expires_at}` are kept.
   done,
 
-  /// 402 `no_purchase`: the store says this purchase isn't valid.
+  /// 402 `no_plan` / `no_purchase`: the store says this purchase isn't valid.
   noPurchase,
 
   /// 409 `home_is_owner`: a Home of today's Pro, never changed.
   homeIsOwner,
+
+  /// 409 `home_is_founder`: a founder's Home, never moved by the automatic post.
+  homeIsFounder,
 
   /// 409 `home_has_plan`: the Home has a valid plan from another purchase.
   homeHasPlan,
@@ -142,11 +145,13 @@ class RemoteSetup {
     this._managerOf, {
     HttpClient? http,
     Future<String?> Function()? purchaseToken,
+    Future<ProPurchase?> Function()? purchase,
     String api = relayApi,
     String Function()? nonce,
     DateTime Function()? now,
   })  : _http = http ?? HttpClient(),
-        _purchaseToken = purchaseToken ?? proPurchaseToken,
+        _purchaseToken = purchaseToken,
+        _purchase = purchase,
         _api = api,
         _nonce = nonce ?? newRedeemNonce,
         _now = now ?? DateTime.now;
@@ -154,10 +159,24 @@ class RemoteSetup {
   final RemoteHomeStore _store;
   final Future<MqttManager> Function(String connectionId) _managerOf;
   final HttpClient _http;
-  final Future<String?> Function() _purchaseToken;
+  final Future<String?> Function()? _purchaseToken;
+  final Future<ProPurchase?> Function()? _purchase;
   final String _api;
   final String Function() _nonce;
   final DateTime Function() _now;
+
+  Future<ProPurchase?> _askPurchase(String connectionId) async {
+    ProPurchase? got;
+    if (_purchase != null) {
+      got = await _purchase();
+    } else if (_purchaseToken != null) {
+      final t = await _purchaseToken();
+      got = t == null ? null : (token: t, product: null);
+    } else {
+      got = await proPurchase();
+    }
+    return got ?? (relayIsTest && kDebugMode ? (token: 'test-pro-$connectionId', product: null) : null);
+  }
 
   Future<(int, Map<String, Object?>?)> _call(String method, String path,
       {Map<String, Object?>? body, RemoteHome? auth}) async {
@@ -190,12 +209,17 @@ class RemoteSetup {
   Future<RemoteSetupResult> setUp(String connectionId, {bool startOver = false}) async {
     final mgr = await _managerOf(connectionId);
     if (!mgr.isConnected || mgr.activeEndpoint == MqttEndpoint.relay) return RemoteSetupResult.notAtHome;
-    final token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
-    if (token == null) return RemoteSetupResult.noPro;
+    final bought = await _askPurchase(connectionId);
+    if (bought == null) return RemoteSetupResult.noPro;
     final (status, body) = await _call(
       'POST',
       RelayRoute.homes,
-      body: {RelayField.purchaseToken: token, RelayField.store: proStore, RelayField.startOver: startOver},
+      body: {
+        RelayField.purchaseToken: bought.token,
+        RelayField.store: proStore,
+        if (bought.product != null) RelayField.product: bought.product,
+        RelayField.startOver: startOver,
+      },
     );
     // 503: Plus is switched off on the server, or the store didn't answer
     // it. "Try again later", never "you have no Plus".
@@ -214,7 +238,7 @@ class RemoteSetup {
     await _store.write(connectionId, RemoteHome(
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
-    await _keepAnswer(connectionId, body, token);
+    await _keepAnswer(connectionId, body, bought.token);
     mgr.publishRaw(engineRemoteTopic, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
@@ -355,18 +379,28 @@ class RemoteSetup {
   Future<FounderUpgradeResult> upgrade(String connectionId) async {
     final home = await _store.read(connectionId);
     if (home == null) return FounderUpgradeResult.notFound;
-    final token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
-    if (token == null) return FounderUpgradeResult.noPurchase;
+    final bought = await _askPurchase(connectionId);
+    if (bought == null) return FounderUpgradeResult.noPurchase;
     FounderStatus? kept;
     try {
       kept = await _store.readFounder(connectionId);
     } catch (_) {}
-    final route = kept?.plus == true ? RelayRoute.plan(home.homeId) : RelayRoute.upgrade(home.homeId);
-    final (status, body) = await _call('POST', route,
-        body: {RelayField.purchaseToken: token, RelayField.store: proStore}, auth: home);
+    final isPlan = kept?.plus == true;
+    final route = isPlan ? RelayRoute.plan(home.homeId) : RelayRoute.upgrade(home.homeId);
+    final (status, body) = await _call(
+      'POST',
+      route,
+      body: {
+        RelayField.purchaseToken: bought.token,
+        RelayField.store: proStore,
+        if (bought.product != null) RelayField.product: bought.product,
+        if (isPlan) RelayField.upgrade: true,
+      },
+      auth: home,
+    );
     switch (status) {
       case 200:
-        if (body == null || !await _keepAnswer(connectionId, body, token)) {
+        if (body == null || !await _keepAnswer(connectionId, body, bought.token)) {
           if (await founderStatus(connectionId) == null) {
             await _store.writeFounder(connectionId, FounderStatus(fetchedAt: _now()));
           }
@@ -403,8 +437,16 @@ class RemoteSetup {
   Future<PlanPostResult> postPlan(String connectionId, String token) async {
     final home = await _store.read(connectionId);
     if (home == null) return PlanPostResult.gone;
-    final (status, body) = await _call('POST', RelayRoute.plan(home.homeId),
-        body: {RelayField.store: RelayStore.play, RelayField.purchaseToken: token}, auth: home);
+    final (status, body) = await _call(
+      'POST',
+      RelayRoute.plan(home.homeId),
+      body: {
+        RelayField.store: RelayStore.play,
+        RelayField.purchaseToken: token,
+        RelayField.product: RelayProduct.plus,
+      },
+      auth: home,
+    );
     switch (status) {
       case 200:
         if (body == null || !await _keepAnswer(connectionId, body, token)) await founderStatus(connectionId);
@@ -414,6 +456,7 @@ class RemoteSetup {
       case 409:
         return switch (body?[RelayField.error]) {
           RelayError.homeIsOwner => PlanPostResult.homeIsOwner,
+          RelayError.homeIsFounder => PlanPostResult.homeIsFounder,
           RelayError.homeHasPlan => PlanPostResult.homeHasPlan,
           RelayError.purchaseHasHome => PlanPostResult.purchaseHasHome,
           _ => PlanPostResult.refused,
@@ -501,7 +544,7 @@ class RemoteSetup {
     } catch (_) {}
     String? token;
     if (founder?.timed != true) {
-      token = await _purchaseToken() ?? (relayIsTest && kDebugMode ? 'test-pro-$connectionId' : null);
+      token = (await _askPurchase(connectionId))?.token;
       if (token == null) return (402, null, null);
     }
     final (status, body) = await _call('POST', RelayRoute.chatTicket(home.homeId),

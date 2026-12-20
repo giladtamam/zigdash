@@ -42,7 +42,8 @@ import io.flutter.plugin.common.MethodChannel
  *              a plan Play doesn't list is absent; null when unknown
  *  - buy    -> {plan: month | year}: a status answer, or cancelled | busy
  *  - settle -> answers a buy that still waits from a fresh status
- *  - token  -> the owner's purchase token, else the subscription's, "" if none
+ *  - token    -> the owner's purchase token, else the subscription's, "" if none
+ *  - purchase -> {token, product} for the same winning purchase, null if none
  *  - messages -> Play's own "fix your payment" message, for everyone who
  *              is not an owner (called when the app comes back)
  * Kotlin to Dart: statusChanged (unlocked, unlocked_unacked, pending or
@@ -162,6 +163,9 @@ class ProBilling private constructor(activity: Activity, messenger: BinaryMessen
                 }
                 "offer" -> offer { o -> main.post { reply(result, o) } }
                 "token" -> flow.token { reply(result, it) }
+                "purchase" -> flow.purchase { p ->
+                    reply(result, if (p == null) null else mapOf("token" to p.token, "product" to p.product))
+                }
                 else -> result.notImplemented()
             }
         }

@@ -181,9 +181,9 @@ class PlanKeeper {
     final now = _now().millisecondsSinceEpoch;
     await _prefs.setString(planTriedKey(id), '${r.name}:$hash');
     await _prefs.setInt(planCheckedKey(id), now);
-    if (r == PlanPostResult.homeIsOwner) {
-      // The Home is one of today's Pro: its stored kind follows the relay,
-      // and this phone never posts for it again.
+    if (r == PlanPostResult.homeIsOwner || r == PlanPostResult.homeIsFounder) {
+      // The Home is one of today's Pro or a founder's pass: its stored kind
+      // follows the relay, and this phone never posts for it again.
       await _setup.founderStatus(id);
     }
     if (!wasBad || r != PlanPostResult.done) _changed?.call(id);

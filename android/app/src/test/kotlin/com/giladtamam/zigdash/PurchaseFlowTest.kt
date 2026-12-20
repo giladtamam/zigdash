@@ -776,6 +776,25 @@ class PlusFlowTest {
         assertEquals(listOf("s1", "", ""), got)
     }
 
+    @Test
+    fun purchaseCarriesItsProductAndOwnerWins() {
+        val got = mutableListOf<Pair<String, String>?>()
+        play.subscriptions = listOf(sub)
+        flow.purchase { got += it?.let { p -> p.token to p.product } }
+        play.answerPurchases(OK, pro)
+        flow.purchase { got += it?.let { p -> p.token to p.product } }
+        play.answerPurchases(OK)
+        play.subscriptions = emptyList()
+        flow.purchase { got += it?.let { p -> p.token to p.product } }
+        play.answerPurchases(OK)
+        flow.purchase { got += it?.let { p -> p.token to p.product } }
+        play.answerPurchases(NETWORK_ERROR)
+        assertEquals(
+            listOf("p1" to PurchaseFlow.PRO, "s1" to PurchaseFlow.PLUS, null, null),
+            got,
+        )
+    }
+
     // --- buy
 
     @Test

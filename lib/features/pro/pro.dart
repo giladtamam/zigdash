@@ -1052,6 +1052,37 @@ Future<String?> proPurchaseToken() async {
   return (t == null || t.isEmpty) ? null : t;
 }
 
+/// A purchase token together with the product id it came from (`zigdash_pro`
+/// or `zigdash_plus`), so the relay checks the right Google Play endpoint.
+typedef ProPurchase = ({String token, String? product});
+
+/// The winning purchase (owner first, else Plus) with its product id; null
+/// outside a store build or without a purchase. On the App Store build (or a
+/// test channel that only implements `token`), falls back to [proPurchaseToken]
+/// with a null product (which the server reads as Pro).
+Future<ProPurchase?> proPurchase() async {
+  if (!proSold) return null;
+  if (proFlavor == 'play') {
+    try {
+      final m = await _billing
+          .invokeMethod<Map<Object?, Object?>>('purchase')
+          .timeout(proAskLimit);
+      final t = m?['token'];
+      if (t is! String || t.isEmpty) return null;
+      final p = m?['product'];
+      return (token: t, product: p is String && p.isNotEmpty ? p : null);
+    } on MissingPluginException {
+      // Fall back to `token` for older test mocks that don't handle `purchase`.
+    } on PlatformException {
+      return null;
+    } on TimeoutException {
+      return null;
+    }
+  }
+  final t = await proPurchaseToken();
+  return t == null ? null : (token: t, product: null);
+}
+
 /// What Play sells Pro for right now: the price, and during a sale the
 /// full price, the percentage and when it ends (3.4.4). All of it is Play's
 /// own answer for this user's country; nothing is computed from a fixed
