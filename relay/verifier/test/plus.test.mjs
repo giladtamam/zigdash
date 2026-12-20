@@ -1056,6 +1056,10 @@ test('PLUS=off: the sweep leaves a plus Home that was switched off as it is; wit
     off.clock += HOUR;
   }
   assert.equal(off.homeRow(h.homeId).disabled_at, offAt, 'not switched back on');
+  // What the routes say about it is not this fix's: with PLUS=off every plus Home counts as
+  // entitled, so the status route does not call it ended, while its logins stay switched off.
+  assert.ok(off.v.entitled(h.homeId));
+  assert.equal((await off.status(h.homeId, h.phone)).ended, false);
   assert.deepEqual(off.asked, [], 'Play is asked nothing');
   // One that ran keeps running, past its end: nothing lapses while Play isn't asked.
   assert.equal(off.homeRow(runs.homeId).disabled_at, null);
