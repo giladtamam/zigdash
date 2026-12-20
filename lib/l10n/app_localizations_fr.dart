@@ -7848,10 +7848,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get plusUse => 'Utiliser Plus pour cette maison';
 
   @override
-  String get plusTrialStartedTitle => 'Plus est activé pour 14 jours';
+  String get plusTrialStartedTitle => 'Votre essai est activé pour 14 jours';
 
   @override
-  String get plusTrialEndingTitle => 'Votre essai Plus se termine dans 2 jours';
+  String get plusTrialEndingTitle => 'Votre essai se termine dans 2 jours';
 
   @override
   String get plusTrialAfterEnd =>

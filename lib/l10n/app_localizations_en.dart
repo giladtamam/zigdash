@@ -7766,10 +7766,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plusUse => 'Use Plus for this Home';
 
   @override
-  String get plusTrialStartedTitle => 'Plus is on for 14 days';
+  String get plusTrialStartedTitle => 'Your trial is on for 14 days';
 
   @override
-  String get plusTrialEndingTitle => 'Your Plus trial ends in 2 days';
+  String get plusTrialEndingTitle => 'Your trial ends in 2 days';
 
   @override
   String get plusTrialAfterEnd =>

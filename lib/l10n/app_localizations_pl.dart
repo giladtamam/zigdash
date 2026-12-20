@@ -7823,11 +7823,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get plusUse => 'Użyj Plus dla tego domu';
 
   @override
-  String get plusTrialStartedTitle => 'Plus działa przez 14 dni';
+  String get plusTrialStartedTitle => 'Okres próbny działa przez 14 dni';
 
   @override
-  String get plusTrialEndingTitle =>
-      'Twój okres próbny Plus kończy się za 2 dni';
+  String get plusTrialEndingTitle => 'Twój okres próbny kończy się za 2 dni';
 
   @override
   String get plusTrialAfterEnd =>

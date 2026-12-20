@@ -2261,8 +2261,8 @@
   "plusUseTitle": "Usar sua compra do Plus para esta casa?",
   "plusUseBody": "O controle remoto e o Chat desta casa passam para sua compra do Plus: os mesmos telefones e vínculos do Chat, nada para configurar de novo. Uma compra cobre uma casa.",
   "plusUse": "Usar o Plus para esta casa",
-  "plusTrialStartedTitle": "O Plus está ativo por 14 dias",
-  "plusTrialEndingTitle": "Seu teste do Plus termina em 2 dias",
+  "plusTrialStartedTitle": "Seu teste está ativo por 14 dias",
+  "plusTrialEndingTitle": "Seu teste termina em 2 dias",
   "plusTrialAfterEnd": "Depois, tudo o que você configurou fica; as vistas de semana e mês e as novas automações acima de três precisam do Plus.",
   "plusChatFailPurchase": "O Google Play não confirma uma compra do ZigDash Plus para esta casa.",
   "plusTerms": "Termos de utilização"

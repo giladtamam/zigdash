@@ -7803,11 +7803,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get plusUse => 'Использовать Plus для этого дома';
 
   @override
-  String get plusTrialStartedTitle => 'Plus включён на 14 дней';
+  String get plusTrialStartedTitle => 'Пробный период включён на 14 дней';
 
   @override
-  String get plusTrialEndingTitle =>
-      'Пробный период Plus закончится через 2 дня';
+  String get plusTrialEndingTitle => 'Пробный период закончится через 2 дня';
 
   @override
   String get plusTrialAfterEnd =>

@@ -13401,13 +13401,13 @@ abstract class AppLocalizations {
   /// No description provided for @plusTrialStartedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Plus is on for 14 days'**
+  /// **'Your trial is on for 14 days'**
   String get plusTrialStartedTitle;
 
   /// No description provided for @plusTrialEndingTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your Plus trial ends in 2 days'**
+  /// **'Your trial ends in 2 days'**
   String get plusTrialEndingTitle;
 
   /// No description provided for @plusTrialAfterEnd.

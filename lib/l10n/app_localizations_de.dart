@@ -7843,10 +7843,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get plusUse => 'Plus für dieses Zuhause verwenden';
 
   @override
-  String get plusTrialStartedTitle => 'Plus ist 14 Tage lang an';
+  String get plusTrialStartedTitle => 'Dein Test läuft 14 Tage';
 
   @override
-  String get plusTrialEndingTitle => 'Dein Plus-Test endet in 2 Tagen';
+  String get plusTrialEndingTitle => 'Dein Test endet in 2 Tagen';
 
   @override
   String get plusTrialAfterEnd =>

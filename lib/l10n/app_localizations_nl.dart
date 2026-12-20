@@ -7816,10 +7816,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get plusUse => 'Plus voor dit huis gebruiken';
 
   @override
-  String get plusTrialStartedTitle => 'Plus staat 14 dagen aan';
+  String get plusTrialStartedTitle => 'Je proef staat 14 dagen aan';
 
   @override
-  String get plusTrialEndingTitle => 'Je Plus-proef eindigt over 2 dagen';
+  String get plusTrialEndingTitle => 'Je proef eindigt over 2 dagen';
 
   @override
   String get plusTrialAfterEnd =>

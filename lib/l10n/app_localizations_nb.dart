@@ -7774,11 +7774,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get plusUse => 'Bruk Plus for dette hjemmet';
 
   @override
-  String get plusTrialStartedTitle => 'Plus er på i 14 dager';
+  String get plusTrialStartedTitle => 'Prøveperioden din er på i 14 dager';
 
   @override
-  String get plusTrialEndingTitle =>
-      'Plus-prøveperioden din slutter om 2 dager';
+  String get plusTrialEndingTitle => 'Prøveperioden din slutter om 2 dager';
 
   @override
   String get plusTrialAfterEnd =>

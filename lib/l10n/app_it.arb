@@ -2217,8 +2217,8 @@
   "plusUseTitle": "Usare il tuo acquisto Plus per questa casa?",
   "plusUseBody": "Controllo remoto e Chat di questa casa passano al tuo acquisto Plus: stessi telefoni e collegamenti Chat, niente da riconfigurare. Un acquisto copre una casa.",
   "plusUse": "Usa Plus per questa casa",
-  "plusTrialStartedTitle": "Plus è attivo per 14 giorni",
-  "plusTrialEndingTitle": "La tua prova di Plus finisce tra 2 giorni",
+  "plusTrialStartedTitle": "La tua prova è attiva per 14 giorni",
+  "plusTrialEndingTitle": "La tua prova finisce tra 2 giorni",
   "plusTrialAfterEnd": "Dopo, tutto ciò che hai configurato resta; le viste settimana e mese e le nuove automazioni oltre la terza richiedono Plus.",
   "plusChatFailPurchase": "Google Play non conferma un acquisto di ZigDash Plus per questa casa.",
   "plusTerms": "Termini di utilizzo"

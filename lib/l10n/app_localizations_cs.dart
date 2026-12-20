@@ -7788,10 +7788,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get plusUse => 'Použít Plus pro tento domov';
 
   @override
-  String get plusTrialStartedTitle => 'Plus je zapnuté na 14 dní';
+  String get plusTrialStartedTitle => 'Zkušební doba běží 14 dní';
 
   @override
-  String get plusTrialEndingTitle => 'Zkušební doba Plus končí za 2 dny';
+  String get plusTrialEndingTitle => 'Zkušební doba končí za 2 dny';
 
   @override
   String get plusTrialAfterEnd =>

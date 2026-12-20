@@ -2295,8 +2295,8 @@
   "plusUseTitle": "Użyć zakupu Plus dla tego domu?",
   "plusUseBody": "Sterowanie zdalne i Chat tego domu przejdą na Twój zakup Plus: te same telefony i powiązania Chatu, nic do ponownej konfiguracji. Jeden zakup obejmuje jeden dom.",
   "plusUse": "Użyj Plus dla tego domu",
-  "plusTrialStartedTitle": "Plus działa przez 14 dni",
-  "plusTrialEndingTitle": "Twój okres próbny Plus kończy się za 2 dni",
+  "plusTrialStartedTitle": "Okres próbny działa przez 14 dni",
+  "plusTrialEndingTitle": "Twój okres próbny kończy się za 2 dni",
   "plusTrialAfterEnd": "Potem wszystko, co ustawiłeś, zostaje; widoki tygodnia i miesiąca oraz nowe automatyzacje powyżej trzech wymagają Plus.",
   "plusChatFailPurchase": "Google Play nie potwierdza zakupu ZigDash Plus dla tego domu.",
   "plusTerms": "Warunki korzystania"

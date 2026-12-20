@@ -7814,10 +7814,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get plusUse => 'Usar o Plus para esta casa';
 
   @override
-  String get plusTrialStartedTitle => 'O Plus está ativo por 14 dias';
+  String get plusTrialStartedTitle => 'Seu teste está ativo por 14 dias';
 
   @override
-  String get plusTrialEndingTitle => 'Seu teste do Plus termina em 2 dias';
+  String get plusTrialEndingTitle => 'Seu teste termina em 2 dias';
 
   @override
   String get plusTrialAfterEnd =>

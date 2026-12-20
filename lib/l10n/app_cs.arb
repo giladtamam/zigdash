@@ -2217,8 +2217,8 @@
   "plusUseTitle": "Použít nákup Plus pro tento domov?",
   "plusUseBody": "Dálkové ovládání a Chat tohoto domova přejdou na váš nákup Plus: stejné telefony i propojení Chatu, nic se znovu nenastavuje. Jeden nákup platí pro jeden domov.",
   "plusUse": "Použít Plus pro tento domov",
-  "plusTrialStartedTitle": "Plus je zapnuté na 14 dní",
-  "plusTrialEndingTitle": "Zkušební doba Plus končí za 2 dny",
+  "plusTrialStartedTitle": "Zkušební doba běží 14 dní",
+  "plusTrialEndingTitle": "Zkušební doba končí za 2 dny",
   "plusTrialAfterEnd": "Potom vše, co jste nastavili, zůstane; týdenní a měsíční pohled a nové automatizace nad tři potřebují Plus.",
   "plusChatFailPurchase": "Google Play nepotvrzuje nákup ZigDash Plus pro tento domov.",
   "plusTerms": "Podmínky použití"

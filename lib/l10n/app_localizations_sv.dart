@@ -7784,10 +7784,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get plusUse => 'Använd Plus för det här hemmet';
 
   @override
-  String get plusTrialStartedTitle => 'Plus är på i 14 dagar';
+  String get plusTrialStartedTitle => 'Din provperiod är på i 14 dagar';
 
   @override
-  String get plusTrialEndingTitle => 'Din Plus-provperiod slutar om 2 dagar';
+  String get plusTrialEndingTitle => 'Din provperiod slutar om 2 dagar';
 
   @override
   String get plusTrialAfterEnd =>

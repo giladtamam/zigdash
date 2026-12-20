@@ -2300,8 +2300,8 @@
   "plusUseTitle": "Använda ditt Plus-köp för det här hemmet?",
   "plusUseBody": "Fjärrstyrning och Chat för det här hemmet flyttas till ditt Plus-köp: samma telefoner och Chat-länkar, inget att ställa in igen. Ett köp gäller ett hem.",
   "plusUse": "Använd Plus för det här hemmet",
-  "plusTrialStartedTitle": "Plus är på i 14 dagar",
-  "plusTrialEndingTitle": "Din Plus-provperiod slutar om 2 dagar",
+  "plusTrialStartedTitle": "Din provperiod är på i 14 dagar",
+  "plusTrialEndingTitle": "Din provperiod slutar om 2 dagar",
   "plusTrialAfterEnd": "Efteråt finns allt du ställt in kvar; vecko- och månadsvyerna och nya automationer utöver tre kräver Plus.",
   "plusChatFailPurchase": "Google Play bekräftar inget köp av ZigDash Plus för det här hemmet.",
   "plusTerms": "Användarvillkor"

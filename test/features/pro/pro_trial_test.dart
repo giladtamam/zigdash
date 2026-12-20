@@ -336,7 +336,7 @@ void main() {
       final started = ProTrial(loaded: true, start: DateTime(2026, 12, 1, 8)).toJson();
       await pump(tester, stored: started, plus: true);
       expect(find.byKey(const Key('pro-trial-card')), findsOneWidget);
-      expect(find.text('Plus is on for 14 days'), findsOneWidget);
+      expect(find.text('Your trial is on for 14 days'), findsOneWidget);
       expectNoProWords(tester);
     });
 
@@ -369,7 +369,7 @@ void main() {
         used: const {ProTrialUse.history},
       ).toJson();
       await pump(tester, stored: started, now: DateTime(2026, 12, 13, 9), plus: true);
-      expect(find.text('Your Plus trial ends in 2 days'), findsOneWidget);
+      expect(find.text('Your trial ends in 2 days'), findsOneWidget);
       expect(find.textContaining('new automations past three need Plus.'), findsOneWidget);
       expect(find.text('Keep it with Plus'), findsOneWidget);
       expectNoProWords(tester);

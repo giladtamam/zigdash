@@ -7681,10 +7681,10 @@ class AppLocalizationsHe extends AppLocalizations {
   String get plusUse => 'שימוש ב-Plus לבית הזה';
 
   @override
-  String get plusTrialStartedTitle => 'Plus פעיל ל-14 יום';
+  String get plusTrialStartedTitle => 'הניסיון פעיל ל-14 יום';
 
   @override
-  String get plusTrialEndingTitle => 'הניסיון של Plus מסתיים בעוד יומיים';
+  String get plusTrialEndingTitle => 'הניסיון מסתיים בעוד יומיים';
 
   @override
   String get plusTrialAfterEnd =>
