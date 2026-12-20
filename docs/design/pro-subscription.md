@@ -1,8 +1,9 @@
 # ZigDash Plus: Pro becomes a subscription
 
-Rev 5, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
-Scored by an independent reviewer: rev 2 = 5/10, rev 3 = 6/10, rev 4 = 7/10.
-Rev 5 closes the four findings on rev 4 (marked S1 to S4; R1 to R8 are rev
+Rev 6, 2026-12-20. Status: plan, nothing built. Base: main 5f9d513a.
+Scored by an independent reviewer: rev 2 = 5/10, rev 3 = 6/10, rev 4 = 7/10,
+rev 5 = 8/10. Rev 6 closes the three findings on rev 5 (marked T1 to T3; S1
+to S4 are rev 4's; R1 to R8 are rev
 3's, F1 to F10 rev 2's).
 
 ## Why
@@ -87,7 +88,8 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
      switch-on of the sweep, `GET /v1/homes/<id>` (`kind`, `expires_at`,
      `ended`), the internal entitlement answer for Chat.
    - founder only, unchanged: redeeming, extending and revoking codes, the
-     pass listing, the 90-day deletion (see Lapse for plus).
+     pass listing.
+   - the 90-day deletion of an ended Home covers both kinds (T3).
 2. Table `plans(home, store, token_enc, linked, state, expires_at,
    checked_at)`. The raw Play token is kept encrypted with a key file named
    `PLAN_KEY_FILE` (own file, in the secrets copy and in `health check`),
@@ -100,7 +102,10 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
    Acknowledged, or bought less than 3 days ago. A free trial reads as ACTIVE.
    `expires_at` = `expiryTime` plus 3 days of slack for a store outage while
    the plan is valid; **the moment Play answers ON_HOLD, EXPIRED, PAUSED or
-   revoked, `expires_at` is set to now**, with no slack (R7).
+   revoked, `expires_at` is set to `min(expires_at, now)`**, with no slack
+   (R7), as `passes revoke` does (server.mjs:1266). It is set once and never
+   moved later by the following sweeps, so the 30-day hourly window, the
+   "kept until" date and the 90-day deletion all count from the real end (T3).
 4. Token change (F2). Play issues a new token on month to year (with
    `linkedPurchaseToken`) and on a resubscribe after expiry (unlinked).
    - Rebinding is one function used by both routes below: it writes the new
@@ -115,6 +120,11 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
      holds today's Pro becomes kind null and its `plans` row is deleted), so
      `/upgrade` becomes an alias of it and `FounderUpgrader` (founder.dart:160)
      keeps working (F6).
+   - **One paired phone cannot take a Home over (T1).** While a plus Home is
+     valid, `/plan` accepts only the token it already holds or one whose
+     `linkedPurchaseToken` chain leads to it; any other Plus token is refused
+     with 409 `home_has_plan`. An unlinked token is accepted only when the
+     Home's plan has ended or is on hold.
    - **`/plan` never makes a Home worse (S1).** A Home of kind null (today's
      Pro) is never turned into plus or touched by a plus token: 409
      `home_is_owner`. A founder Home becomes plus or kind null only through
@@ -123,7 +133,9 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
    - `POST /v1/homes` and `/plan` answer `{kind, expires_at}` (server.mjs:1014
      answers neither today), and the app stores them (R5).
    - The app posts `/plan` by itself **only for a Home whose stored kind is
-     `plus`** (S1), at every start and resume (S2: today the Home is read
+     `plus` and that this phone itself bound with a Plus token before** (it
+     keeps a last-sent token for the Home; a phone that joined by QR has none
+     and never posts) (S1, T1), at every start and resume (S2: today the Home is read
      only on the Remote and Chat screens), when the phone holds a valid Plus
      and either its token differs from the one last sent for that Home, or
      `GET /v1/homes/<id>` says `ended` or `payment_issue` (a card fixed from
@@ -138,8 +150,9 @@ The founder machinery is the model, but it is **not** reused as it is (F1):
    `last_plan_sweep_ok` (a time); monitor.sh alerts when that time is older
    than 24 h (its log window is only 6 minutes, so no log check) (F7, R8).
 6. Lapse: the Home is switched off like an ended pass. Remote and People stop;
-   nothing is deleted. A lapsed plus Home is deleted after 90 days like an
-   ended pass, with an email-free warning: the app shows the date.
+   nothing is deleted. A lapsed plus Home is deleted 90 days after its end
+   like an ended pass (the deletion sweep, server.mjs:703-710, is one of the
+   sites that become `founder || plus`), with an email-free warning: the app shows the date.
    While lapsed (F6, R6): `invites.mjs`, `links.mjs`, `people.mjs` and
    `svc.mjs` refuse new invites and links with 402 `plan_ended`. An invited
    person is told the truth on every path, as wire codes and not prose:
@@ -208,7 +221,14 @@ A lapsed subscriber must lose the local features (F3). Today `_ackedThisRun`
   `applyStatus`'s `error` branch too (pro.dart:431), so a wall tablet that
   stays open and offline also runs out (R7).
 - A phone that has `pro_owned = '1'` from before this version and no stored
-  kind is an `owner` (R7): nobody who bought Pro is ever re-asked.
+  kind is an `owner` (R7): nobody who bought Pro is ever re-asked. This is a
+  **one-time migration at the first start of the new version, before any
+  billing call** (T2); it writes kind `owner` and a "migrated" mark and never
+  runs again.
+- After the migration `pro_owned = '1'` is written only once `plan` answered
+  `owner`. A subscriber is cached in a key of its own, `plus_seen_at` (a
+  time), which is what the 7 days count from. `unlocked` with `plan` failed
+  or unanswered opens the features for this run and stores nothing (T2).
 
 Client kinds (F1): `founder.dart:39,65,86` turns every kind but `'founder'`
 into null. `FounderStatus` learns `'plus'` as its **own** kind, not as a
