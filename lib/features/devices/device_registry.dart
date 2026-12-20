@@ -124,15 +124,21 @@ DeviceTileConfig? freshDeviceTileConfig(Panel tile, Z2mDevice device) {
     // and the rest of the sync goes on.
     return null;
   }
-  // Nothing but its battery and signal, as a button has: enough for a tile
-  // that has nothing (or a copy that can't be read), never a reason to take
-  // from one that has more.
-  if (profile.normal.isEmpty &&
-      has != null &&
-      (has.profile.features.isNotEmpty || profile.features.isEmpty)) {
-    return has.model == null && model != null
-        ? DeviceTileConfig(profile: has.profile, model: model)
-        : null;
+  // Nothing but its battery and signal, as a button has. A tile that shows
+  // more keeps it. One that has no more than that takes the list only when
+  // it grew (every property it has, and a new one): so nothing is lost,
+  // whatever the order the lists come in.
+  if (profile.normal.isEmpty && has != null) {
+    final had = {for (final f in has.profile.features) f.property};
+    final now = {for (final f in profile.features) f.property};
+    final grew = has.profile.normal.isEmpty &&
+        now.length > had.length &&
+        now.containsAll(had);
+    if (!grew) {
+      return has.model == null && model != null
+          ? DeviceTileConfig(profile: has.profile, model: model)
+          : null;
+    }
   }
   if (has != null &&
       json.encode(has.profile.toJson()) == json.encode(profile.toJson()) &&

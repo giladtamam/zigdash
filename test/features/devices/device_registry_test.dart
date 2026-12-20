@@ -371,6 +371,47 @@ void main() {
       expect((await config(id)).profile.feature('battery'), isNotNull);
     });
 
+    test('a button seen first with its signal alone still takes its battery',
+        () async {
+      const button = <Object?>[
+        {'type': 'numeric', 'name': 'battery', 'property': 'battery', 'access': 1, 'unit': '%', 'category': 'diagnostic'},
+        {'type': 'enum', 'name': 'action', 'property': 'action', 'access': 1, 'values': ['single', 'double', 'long'], 'category': 'diagnostic'},
+        ...linkOnly,
+      ];
+      final id = await tileOf(door(const [], model: null));
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(linkOnly, model: null)]);
+      expect((await config(id)).profile.feature('linkquality'), isNotNull);
+      await registry.sync('c1', 'zigbee2mqtt', [door(button)]);
+
+      expect((await config(id)).profile.feature('battery'), isNotNull);
+      var tile = (await PanelDao(db).getById(id))!;
+      expect(freshDeviceTileConfig(tile, door(button)), isNull);
+      // Back to its signal alone, and to nothing: the battery stays.
+      await registry.sync('c1', 'zigbee2mqtt', [door(linkOnly)]);
+      await registry.sync('c1', 'zigbee2mqtt', [door(const [])]);
+      expect((await config(id)).profile.feature('battery'), isNotNull);
+      tile = (await PanelDao(db).getById(id))!;
+      expect(freshDeviceTileConfig(tile, door(linkOnly)), isNull);
+    });
+
+    test('a copy that cannot be read is replaced by a button too', () async {
+      final id = await tileOf(door(contact));
+      await dao.setConfig(id, 'not json');
+
+      await registry.sync('c1', 'zigbee2mqtt', [door(linkOnly)]);
+
+      expect((await config(id)).profile.feature('linkquality'), isNotNull);
+    });
+
+    test('a device without its model writes nothing at each message',
+        () async {
+      final id = await tileOf(door(contact));
+      final tile = (await PanelDao(db).getById(id))!;
+
+      expect(freshDeviceTileConfig(tile, door(contact, model: null)), isNull);
+    });
+
     test('a tile with no model keeps what it shows when it takes the model',
         () async {
       final id = await tileOf(door(contact, model: null));
