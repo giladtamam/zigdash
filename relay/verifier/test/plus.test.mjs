@@ -810,6 +810,24 @@ test('3 days of slack: a store outage at the renewal leaves the Home on; after i
   assert.deepEqual([out.plans_checked, out.plans_failed, out.enabled], [1, 0, 1]);
   assert.ok(s.v.entitled(S) && s.homeRow(S).disabled_at === null);
   assert.equal(swept(), s.clock);
+
+  await t.test('a valid plan Play suddenly doesn\'t know, or knows under another product (a wrong setting): no answer, not an end', async () => {
+    const row = { ...s.planRow(S) }, okAt = swept();
+    for (const answer of [undefined, sub('ACTIVE', s.clock + 27 * DAY, { product: 'another_product' })]) {
+      if (answer) s.play.set('tok-s', answer); else s.play.delete('tok-s');
+      s.clock += 7 * DAY;
+      out = await s.v.sweep();
+      assert.deepEqual([out.plans_checked, out.plans_failed, out.disabled], [0, 1, 0]);
+      assert.deepEqual({ ...s.planRow(S) }, row);
+      assert.equal(swept(), okAt, 'the monitor hears of it');
+    }
+    assert.ok(s.logs.some((l) => /PLAY_PACKAGE and PLAY_PLUS_PRODUCT right\?/.test(l)));
+    // The owner's check takes Play's word for the one Home.
+    assert.equal((await s.v.ops['plans check']({ home: S })).state, 'other');
+    s.clock += 7 * DAY;
+    out = await s.v.sweep();
+    assert.deepEqual([out.plans_checked, out.plans_failed], [1, 0], 'and from then on it is an answer like any other');
+  });
 });
 
 test('the sweep asks Play weekly, daily within 4 days of the end, hourly in grace, on hold and for 30 days after the end', async (t) => {

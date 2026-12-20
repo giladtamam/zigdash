@@ -993,7 +993,11 @@ export function createVerifier(env = process.env, hooks = {}) {
    * The sweep's first step: Play asked about every plan that is due
    * (plans.mjs's planDue). A plan Play didn't answer for stays as it was and is
    * asked again next time. last_sweep_ok moves only when every due plan got
-   * its answer (also when none was due). Skipped with PLUS=off.
+   * its answer (also when none was due). A plan that was valid when last asked
+   * and that Play now doesn't know, or knows under another product, counts as
+   * no answer too: that is a wrong PLAY_PACKAGE or PLAY_PLUS_PRODUCT far sooner
+   * than a real end, so nothing is written and the monitor hears of it
+   * (`plans check` takes Play's word for one Home). Skipped with PLUS=off.
    */
   async function sweepPlans(out) {
     if (!cfg.plusOn) return;
@@ -1003,7 +1007,11 @@ export function createVerifier(env = process.env, hooks = {}) {
       try {
         if (!cfg.planKey) throw new Error('PLAN_KEY_FILE is missing');
         const token = openToken(cfg.planKey, p.home, p.token_enc);
-        applyPlan(p.home, sha(token), await planInfo(token));
+        const info = await planInfo(token);
+        if ((info.state === 'gone' || info.state === 'other') && ['active', 'grace', 'canceled'].includes(p.state)) {
+          throw new Error(`Play no longer knows its purchase as ${cfg.plusProduct}; PLAY_PACKAGE and PLAY_PLUS_PRODUCT right? plans check takes Play's word`);
+        }
+        applyPlan(p.home, sha(token), info);
         out.plans_checked++;
       } catch (e) {
         out.plans_failed++;
@@ -1608,6 +1616,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!cfg.passSecret) throw new Error('PASS_SECRET_FILE is missing');
       const home = homeRow(String(homeId));
       if (!home) throw new Error(deleted(String(homeId)) ? 'that Home was deleted' : 'no such Home');
+      if (home.kind === 'plus') throw new Error('that Home is on Plus now: its owner pairs with the subscription');
       if (home.kind !== 'founder') throw new Error('that Home is on Pro now: its owner pairs with the purchase');
       if (!entitled(home)) throw new Error('that Home\'s pass has ended: extend it first');
       const last = db.prepare('select days from passes where home = ? order by created desc').get(home.id);

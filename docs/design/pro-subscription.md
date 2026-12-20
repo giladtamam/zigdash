@@ -454,8 +454,10 @@ off for 7).
 
 ### An ended plus Home
 
-`plan_ended` wherever a founder Home answers `pass_ended`, and on the People
-routes:
+`plan_ended` on the phone's routes where a founder Home answers `pass_ended`,
+and on the People routes. (The chat service's internal `chat-acl` add keeps
+answering 402 `pass_ended` for a plus Home too: the chat service reads that
+word as final, and it is not changed in stage 1.)
 
 | Route | Answer |
 |---|---|
