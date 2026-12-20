@@ -13,6 +13,7 @@
 //
 // Env: PORT, DB, MQTT_URL, ADMIN_USER, ADMIN_PASSWORD, HUB_URL, PHONE_URL,
 //      VERIFY (play | fake), PLAY_PACKAGE, PLAY_PRODUCT, GOOGLE_SA (path to JSON key),
+//      PLAY_PLUS_PRODUCT (zigdash_plus), PLAN_KEY_FILE, PLUS (see ZigDash Plus below),
 //      APPLE_BUNDLE, APPLE_ENVIRONMENTS (Production[,Sandbox]).
 //      TRUSTED_PROXIES (loopback and private ranges): comma-separated addresses or CIDR ranges
 //      of the proxy (Caddy, on the Docker network; every container there is trusted too). Only
@@ -58,6 +59,53 @@
 //   POST /v1/homes/<id>/upgrade       phone login, {purchaseToken, store} -> {kind:null}; 402
 //                                     no_purchase, 409 purchase_has_home
 //   Any /v1/homes/<id>/... of a deleted Home: 410 deleted, without a login.
+//
+// ZigDash Plus (docs/design/pro-subscription.md; its appendix is the wire contract): a Play
+// subscription admits a Home while it is paid for. Such a Home has kind 'plus', an end like a
+// founder Home's, and a row in `plans` with its purchase token (encrypted: Play is asked about it
+// again in the sweep), what Play last said and when. Play's answers are read in plans.mjs.
+//   PLAY_PLUS_PRODUCT (zigdash_plus)   the subscription's product id
+//   PLAN_KEY_FILE                      32 random bytes (hex or base64, mode 600) encrypting the stored
+//                                      tokens; without it every Plus request answers 503 (VERIFY=fake too)
+//   PLUS (on)                          off: every Plus request answers 503 plus_off, the sweep asks Play
+//                                      nothing, and every plus Home counts as entitled (none lapses or is
+//                                      deleted while it is off); Pro and founders' passes are untouched
+//   POST /v1/homes {store:"play", purchaseToken, product:"zigdash_plus", start_over?}
+//                                     -> {homeId, hub, phone, kind:"plus", expires_at, payment_issue?}: the
+//                                     Home that holds the token or one it replaced (linkedPurchaseToken,
+//                                     followed up to 5 steps), else a new one; 402 {error:"no_plan", state?};
+//                                     503 plus_off | plan key missing | Play did not answer.
+//                                     Without `product` a token is a purchase of Pro, as ever; every answer
+//                                     of this route now carries kind and expires_at
+//   POST /v1/homes/<id>/plan          phone login, {store, purchaseToken, product?, upgrade?} -> {kind,
+//                                     expires_at, payment_issue?}; /upgrade is the same route. A Pro token
+//                                     makes a founder or plus Home kind null. A Plus token: 409 home_is_owner
+//                                     (a kind-null Home, never touched), 409 home_is_founder (a founder Home
+//                                     without upgrade:true; /upgrade implies it), 402 no_plan, 409
+//                                     purchase_has_home, 409 home_has_plan (another plan's token while Play
+//                                     still calls this Home's own valid: Play is asked then), 503 as above
+//   GET  /v1/homes/<id>               gains payment_issue: true for a plus Home in grace or on hold
+//   A plan is valid while Play says ACTIVE or IN_GRACE_PERIOD, or CANCELED with its paid end ahead, for
+//   PLAY_PLUS_PRODUCT, acknowledged or bought less than 3 days ago. The Home's end is then the paid end
+//   plus 3 days. ON_HOLD, PAUSED, EXPIRED (a revoked one too) or CANCELED past its end set the end to now,
+//   once. Anything else (PENDING, not acknowledged, a purchase Play doesn't know) moves nothing: the plan
+//   runs out at the end it had. Play not answering changes nothing, ever.
+//   The sweep asks Play every hour for a plan in grace, on hold or ended less than 30 days ago, daily
+//   within 4 days of its end, weekly otherwise. An ended plus Home is switched off and, 90 days after
+//   its end, deleted like an ended founder Home (only if Play was asked in the last 8 days and the
+//   Home has been off for 7: after PLUS=off or a long outage nothing goes at once). While
+//   ended it answers plan_ended where a founder Home answers pass_ended, and on the People routes
+//   (gates.mjs, press.mjs, invites.mjs, links.mjs, people.mjs, svc.mjs).
+//   VERIFY=fake: a Plus token is test-plus-<state>-<anything>[~<linked token>]; everything after the
+//   first ~ is the token it replaced (linkedPurchaseToken; it may carry a ~ of its own, for a chain).
+//     active    ACTIVE, paid until 30 days from when it is asked      hold     ON_HOLD
+//     grace     IN_GRACE_PERIOD, until 3 days from then               paused   PAUSED
+//     canceled  CANCELED, paid until 10 days from then                expired  EXPIRED
+//     unacked   ACTIVE, not acknowledged, bought 4 days ago           pending  PENDING
+//     until<unix seconds>  ACTIVE until that time, EXPIRED after it   down     Play does not answer
+//   Any other token is no subscription. `cli.mjs plans fake <token> <state|clear>` changes what the
+//   fake Play says about one token while the server runs (hold after active, expired before a
+//   resubscribe), in memory. Tests give their own Play instead (hooks.subscription).
 //
 // ZigGate people (people.mjs): people, their phones' device keys, signed sessions and Home
 // memberships; a deleted Home's memberships go with it. Requests signed by the phone's device key
@@ -181,10 +229,14 @@ import { createLinks } from './links.mjs';
 import { createSupport } from './support.mjs';
 import { createNotices } from './notices.mjs';
 import { readVapid } from './webpush.mjs';
+import { CHAIN_MAX, fakeState, fakeSubscription, openToken, planDue, planEnd, readPlan, readPlanKey, sealToken } from './plans.mjs';
 
 const DAY = 86400000;
 const RETRY_MS = 15 * 60000;  // a lost redeem answer may be asked for again this long, with the same nonce
-const KEEP_DAYS = 90;         // an ended founder Home is deleted this long after its end
+const KEEP_DAYS = 90;         // an ended founder or plus Home is deleted this long after its end
+const PLAN_FRESH_MS = 8 * DAY; // a plus Home is deleted only when Play was asked about its plan this lately
+const PLAN_OFF_MS = 7 * DAY;   // and only when it has been switched off this long (time for its app to post a new token)
+const PLAY_TIMEOUT_MS = 10000; // Play gets this long to answer about a subscription
 const YEAR = 365 * DAY;       // tombstones, and passes after their Home's, are kept this long
 // Loopback and the private ranges Docker networks use: Caddy reaches :8787 only from there.
 const PRIVATE_RANGES = '127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128,fc00::/7';
@@ -254,7 +306,8 @@ const sameSecret = (a, b) => {
  * the email provider (fakeEmail);
  * [svcPingMs] for the 5 minutes between svc pings; [svcAnswerMs] for the 5 s an Engine gets to answer;
  * [pushFetch] for the fetch that reaches the push services; [healthDownMs] for the 30 s an MQTT client may
- * be away before `health check` counts it down.
+ * be away before `health check` counts it down; [subscription] for Play's purchases.subscriptionsv2.get:
+ * (token) -> its answer, null for a purchase Play doesn't know, or a throw when Play doesn't answer.
  */
 export function createVerifier(env = process.env, hooks = {}) {
   const now = hooks.now || Date.now;
@@ -270,6 +323,9 @@ export function createVerifier(env = process.env, hooks = {}) {
     verify: env.VERIFY || 'play',
     playPackage: env.PLAY_PACKAGE || 'com.giladtamam.zigdash',
     playProduct: env.PLAY_PRODUCT || 'zigdash_pro',
+    plusProduct: env.PLAY_PLUS_PRODUCT || 'zigdash_plus',
+    plusOn: env.PLUS !== 'off',
+    planKey: readPlanKey(env.PLAN_KEY_FILE, log),
     googleSa: env.GOOGLE_SA,
     appleBundle: env.APPLE_BUNDLE || 'com.giladtamam.zigdash',
     appleEnvironments: (env.APPLE_ENVIRONMENTS || 'Production').split(','),
@@ -322,9 +378,15 @@ export function createVerifier(env = process.env, hooks = {}) {
       redeemed_at integer, redeem_nonce text, expires_at integer, revoked_at integer, home text);
     create table if not exists chat_acls (home text, request_topic text, answer_topic text, primary key (home, request_topic));
     create table if not exists tombstones (home text primary key, deleted_at integer, notified_at integer);
+    create table if not exists plans (home text primary key, store text, token_enc text, linked text, state text,
+      expires_at integer, checked_at integer, extend_until integer);
+    create table if not exists plan_meta (key text primary key, value integer);
   `);
+  // The last sweep that got Play's answer for every plan due; counted from here until the first one.
+  db.prepare("insert or ignore into plan_meta (key, value) values ('last_sweep_ok', ?)").run(now());
   // Homes from before the founders' pass lack these three; added in place, every row kept.
-  // kind: null for a purchase, 'founder' for a pass; expires_at: a pass's end; disabled_at: when its
+  // kind: null for a purchase of Pro, 'founder' for a pass, 'plus' for a subscription (its row in plans);
+  // expires_at: a pass's end, or a plan's (the later of plans.expires_at and plans.extend_until); disabled_at: when its
   // logins and Chat access were switched off on the broker.
   const columns = new Set(db.prepare('pragma table_info(homes)').all().map((c) => c.name));
   for (const [name, type] of [['kind', 'text'], ['expires_at', 'integer'], ['disabled_at', 'integer']]) {
@@ -350,10 +412,12 @@ export function createVerifier(env = process.env, hooks = {}) {
     mqttUrl: cfg.mqttUrl, log, now, sweepMs: hooks.presenceSweepMs ?? SWEEP_MS, askMs: hooks.presenceAskMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLink: (up) => clientWatch.set('presence', up),
   });
-  const gates = createGates(people, svc, { now });
-  const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase });
-  const press = createPress(db, people, svc, { now });
-  const links = createLinks(db, people, svc, press, { now, notices });
+  // A plus Home whose plan has ended: the People routes say so (plan_ended) and refuse new invites and links.
+  const lapsed = (homeId) => planEnded(homeRow(homeId));
+  const gates = createGates(people, svc, { now, planEnded: lapsed });
+  const invites = createInvites(db, people, signin, { now, notices, inviteBase: cfg.inviteBase, planEnded: lapsed });
+  const press = createPress(db, people, svc, { now, planEnded: lapsed });
+  const links = createLinks(db, people, svc, press, { now, notices, planEnded: lapsed });
   // A deleted person's press log rows keep the press, not the person; their links are revoked and kept the same way.
   people.onDelete((person) => {
     press.forgetPerson(person.id);
@@ -386,8 +450,23 @@ export function createVerifier(env = process.env, hooks = {}) {
   const deleted = (id) => !!db.prepare('select 1 from tombstones where home = ?').get(id);
   const phonesOf = (id) => db.prepare('select username from phones where home = ?').all(id).map((p) => p.username);
   const chatRows = (id) => db.prepare('select request_topic, answer_topic from chat_acls where home = ?').all(id);
-  /** Purchase Homes as before; a founder Home until its pass ends (revoking ends it at once). */
-  const entitled = (home) => !!home && (home.kind !== 'founder' || (home.expires_at != null && now() < home.expires_at));
+  /** A Home with an end: a founder's pass or a Plus plan. */
+  const timed = (home) => home.kind === 'founder' || home.kind === 'plus';
+  /**
+   * Purchase Homes as before; a founder Home until its pass ends (revoking ends it at once); a
+   * plus Home until its plan's end (with PLUS=off always: nothing lapses while Play isn't asked).
+   */
+  const entitled = (home) => !!home && (!timed(home) || (home.kind === 'plus' && !cfg.plusOn) || (home.expires_at != null && now() < home.expires_at));
+  const planEnded = (home) => !!home && home.kind === 'plus' && !entitled(home);
+  /** What a route refused for an ended Home answers: plan_ended for a plus Home, pass_ended as ever. */
+  const endedError = (home) => (home && home.kind === 'plus' ? 'plan_ended' : 'pass_ended');
+  const planRow = (id) => db.prepare('select * from plans where home = ?').get(id);
+  const PAYMENT_ISSUE = new Set(['grace', 'hold']);
+  /** {kind, expires_at} as POST /v1/homes, /plan and GET answer it; payment_issue only for a plus Home in grace or on hold. */
+  const statusOf = (home) => ({
+    kind: home.kind ?? null, expires_at: home.expires_at ?? null,
+    ...(home.kind === 'plus' && PAYMENT_ISSUE.has(planRow(home.id)?.state) ? { payment_issue: true } : {}),
+  });
   const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
   const secret = () => crypto.randomBytes(24).toString('base64url');
   const hashPw = (pw) => {
@@ -521,7 +600,7 @@ export function createVerifier(env = process.env, hooks = {}) {
    * the Home isn't on the asked side of entitled() (nothing done).
    */
   async function switchHome(homeId, on, depth = 0) {
-    const wanted = () => { const h = homeRow(homeId); return !!h && (on ? entitled(h) : h.kind === 'founder' && !entitled(h)); };
+    const wanted = () => { const h = homeRow(homeId); return !!h && (on ? entitled(h) : timed(h) && !entitled(h)); };
     if (!wanted()) return false;
     const command = on ? 'enableClient' : 'disableClient';
     const steps = [
@@ -624,7 +703,7 @@ export function createVerifier(env = process.env, hooks = {}) {
   }
 
   /**
-   * Deletes a Home (an ended founder Home 90 days on, or any Home on the
+   * Deletes a Home (an ended founder or plus Home 90 days on, or any Home on the
    * owner's command): logins off, retained messages cleared, then its logins,
    * role, Chat ACLs and rows; a tombstone stays. [due] re-checks, under the
    * lock, that it is still to be deleted. The chat service is told after the
@@ -646,7 +725,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       for (const r of chatRows(homeId)) await chatAcl('remove', r.request_topic, r.answer_topic);
       db.exec('begin');
       try {
-        for (const table of ['chat_acls', 'phones']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
+        for (const table of ['chat_acls', 'phones', 'plans']) db.prepare(`delete from ${table} where home = ?`).run(homeId);
         db.prepare('delete from homes where id = ?').run(homeId);
         people.dropHome(homeId);
         invites.dropHome(homeId);
@@ -674,22 +753,26 @@ export function createVerifier(env = process.env, hooks = {}) {
   }
 
   /**
-   * The hourly sweep (also at start, and `passes sweep`): ended founder Homes
+   * The hourly sweep (also at start, and `passes sweep`): Play asked about the
+   * plans that are due (sweepPlans, first: a renewal is read before anything is
+   * switched off); ended founder and plus Homes
    * switched off once; Homes entitled again but still off switched on; founder
-   * Homes 90 days past their end deleted; deletions the chat service hasn't
+   * and plus Homes 90 days past their end deleted (a plus Home only when Play was
+   * asked about it in the last 8 days and it has been off for 7); deletions the chat service hasn't
    * answered told again; old tombstones, passes and rate keys dropped.
    */
   let sweeping = null;
   const sweep = () => (sweeping ||= runSweep().finally(() => { sweeping = null; }));
   async function runSweep() {
-    const out = { disabled: 0, enabled: 0, deleted: 0, kept: 0, notified: 0, failed: 0 };
+    const out = { disabled: 0, enabled: 0, deleted: 0, kept: 0, notified: 0, failed: 0, plans_checked: 0, plans_failed: 0 };
     const each = async (rows, fn) => {
       for (const { id } of rows) {
         try { await fn(id); } catch (e) { out.failed++; log(`verifier: sweep: ${e.message}`); }
       }
     };
     try { await removeLeftClearing(); } catch (e) { log(`verifier: sweep: ${e.message}`); }
-    await each(db.prepare("select id from homes where kind = 'founder' and disabled_at is null and expires_at <= ?").all(now()), async (id) => {
+    try { await sweepPlans(out); } catch (e) { log(`verifier: sweep: plans: ${e.message}`); }
+    await each(db.prepare("select id from homes where kind in ('founder', 'plus') and disabled_at is null and expires_at <= ?").all(now()), async (id) => {
       if (await withLock(id, () => switchHome(id, false))) out.disabled++;
     });
     await each(db.prepare('select id from homes where disabled_at is not null').all(), async (id) => {
@@ -700,8 +783,14 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (await notifyDeleted(id)) out.notified++;
     });
     const dueBefore = () => now() - KEEP_DAYS * DAY;
-    await each(db.prepare("select id from homes where kind = 'founder' and expires_at <= ?").all(dueBefore()), async (id) => {
-      const r = await deleteHome(id, (h) => h.kind === 'founder' && h.expires_at <= dueBefore());
+    // A plus Home goes only when Play was asked lately and its plan stayed ended: never on an old answer.
+    const planGone = (h) => {
+      const p = planRow(h.id);
+      return cfg.plusOn && !entitled(h) && !!p && p.checked_at != null && p.checked_at > now() - PLAN_FRESH_MS &&
+        h.disabled_at != null && h.disabled_at <= now() - PLAN_OFF_MS;
+    };
+    await each(db.prepare("select id from homes where kind in ('founder', 'plus') and expires_at <= ?").all(dueBefore()), async (id) => {
+      const r = await deleteHome(id, (h) => timed(h) && h.expires_at <= dueBefore() && (h.kind !== 'plus' || planGone(h)));
       if (r === 'deleted') out.deleted++;
       if (r === 'kept') out.kept++;
     });
@@ -736,6 +825,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }),
+      signal: AbortSignal.timeout(PLAY_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`google token ${res.status}`);
     const j = await res.json();
@@ -772,6 +862,188 @@ export function createVerifier(env = process.env, hooks = {}) {
       return t ? `apple:${t.originalTransactionId}` : null;
     }
     return (await purchaseValid(token)) ? token : null;
+  }
+
+  // ---------- ZigDash Plus: a subscription's plan ----------
+  // A plus Home is bound to its subscription's purchase token like a purchase Home to its
+  // purchase (homes.token_hash), and has a row in plans: the token itself, encrypted (Play is
+  // asked about it again), what Play last said, and the plan's own end. homes.expires_at is
+  // that end, or the owner's `plans extend` date when that is later.
+  const fakeStates = new Map(); // VERIFY=fake: token -> the state `plans fake` gave it
+  /** Play's answer for a subscription token; null when Play knows no such purchase; throws when Play doesn't answer. */
+  async function subscription(token) {
+    if (hooks.subscription) return hooks.subscription(token);
+    if (cfg.verify === 'fake') return fakeSubscription(token, { product: cfg.plusProduct, now: now(), states: fakeStates });
+    const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(cfg.playPackage)}` +
+      `/purchases/subscriptionsv2/tokens/${encodeURIComponent(token)}`;
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${await googleAccessToken()}` }, signal: AbortSignal.timeout(PLAY_TIMEOUT_MS) });
+    if (res.status === 404 || res.status === 410 || res.status === 400) return null;
+    if (!res.ok) throw new Error(`play ${res.status}`);
+    return res.json();
+  }
+  /** What Play says about [token] now (plans.mjs's readPlan); throws when Play doesn't answer. */
+  const planInfo = async (token) => readPlan(await subscription(token), { product: cfg.plusProduct, now: now() });
+  /** Why no Plus request is taken now (503), or null: PLUS=off, or no key to keep tokens with. */
+  const plusGate = () => (!cfg.plusOn ? 'plus_off' : !cfg.planKey ? 'plan key missing' : null);
+  const noPlan = (info) => ({ error: 'no_plan', ...(info.state !== 'gone' ? { state: info.state } : {}) });
+  const homeByHash = (tokenHash) => db.prepare('select id from homes where token_hash = ?').get(tokenHash);
+  /** A plus Home's purchase token, or null when it can't be read (no key, another key). */
+  function storedToken(homeId) {
+    const p = planRow(homeId);
+    if (!p || !cfg.planKey) return null;
+    try { return openToken(cfg.planKey, homeId, p.token_enc); } catch { return null; }
+  }
+
+  /**
+   * Play's answer [info] about the token a plus Home holds, written down: the
+   * plan's state, its end (plans.mjs's planEnd: set once when it stops being
+   * valid) and when it was asked. The Home's own end never goes below
+   * `plans extend`'s date. False, changing nothing, when the Home no longer
+   * holds that token. Switching follows in the sweep or settleHome.
+   */
+  function applyPlan(homeId, tokenHash, info) {
+    const home = homeRow(homeId), p = planRow(homeId);
+    if (!home || home.kind !== 'plus' || !p || home.token_hash !== tokenHash) return false;
+    const t = now();
+    const end = planEnd(info, p.expires_at, t);
+    db.prepare('update plans set state = ?, expires_at = ?, checked_at = ? where home = ?').run(info.state, end, t, homeId);
+    db.prepare('update homes set expires_at = ? where id = ?').run(Math.max(end, p.extend_until ?? 0), homeId);
+    return true;
+  }
+
+  /**
+   * Binds a Home to the valid plan [info] of [token]: the token (encrypted) and
+   * Play's answer in plans, the Home's token_hash, kind 'plus' and end. An
+   * owner's extension stays; [floor] is a founder's pass's end the Home keeps
+   * as one. [create] inserts the Home. The caller checked that no other Home
+   * holds the token, and switches the Home on.
+   */
+  function bindPlan(homeId, token, info, { floor = null, create = false } = {}) {
+    const t = now();
+    const keep = Math.max(planRow(homeId)?.extend_until ?? 0, floor ?? 0) || null;
+    const end = planEnd(info, null, t);
+    const sealed = sealToken(cfg.planKey, homeId, token);
+    db.exec('begin');
+    try {
+      if (create) db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(homeId, sha(token), t);
+      db.prepare('insert or replace into plans (home, store, token_enc, linked, state, expires_at, checked_at, extend_until) values (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(homeId, 'play', sealed, info.linked ? sha(info.linked) : null, info.state, end, t, keep);
+      db.prepare("update homes set token_hash = ?, kind = 'plus', expires_at = ? where id = ?").run(sha(token), Math.max(end, keep ?? 0), homeId);
+      db.exec('commit');
+    } catch (e) { db.exec('rollback'); throw e; }
+  }
+
+  /**
+   * The Home that holds a token [info]'s token replaced: Play names only the
+   * one before (linkedPurchaseToken), so each step back that no Home holds is
+   * asked from Play, at most 5. Null when the chain ends without one. Throws
+   * when Play doesn't answer.
+   */
+  async function linkedHome(info) {
+    let linked = info.linked;
+    for (let i = 0; linked && i < CHAIN_MAX; i++) {
+      const row = homeByHash(sha(linked));
+      if (row) return row.id;
+      if (i + 1 < CHAIN_MAX) linked = (await planInfo(linked)).linked;
+    }
+    return null;
+  }
+
+  /**
+   * The one rebind (POST /v1/homes and /plan): under the Home's lock, [homeId]
+   * is bound to [token]'s valid plan and switched on if it was off; then the
+   * chat service is told when the Home came back or changed kind. [expect] is
+   * the Home as the caller saw it before asking Play: a Home that changed
+   * meanwhile is left alone. 'ok', 'deleted', 'owner' (a kind-null Home is
+   * never bound to a plan), 'taken' (another Home holds the token) or 'changed'.
+   */
+  async function rebind(homeId, token, info, expect) {
+    let tell = false;
+    const outcome = await withLock(homeId, async () => {
+      const home = homeRow(homeId);
+      if (!home) return 'deleted';
+      if (home.kind == null) return 'owner';
+      if (home.kind !== expect.kind || home.token_hash !== expect.token_hash) return 'changed';
+      const other = homeByHash(sha(token));
+      if (other && other.id !== homeId) return 'taken';
+      // A founder's pass still running stays the Home's least: the plan never shortens it.
+      const floor = home.kind === 'founder' && entitled(home) ? home.expires_at : null;
+      bindPlan(homeId, token, info, { floor });
+      tell = home.kind !== 'plus' || home.disabled_at != null;
+      await switchHome(homeId, true);
+      return 'ok';
+    });
+    if (outcome === 'ok' && tell) await tellChat('/v1/internal/home-changed', homeId);
+    return outcome;
+  }
+
+  /** Switches a Home to the side its end says (after a plan's answer or an extension); the chat service is told of a change. */
+  async function settleHome(homeId) {
+    const changed = await withLock(homeId, async () => {
+      const home = homeRow(homeId);
+      if (!home) return false;
+      if (entitled(home)) return home.disabled_at != null && switchHome(homeId, true);
+      return timed(home) && home.disabled_at == null && switchHome(homeId, false);
+    });
+    if (changed) await tellChat('/v1/internal/home-changed', homeId);
+    return changed;
+  }
+
+  /**
+   * The sweep's first step: Play asked about every plan that is due
+   * (plans.mjs's planDue). A plan Play didn't answer for stays as it was and is
+   * asked again next time. last_sweep_ok moves only when every due plan got
+   * its answer (also when none was due). Skipped with PLUS=off.
+   */
+  async function sweepPlans(out) {
+    if (!cfg.plusOn) return;
+    const rows = db.prepare("select p.* from plans p join homes h on h.id = p.home where h.kind = 'plus'").all();
+    for (const p of rows) {
+      if (!planDue(p, now())) continue;
+      try {
+        if (!cfg.planKey) throw new Error('PLAN_KEY_FILE is missing');
+        const token = openToken(cfg.planKey, p.home, p.token_enc);
+        applyPlan(p.home, sha(token), await planInfo(token));
+        out.plans_checked++;
+      } catch (e) {
+        out.plans_failed++;
+        log(`verifier: sweep: the plan of Home ${p.home} was not checked (${e.message})`);
+      }
+    }
+    if (!out.plans_failed) db.prepare("update plan_meta set value = ? where key = 'last_sweep_ok'").run(now());
+  }
+
+  /**
+   * POST /v1/homes with a Plus token: the Home it pairs with. The Home that
+   * holds the token, or the one that holds a token it replaced (rebound to
+   * this one), else a new plus Home. {homeId} or {refused: [status, body]}.
+   */
+  async function plusHome(body, token) {
+    const off = plusGate();
+    if (off) return { refused: [503, { error: off }] };
+    if (body.store === 'apple') return { refused: [402, { error: 'no_plan' }] };
+    const tokenHash = sha(token);
+    let info, via = null;
+    try {
+      info = await planInfo(token);
+      if (info.valid && !homeByHash(tokenHash)) via = await linkedHome(info);
+    } catch { return { refused: [503, { error: 'Play did not answer' }] }; }
+    if (!info.valid) return { refused: [402, noPlan(info)] };
+    const held = homeByHash(tokenHash)?.id ?? null;
+    const known = held ?? (via && homeRow(via)?.kind === 'plus' ? via : null);
+    if (known) {
+      const outcome = await rebind(known, token, info, homeRow(known) ?? {});
+      if (outcome === 'ok') return { homeId: known };
+      // Not a plus Home after all (it took Pro meanwhile), or held elsewhere: its purchase pairs it, not this token.
+      return { refused: outcome === 'changed' ? [503, { error: 'try again' }] : [409, { error: 'purchase_has_home' }] };
+    }
+    const homeId = crypto.randomBytes(8).toString('hex');
+    await createHomeOnBroker(homeId);
+    // Paired meanwhile by a second request with the same token: that Home, not two.
+    const raced = homeByHash(tokenHash);
+    if (raced) return { homeId: raced.id };
+    bindPlan(homeId, token, info, { create: true });
+    return { homeId };
   }
 
   // ---------- HTTP ----------
@@ -952,6 +1224,60 @@ export function createVerifier(env = process.env, hooks = {}) {
     return send(res, 200, { homeId, ...logins, kind: home.kind ?? null, expires_at: home.expires_at ?? null });
   }
 
+  /**
+   * POST /v1/homes/<id>/plan (or /upgrade: [asked]) with a Plus token, the
+   * phone's login checked: [status, body]. Never makes a Home worse: a
+   * kind-null Home is refused before Play is asked; a founder Home becomes
+   * plus only when the owner asked ([asked], or `upgrade: true`); a plus Home
+   * whose plan Play still calls valid takes only its own token or one that
+   * replaced it (one paired phone can't take the Home over).
+   */
+  async function planRoute(homeId, body, token, asked) {
+    const off = plusGate();
+    if (off) return [503, { error: off }];
+    const before = homeRow(homeId);
+    if (!before) return [410, { error: 'deleted' }];
+    if (before.kind == null) return [409, { error: 'home_is_owner' }];
+    if (before.kind === 'founder' && !asked && body.upgrade !== true) return [409, { error: 'home_is_founder' }];
+    if (body.store === 'apple') return [402, { error: 'no_plan' }];
+    const tokenHash = sha(token);
+    const silent = [503, { error: 'Play did not answer' }];
+    let info;
+    try { info = await planInfo(token); } catch { return silent; }
+    const mine = before.token_hash === tokenHash;
+    if (!info.valid) {
+      // Play's word on the Home's own token is kept: a plan now on hold or over ends here, not at the next sweep.
+      if (mine && applyPlan(homeId, tokenHash, info)) await settleHome(homeId);
+      return [402, noPlan(info)];
+    }
+    const held = homeByHash(tokenHash);
+    if (held && held.id !== homeId) return [409, { error: 'purchase_has_home' }];
+    if (!mine) {
+      let via;
+      try { via = await linkedHome(info); } catch { return silent; }
+      if (via && via !== homeId) return [409, { error: 'purchase_has_home' }];
+      if (!via && before.kind === 'plus') {
+        // Another plan's token: only when this Home's own plan is over. Play is asked now, not the
+        // stored end with its 3 days of slack (someone who subscribed again right after an expiry).
+        const stored = storedToken(homeId);
+        if (stored == null) {
+          if (entitled(before)) return [503, { error: 'plan key missing' }];
+        } else {
+          let current;
+          try { current = await planInfo(stored); } catch { return silent; }
+          applyPlan(homeId, sha(stored), current);
+          if (current.valid) return [409, { error: 'home_has_plan' }];
+        }
+      }
+    }
+    const outcome = await rebind(homeId, token, info, before);
+    if (outcome === 'deleted') return [410, { error: 'deleted' }];
+    if (outcome === 'owner') return [409, { error: 'home_is_owner' }];
+    if (outcome === 'taken') return [409, { error: 'purchase_has_home' }];
+    if (outcome === 'changed') return [503, { error: 'try again' }];
+    return [200, statusOf(homeRow(homeId))];
+  }
+
   /** The public routes; a refusal thrown on the way (phoneOf's 429 and 503) is answered here. */
   async function handle(req, res) {
     try {
@@ -973,11 +1299,17 @@ export function createVerifier(env = process.env, hooks = {}) {
       const token = body && typeof body.purchaseToken === 'string' ? body.purchaseToken : '';
       if (!token || token.length > 16384) return send(res, 400, { error: 'purchaseToken missing' });
       if (body.store === 'founder') return redeem(res, token, body.redeem_nonce);
+      // A Plus subscription says so (`product`); anything else is a purchase of Pro, as ever.
+      let plus = null;
+      if (body.product === cfg.plusProduct) {
+        plus = await plusHome(body, token);
+        if (plus.refused) return send(res, ...plus.refused);
+      }
       const store = body.store === 'apple' ? 'apple' : 'play';
-      const key = await purchaseKey(store, token);
+      const key = plus ? token : await purchaseKey(store, token);
       if (!key) return send(res, 402, { error: 'no Pro purchase' });
       const tokenHash = sha(key);
-      const bound = db.prepare('select id from homes where token_hash = ?').get(tokenHash);
+      const bound = plus ? { id: plus.homeId } : db.prepare('select id from homes where token_hash = ?').get(tokenHash);
       // One purchase, one Home. Pairing the same purchase again (a reinstall)
       // returns the same Home with a fresh hub login and a new phone. The app
       // makes a new Home key with it, so every phone paired before goes dead
@@ -1011,7 +1343,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       });
       if (made.error) return send(res, 409, { error: made.error });
       if (!made.phone) return send(res, 409, { error: 'phone limit reached' });
-      return send(res, 200, { homeId, hub: made.hub, phone: made.phone });
+      return send(res, 200, { homeId, hub: made.hub, phone: made.phone, ...statusOf(homeRow(homeId)) });
     }
 
     // A deleted Home answers 410 to everything, without a login: its phones are gone.
@@ -1021,18 +1353,23 @@ export function createVerifier(env = process.env, hooks = {}) {
     if (req.method === 'GET' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts.length === 3) {
       if (!(await phoneOf(req, parts[2]))) return send(res, 401, { error: 'not a phone of this home' });
       const home = homeRow(parts[2]);
-      return send(res, 200, { kind: home.kind ?? null, expires_at: home.expires_at ?? null, ended: !entitled(home) });
+      const { kind, expires_at: expiresAt, ...issue } = statusOf(home);
+      return send(res, 200, { kind, expires_at: expiresAt, ended: !entitled(home), ...issue });
     }
 
-    // A founder Home becomes a purchase Home, with the owner's consent in the
-    // app: same Home, phones and Chat links; switched back on if it was off.
-    if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'upgrade' && parts.length === 4) {
+    // A Home takes another purchase (/plan; /upgrade is the same route): same Home,
+    // phones and Chat links; switched back on if it was off. With a purchase of Pro
+    // a founder or plus Home becomes a purchase Home for good. With a Plus token
+    // (`product`) a plus Home is bound to its plan's new token, and a founder Home
+    // becomes a plus Home when the owner asked (planRoute).
+    if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && (parts[3] === 'upgrade' || parts[3] === 'plan') && parts.length === 4) {
       const homeId = parts[2];
       if (!(await phoneOf(req, homeId))) return send(res, 401, { error: 'not a phone of this home' });
       if (overLimit(`upgrade:${homeId}`, cfg.pairPerHour)) return send(res, 429, { error: 'too many attempts' });
       const body = await readJson(req);
       const token = body && typeof body.purchaseToken === 'string' ? body.purchaseToken : '';
       if (!token || token.length > 16384) return send(res, 400, { error: 'purchaseToken missing' });
+      if (body.product === cfg.plusProduct) return send(res, ...(await planRoute(homeId, body, token, parts[3] === 'upgrade')));
       let key;
       try { key = await purchaseKey(body.store === 'apple' ? 'apple' : 'play', token); } catch { return send(res, 503, { error: 'Play did not answer' }); }
       if (!key) return send(res, 402, { error: 'no_purchase' });
@@ -1042,8 +1379,9 @@ export function createVerifier(env = process.env, hooks = {}) {
         if (!home) return 'deleted';
         const bound = db.prepare('select id from homes where token_hash = ?').get(tokenHash);
         if (bound && bound.id !== homeId) return 'taken';
-        if (!bound && home.kind !== 'founder') return 'not_founder';
+        if (!bound && !timed(home)) return 'not_founder';
         db.prepare('update homes set token_hash = ?, kind = null, expires_at = null where id = ?').run(tokenHash, homeId);
+        db.prepare('delete from plans where home = ?').run(homeId);
         await switchHome(homeId, true);
         return 'ok';
       });
@@ -1051,7 +1389,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (outcome === 'taken') return send(res, 409, { error: 'purchase_has_home' });
       if (outcome === 'not_founder') return send(res, 400, { error: 'not a founder home' });
       await tellChat('/v1/internal/home-changed', homeId);
-      return send(res, 200, { kind: null });
+      return send(res, 200, statusOf(homeRow(homeId) ?? {}));
     }
 
     // A paired phone renews the hub's login, to hand it to a hub that lost it
@@ -1062,7 +1400,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!me) return send(res, 401, { error: 'not a phone of this home' });
       const hub = await withLock(homeId, async () => (!stillPhone(me, homeId) ? 'gone' : entitled(homeRow(homeId)) ? renewHub(homeId) : null));
       if (hub === 'gone') return send(res, 401, { error: 'not a phone of this home' });
-      if (!hub) return send(res, 402, { error: 'pass_ended' });
+      if (!hub) return send(res, 402, { error: endedError(homeRow(homeId)) });
       return send(res, 200, { hub });
     }
 
@@ -1076,7 +1414,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (req.method === 'POST' && parts.length === 4) {
         const phone = await withLock(homeId, async () => (!stillPhone(me, homeId) ? 'gone' : entitled(homeRow(homeId)) ? (await newPhone(homeId)) || 'full' : null));
         if (phone === 'gone') return send(res, 401, { error: 'not a phone of this home' });
-        if (!phone) return send(res, 402, { error: 'pass_ended' });
+        if (!phone) return send(res, 402, { error: endedError(homeRow(homeId)) });
         return phone !== 'full' ? send(res, 200, { phone }) : send(res, 409, { error: 'phone limit reached' });
       }
       if (req.method === 'DELETE' && parts.length === 5) {
@@ -1089,8 +1427,9 @@ export function createVerifier(env = process.env, hooks = {}) {
     }
     // Chat: a phone of this Home with a Pro purchase that is still valid now
     // gets a ticket for the chat service. Play only in this beta. A founder
-    // Home needs no purchase: its phone's login is enough, and after its pass
-    // ends only tickets without link topics (to list and remove links).
+    // or plus Home needs no purchase: its phone's login is enough (entitled()
+    // is asked, not Play), and after its pass or plan ends only tickets
+    // without link topics (to list and remove links).
     if (req.method === 'POST' && parts[0] === 'v1' && parts[1] === 'homes' && parts[2] && parts[3] === 'chat-ticket' && parts.length === 4) {
       const homeId = parts[2];
       if (!cfg.chatTicketSecret) return send(res, 503, { error: 'chat is off' });
@@ -1098,7 +1437,7 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (overLimit(`ticket:${homeId}`, cfg.ticketsPerHour)) return send(res, 429, { error: 'too many tickets' });
       const body = await readJson(req);
       const home = homeRow(homeId);
-      const founder = !!home && home.kind === 'founder';
+      const founder = !!home && timed(home);
       // purchase_token as the app sends it; purchaseToken as /v1/homes takes it.
       const raw = body && (body.purchase_token ?? body.purchaseToken);
       const token = typeof raw === 'string' ? raw : '';
@@ -1119,7 +1458,7 @@ export function createVerifier(env = process.env, hooks = {}) {
         Object.assign(fields, { request_topic: body.request_topic, answer_topic: body.answer_topic });
       }
       if (founder) {
-        if (fields.request_topic && !entitled(home)) return send(res, 402, { error: 'pass_ended' });
+        if (fields.request_topic && !entitled(home)) return send(res, 402, { error: endedError(home) });
       } else {
         if (!home || home.token_hash !== sha(token)) return send(res, 402, { error: 'not the purchase of this home' });
         let valid;
@@ -1132,8 +1471,8 @@ export function createVerifier(env = process.env, hooks = {}) {
 
     if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip, phoneOf, entitled: (id) => entitled(homeRow(id)) })) !== false) return;
     if ((parts[0] === 'm' || (parts[0] === 'v1' && parts[1] === 'people')) && (await support.handle(req, res, { send, phoneOf, address: ip })) !== false) return;
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf })) !== false) return;
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf, planEnded: lapsed })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf, planEnded: lapsed })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await press.handle(req, res, { send })) !== false) return;
@@ -1236,6 +1575,24 @@ export function createVerifier(env = process.env, hooks = {}) {
       return { code, hash: hash.slice(0, 12) };
     }
   }
+  /** A plus Home's id from a command's argument; throws for anything else. */
+  function plusHomeId(homeId) {
+    const id = String(homeId || '');
+    if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
+    const home = homeRow(id);
+    if (!home) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+    if (home.kind !== 'plus' || !planRow(id)) throw new Error('that Home has no plan (it is not a plus Home)');
+    return id;
+  }
+  /** A plan as the owner's commands show it: `ends` is the plan's own end, `on_until` the Home's (an extension counted). */
+  function planView(id) {
+    const home = homeRow(id), p = planRow(id);
+    return {
+      home: id, store: p.store, state: p.state, ends: p.expires_at, on_until: home.expires_at, extend_until: p.extend_until,
+      checked_at: p.checked_at, token: home.token_hash.slice(0, 12), replaced: p.linked ? p.linked.slice(0, 12) : null,
+      on: entitled(home), disabled_at: home.disabled_at,
+    };
+  }
   const ops = {
     'passes new': ({ count = 1, days: d, redeem_by: by } = {}) => {
       if (!cfg.passSecret) throw new Error('PASS_SECRET_FILE is missing');
@@ -1300,6 +1657,44 @@ export function createVerifier(env = process.env, hooks = {}) {
       return view(passOf(p.hash));
     },
     'passes sweep': () => sweep(),
+    // ZigDash Plus: the plans of plus Homes. Never the token: its hash's start, as `passes list` shows a code's.
+    'plans list': () => ({ plans: db.prepare("select p.home from plans p join homes h on h.id = p.home where h.kind = 'plus' order by h.created").all().map((p) => planView(p.home)) }),
+    'plans show': ({ home: homeId } = {}) => planView(plusHomeId(homeId)),
+    // On until [days] from now whatever Play says (a refund dispute, a gift): the sweep keeps
+    // the date and never writes over it. 0 takes the extension back.
+    'plans extend': async ({ home: homeId, days: d } = {}) => {
+      const id = plusHomeId(homeId);
+      const n = days(d, null);
+      if (n === null) throw new Error(`days: a whole number from 0 to ${DAYS_MAX}`);
+      const until = n === 0 ? null : now() + n * DAY;
+      db.prepare('update plans set extend_until = ? where home = ?').run(until, id);
+      db.prepare('update homes set expires_at = ? where id = ?').run(Math.max(planRow(id).expires_at, until ?? 0), id);
+      await settleHome(id);
+      return planView(id);
+    },
+    // Asks Play about the Home's plan now, as the sweep would when it is due.
+    'plans check': async ({ home: homeId } = {}) => {
+      const id = plusHomeId(homeId);
+      const off = plusGate();
+      if (off) throw new Error(off === 'plus_off' ? 'PLUS is off' : 'PLAN_KEY_FILE is missing');
+      const token = storedToken(id);
+      if (token == null) throw new Error('that Home\'s token cannot be read with this PLAN_KEY_FILE');
+      let info;
+      try { info = await planInfo(token); } catch { throw new Error('Play did not answer; nothing changed'); }
+      applyPlan(id, sha(token), info);
+      await settleHome(id);
+      return planView(id);
+    },
+    // VERIFY=fake only: what the fake Play says about one token from now on (kept in memory).
+    ...(cfg.verify === 'fake' && !hooks.subscription ? {
+      'plans fake': ({ token, state } = {}) => {
+        if (typeof token !== 'string' || !token.startsWith('test-plus-')) throw new Error('a fake Plus token starts with test-plus-');
+        if (state === 'clear') fakeStates.delete(token);
+        else if (fakeState(state)) fakeStates.set(token, state);
+        else throw new Error('state: active, grace, canceled, hold, paused, expired, pending, unacked, down, until<unix seconds> or clear');
+        return { token, state };
+      },
+    } : {}),
     // Any Home, a purchase Home too (a deletion request by email).
     'homes delete': async ({ home: homeId } = {}) => {
       const id = String(homeId || '');
@@ -1325,7 +1720,10 @@ export function createVerifier(env = process.env, hooks = {}) {
       return withLock(id, async () => ({ home: id, outcome: presence.dropHome(id) ? 'uninstalled' : 'not installed' }));
     },
     'homes status': () => presence.status(),
-    // The private deep check (health.mjs): {ok, db, mqtt: {client: connected}, people_key}.
+    // The private deep check (health.mjs): {ok, db, mqtt: {client: connected}, people_key, plus, plan_key,
+    // last_plan_sweep_ok}. plus: false with PLUS=off (then the two plan fields don't count: no key is
+    // needed and no sweep runs, last_plan_sweep_ok is null); last_plan_sweep_ok: when the sweep last
+    // got Play's answer for every plan that was due (monitor.sh alerts past 24 h).
     'health check': () => {
       let answers = false;
       try {
@@ -1336,7 +1734,13 @@ export function createVerifier(env = process.env, hooks = {}) {
       }
       const mqttClients = clientWatch.report();
       const key = !!cfg.peopleKey;
-      return { ok: answers && key && Object.values(mqttClients).every(Boolean), db: answers, mqtt: mqttClients, people_key: key };
+      const planKey = !!cfg.planKey;
+      let lastSweep = null;
+      try { lastSweep = cfg.plusOn ? db.prepare("select value from plan_meta where key = 'last_sweep_ok'").get()?.value ?? null : null; } catch { /* db: false says it */ }
+      return {
+        ok: answers && key && Object.values(mqttClients).every(Boolean) && (!cfg.plusOn || planKey), db: answers, mqtt: mqttClients, people_key: key,
+        plus: cfg.plusOn, plan_key: planKey, last_plan_sweep_ok: lastSweep,
+      };
     },
     // ZigGate people: the installer's commands (support.mjs).
     ...support.ops,
