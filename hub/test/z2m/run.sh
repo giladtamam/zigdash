@@ -32,6 +32,11 @@ for tag in "${tags[@]}"; do
   (cd "$dir" && env -u NODE_OPTIONS pnpm install --frozen-lockfile --silent)
   mkdir -p "$dir/test/zigdash"
   cp "$here/zigdash-button.test.ts" "$dir/test/zigdash/zigdash-button.test.ts"
+  # The page proof and the page door (docs/design/plus-all-z2m.md, stages 0 and 1) run on
+  # this version's own frontend test setup: its mocks differ between versions.
+  n="$(grep -n 'it("Start/stop with defaults"' "$dir/test/extensions/frontend.test.ts" | cut -d: -f1)"
+  { head -n "$((n - 1))" "$dir/test/extensions/frontend.test.ts"; cat "$here/zigdash-page.body.ts"; } > "$dir/test/zigdash/zigdash-page.test.ts"
+  { echo 'import zdFs from "node:fs";'; head -n "$((n - 1))" "$dir/test/extensions/frontend.test.ts"; cat "$here/zigdash-door.body.ts"; } > "$dir/test/zigdash/zigdash-door.test.ts"
   echo "== Zigbee2MQTT $tag"
   # Without ZIGBEE2MQTT_DATA: the Engine would keep its files there instead of the mocks' folder.
   (cd "$dir" && ZIGDASH_ENGINE="$repo/hub/zigdash-engine.js" ZIGDASH_FIXTURES="$fixtures" \
