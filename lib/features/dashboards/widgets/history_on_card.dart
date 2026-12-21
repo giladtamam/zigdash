@@ -203,7 +203,14 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
 
   Future<void> _allow() async {
     // Rules waiting for the Engine are asked about before the restart.
-    final waiting = await _rules?.rules() ?? const <Automation>[];
+    // On a page home they can't be read before the Engine is there: no
+    // 2 s wait for them. A home not known to be one keeps the wait.
+    final home = ref.read(connectionByIdProvider(widget.connectionId)).valueOrNull;
+    final viaPage =
+        transportOf(home?.transport) == ConnectionTransport.z2mPage;
+    final waiting = viaPage
+        ? const <Automation>[]
+        : await _rules?.rules() ?? const <Automation>[];
     if (!mounted) return;
     final go = await confirmWaitingRules(
       context,

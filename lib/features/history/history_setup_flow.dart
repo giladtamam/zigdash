@@ -219,9 +219,8 @@ Future<HistoryOn> installThenPublish(
     }
   } catch (_) {
     _track(ref, HistorySetupResult.failed, from, why: EngineWhy.other);
-    return page
-        ? _pageFailure(_manager(ref, connectionId))
-        : HistoryOn.phoneInstead;
+    // Thrown before the install was answered: not reached, tried again.
+    return page ? HistoryOn.failed : HistoryOn.phoneInstead;
   }
   // On a page home the Engine is there only once its door is open
   // (docs/design/plus-all-z2m.md §2b): nothing is published, marked or

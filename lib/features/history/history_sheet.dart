@@ -439,6 +439,7 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
       _phoneChosen = false;
     });
     EngineWhy? why;
+    var noDoor = false;
     try {
       final r = await ensureEngine(
         context,
@@ -450,6 +451,7 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
         },
         abandoned: () => !mounted || _phoneChosen || run != _setUpRun,
         failedWhy: (w) => why = w,
+        installedNoDoor: () => noDoor = true,
       );
       if (!mounted || run != _setUpRun) return;
       switch (r) {
@@ -477,7 +479,17 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
         case EngineSetup.cancelled:
           break;
         case EngineSetup.failed when page:
-          _pageFailed(l10n, messenger, why);
+          _pageFailed(
+            l10n,
+            messenger,
+            why,
+            // The Engine it took has no door only while the page is
+            // still there: a socket that dropped under the wait says
+            // nothing about the hub.
+            hubCant:
+                why == EngineWhy.refused ||
+                (noDoor && !_pageRetry()),
+          );
         case EngineSetup.failed:
           _track(HistorySetupResult.failed, why: why);
           final here = await showDialog<bool>(
@@ -508,24 +520,32 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
     }
   }
 
-  /// Setting up failed on a page home: "try again" when the connection
-  /// dropped under it, else History needs the broker here. Never this
-  /// phone instead, and History is not marked on.
-  void _pageFailed(
-    AppLocalizations l10n,
-    ScaffoldMessengerState messenger,
-    EngineWhy? why,
-  ) {
-    _track(HistorySetupResult.failed, why: why);
+  /// Whether the page connection dropped (or is gone): try again.
+  bool _pageRetry() {
     final mgr = ref
         .read(mqttManagerProvider(widget.connectionId))
         .valueOrNull;
-    if (mgr == null || pageHistoryRetry(mgr)) {
+    return mgr == null || pageHistoryRetry(mgr);
+  }
+
+  /// Setting up failed on a page home. [hubCant]: Zigbee2MQTT refused the
+  /// install, or the Engine it took has no page door, so History needs the
+  /// broker here. Everything else (a hub check or a save never answered, a
+  /// config not kept) was not reached: "try again", with the set-up kept.
+  /// Never this phone instead, and History is not marked on.
+  void _pageFailed(
+    AppLocalizations l10n,
+    ScaffoldMessengerState messenger,
+    EngineWhy? why, {
+    bool hubCant = false,
+  }) {
+    _track(HistorySetupResult.failed, why: why);
+    if (hubCant) {
+      setState(() => _needsBroker = true);
+    } else {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.historyHubNotReached)),
       );
-    } else {
-      setState(() => _needsBroker = true);
     }
   }
 
