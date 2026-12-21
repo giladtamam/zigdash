@@ -77,6 +77,9 @@ class FakeZ2mPage {
   /// blocked).
   bool answersSave = true;
 
+  /// Called with every Engine the page loads (to set how it answers).
+  void Function(FakeEngine engine)? onEngine;
+
   final clients = <FakePageClient>[];
 
   /// Every frame the page got from any client: (topic, payload).
@@ -93,7 +96,13 @@ class FakeZ2mPage {
     kept['bridge/devices'] = <Object?>[];
     engine = null;
     final code = extensions[engineExtensionName];
-    if (externalJs && code != null) engine = FakeEngine(this, code)..start();
+    if (externalJs && code != null) _load(code);
+  }
+
+  void _load(String code) {
+    final e = engine = FakeEngine(this, code);
+    onEngine?.call(e);
+    e.start();
   }
 
   Map<String, Object?> _info() => {
@@ -107,6 +116,10 @@ class FakeZ2mPage {
   List<Object?> _extensionList() => [
     for (final e in extensions.entries) {'name': e.key, 'code': e.value},
   ];
+
+  /// After [version] or [externalJs] was set by hand, before anyone
+  /// connects: what Zigbee2MQTT keeps says so.
+  void refresh() => _boot();
 
   /// Puts an Engine on the hub as if saved earlier, before anyone
   /// connects.
@@ -210,7 +223,7 @@ class FakeZ2mPage {
         extensions['${body!['name']}'] = '${body['code']}';
         if (body['name'] == engineExtensionName) {
           engine?.stop();
-          engine = FakeEngine(this, '${body['code']}')..start();
+          _load('${body['code']}');
         }
         publish('bridge/extensions', _extensionList(), retain: true);
         respond('extension/save');

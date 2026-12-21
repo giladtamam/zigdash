@@ -362,7 +362,7 @@ void main() {
     });
 
     run('allowing add-ons: a restart that closes the socket without "offline" completes',
-        (p) => p..externalJs = false..restartTakes = const Duration(seconds: 20)..install(''), (r) {
+        (p) => p..externalJs = false..restartTakes = const Duration(seconds: 20)..refresh(), (r) {
       r.watch();
       expect(r.phase, HubEnginePhase.needsConsent);
       final installer = EngineInstaller(MqttHubLink(r.mgr), base: 'zigbee2mqtt');
@@ -378,7 +378,7 @@ void main() {
       expect(r.page.externalJs, isTrue);
     });
 
-    run('on the same socket nothing ends the wait early', (p) => p..externalJs = false..install(''), (r) {
+    run('on the same socket nothing ends the wait early', (p) => p..externalJs = false..refresh(), (r) {
       final installer = EngineInstaller(MqttHubLink(r.mgr), base: 'zigbee2mqtt');
       HubAnswer? answer;
       // A hub that takes the options but never restarts.
