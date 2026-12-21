@@ -6739,6 +6739,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get peopleOwned => 'לבית הזה כבר יש בעלים.';
 
   @override
+  String get peopleNotOffered => 'בינתיים People מוגדר על ידי מתקין.';
+
+  @override
   String get peopleTurningOn => 'מפעיל את People…';
 
   @override
@@ -7541,7 +7544,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get plusGetRemote => 'שליטה מרחוק מכל מקום, דרך הממסר של ZigDash';
 
   @override
-  String get plusGetPeopleChat => 'אנשים וצ׳אט';
+  String get plusGetChat => 'צ׳אט';
 
   @override
   String plusMonthPrice(String price) {
@@ -7580,7 +7583,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get plusOn => 'ZigDash Plus פועל.';
 
   @override
-  String get plusAbout => 'שליטה מרחוק, אנשים, היסטוריה ארוכה יותר ועוד';
+  String get plusAbout => 'שליטה מרחוק, היסטוריה ארוכה יותר ועוד';
 
   @override
   String get plusPending =>

@@ -20,6 +20,7 @@ class FounderStatus {
     this.ended = false,
     this.deleted = false,
     this.paymentIssue = false,
+    this.people = false,
     required this.fetchedAt,
   });
 
@@ -40,6 +41,11 @@ class FounderStatus {
 
   /// A plus Home whose payment didn't go through (grace period or on hold).
   final bool paymentIssue;
+
+  /// The relay says People can be turned on for the Home: an installer set
+  /// its hub up, or People was on already
+  /// (docs/design/people-prepared-hubs.md).
+  final bool people;
 
   /// When the relay last said so.
   final DateTime fetchedAt;
@@ -73,19 +79,21 @@ class FounderStatus {
   /// Until when the relay keeps an ended plus Home; null when it gave no end.
   DateTime? get keptUntil => plus ? expiresAt?.add(relayKeptFor) : null;
 
-  FounderStatus copyWith({bool? ended, bool? deleted, DateTime? fetchedAt}) => FounderStatus(
+  FounderStatus copyWith({bool? ended, bool? deleted, bool? people, DateTime? fetchedAt}) => FounderStatus(
         kind: kind,
         expiresAt: expiresAt,
         ended: ended ?? this.ended,
         deleted: deleted ?? this.deleted,
         paymentIssue: paymentIssue,
+        people: people ?? this.people,
         fetchedAt: fetchedAt ?? this.fetchedAt,
       );
 
   static String? _kind(Object? k) => k == RelayKind.founder || k == RelayKind.plus ? k as String : null;
 
-  /// From `GET /v1/homes/<id>`: `{kind, expires_at, ended, payment_issue}`,
-  /// or the answer of `POST /v1/homes` and `/plan`.
+  /// From `GET /v1/homes/<id>`:
+  /// `{kind, expires_at, ended, payment_issue, people}`, or the answer of
+  /// `POST /v1/homes` and `/plan`.
   static FounderStatus fromRelay(Map<String, Object?> j, DateTime now) {
     final ms = j[RelayField.expiresAt];
     return FounderStatus(
@@ -93,6 +101,7 @@ class FounderStatus {
       expiresAt: ms is num ? DateTime.fromMillisecondsSinceEpoch(ms.toInt()) : null,
       ended: j[RelayField.ended] == true,
       paymentIssue: j[RelayField.paymentIssue] == true,
+      people: j[RelayField.people] == true,
       fetchedAt: now,
     );
   }
@@ -103,21 +112,27 @@ class FounderStatus {
         'ended': ended,
         'deleted': deleted,
         'payment_issue': paymentIssue,
+        'people': people,
         'fetched_at': fetchedAt.millisecondsSinceEpoch,
       };
 
+  /// What was kept. One kept by a build from before `people` has no such
+  /// key: what it says of the Home stands, but it counts as old, so the
+  /// relay is asked at the next chance.
   static FounderStatus? fromJson(Object? j) {
     if (j is! Map) return null;
     final fetched = j['fetched_at'];
     if (fetched is! num) return null;
     final ms = j['expires_at'];
+    final people = j['people'];
     return FounderStatus(
       kind: _kind(j['kind']),
       expiresAt: ms is num ? DateTime.fromMillisecondsSinceEpoch(ms.toInt()) : null,
       ended: j['ended'] == true,
       deleted: j['deleted'] == true,
       paymentIssue: j['payment_issue'] == true,
-      fetchedAt: DateTime.fromMillisecondsSinceEpoch(fetched.toInt()),
+      people: people == true,
+      fetchedAt: DateTime.fromMillisecondsSinceEpoch(people is bool ? fetched.toInt() : 0),
     );
   }
 }
@@ -144,6 +159,14 @@ final founderNowProvider = Provider<DateTime Function()>((_) => DateTime.now);
 /// How long a status from the relay stands before it is asked again.
 const founderStatusFor = Duration(days: 1);
 
+/// A kept status is still good at [now]: under a day old. One dated after
+/// [now] (the phone's clock was moved back) counts as old, not as fresh for
+/// ever.
+bool founderStatusFresh(FounderStatus status, DateTime now) {
+  final age = now.difference(status.fetchedAt);
+  return !age.isNegative && age < founderStatusFor;
+}
+
 /// The founder status of [connectionId]'s Home: the cached one, asked of the
 /// relay again when it is over a day old. Null without a remote login.
 final founderStatusProvider = FutureProvider.autoDispose.family<FounderStatus?, String>((ref, connectionId) async {
@@ -154,7 +177,7 @@ final founderStatusProvider = FutureProvider.autoDispose.family<FounderStatus?, 
     cached = await ref.watch(remoteHomeStoreProvider).readFounder(connectionId);
   } catch (_) {}
   final now = ref.read(founderNowProvider)();
-  if (cached != null && now.difference(cached.fetchedAt) < founderStatusFor) return cached;
+  if (cached != null && founderStatusFresh(cached, now)) return cached;
   try {
     return await ref.read(remoteSetupProvider).founderStatus(connectionId) ?? cached;
   } catch (_) {
@@ -163,16 +186,22 @@ final founderStatusProvider = FutureProvider.autoDispose.family<FounderStatus?, 
 });
 
 /// Asks the relay for the status now (the Remote and Chat screens do on
-/// opening), then shows what it said. Replaced in tests.
+/// opening), then shows what it said; with no answer, what is shown stays.
+/// Replaced in tests.
 final founderRefreshProvider = Provider<Future<void> Function(String connectionId)>((ref) => (id) async {
       try {
         if (await ref.read(remoteHomeStoreProvider).read(id) == null) return;
-        await ref.read(remoteSetupProvider).founderStatus(id);
+        if (await ref.read(remoteSetupProvider).founderStatus(id) == null) return;
       } catch (_) {
         return;
       }
       ref.invalidate(founderStatusProvider(id));
     });
+
+/// Whether People can be turned on for [connectionId]'s Home: the relay's
+/// word, nothing else (docs/design/people-prepared-hubs.md).
+final peopleOfferedProvider = Provider.autoDispose.family<bool, String>(
+    (ref, connectionId) => ref.watch(founderStatusProvider(connectionId)).valueOrNull?.people == true);
 
 /// Whether remote control is offered for [connectionId]: where Pro is sold,
 /// and for a founder's or a plus Home even where Play billing isn't

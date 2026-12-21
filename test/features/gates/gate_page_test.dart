@@ -57,9 +57,10 @@ import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
-import 'package:zigdash/remote/founder.dart' show remoteSoldForProvider;
+import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/remote_home.dart';
-import 'package:zigdash/remote/remote_setup.dart' show remoteFitsProvider, remoteHomeProvider;
+import 'package:zigdash/remote/remote_setup.dart'
+    show RemoteSetup, remoteFitsProvider, remoteHomeProvider, remoteSetupProvider;
 
 import 'fake_hub.dart';
 
@@ -2370,6 +2371,221 @@ void main() {
       await _done(tester);
     });
 
+    // docs/design/people-prepared-hubs.md, "Seeing a new mark".
+    group('a hub an installer set up since the relay was last asked', () {
+      late List<String> asks;
+
+      setUp(() => asks = []);
+
+      /// The page over a kept status ([kept]: none), counting the asks.
+      Future<void> open(
+        WidgetTester tester, {
+        FounderStatus? kept,
+        Map<String, String>? storage,
+        RemoteHomeStore? store,
+      }) async {
+        FlutterSecureStorage.setMockInitialValues(
+          storage ??
+              {
+                'remote_home::c1': jsonEncode(_remoteLogin.toJson()),
+                if (kept != null)
+                  'remote_founder::c1': jsonEncode(kept.toJson()),
+              },
+        );
+        await show(
+          tester,
+          _gates(),
+          extra: [
+            founderNowProvider.overrideWithValue(() => now),
+            founderRefreshProvider.overrideWithValue(
+              (id) async => asks.add(id),
+            ),
+            if (store != null) remoteHomeStoreProvider.overrideWithValue(store),
+          ],
+        );
+        await settle(tester);
+      }
+
+      FounderStatus aged(
+        Duration age, {
+        bool people = false,
+        bool deleted = false,
+      }) => FounderStatus(
+        people: people,
+        deleted: deleted,
+        fetchedAt: now.subtract(age),
+      );
+
+      testWidgets('a "no People" kept over an hour ago: asked again, once', (
+        tester,
+      ) async {
+        await open(tester, kept: aged(const Duration(hours: 1, minutes: 1)));
+        expect(asks, ['c1']);
+        // The page redraws (its minute tick): no second ask.
+        await later(tester, const Duration(minutes: 3));
+        await settle(tester);
+        expect(asks, ['c1']);
+        await _done(tester);
+      });
+
+      testWidgets('just under a day old: still asked here', (tester) async {
+        await open(tester, kept: aged(const Duration(hours: 23, minutes: 59)));
+        expect(asks, ['c1']);
+        await _done(tester);
+      });
+
+      testWidgets('under an hour old: it stands', (tester) async {
+        await open(tester, kept: aged(const Duration(minutes: 59)));
+        expect(asks, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('a day old or more: left to the status itself, which asks '
+          'then (no two requests)', (tester) async {
+        await open(tester, kept: aged(const Duration(hours: 24)));
+        expect(asks, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('People offered already: nothing to look for', (
+        tester,
+      ) async {
+        await open(tester, kept: aged(const Duration(hours: 5), people: true));
+        expect(asks, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('a deleted Home: not asked', (tester) async {
+        await open(tester, kept: aged(const Duration(hours: 5), deleted: true));
+        expect(asks, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('nothing kept: not asked from here', (tester) async {
+        await open(tester);
+        expect(asks, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('a status dated after this phone\'s clock: not asked from '
+          'here', (tester) async {
+        await open(tester, kept: aged(const Duration(hours: -5)));
+        expect(asks, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('one kept by a build from before People was asked about: '
+          'not asked from here (the status asks)', (tester) async {
+        await open(
+          tester,
+          storage: {
+            'remote_home::c1': jsonEncode(_remoteLogin.toJson()),
+            'remote_founder::c1': jsonEncode({
+              'kind': null,
+              'ended': false,
+              'deleted': false,
+              'fetched_at': now
+                  .subtract(const Duration(hours: 5))
+                  .millisecondsSinceEpoch,
+            }),
+          },
+        );
+        expect(asks, isEmpty);
+        await _done(tester);
+      });
+
+      testWidgets('a store that can\'t be read changes nothing', (
+        tester,
+      ) async {
+        await open(tester, store: _UnreadableStore());
+        expect(asks, isEmpty);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(GatePage), findsOneWidget);
+        await _done(tester);
+      });
+
+      testWidgets('a pull asks at once, whatever is kept', (tester) async {
+        await open(tester, kept: aged(const Duration(minutes: 2)));
+        expect(asks, isEmpty);
+        expect(
+          tester.widget<ListView>(find.byType(ListView).first).physics,
+          isA<AlwaysScrollableScrollPhysics>(),
+          reason: 'a short page can be pulled too',
+        );
+        await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(asks, ['c1']);
+        await _done(tester);
+      });
+
+      testWidgets('after the pull the People row is there, with one request', (
+        tester,
+      ) async {
+        FlutterSecureStorage.setMockInitialValues({
+          'remote_home::c1': jsonEncode(_remoteLogin.toJson()),
+          'remote_founder::c1': jsonEncode(
+            aged(const Duration(minutes: 2)).toJson(),
+          ),
+        });
+        final relay = _MarkedRelay(now);
+        hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
+        await show(
+          tester,
+          _gates(),
+          extra: [
+            founderNowProvider.overrideWithValue(() => now),
+            remoteSetupProvider.overrideWithValue(relay),
+            remoteSoldForProvider.overrideWith((ref, _) => true),
+            remoteFitsProvider.overrideWith((ref, _) => true),
+          ],
+        );
+        await settle(tester);
+        expect(people, findsNothing);
+        expect(relay.asked, 0);
+        await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        await settle(tester);
+        expect(relay.asked, 1);
+        expect(people, findsOneWidget);
+        await _done(tester);
+      });
+
+      testWidgets('a pull with no answer (offline): one request, the row as '
+          'it was', (tester) async {
+        FlutterSecureStorage.setMockInitialValues({
+          'remote_home::c1': jsonEncode(_remoteLogin.toJson()),
+          'remote_founder::c1': jsonEncode(
+            aged(const Duration(minutes: 2)).toJson(),
+          ),
+        });
+        final relay = _MarkedRelay(now)..silent = true;
+        hub.send(PeopleTopics.state, {'v': 1, 'on': false}, retain: true);
+        await show(
+          tester,
+          _gates(),
+          extra: [
+            founderNowProvider.overrideWithValue(() => now),
+            remoteSetupProvider.overrideWithValue(relay),
+            remoteSoldForProvider.overrideWith((ref, _) => true),
+            remoteFitsProvider.overrideWith((ref, _) => true),
+          ],
+        );
+        await settle(tester);
+        await tester.drag(find.byType(ListView).first, const Offset(0, 300));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        await settle(tester);
+        expect(relay.asked, 1);
+        expect(people, findsNothing);
+        await _done(tester);
+      });
+    });
+
     group('Back from People reads what may have changed there', () {
       late _CountingPeople client;
 
@@ -2835,6 +3051,44 @@ class _NoHome implements ConnectionRepo {
 }
 
 final _remoteLogin = RemoteHome(homeId: 'h1', url: 'https://relay.example', username: 'u', password: 'p', key: Uint8List(32));
+
+/// A store whose secure storage can't be read.
+class _UnreadableStore extends RemoteHomeStore {
+  _UnreadableStore() : super(const FlutterSecureStorage());
+
+  @override
+  Future<RemoteHome?> read(String connectionId) =>
+      Future.error(StateError('keystore'));
+
+  @override
+  Future<Map<String, Object?>?> readFounderJson(String connectionId) =>
+      Future.error(StateError('keystore'));
+}
+
+/// The relay after an installer marked the Home: People is offered. It
+/// keeps what it says, as the real one does; [silent]: no answer.
+class _MarkedRelay extends RemoteSetup {
+  _MarkedRelay(this._at)
+    : super(
+        RemoteHomeStore(const FlutterSecureStorage()),
+        (_) => throw StateError('no hub in this test'),
+      );
+
+  final DateTime _at;
+  var silent = false;
+  var asked = 0;
+
+  @override
+  Future<FounderStatus?> founderStatus(String connectionId) async {
+    asked++;
+    if (silent) return null;
+    final s = FounderStatus(people: true, fetchedAt: _at);
+    await RemoteHomeStore(
+      const FlutterSecureStorage(),
+    ).writeFounder(connectionId, s);
+    return s;
+  }
+}
 
 /// A People client that is signed in on this phone and counts every call
 /// that would reach the People server.

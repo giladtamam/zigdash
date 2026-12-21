@@ -11898,6 +11898,12 @@ abstract class AppLocalizations {
   /// **'This home already has an owner.'**
   String get peopleOwned;
 
+  /// Turning People on stops here: People can be turned on only for a hub that a ZigDash installer set up. One line, with only Back.
+  ///
+  /// In en, this message translates to:
+  /// **'People is set up by an installer for now.'**
+  String get peopleNotOffered;
+
   /// Turning People on: while the app sets up the keys with the server and the hub.
   ///
   /// In en, this message translates to:
@@ -13164,11 +13170,11 @@ abstract class AppLocalizations {
   /// **'Remote control from anywhere, through the ZigDash relay'**
   String get plusGetRemote;
 
-  /// No description provided for @plusGetPeopleChat.
+  /// No description provided for @plusGetChat.
   ///
   /// In en, this message translates to:
-  /// **'People and Chat'**
-  String get plusGetPeopleChat;
+  /// **'Chat'**
+  String get plusGetChat;
 
   /// No description provided for @plusMonthPrice.
   ///
@@ -13227,7 +13233,7 @@ abstract class AppLocalizations {
   /// No description provided for @plusAbout.
   ///
   /// In en, this message translates to:
-  /// **'Remote control, People, longer history and more'**
+  /// **'Remote control, longer history and more'**
   String get plusAbout;
 
   /// No description provided for @plusPending.

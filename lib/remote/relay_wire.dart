@@ -12,7 +12,7 @@ abstract final class RelayRoute {
   static const homes = '/v1/homes';
 
   /// `GET` (phone login): [RelayField.kind], [RelayField.expiresAt],
-  /// [RelayField.ended], [RelayField.paymentIssue].
+  /// [RelayField.ended], [RelayField.paymentIssue], [RelayField.people].
   static String home(String homeId) => '/v1/homes/$homeId';
 
   /// `POST` (phone login): binds the Home to a purchase. Body
@@ -42,6 +42,9 @@ abstract final class RelayField {
   static const expiresAt = 'expires_at';
   static const ended = 'ended';
   static const paymentIssue = 'payment_issue';
+
+  /// A Home's status: true when People can be turned on for it.
+  static const people = 'people';
   static const error = 'error';
 
   /// `GET /v1/people/home`: true while the Home's plan has ended.

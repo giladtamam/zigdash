@@ -353,9 +353,15 @@ class RemoteSetup {
       await _store.writeFounder(connectionId, s);
       return s;
     }
+    // A deleted Home is never kept as one People is offered for.
     final s = old == null
         ? FounderStatus(deleted: true, fetchedAt: _now())
-        : old.copyWith(ended: deleted ? old.ended : true, deleted: deleted ? true : old.deleted, fetchedAt: _now());
+        : old.copyWith(
+            ended: deleted ? old.ended : true,
+            deleted: deleted ? true : old.deleted,
+            people: deleted ? false : null,
+            fetchedAt: _now(),
+          );
     await _store.writeFounder(connectionId, s);
     return s;
   }
@@ -402,7 +408,7 @@ class RemoteSetup {
       case 200:
         if (body == null || !await _keepAnswer(connectionId, body, bought.token)) {
           if (await founderStatus(connectionId) == null) {
-            await _store.writeFounder(connectionId, FounderStatus(fetchedAt: _now()));
+            await _store.writeFounder(connectionId, FounderStatus(people: kept?.people ?? false, fetchedAt: _now()));
           }
         }
         return FounderUpgradeResult.done;

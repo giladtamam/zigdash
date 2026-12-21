@@ -122,6 +122,27 @@ class _BrokenStore extends RemoteHomeStore {
 
 const _owned = PeopleHome(home: _homeId, role: 'owner', name: 'Beach house');
 
+/// The relay's word that People can be turned on for the Home.
+final _offered = FounderStatus(people: true, fetchedAt: _now);
+
+/// The relay, for the real status provider: what it [says] (nothing: no
+/// answer), kept as the real one keeps it, and how often it was [asked].
+class _Relay extends RemoteSetup {
+  _Relay(this._kept) : super(_kept, (_) => throw StateError('no hub in this test'));
+
+  final RemoteHomeStore _kept;
+  FounderStatus? says;
+  var asked = 0;
+
+  @override
+  Future<FounderStatus?> founderStatus(String connectionId) async {
+    asked++;
+    final s = says;
+    if (s != null) await _kept.writeFounder(connectionId, s);
+    return s;
+  }
+}
+
 /// The People address (docs/design/people-navigation.md, change 2): opened
 /// from a gate page, it decides once what to show.
 void main() {
@@ -158,6 +179,8 @@ void main() {
     bool remoteRow = false,
     FounderStatus? relayFounder,
     FounderStatus? Function()? relayFounderNow,
+    Future<FounderStatus?> Function()? relayFounderRead,
+    _Relay? relay,
   }) async {
     addTearDown(hub.dispose);
     FlutterSecureStorage.setMockInitialValues({
@@ -201,10 +224,15 @@ void main() {
       if (brokenStore) remoteHomeStoreProvider.overrideWithValue(_BrokenStore()),
       remoteSoldProvider.overrideWith((ref) => sold),
       founderNowProvider.overrideWithValue(() => _now),
-      founderStatusProvider.overrideWith((ref, _) async {
-        relayAsks++;
-        return relayFounderNow != null ? relayFounderNow() : relayFounder;
-      }),
+      // With [relay], the real status: the kept one, or the relay's.
+      if (relay != null)
+        remoteSetupProvider.overrideWithValue(relay)
+      else
+        founderStatusProvider.overrideWith((ref, _) async {
+          relayAsks++;
+          if (relayFounderRead != null) return relayFounderRead();
+          return relayFounderNow != null ? relayFounderNow() : relayFounder;
+        }),
       mqttManagerProvider.overrideWith((ref, _) async => hub),
       if (!realOwner) peopleOwnedHomeProvider.overrideWith((ref, _) => owned == null ? Future.value(null) : owned()),
       peopleClientProvider.overrideWithValue(client ?? _Verifier()),
@@ -232,6 +260,7 @@ void main() {
   }
 
   final deciding = find.byKey(const Key('people-route-deciding'));
+  final notOffered = find.byKey(const Key('people-route-not-offered'));
   final remoteButton = find.byKey(const Key('people-route-remote'));
   final remoteFromPeople = find.text('remote page from=people');
 
@@ -263,10 +292,22 @@ void main() {
       await backToGate(tester);
     });
 
-    testWidgets('2. no remote login on this phone', (tester) async {
-      await open(tester, noLogin: true);
+    testWidgets('2. no remote login on this phone: the installer line and Back, with no way into Remote control', (tester) async {
+      await open(tester, noLogin: true, relayFounder: _offered);
       await tester.pumpAndSettle();
-      expect(remoteButton, findsOneWidget);
+      expect(notOffered, findsOneWidget);
+      expect(find.text('People is set up by an installer for now.'), findsOneWidget);
+      expect(remoteButton, findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(relayAsks, 0);
+      await backToGate(tester);
+    });
+
+    testWidgets('2. no remote login where remote control isn\'t sold, or can\'t work: the installer line all the same', (tester) async {
+      await open(tester, noLogin: true, sold: false, home: _connection(host: demoHost));
+      await tester.pumpAndSettle();
+      expect(notOffered, findsOneWidget);
+      expect(remoteButton, findsNothing);
     });
 
     testWidgets('2. a home remote control can\'t work for (the demo)', (tester) async {
@@ -350,10 +391,12 @@ void main() {
     });
 
     testWidgets('2. unreadable secure storage: the People page, with no endless spinner', (tester) async {
+      // It counts as no login, as before: so now the installer line.
       await open(tester, brokenStore: true);
       await tester.pumpAndSettle();
       expect(deciding, findsNothing);
-      expect(remoteButton, findsOneWidget);
+      expect(notOffered, findsOneWidget);
+      expect(remoteButton, findsNothing);
     });
 
     testWidgets('a founder\'s home where Pro isn\'t sold goes on past row 2, and the relay is never asked', (tester) async {
@@ -365,12 +408,24 @@ void main() {
       expect(relayAsks, 0);
     });
 
-    testWidgets('3. at home, the hub says off: the steps that turn People on', (tester) async {
+    testWidgets('3. at home, the hub says off, and the relay offers People: the steps that turn People on', (tester) async {
       hubSays(false);
-      await open(tester, owned: () async => _owned);
+      await open(tester, owned: () async => _owned, relayFounder: _offered);
       await tester.pumpAndSettle();
       expect(find.byType(PeopleFlow), findsOneWidget);
       expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(relayAsks, 1);
+    });
+
+    testWidgets('3. at home, the hub says off, and the relay doesn\'t offer People: the installer line and Back', (tester) async {
+      hubSays(false);
+      await open(tester, owned: () async => _owned, relayFounder: FounderStatus(fetchedAt: _now));
+      await tester.pumpAndSettle();
+      expect(notOffered, findsOneWidget);
+      expect(find.text('People is set up by an installer for now.'), findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(remoteButton, findsNothing);
+      await backToGate(tester);
     });
 
     testWidgets('through the home\'s remote address, the hub\'s "off" wins over the kept list: Remote control, not People', (tester) async {
@@ -443,6 +498,247 @@ void main() {
       expect(remoteFromPeople, findsOneWidget);
       expect(hub.open, isEmpty, reason: 'the wait\'s watcher is closed');
       await backToGate(tester);
+    });
+  });
+
+  // docs/design/people-prepared-hubs.md: only starting People asks the
+  // relay; every other row is as it was.
+  group('People is turned on only where the relay offers it', () {
+    final plusExtra = [
+      proPlusBuildProvider.overrideWithValue(true),
+      proKindProvider.overrideWith((ref) => ProKind.none),
+      proStatusProvider.overrideWithValue(ProStatus.locked),
+    ];
+
+    _Relay relayThat(FounderStatus? says) => _Relay(RemoteHomeStore(const FlutterSecureStorage()))..says = says;
+
+    testWidgets('nothing kept on this phone (paired by QR): the relay is asked once, and its yes starts the steps', (tester) async {
+      hubSays(false);
+      final relay = relayThat(_offered);
+      await open(tester, relay: relay);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(relay.asked, 1);
+    });
+
+    testWidgets('nothing kept, and the relay says no: the installer line', (tester) async {
+      hubSays(false);
+      final relay = relayThat(FounderStatus(fetchedAt: _now));
+      await open(tester, relay: relay);
+      await tester.pumpAndSettle();
+      expect(notOffered, findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(relay.asked, 1);
+    });
+
+    testWidgets('a kept yes from today stands: the steps, and the relay is not asked', (tester) async {
+      hubSays(false);
+      final relay = relayThat(null);
+      await open(tester, relay: relay, founder: FounderStatus(people: true, fetchedAt: _now.subtract(const Duration(hours: 5))));
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(relay.asked, 0);
+    });
+
+    testWidgets('a kept no from today stands: the installer line, and the relay is not asked', (tester) async {
+      hubSays(false);
+      final relay = relayThat(_offered);
+      await open(tester, relay: relay, founder: FounderStatus(fetchedAt: _now.subtract(const Duration(hours: 5))));
+      await tester.pumpAndSettle();
+      expect(notOffered, findsOneWidget);
+      expect(relay.asked, 0);
+    });
+
+    testWidgets('a status kept by a build from before People was asked about: the relay is asked', (tester) async {
+      hubSays(false);
+      final relay = relayThat(_offered);
+      await open(tester, relay: relay, before: (_) {
+        FlutterSecureStorage.setMockInitialValues({
+          'remote_home::c1': jsonEncode(_login.toJson()),
+          'remote_founder::c1': jsonEncode({
+            'kind': null,
+            'expires_at': null,
+            'ended': false,
+            'deleted': false,
+            'payment_issue': false,
+            'fetched_at': _now.millisecondsSinceEpoch,
+          }),
+        });
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(relay.asked, 1);
+    });
+
+    testWidgets('a yes that takes a few seconds: a spinner, then the steps', (tester) async {
+      hubSays(false);
+      final answer = Completer<FounderStatus?>();
+      await open(tester, relayFounderRead: () => answer.future);
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(relayAsks, 1);
+      expect(deciding, findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      answer.complete(_offered);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+    });
+
+    testWidgets('a relay that never answers: 8 s, then the installer line (it fails closed)', (tester) async {
+      hubSays(false);
+      await open(tester, relayFounderRead: () => Completer<FounderStatus?>().future);
+      // The hub's state comes in over a few frames; then the relay is asked.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(relayAsks, 1);
+      await tester.pump(const Duration(milliseconds: 7300));
+      expect(deciding, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump();
+      expect(notOffered, findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+    });
+
+    testWidgets('a status that can\'t be read counts as none: the installer line', (tester) async {
+      hubSays(false);
+      await open(tester, relayFounderRead: () => Future.error(StateError('keystore')));
+      await tester.pumpAndSettle();
+      expect(notOffered, findsOneWidget);
+    });
+
+    testWidgets('Back while the relay is asked: the wait ends with the page, no timer left', (tester) async {
+      hubSays(false);
+      final answer = Completer<FounderStatus?>();
+      await open(tester, relayFounderRead: () => answer.future);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(relayAsks, 1);
+      expect(deciding, findsOneWidget);
+      await backToGate(tester);
+      answer.complete(_offered);
+      await tester.pumpAndSettle();
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect(find.text('People row'), findsOneWidget);
+    });
+
+    group('what the relay says now is judged for "ended" and "deleted" before People is read', () {
+      final paidTo = DateTime(2026, 12, 1);
+
+      testWidgets('nothing kept, a plus Home whose plan ended (People offered): the plan-ended line, with its date', (tester) async {
+        hubSays(false);
+        final relay = relayThat(FounderStatus(kind: 'plus', expiresAt: paidTo, ended: true, people: true, fetchedAt: _now));
+        await open(tester, relay: relay, extra: plusExtra);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('people-route-plan-ended')), findsOneWidget);
+        // Kept for 90 days after the end the relay gave.
+        expect(find.text('Your plan ended. Everything is kept until Mar 1, 2027.'), findsOneWidget);
+        expect(find.byType(PeopleOnScreen), findsNothing);
+        expect(notOffered, findsNothing);
+        expect(remoteButton, findsNothing);
+      });
+
+      testWidgets('a kept status over a day old said the plan runs, the relay says it ended: the plan-ended line', (tester) async {
+        hubSays(false);
+        final relay = relayThat(FounderStatus(kind: 'plus', expiresAt: paidTo, ended: true, people: true, fetchedAt: _now));
+        await open(tester,
+            relay: relay,
+            founder: FounderStatus(kind: 'plus', expiresAt: paidTo, people: true, fetchedAt: _now.subtract(const Duration(days: 2))),
+            extra: plusExtra);
+        await tester.pumpAndSettle();
+        expect(relay.asked, 1);
+        expect(find.byKey(const Key('people-route-plan-ended')), findsOneWidget);
+        expect(find.textContaining('Mar 1, 2027'), findsOneWidget);
+        expect(find.byType(PeopleOnScreen), findsNothing);
+      });
+
+      testWidgets('nothing kept, a founder\'s pass that ended (People offered): the way to Remote control, as today', (tester) async {
+        hubSays(false);
+        final relay = relayThat(
+            FounderStatus(kind: 'founder', expiresAt: _now.subtract(const Duration(days: 1)), ended: true, people: true, fetchedAt: _now));
+        await open(tester, relay: relay);
+        await tester.pumpAndSettle();
+        expect(remoteButton, findsOneWidget);
+        expect(find.byType(PeopleOnScreen), findsNothing);
+        expect(notOffered, findsNothing);
+        await tester.tap(remoteButton);
+        await tester.pumpAndSettle();
+        expect(remoteFromPeople, findsOneWidget);
+      });
+
+      testWidgets('nothing kept, a pass past its end by this phone\'s clock: the way to Remote control', (tester) async {
+        hubSays(false);
+        final relay =
+            relayThat(FounderStatus(kind: 'founder', expiresAt: _now.subtract(const Duration(hours: 1)), people: true, fetchedAt: _now));
+        await open(tester, relay: relay);
+        await tester.pumpAndSettle();
+        expect(remoteButton, findsOneWidget);
+      });
+
+      testWidgets('nothing kept, and the relay deleted the Home: the way to Remote control', (tester) async {
+        hubSays(false);
+        final relay = relayThat(FounderStatus(deleted: true, fetchedAt: _now));
+        await open(tester, relay: relay);
+        await tester.pumpAndSettle();
+        expect(remoteButton, findsOneWidget);
+        expect(find.byType(PeopleOnScreen), findsNothing);
+        expect(notOffered, findsNothing);
+      });
+
+      testWidgets('a deleted plus Home: the way to Remote control, not the plan-ended line', (tester) async {
+        hubSays(false);
+        final relay =
+            relayThat(FounderStatus(kind: 'plus', expiresAt: paidTo, ended: true, deleted: true, people: true, fetchedAt: _now));
+        await open(tester, relay: relay, extra: plusExtra);
+        await tester.pumpAndSettle();
+        expect(remoteButton, findsOneWidget);
+        expect(find.byKey(const Key('people-route-plan-ended')), findsNothing);
+      });
+    });
+
+    group('the rows that don\'t start People never ask the relay', () {
+      testWidgets('People on at home, this phone owns the home', (tester) async {
+        hubSays(true);
+        await open(tester, owned: () async => _owned);
+        await tester.pumpAndSettle();
+        expect(find.byType(PeopleScreen), findsOneWidget);
+        expect(relayAsks, 0);
+      });
+
+      testWidgets('People on at home on a home the relay doesn\'t offer People for: People all the same', (tester) async {
+        hubSays(true);
+        final relay = relayThat(FounderStatus(fetchedAt: _now));
+        await open(tester, owned: () async => _owned, relay: relay, founder: FounderStatus(fetchedAt: _now));
+        await tester.pumpAndSettle();
+        expect(find.byType(PeopleScreen), findsOneWidget);
+        expect(relay.asked, 0);
+      });
+
+      testWidgets('a phone that doesn\'t own the home: Remote control, with its Turn off', (tester) async {
+        hubSays(true);
+        await open(tester);
+        await tester.pumpAndSettle();
+        expect(remoteFromPeople, findsOneWidget);
+        expect(relayAsks, 0);
+      });
+
+      testWidgets('away from home: never the steps, never the installer line', (tester) async {
+        hub.endpoint = MqttEndpoint.relay;
+        await open(tester);
+        await tester.pumpAndSettle();
+        expect(remoteFromPeople, findsOneWidget);
+        expect(notOffered, findsNothing);
+        expect(relayAsks, 0);
+      });
+
+      testWidgets('remote control not sold, a deleted home, an ended pass', (tester) async {
+        await open(tester, sold: false);
+        await tester.pumpAndSettle();
+        expect(remoteButton, findsOneWidget);
+        expect(relayAsks, 0);
+      });
     });
   });
 
@@ -578,7 +874,7 @@ void main() {
     });
 
     testWidgets('the wait keeps its watcher past the 3 s release grace: a state at 4 s counts', (tester) async {
-      await open(tester, owned: () async => _owned);
+      await open(tester, owned: () async => _owned, relayFounder: _offered);
       await tester.pump(const Duration(seconds: 4));
       expect(hub.refs[PeopleTopics.state], greaterThan(0));
       hubSays(false);
@@ -601,16 +897,18 @@ void main() {
     testWidgets('a cold start that lands on the home\'s broker: the hub\'s state is read', (tester) async {
       hub.endpoint = null;
       hubSays(false);
-      await open(tester, owned: () async => _owned);
+      await open(tester, owned: () async => _owned, relayFounder: _offered);
       await tester.pump(const Duration(seconds: 1));
+      expect(relayAsks, 0, reason: 'the status is asked for only once a turn-on would start');
       hub.endpoint = MqttEndpoint.local;
       await tester.pumpAndSettle();
       expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(relayAsks, 1);
     });
 
     testWidgets('a state carried over a rebuild doesn\'t end the wait: the new connection\'s does', (tester) async {
       hubSays(true);
-      final c = await open(tester, owned: () async => _owned, tap: false);
+      final c = await open(tester, owned: () async => _owned, tap: false, relayFounder: _offered);
       // The gate page listens to the state already.
       c.listen(peopleStateProvider('c1'), (_, _) {});
       await tester.pumpAndSettle();
@@ -718,7 +1016,7 @@ void main() {
 
     testWidgets('it decides once: the hub saying "on" during the steps doesn\'t take them away', (tester) async {
       hubSays(false);
-      await open(tester, owned: () async => _owned);
+      await open(tester, owned: () async => _owned, relayFounder: _offered);
       await tester.pumpAndSettle();
       expect(find.byType(PeopleOnScreen), findsOneWidget);
       hubSays(true);

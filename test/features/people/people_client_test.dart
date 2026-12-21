@@ -427,6 +427,29 @@ void main() {
       expect(seen, hasLength(3));
     });
 
+    test('409 people_not_offered: its own answer from the owner claim, the service key and the owner\'s sign-in start', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      const notice = PeopleNotice(text: 't', version: '1');
+      answers['POST /v1/people/owner'] = (409, {'error': 'people_not_offered'});
+      expect(await client.claimOwner(_login), PeopleCall.notOffered);
+      answers['POST /v1/people/service'] = (409, {'error': 'people_not_offered'});
+      expect(await client.newService(_login), (PeopleCall.notOffered, null));
+      answers['POST /v1/people/signin/start'] = (409, {'error': 'people_not_offered'});
+      expect(await client.startSignIn('noa@gmail.com', notice, login: _login), PeopleStart.notOffered);
+      // The session stays: it is the Home that is refused, not the phone.
+      expect(await client.session(), isNotNull);
+      // Any other 409 is as it was.
+      answers['POST /v1/people/owner'] = (409, {'error': 'owned'});
+      expect(await client.claimOwner(_login), PeopleCall.owned);
+      answers['POST /v1/people/owner'] = (409, {'error': 'something else'});
+      expect(await client.claimOwner(_login), PeopleCall.refused);
+      answers['POST /v1/people/signin/start'] = (409, {'error': 'something else'});
+      expect(await client.startSignIn('noa@gmail.com', notice, login: _login), PeopleStart.refused);
+    });
+
     test('People off not heard: kept, sent at the next start until it is', () async {
       FlutterSecureStorage.setMockInitialValues({
         peopleSeedKey: _seed,

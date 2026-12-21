@@ -6833,6 +6833,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get peopleOwned => 'Tento domov už má vlastníka.';
 
   @override
+  String get peopleNotOffered =>
+      'People zatím nastavuje technik při instalaci.';
+
+  @override
   String get peopleTurningOn => 'Zapínám People…';
 
   @override
@@ -7645,7 +7649,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get plusGetRemote => 'Ovládání odkudkoli přes ZigDash relay';
 
   @override
-  String get plusGetPeopleChat => 'Lidé a Chat';
+  String get plusGetChat => 'Chat';
 
   @override
   String plusMonthPrice(String price) {
@@ -7684,7 +7688,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get plusOn => 'ZigDash Plus je zapnutý.';
 
   @override
-  String get plusAbout => 'Ovládání na dálku, Lidé, delší historie a další';
+  String get plusAbout => 'Ovládání na dálku, delší historie a další';
 
   @override
   String get plusPending =>

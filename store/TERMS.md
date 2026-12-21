@@ -14,9 +14,9 @@ broker and does not require a subscription or an account.
 
 ## ZigDash Plus subscription
 
-ZigDash Plus unlocks optional features including Remote control, People,
-ZigDash Chat, unlimited automations, extended history, and wall-display
-extras.
+ZigDash Plus unlocks optional features including Remote control, ZigDash
+Chat, unlimited automations, extended history, and wall-display extras.
+People is offered for hubs set up by a ZigDash installer.
 
 - **Plans and billing:** Plus is offered as an auto-renewing monthly or
   yearly subscription through Google Play (and, where offered, the Apple App
@@ -36,8 +36,9 @@ extras.
 - **Payment issues and when a plan ends:** If a renewal payment fails, the
   store gives a grace period and account hold to update your payment method.
   Once a plan ends, local control on your home network continues to work,
-  while the Plus features (Remote control, People, ZigDash Chat, extended
-  history, and wall-display extras) stop until you subscribe again.
+  while the Plus features (Remote control, ZigDash Chat, extended history,
+  wall-display extras, and People, where it is on) stop until you subscribe
+  again.
   Automations you already made keep running; adding more than the free
   ones needs Plus. Our relay keeps your Home's setup for at least
   **90 days** after a plan ends so resubscribing picks up where you left

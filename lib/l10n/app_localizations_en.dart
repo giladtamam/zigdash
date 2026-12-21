@@ -6823,6 +6823,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleOwned => 'This home already has an owner.';
 
   @override
+  String get peopleNotOffered => 'People is set up by an installer for now.';
+
+  @override
   String get peopleTurningOn => 'Turning People on…';
 
   @override
@@ -7625,7 +7628,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Remote control from anywhere, through the ZigDash relay';
 
   @override
-  String get plusGetPeopleChat => 'People and Chat';
+  String get plusGetChat => 'Chat';
 
   @override
   String plusMonthPrice(String price) {
@@ -7664,7 +7667,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plusOn => 'ZigDash Plus is on.';
 
   @override
-  String get plusAbout => 'Remote control, People, longer history and more';
+  String get plusAbout => 'Remote control, longer history and more';
 
   @override
   String get plusPending =>

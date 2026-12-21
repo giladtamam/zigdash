@@ -6827,6 +6827,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleOwned => 'Dette hjemmet har allerede en eier.';
 
   @override
+  String get peopleNotOffered =>
+      'People settes foreløpig opp av en installatør.';
+
+  @override
   String get peopleTurningOn => 'Slår på People…';
 
   @override
@@ -7631,7 +7635,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'Fjernstyring fra hvor som helst, gjennom ZigDash-reléet';
 
   @override
-  String get plusGetPeopleChat => 'Personer og Chat';
+  String get plusGetChat => 'Chat';
 
   @override
   String plusMonthPrice(String price) {
@@ -7670,7 +7674,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get plusOn => 'ZigDash Plus er på.';
 
   @override
-  String get plusAbout => 'Fjernstyring, Personer, lengre historikk og mer';
+  String get plusAbout => 'Fjernstyring, lengre historikk og mer';
 
   @override
   String get plusPending =>

@@ -284,7 +284,7 @@ class _PlusScreenState extends ConsumerState<PlusScreen>
             Text(l10n.proWhatYouGet, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             if (remote) item(Icons.public, l10n.plusGetRemote),
-            if (remote) item(Icons.group_outlined, l10n.plusGetPeopleChat),
+            if (remote) item(Icons.chat_bubble_outline, l10n.plusGetChat),
             item(Icons.bolt_outlined, l10n.proGetAutomations),
             item(Icons.show_chart, l10n.proGetHistory),
             item(Icons.tablet_outlined, l10n.proGetWall),

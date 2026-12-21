@@ -147,6 +147,47 @@ void main() {
       );
     });
 
+    testWidgets('what you get: remote control and Chat, with a chat icon; '
+        'People is not named (people-prepared-hubs.md)', (tester) async {
+      await _pump(tester);
+      final chat = find.text('Chat');
+      expect(chat, findsOneWidget);
+      final line = find.ancestor(of: chat, matching: find.byType(Row)).first;
+      expect(
+        find.descendant(
+          of: line,
+          matching: find.byIcon(Icons.chat_bubble_outline),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.group_outlined), findsNothing);
+      expect(find.textContaining('People'), findsNothing);
+    });
+
+    testWidgets('in no language does the Plus screen or the Settings row '
+        'name People', (tester) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = await AppLocalizations.delegate.load(locale);
+        final en = await AppLocalizations.delegate.load(const Locale('en'));
+        expect(l10n.plusGetChat, isNotEmpty, reason: '$locale');
+        expect(l10n.peopleNotOffered, contains('People'), reason: '$locale');
+        if (locale.languageCode != 'en') {
+          expect(
+            l10n.peopleNotOffered,
+            isNot(en.peopleNotOffered),
+            reason: '$locale',
+          );
+          expect(l10n.plusAbout, isNot(en.plusAbout), reason: '$locale');
+        }
+        // "A, B and more": the old line had one more part.
+        expect(
+          l10n.plusAbout.split(',').length,
+          2,
+          reason: '$locale: ${l10n.plusAbout}',
+        );
+      }
+    });
+
     testWidgets('an account past its trial sees the plain prices', (
       tester,
     ) async {
@@ -375,7 +416,8 @@ void main() {
         status: ProStatus.locked,
       );
       expect(title, 'ZigDash Plus');
-      expect(sub, 'Remote control, People, longer history and more');
+      // People is not sold with Plus (people-prepared-hubs.md).
+      expect(sub, 'Remote control, longer history and more');
     });
 
     testWidgets('says Plus is on for a subscriber', (tester) async {

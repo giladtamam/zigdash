@@ -25,6 +25,7 @@ import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/founder.dart' show FounderStore, founderStatusProvider;
 import '../../remote/remote_home.dart';
 import '../gates/gate.dart';
 import '../gates/gates_providers.dart' show homeGatesNow;
@@ -37,7 +38,7 @@ import 'people_hub.dart';
 import 'people_account.dart' show peopleAccountProvider, peopleSessionProvider;
 import 'people_push.dart';
 
-enum _Step { broker, brokerLogin, brokerAnon, signedIn, notice, email, code, keys, owned, autoClose, everyone }
+enum _Step { broker, brokerLogin, brokerAnon, signedIn, notice, email, code, keys, owned, notOffered, autoClose, everyone }
 
 class PeopleOnScreen extends ConsumerStatefulWidget {
   const PeopleOnScreen({super.key, required this.connectionId, this.brokerOnly = false, this.onDone});
@@ -343,7 +344,30 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
         _fail(l10n.peopleUnreachable);
       case PeopleStart.refused:
         _fail(l10n.peopleRefused);
+      case PeopleStart.notOffered:
+        await _notOffered();
     }
+  }
+
+  /// The server says People isn't offered for this Home: said, with only
+  /// Back left. A status this phone keeps is corrected (only its `people`),
+  /// so the gate page stops offering the row; with none kept, none is made
+  /// up (it would hide a pass or a plan for a day).
+  Future<void> _notOffered() async {
+    if (!mounted) return;
+    final id = widget.connectionId;
+    // Outlives this screen: the row hears of it even after a Back.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final store = ref.read(remoteHomeStoreProvider);
+    _go(_Step.notOffered);
+    try {
+      final kept = await store.readFounder(id);
+      if (kept == null) return;
+      if (kept.people) await store.writeFounder(id, kept.copyWith(people: false));
+    } catch (_) {
+      return;
+    }
+    container.invalidate(founderStatusProvider(id));
   }
 
   /// Back from the code step: the address again, to change it; nothing
@@ -389,6 +413,8 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     switch (r) {
       case PeopleCall.owned || PeopleCall.notOwner:
         _go(_Step.owned);
+      case PeopleCall.notOffered:
+        await _notOffered();
       case PeopleCall.pending:
         _fail(l10n.peopleWaiting);
       case PeopleCall.signedOut:
@@ -616,6 +642,9 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
           ],
         _Step.keys => [if (_error == null) spinner(l10n.peopleTurningOn)],
         _Step.owned => [Text(l10n.peopleOwned, key: const Key('people-owned'), style: theme.textTheme.titleMedium)],
+        _Step.notOffered => [
+            Text(l10n.peopleNotOffered, key: const Key('people-not-offered'), style: theme.textTheme.titleMedium),
+          ],
         _Step.autoClose => [
             Text(l10n.peopleAutoClose(_gates.first.name), key: const Key('people-auto-close'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 16),

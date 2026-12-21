@@ -6840,6 +6840,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleOwned => 'У этого дома уже есть владелец.';
 
   @override
+  String get peopleNotOffered => 'Пока People настраивает установщик.';
+
+  @override
   String get peopleTurningOn => 'Включение People…';
 
   @override
@@ -7660,7 +7663,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Удалённое управление откуда угодно через ретранслятор ZigDash';
 
   @override
-  String get plusGetPeopleChat => 'Люди и Чат';
+  String get plusGetChat => 'Чат';
 
   @override
   String plusMonthPrice(String price) {
@@ -7700,7 +7703,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get plusAbout =>
-      'Удалённое управление, Люди, более длинная история и другое';
+      'Удалённое управление, более длинная история и другое';
 
   @override
   String get plusPending =>

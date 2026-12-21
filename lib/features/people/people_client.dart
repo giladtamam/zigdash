@@ -120,7 +120,22 @@ class PeopleNotice {
   final String version;
 }
 
-enum PeopleStart { sent, badEmail, badNumber, tooMany, sendDown, unreachable, refused }
+/// The verifier's 409 for a turn-on on a Home People isn't offered for.
+const peopleNotOfferedError = 'people_not_offered';
+
+enum PeopleStart {
+  sent,
+  badEmail,
+  badNumber,
+  tooMany,
+  sendDown,
+  unreachable,
+  refused,
+
+  /// 409 people_not_offered: People isn't offered for the Home whose login
+  /// came with the sign-in (docs/design/people-prepared-hubs.md).
+  notOffered,
+}
 
 enum PeopleVerify { signedIn, wrongCode, deviceTaken, revoked, unreachable, refused }
 
@@ -133,6 +148,9 @@ enum PeopleCall {
 
   /// 409 owned: the Home has an owner.
   owned,
+
+  /// 409 people_not_offered: People isn't offered for the Home.
+  notOffered,
 
   /// 403: not the Home's owner.
   notOwner,
@@ -633,6 +651,7 @@ class PeopleClient {
       0 => PeopleStart.unreachable,
       400 when body?['error'] == 'email' => PeopleStart.badEmail,
       400 when body?['error'] == 'number' => PeopleStart.badNumber,
+      409 when body?['error'] == peopleNotOfferedError => PeopleStart.notOffered,
       429 => PeopleStart.tooMany,
       // 503 email is off | email busy | email failed (or sms …).
       503 => PeopleStart.sendDown,
@@ -764,6 +783,7 @@ class PeopleClient {
         0 => PeopleCall.unreachable,
         >= 500 when error != 'people key missing' => PeopleCall.unreachable,
         409 when error == 'owned' => PeopleCall.owned,
+        409 when error == peopleNotOfferedError => PeopleCall.notOffered,
         401 || 403 when error == 'pending' => PeopleCall.pending,
         403 => PeopleCall.notOwner,
         410 => PeopleCall.gone,
