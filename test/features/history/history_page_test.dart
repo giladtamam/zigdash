@@ -435,6 +435,15 @@ void main() {
       expect(rig.sink.sent.where((e) => e.startsWith('history_setup')).single, contains('installed'));
     });
 
+    _test('set up from the sheet: no 2 s wait for rules before the install', (tester) async {
+      final rig = await _pump(tester, _sheet);
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      await tester.tap(find.text('Set up on the hub'));
+      await _settle(tester, rounds: 9);
+      expect(rig.page.engine, isNotNull);
+    });
+
     _test('set up, and the Engine installed has no door: the broker text, History not marked on', (
       tester,
     ) async {
@@ -716,6 +725,15 @@ void main() {
   });
 
   group('turning History on from the card', () {
+    _test('no 2 s wait for rules before the install: the Engine is on the hub within a second', (tester) async {
+      final rig = await _pump(tester, _card);
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('history-on-turn-on')));
+      await _settle(tester, rounds: 9);
+      expect(rig.page.engine, isNotNull);
+    });
+
     _test("the save is never answered: \"Couldn't reach the hub. Try again.\", not the broker text", (tester) async {
       final rig = await _pump(tester, _card, hub: (page) => page.answersSave = false);
       await tester.pump(historyOnGrace);
