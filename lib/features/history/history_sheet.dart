@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../engine/engine_providers.dart' show engineViewProvider;
 import '../../engine/engine_setup.dart';
+import '../../engine/engine_status.dart' show HubEnginePhase;
 import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/review/review_prompt_controller.dart';
@@ -15,7 +17,9 @@ import '../../l10n/app_localizations.dart';
 import '../panels/providers/panel_value_provider.dart';
 import '../panels/widgets/device_tile_panel.dart' show formatReading;
 import '../kiosk/kiosk.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../mqtt/providers/not_page_provider.dart';
+import '../../mqtt/providers/page_door_provider.dart';
 import '../pro/pro.dart';
 import '../pro/pro_trial.dart';
 import '../pro/pro_screen.dart';
@@ -24,7 +28,8 @@ import 'history_config.dart' show decodeHistoryReadings;
 import 'app_history_recorder.dart';
 import 'history_record.dart';
 import 'history_service.dart';
-import 'history_setup_flow.dart' show markHistoryTurnedOn;
+import 'history_setup_flow.dart'
+    show markHistoryTurnedOn, pageHistoryRetry;
 
 /// Opens a reading's history (docs/design/history-2.7.md): [ieee] and
 /// [path] name the reading, [title] is shown on top.
@@ -116,6 +121,11 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
   /// Each set-up tap; an older one left behind (this phone was chosen,
   /// then set up tapped again) gives up after its check.
   int _setUpRun = 0;
+
+  /// On a page home: the hub could not take the Engine or its door never
+  /// came, so History needs the broker there (docs/design/plus-all-z2m.md
+  /// §2).
+  bool _needsBroker = false;
   bool _lockedSeen = false;
   bool _rangeDataSeen = false;
 
@@ -129,20 +139,15 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    // A page home, until History is read over the page (docs/design/
-    // plus-all-z2m.md §2b): said first, before the locked sample, the
-    // recorder's state and the days are looked at. The Engine's heartbeat
-    // is on the page door and would otherwise read as a recorder.
-    if (!notPage(ref, widget.connectionId)) {
-      return Padding(
-        padding: widget.padding,
-        child: Text(
-          l10n.historyNeedsBroker,
-          key: const Key('history-needs-broker'),
-          style: theme.textTheme.bodyLarge,
-        ),
-      );
-    }
+    // A page home reads History through the page door (docs/design/
+    // plus-all-z2m.md §2b): where the door stands is looked at before the
+    // recorder's state and the days. Null on every other home.
+    final page = !notPage(ref, widget.connectionId);
+    final reach = page
+        ? ref.watch(pageDoorReachProvider(widget.connectionId)).valueOrNull ??
+              PageDoorReach.waiting
+        : null;
+    final doorShut = reach != null && reach != PageDoorReach.open;
     final signal = theme.extension<SignalColors>();
     final active = signal?.active ?? theme.colorScheme.primary;
     // On the light ground Signal's amber is a fill colour, too pale for a
@@ -178,19 +183,21 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
     final online = ref
         .watch(historyRecorderOnlineProvider(widget.connectionId))
         .valueOrNull;
-    final days = locked
-        ? const <String, List<HistoryPoint>>{}
-        : ref
-                  .watch(
-                    historyDaysProvider((
-                      connectionId: widget.connectionId,
-                      ieee: widget.ieee,
-                      attr: historyAttr(widget.path),
-                      range: range,
-                    )),
-                  )
-                  .valueOrNull ??
-              const {};
+    final HistoryKey daysKey = (
+      connectionId: widget.connectionId,
+      ieee: widget.ieee,
+      attr: historyAttr(widget.path),
+      range: range,
+    );
+    // With no open door the days are not watched at all.
+    final daysRead = locked || doorShut
+        ? null
+        : ref.watch(historyDaysProvider(daysKey));
+    final days = daysRead?.valueOrNull ?? const {};
+    // Only a page home's read can fail or take its time (the provider
+    // yields at once everywhere else).
+    final daysLoading = page && daysRead != null && daysRead.isLoading;
+    final daysFailed = page && daysRead != null && daysRead.hasError;
     final series = historySeries(range, now, days);
     // 3.6: a week or month view that showed data counts as used in the
     // trial (once; a purchase isn't a trial).
@@ -244,9 +251,52 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
         _scrub?.avg ?? liveValue ?? (series.isEmpty ? null : series.last.avg);
 
     final Widget body;
-    if (locked) {
+    if (reach == PageDoorReach.away) {
+      // The relay carries no History, and a page home has no door there.
+      body = _Note(key: const Key('history-away'), text: l10n.historyAway);
+    } else if (reach == PageDoorReach.waiting) {
+      body = const _Reading();
+    } else if (doorShut) {
+      // No door: the set-up card, or the broker when the Engine cannot
+      // serve this home. Never the retry.
+      body =
+          _needsBroker ||
+              ref
+                      .watch(engineViewProvider(widget.connectionId))
+                      .valueOrNull
+                      ?.phase ==
+                  HubEnginePhase.needsBroker
+          ? Text(
+              l10n.historyNeedsBroker,
+              key: const Key('history-needs-broker'),
+              style: theme.textTheme.bodyLarge,
+            )
+          : _SetupCard(
+              busy: _busy,
+              checking: _checking,
+              onSetUp: () => _install(l10n),
+            );
+    } else if (locked) {
       body = _LockedSample(accent: accent, label: theme.textTheme.labelSmall!);
-    } else if (series.isEmpty) {
+    } else if (daysLoading) {
+      body = const _Reading();
+    } else if (daysFailed && online == true) {
+      // Before "empty" and before the chart: a view of which one batch
+      // failed shows this, not a chart with days missing.
+      body = Column(
+        key: const Key('history-load-failed'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Note(text: l10n.historyLoadFailed),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('history-retry'),
+            onPressed: () => ref.invalidate(historyDaysProvider(daysKey)),
+            child: Text(l10n.setupTryAgain),
+          ),
+        ],
+      );
+    } else if (series.isEmpty || daysFailed) {
       // A running recorder that doesn't have this reading on its list will
       // never fill the graph: say why instead of "no values yet".
       final recorded = decodeHistoryReadings(
@@ -269,7 +319,11 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
               checking: _checking,
               notConnected: installed,
               onSetUp: () => _install(l10n),
-              onRecordHere: () => _checking ? _usePhone(l10n) : _recordHere(l10n),
+              // This phone's own recorder writes topics the page door
+              // does not carry.
+              onRecordHere: page
+                  ? null
+                  : () => _checking ? _usePhone(l10n) : _recordHere(l10n),
             )
           : _Note(text: recorded ? l10n.historyEmpty : l10n.historyNotRecorded);
     } else {
@@ -369,6 +423,7 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
     final service = ref.read(historyServiceProvider);
     final messenger = ScaffoldMessenger.of(context);
     final run = ++_setUpRun;
+    final page = !notPageNow(ref, widget.connectionId);
     setState(() {
       _busy = true;
       _checking = true;
@@ -389,6 +444,19 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
       );
       if (!mounted || run != _setUpRun) return;
       switch (r) {
+        case EngineSetup.ready when page:
+          // Over the page History counts as on only once the Engine said
+          // its config is on the broker.
+          if (!await service.publishConfig(widget.connectionId)) {
+            if (!mounted || run != _setUpRun) return;
+            _pageFailed(l10n, messenger, EngineWhy.noAnswer);
+            break;
+          }
+          if (!mounted || run != _setUpRun) return;
+          _track(HistorySetupResult.installed);
+          await markHistoryTurnedOn(ref, HistorySetupFrom.sheet);
+          messenger.showSnackBar(SnackBar(content: Text(l10n.historyInstalled)));
+          await ref.read(reviewPromptControllerProvider).recordSuccessfulSession();
         case EngineSetup.ready:
           _track(HistorySetupResult.installed);
           await markHistoryTurnedOn(ref, HistorySetupFrom.sheet);
@@ -399,6 +467,8 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
         case EngineSetup.needsUser:
         case EngineSetup.cancelled:
           break;
+        case EngineSetup.failed when page:
+          _pageFailed(l10n, messenger, why);
         case EngineSetup.failed:
           _track(HistorySetupResult.failed, why: why);
           final here = await showDialog<bool>(
@@ -426,6 +496,27 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
           _checking = false;
         });
       }
+    }
+  }
+
+  /// Setting up failed on a page home: "try again" when the connection
+  /// dropped under it, else History needs the broker here. Never this
+  /// phone instead, and History is not marked on.
+  void _pageFailed(
+    AppLocalizations l10n,
+    ScaffoldMessengerState messenger,
+    EngineWhy? why,
+  ) {
+    _track(HistorySetupResult.failed, why: why);
+    final mgr = ref
+        .read(mqttManagerProvider(widget.connectionId))
+        .valueOrNull;
+    if (mgr == null || pageHistoryRetry(mgr)) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.historyHubNotReached)),
+      );
+    } else {
+      setState(() => _needsBroker = true);
     }
   }
 
@@ -460,7 +551,7 @@ class _SetupCard extends StatelessWidget {
   const _SetupCard({
     required this.busy,
     required this.onSetUp,
-    required this.onRecordHere,
+    this.onRecordHere,
     this.checking = false,
     this.notConnected = false,
   });
@@ -474,8 +565,9 @@ class _SetupCard extends StatelessWidget {
   final bool notConnected;
   final VoidCallback onSetUp;
 
-  /// No Node-RED: record on this device instead (2.9.1).
-  final VoidCallback onRecordHere;
+  /// No Node-RED: record on this device instead (2.9.1). Null where this
+  /// device cannot (a home reached through Zigbee2MQTT's page).
+  final VoidCallback? onRecordHere;
 
   @override
   Widget build(BuildContext context) {
@@ -516,21 +608,25 @@ class _SetupCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(l10n.engineChecking, style: theme.textTheme.bodyMedium),
             ],
-            const SizedBox(height: 12),
-            Text(
-              l10n.historyRecordHereHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            if (onRecordHere != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.historyRecordHereHint,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            TextButton.icon(
-              key: checking ? const Key('history-use-phone') : null,
-              onPressed: busy && !checking ? null : onRecordHere,
-              icon: const Icon(Icons.tablet_android_outlined),
-              label: Text(
-                checking ? l10n.historyUsePhoneInstead : l10n.historyRecordHere,
+              TextButton.icon(
+                key: checking ? const Key('history-use-phone') : null,
+                onPressed: busy && !checking ? null : onRecordHere,
+                icon: const Icon(Icons.tablet_android_outlined),
+                label: Text(
+                  checking
+                      ? l10n.historyUsePhoneInstead
+                      : l10n.historyRecordHere,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -538,8 +634,20 @@ class _SetupCard extends StatelessWidget {
   }
 }
 
+/// A page home's days are being read (a get takes up to 1.5 s).
+class _Reading extends StatelessWidget {
+  const _Reading();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    key: Key('history-reading'),
+    height: 220,
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
 class _Note extends StatelessWidget {
-  const _Note({required this.text});
+  const _Note({super.key, required this.text});
 
   final String text;
 

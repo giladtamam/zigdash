@@ -17,7 +17,7 @@ import 'fake_z2m_page.dart';
 String _day(int d, {String attr = 'temperature'}) =>
     'zigdash/history/0x01/$attr/2026-12-${d.toString().padLeft(2, '0')}';
 
-String _record(int v) => '{"v":1,"s":[[0,$v,$v,$v]]}';
+String _record(int v) => '{"b":[[0,$v,$v,$v]]}';
 
 FakeZ2mPage _withEngine(FakeAsync async) {
   final page = FakeZ2mPage(now: () => async.getClock(DateTime(2026)).now());

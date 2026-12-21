@@ -32,10 +32,9 @@ ProTrialCardShows? proTrialCardFor(WidgetRef ref, String connectionId) {
     // Where Plus is sold no local trial is offered: the store has its own.
     if (!ref.watch(proTrialStartsProvider)) return null;
     if (trial.offerAnswered || trial.pendingFrom != null) return null;
-    final viaPage = transportOf(home.transport) == ConnectionTransport.z2mPage;
-    final online = viaPage
-        ? false
-        : ref.watch(historyRecorderOnlineProvider(connectionId)).valueOrNull;
+    final online = ref
+        .watch(historyRecorderOnlineProvider(connectionId))
+        .valueOrNull;
     return online == true ? ProTrialCardShows.offer : null;
   }
   if (!trial.runningAt(now)) return null;
@@ -73,9 +72,7 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
     final home = ref
         .watch(connectionByIdProvider(widget.connectionId))
         .valueOrNull;
-    final viaPage = transportOf(home?.transport) == ConnectionTransport.z2mPage;
-    if (!viaPage &&
-        home != null &&
+    if (home != null &&
         !isDemoConnection(home.host) &&
         ref.watch(proTrialStartsProvider)) {
       final online = ref

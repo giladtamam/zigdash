@@ -48,7 +48,6 @@ bool historyOnPending(WidgetRef ref, String connectionId) {
   if (ref.watch(historyRecordHereProvider(connectionId))) return false;
   final home = ref.watch(connectionByIdProvider(connectionId)).valueOrNull;
   if (home == null || isDemoConnection(home.host)) return false;
-  if (transportOf(home.transport) == ConnectionTransport.z2mPage) return true;
   return ref.watch(historyRecorderOnlineProvider(connectionId)).valueOrNull !=
       true;
 }
@@ -74,6 +73,10 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
   bool _graceOver = false;
   bool _closed = false;
   bool _consentFailed = false;
+
+  /// A page home's connection dropped under the set-up: the offer again,
+  /// with "try again".
+  bool _notReached = false;
 
   /// "Use this phone instead" was tapped while the hub was checked.
   bool _phoneChosen = false;
@@ -135,7 +138,10 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
   Future<void> _turnOn() async {
     _track(HistoryOnStep.tapped);
     _rules ??= WaitingRulesWatch(ref, widget.connectionId);
-    setState(() => _stage = _Stage.checking);
+    setState(() {
+      _stage = _Stage.checking;
+      _notReached = false;
+    });
     final result = await turnOnHistory(
       ref,
       widget.connectionId,
@@ -169,6 +175,11 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
         setState(() => _stage = _Stage.broker);
       case HistoryOn.phoneInstead:
         setState(() => _stage = _Stage.phone);
+      case HistoryOn.failed:
+        setState(() {
+          _stage = _Stage.offer;
+          _notReached = true;
+        });
       case HistoryOn.cancelled:
         setState(() => _stage = _Stage.offer);
     }
@@ -267,11 +278,9 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
     if (_stage == _Stage.broker && home != null && !viaPage) {
       _stage = _Stage.offer;
     }
-    final online = viaPage
-        ? false
-        : ref
-              .watch(historyRecorderOnlineProvider(widget.connectionId))
-              .valueOrNull;
+    final online = ref
+        .watch(historyRecorderOnlineProvider(widget.connectionId))
+        .valueOrNull;
     final answered =
         prefs.getString(historyOnDoneKey(widget.connectionId)) != null;
     // The finished state stays until closed, though the Home is now done.
@@ -310,7 +319,7 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
       const SizedBox(height: 8),
       ...switch (_stage) {
         _Stage.offer => [
-          text(l10n.historyOnBody),
+          text(_notReached ? l10n.historyHubNotReached : l10n.historyOnBody),
           buttons([
             TextButton(
               key: const Key('history-on-later'),
@@ -342,7 +351,9 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
             ],
           ),
           const SizedBox(height: 8),
-          if (_stage == _Stage.checking)
+          // Not on a page home: this phone's recorder writes topics the
+          // page does not carry.
+          if (_stage == _Stage.checking && !viaPage)
             buttons([
               TextButton(
                 key: const Key('history-on-use-phone'),

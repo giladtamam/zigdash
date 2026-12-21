@@ -107,6 +107,10 @@ class HistoryService {
   /// those in [current] (the retained copy on the broker). Only those count: two
   /// phones in different time zones must not flip the config back and forth.
   /// False when not connected.
+  ///
+  /// Through Zigbee2MQTT's page it goes through the page door and the
+  /// answer is the Engine's: true only once the config is on the broker
+  /// (docs/design/plus-all-z2m.md §2b).
   Future<bool> publishConfig(String connectionId, {String? current}) async {
     final payload = await configFor(connectionId, retained: current ?? '');
     final mgr = await _managerOf(connectionId);
@@ -115,6 +119,10 @@ class HistoryService {
         current.isNotEmpty &&
         _sameReadings(payload, current)) {
       return true;
+    }
+    final door = mgr.pageDoor;
+    if (door != null) {
+      return door.send(historyConfigTopic, payload, retain: true);
     }
     mgr.publishRaw(
       historyConfigTopic,
@@ -196,9 +204,36 @@ final historyDaysProvider = StreamProvider.autoDispose
         }
         controller.close();
       });
+      if (mgr.config.viaZ2mPage) {
+        // Over the page the days are read once, by gets (docs/design/
+        // plus-all-z2m.md §1): nothing is shown until every day has
+        // answered, and one day refused fails the view, so a chart never
+        // has days missing.
+        final read = await Future.wait([
+          for (final t in topics)
+            mgr.subscribedOn(t).then((_) => true, onError: (Object _) => false),
+        ]).timeout(historyPageReadWait, onTimeout: () => const [false]);
+        if (read.contains(false)) throw const HistoryReadFailed();
+        // The records travel a turn behind their acknowledgement.
+        await Future<void>.delayed(Duration.zero);
+        yield Map.of(out);
+        yield* controller.stream;
+        return;
+      }
       yield const {};
       yield* controller.stream;
     });
+
+/// A History view over Zigbee2MQTT's page whose days could not all be
+/// read: shown as "Couldn't load history", with a retry.
+class HistoryReadFailed implements Exception {
+  const HistoryReadFailed();
+}
+
+/// The longest a History view over the page waits for its days: past the
+/// door's own limits (5 s for a hello, 10 s for a get), so it only ends a
+/// view whose connection never came.
+const historyPageReadWait = Duration(seconds: 16);
 
 bool _sameReadings(String a, String b) {
   final x = decodeHistoryReadings(a), y = decodeHistoryReadings(b);
