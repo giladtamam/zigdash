@@ -2947,5 +2947,11 @@
   "remoteOnAtHome": "Turn Remote on at home",
   "@remoteOnAtHome": {"description": "Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3)."},
   "remoteOffHubLater": "The hub will stop by itself",
-  "@remoteOffHubLater": {"description": "Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3)."}
+  "@remoteOffHubLater": {"description": "Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3)."},
+  "historyLoadFailed": "Couldn't load history",
+  "@historyLoadFailed": {"description": "History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4)."},
+  "historyHubNotReached": "Couldn't reach the hub. Try again.",
+  "@historyHubNotReached": {"description": "History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4)."},
+  "historyAway": "History shows when you're at home",
+  "@historyAway": {"description": "History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4)."}
 }

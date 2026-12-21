@@ -120,6 +120,7 @@ class PageDoor implements PageDoorLink {
     this.replayWait = const Duration(milliseconds: 500),
     this.okWait = const Duration(seconds: 5),
     this.remoteOkWait = const Duration(seconds: 2),
+    this.getWait = const Duration(seconds: 10),
     Random? random,
   }) : _sendIn = sendIn,
        _deliver = deliver,
@@ -141,6 +142,12 @@ class PageDoor implements PageDoorLink {
   final Duration okWait;
   final Duration remoteOkWait;
 
+  /// How long a History get may go without `done` or `err`.
+  final Duration getWait;
+
+  /// The most day topics one get may ask for (the Engine's limit).
+  static const maxGetTopics = 64;
+
   final _states = StreamController<PageDoorState>.broadcast(sync: true);
   var _state = PageDoorState.waiting;
   var _socketOpen = false;
@@ -157,6 +164,14 @@ class PageDoor implements PageDoorLink {
   /// The on-list filters held, in the order they came.
   final _filters = <String>{};
   final _pending = <String, _PendingOk>{};
+
+  /// History's day topics asked for in this turn of the event loop: sent
+  /// as gets at its end, held while the door waits.
+  final _days = <String>{};
+  Timer? _daysTimer;
+
+  /// The gets in flight, by their id.
+  final _gets = <String, _Get>{};
 
   @override
   String? engineVersion;
@@ -205,6 +220,7 @@ class PageDoor implements PageDoorLink {
   void rehello() {
     if (_closed || !_socketOpen) return;
     _failPending();
+    _failGets();
     // Waiting first: whoever asks about a filter meanwhile waits for the
     // answer instead of reading the last refusal.
     _set(PageDoorState.waiting);
@@ -214,8 +230,60 @@ class PageDoor implements PageDoorLink {
   void _noDoor() {
     _set(PageDoorState.noDoor);
     _failPending();
-    for (final f in _filters.toList()) {
+    _failGets();
+    final days = _days.toList();
+    _days.clear();
+    for (final f in [..._filters, ...days]) {
       _refused(f);
+    }
+  }
+
+  /// Every get in flight ends refused: what it brought so far is dropped.
+  void _failGets() {
+    final gets = _gets.values.toList();
+    _gets.clear();
+    for (final g in gets) {
+      _refuseGet(g);
+    }
+  }
+
+  void _refuseGet(_Get get) {
+    get.timer?.cancel();
+    for (final t in get.topics.toList()) {
+      _refused(t);
+    }
+  }
+
+  /// A day of History is read once, by a get (§1): asked with the others
+  /// of this turn, refused with no door.
+  void _askDay(String topic) {
+    if (_closed || _state == PageDoorState.noDoor) {
+      _refused(topic);
+      return;
+    }
+    if (_gets.values.any((g) => g.topics.contains(topic))) return;
+    _days.add(topic);
+    _daysTimer ??= Timer(Duration.zero, _sendGets);
+  }
+
+  /// The day topics held go out, at most [maxGetTopics] a get. While the
+  /// door waits they stay held: its answer sends or refuses them.
+  void _sendGets() {
+    _daysTimer?.cancel();
+    _daysTimer = null;
+    if (_closed || _state != PageDoorState.open || _days.isEmpty) return;
+    final topics = _days.toList();
+    _days.clear();
+    for (var i = 0; i < topics.length; i += maxGetTopics) {
+      final id = _newId();
+      final get = _Get(topics.skip(i).take(maxGetTopics).toSet());
+      get.timer = Timer(getWait, () {
+        if (!identical(_gets[id], get)) return;
+        _gets.remove(id);
+        _refuseGet(get);
+      });
+      _gets[id] = get;
+      _sendIn({'id': id, 'get': get.topics.toList()});
     }
   }
 
@@ -244,6 +312,7 @@ class PageDoor implements PageDoorLink {
     _socketOpen = false;
     _helloTimer?.cancel();
     _replayTimer?.cancel();
+    _daysTimer?.cancel();
     _helloId = null;
     _noDoor();
     _filters.clear();
@@ -268,6 +337,16 @@ class PageDoor implements PageDoorLink {
     final id = frame['id'];
     final topic = frame['t'];
     if (topic is String) {
+      // A record of one of our gets: kept until its `done`, so a get that
+      // ends in `err` leaves nothing half read.
+      final get = id is String ? _gets[id] : null;
+      if (get != null) {
+        final record = frame['p'];
+        if (get.topics.contains(topic)) {
+          get.records[topic] = record is String ? record : jsonEncode(record);
+        }
+        return;
+      }
       // A snapshot frame is ours only while our hello is open.
       if (id != null && id != _helloId) return;
       final payload = frame['p'];
@@ -291,6 +370,21 @@ class PageDoor implements PageDoorLink {
       for (final f in _filters.toList()) {
         _acked(f);
       }
+      _sendGets();
+      return;
+    }
+    final get = _gets.remove(id);
+    if (get != null) {
+      get.timer?.cancel();
+      if (frame['done'] != 1) return _refuseGet(get);
+      // The records first, so whoever waits for a topic's acknowledgement
+      // finds its day there (a day with no record brings none).
+      for (final e in get.records.entries.toList()) {
+        if (get.topics.contains(e.key)) _deliver(e.key, e.value, true);
+      }
+      for (final t in get.topics.toList()) {
+        _acked(t);
+      }
       return;
     }
     final pending = _pending.remove(id);
@@ -301,6 +395,7 @@ class PageDoor implements PageDoorLink {
   /// A subscribe to a `zigdash/…` filter: acknowledged while the door is
   /// open, held while it waits, refused with no door or off the list.
   void subscribe(String filter) {
+    if (PageDoorTopics.isHistoryRecord(filter)) return _askDay(filter);
     if (_closed ||
         !PageDoorTopics.sendsOut(filter) ||
         _state == PageDoorState.noDoor) {
@@ -313,7 +408,16 @@ class PageDoor implements PageDoorLink {
     if (_state == PageDoorState.open) _acked(filter);
   }
 
-  void unsubscribe(String filter) => _filters.remove(filter);
+  void unsubscribe(String filter) {
+    _filters.remove(filter);
+    // A day nobody waits for any more: out of what is held and of any get
+    // in flight, whose end must not touch a later ask for the same day.
+    _days.remove(filter);
+    for (final g in _gets.values) {
+      g.topics.remove(filter);
+      g.records.remove(filter);
+    }
+  }
 
   @override
   Future<bool> send(
@@ -351,4 +455,13 @@ class _PendingOk {
     timer?.cancel();
     if (!done.isCompleted) done.complete(ok);
   }
+}
+
+/// One History get in flight: the day topics it asked for and the records
+/// that came so far.
+class _Get {
+  _Get(this.topics);
+  final Set<String> topics;
+  final records = <String, String>{};
+  Timer? timer;
 }

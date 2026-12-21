@@ -13499,6 +13499,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The hub will stop by itself'**
   String get remoteOffHubLater;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load history'**
+  String get historyLoadFailed;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the hub. Try again.'**
+  String get historyHubNotReached;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'History shows when you\'re at home'**
+  String get historyAway;
 }
 
 class _AppLocalizationsDelegate

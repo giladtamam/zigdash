@@ -765,13 +765,19 @@ void main() {
     });
   });
 
-  test('a day of History is not subscribed on a page: refused, and dropped at once', () {
+  // Stage 4: read by a get (page_door_get_test.dart), where stage 2
+  // refused it.
+  test('a day of History on a page is read by a get, and dropped at once when left', () {
     fakeAsync((async) {
       final page = _withEngine(async);
       final mgr = _connect(async, page);
       const day = 'zigdash/history/0x01/temperature/2026-12-21';
       mgr.subscribe(day);
-      expect(_asked(async, mgr, day), 'refused');
+      async.elapse(Duration.zero);
+      expect(_asked(async, mgr, day), 'acked');
+      expect(page.gets, [
+        [day],
+      ]);
       mgr.unsubscribe(day);
       // Gone, not held: nobody subscribed means it never completes.
       expect(_asked(async, mgr, day), 'waiting');

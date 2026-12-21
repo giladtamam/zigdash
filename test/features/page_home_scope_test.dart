@@ -1,7 +1,7 @@
 // What a home connected through Zigbee2MQTT's page is not offered
-// (docs/design/plus-all-z2m.md, Scope): gates, Alerts, History and Chat
-// stay with homes on their broker (and Home Assistant homes), even with
-// the Engine running on the page home. Each row of the Scope table: there
+// (docs/design/plus-all-z2m.md, Scope): gates, Alerts and Chat stay with
+// homes on their broker (and Home Assistant homes), even with the Engine
+// running on the page home. History is read over the page since stage 4. Each row of the Scope table: there
 // on a broker home and a Home Assistant home, gone on the page home.
 
 import 'dart:async';
@@ -69,7 +69,7 @@ enum _Kind {
   const _Kind(this.transport, this.offered);
   final ConnectionTransport transport;
 
-  /// Gates, Alerts and History are offered here.
+  /// Gates and Alerts are offered here.
   final bool offered;
   Matcher get shown => offered ? findsOneWidget : findsNothing;
 }
@@ -420,9 +420,8 @@ void main() {
         await tester.runAsync(() async => followed?.cancel());
       });
 
-      testWidgets('History: a reading\'s sheet ${kind.offered ? 'shows History' : 'asks for the broker, whatever the recorder says'}', (
-        tester,
-      ) async {
+      // Stage 4: History is on every transport, the page home included.
+      testWidgets('History: a reading\'s sheet shows History', (tester) async {
         final mgr = await _manager(tester, kind);
         await _pump(
           tester,
@@ -446,11 +445,8 @@ void main() {
             historyRetainedConfigProvider.overrideWith((ref, _) => Stream.value('')),
           ],
         );
-        expect(find.byKey(const Key('history-needs-broker')), kind.offered ? findsNothing : findsOneWidget);
-        if (!kind.offered) {
-          expect(find.text('History needs your MQTT broker'), findsOneWidget);
-          expect(find.byType(FilledButton), findsNothing);
-        }
+        expect(find.byKey(const Key('history-needs-broker')), findsNothing);
+        expect(find.textContaining('Only numbers shown on a dashboard are recorded'), findsOneWidget);
       });
     });
   }
@@ -610,8 +606,9 @@ void main() {
     });
 
     for (final kind in [_Kind.page, _Kind.broker]) {
-      testWidgets('History: a recorder heard while unknown is ${kind.offered ? 'kept in step once the home is read' : 'left alone'} '
-          '(${kind.name} home)', (tester) async {
+      // Stage 4: History is kept in step on every home, so nothing waits
+      // for the stored home to say which it is.
+      testWidgets('History: a recorder heard while unknown is kept in step (${kind.name} home)', (tester) async {
         final mgr = await _manager(tester, kind);
         final history = _HistorySpy();
         final stored = Completer<Connection?>();
@@ -633,12 +630,11 @@ void main() {
           ],
         );
         await tester.pump(const Duration(seconds: 5));
-        expect(history.published, isEmpty);
         stored.complete(_row(kind));
         await _settle(tester);
         await tester.pump(const Duration(seconds: 5));
         await _settle(tester);
-        expect(history.published, kind.offered ? contains('c1') : isEmpty);
+        expect(history.published, contains('c1'));
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 5));
       });
@@ -744,21 +740,28 @@ void main() {
       expect(find.text('home'), findsOneWidget);
     });
 
-    testWidgets('History: the recorder\'s list is not kept in step', (tester) async {
+    // Stage 4: as on a broker home.
+    testWidgets('History: the recorder\'s list is kept in step', (tester) async {
       final mgr = await _manager(tester, _Kind.page);
       final history = _HistorySpy();
+      final db = AppDatabase.test(NativeDatabase.memory());
+      addTearDown(db.close);
       await _pump(
         tester,
         mgr,
         const Scaffold(body: HistorySync(connectionId: 'c1')),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          appDatabaseProvider.overrideWithValue(db),
           historyRecorderOnlineProvider.overrideWith((ref, _) => Stream.value(true)),
           historyServiceProvider.overrideWithValue(history),
         ],
       );
       await tester.pump(const Duration(seconds: 5));
-      expect(history.published, isEmpty);
+      expect(history.published, ['c1']);
+      // The config it follows is let go 3 s after the tree is gone.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 4));
     });
 
     test('Alerts: the config topic stays outside the door', () {
