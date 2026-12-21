@@ -859,7 +859,7 @@ class _Now extends StatelessWidget {
     final theme = Theme.of(context);
     // A Home Assistant home keeps a URL: printed as it is, with no second
     // port after it.
-    final viaHa = transportOf(home.transport) == ConnectionTransport.homeAssistant;
+    final transport = transportOf(home.transport);
     final (icon, text) = !connected
         ? (Icons.cloud_off_outlined, l10n.remoteNowOffline)
         : switch (endpoint) {
@@ -868,9 +868,15 @@ class _Now extends StatelessWidget {
               Icons.vpn_lock_outlined,
               l10n.remoteNowOwn(home.remoteHost ?? home.host),
             ),
+            // At home each kind of home is reached its own way: only a
+            // broker home goes straight to its broker.
             _ => (
               Icons.home_outlined,
-              l10n.remoteNowHome(viaHa ? home.host : '${home.host}:${home.port}'),
+              switch (transport) {
+                ConnectionTransport.homeAssistant => l10n.remoteNowHomeHa(home.host),
+                ConnectionTransport.z2mPage => l10n.remoteNowHomePage('${home.host}:${home.port}'),
+                _ => l10n.remoteNowHome('${home.host}:${home.port}'),
+              },
             ),
           };
     final version = z2mVersion;

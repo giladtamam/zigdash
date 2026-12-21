@@ -1790,6 +1790,8 @@
   "haWhereOwnDomainHelp": "הכתובת שבה פותחים את Home Assistant מחוץ לבית, כמו ha.example.com. עם מנהרת Cloudflare, זה שם המארח שהגדרת ל-Home Assistant ב-Cloudflare. היא עובדת מכל מקום.",
   "remoteNowTitle": "איך הטלפון הזה מגיע לבית",
   "remoteNowHome": "בבית, ישירות לברוקר בכתובת {address}",
+  "remoteNowHomePage": "At home, through Zigbee2MQTT's page at {address}",
+  "remoteNowHomeHa": "At home, through Home Assistant at {address}",
   "remoteNowOwn": "מחוץ לבית, דרך הכתובת שלכם {address}",
   "remoteNowRelay": "מחוץ לבית, דרך הממסר של ZigDash",
   "remoteNowOffline": "אין כרגע חיבור לבית",

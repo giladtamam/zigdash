@@ -183,10 +183,15 @@ void Function() watchForZ2m(
   StreamSubscription<MqttRxMessage>? info;
   var asked = false;
   var over = false;
+  // The topic this holds on the manager, given back once.
+  String? held;
   void stop() {
     over = true;
     status?.cancel();
     info?.cancel();
+    final topic = held;
+    held = null;
+    if (topic != null) manager.unsubscribe(topic);
   }
 
   status = manager.status$.listen((s) async {
@@ -195,13 +200,13 @@ void Function() watchForZ2m(
     asked = true;
     final topic = '${await base() ?? _defaultBase}/bridge/info';
     if (over) return;
+    held = topic;
     info = manager.subscribe(topic).listen((m) {
       if (over || m.connectionGeneration < 0 || m.payload.isEmpty) return;
       if (manager.activeEndpoint == MqttEndpoint.relay) return;
       final hub = HubInfo.decode(m.payload);
       if (hub == null || hub.version.isEmpty) return;
       stop();
-      manager.unsubscribe(topic);
       onSeen();
     });
   });

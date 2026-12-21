@@ -236,7 +236,7 @@ test('a broker row with the broker away: err at once and nothing published; no e
   await z.engine.stop();
 });
 
-test('remote/set: to the handler in this process, never published or logged above debug, ok after it', async () => {
+test('remote/set: to the handler in this process, never published, its payload never logged, ok after it', async () => {
   const z = fakeZ2m();
   await z.engine.start();
   const connects = [];
@@ -264,6 +264,47 @@ test('remote/set: to the handler in this process, never published or logged abov
   assert.deepEqual(z.out, [{ id: 'cccccccc', err: 'frame' }]);
   assert.equal(z.engine.crashTimes.length, 0);
   assert.deepEqual(z.logged.filter((l) => !l.startsWith('debug:')), []);
+  await z.engine.stop();
+});
+
+test('remote/set through the door: one info line when Remote changes (on, off, another relay), with no secret in it', async () => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  z.engine.mqttConnect = () => { const c = new EventEmitter(); c.publish = () => {}; c.subscribe = () => {}; c.end = () => {}; return c; };
+  const cfg = { url: 'wss://U-IN-URL:P-IN-URL@relay.example.test:8443/PATH-TOKEN?token=Q-TOKEN', homeId: 'home-test-1', username: 'u-test', password: 'S3CRET-PASS', key: Buffer.alloc(32, 7).toString('base64') };
+  const secrets = [cfg.key, cfg.password, cfg.username, cfg.homeId, 'U-IN-URL', 'P-IN-URL', 'PATH-TOKEN', 'Q-TOKEN', 'token'];
+  const info = () => z.logged.filter((l) => l.startsWith('info:'));
+  const set = (id, body) => { z.logged.length = 0; z.frame({ id, t: 'zigdash/remote/set', p: JSON.stringify(body), r: false }); return info(); };
+  const clean = (lines) => { for (const l of lines) for (const s of secrets) assert.ok(!l.includes(s), `${s} in: ${l}`); };
+
+  let lines = set('aaaaaaaa', cfg);
+  assert.deepEqual(lines, ["info: ZigDash engine: remote control turned on, relay relay.example.test, asked through Zigbee2MQTT's page"]);
+  clean(lines);
+  // The same again: nothing changed, nothing said.
+  assert.deepEqual(set('bbbbbbbb', cfg), []);
+  // Another relay.
+  lines = set('cccccccc', { ...cfg, url: 'wss://other.example.test/PATH-TOKEN' });
+  assert.deepEqual(lines, ["info: ZigDash engine: remote control relay changed to other.example.test, asked through Zigbee2MQTT's page"]);
+  clean(lines);
+  // Off, and off again.
+  lines = set('dddddddd', { off: true });
+  assert.deepEqual(lines, ["info: ZigDash engine: remote control turned off, asked through Zigbee2MQTT's page"]);
+  assert.deepEqual(set('eeeeeeee', { off: true }), []);
+  // An address that can't be read is not quoted.
+  lines = set('ffffffff', { ...cfg, url: 'S3CRET-NOT-A-URL' });
+  assert.deepEqual(lines, ["info: ZigDash engine: remote control turned on, relay unknown, asked through Zigbee2MQTT's page"]);
+  // Off again, then garbage: it changes nothing and says nothing.
+  assert.deepEqual(set('gggggggg', { off: true }).length, 1);
+  z.logged.length = 0;
+  z.frame({ id: 'hhhhhhhh', t: 'zigdash/remote/set', p: '{not json', r: false });
+  assert.deepEqual(info(), []);
+  // From the broker (a phone on the home's broker), as before: no line.
+  z.logged.length = 0;
+  z.mqttIn('zigdash/remote/set', JSON.stringify(cfg));
+  assert.ok(z.engine.remote);
+  assert.deepEqual(info(), []);
+  z.mqttIn('zigdash/remote/set', '{"off":true}');
+  assert.deepEqual(info(), []);
   await z.engine.stop();
 });
 
