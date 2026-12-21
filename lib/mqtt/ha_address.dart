@@ -165,7 +165,8 @@ final _typedPort = RegExp(
 final _ipv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
 
 /// Names only a home network knows; anything else with a dot is remote.
-const _homeSuffixes = ['.local', '.lan', '.home', '.internal', '.home.arpa'];
+const homeNameSuffixes = ['.local', '.lan', '.home', '.internal', '.home.arpa'];
+const _homeSuffixes = homeNameSuffixes;
 
 /// Whether [host] is a domain name reached over the internet, rather than
 /// an IP address or a name only the home network knows.

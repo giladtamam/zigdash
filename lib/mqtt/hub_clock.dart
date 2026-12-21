@@ -240,8 +240,16 @@ class HubClock {
     () async {
       try {
         await _mgr.subscribedOn(hubClockPongTopic).timeout(subackWait);
-      } catch (_) {
+      } on TimeoutException {
         // Ping anyway: a lost pong is sent again.
+      } catch (_) {
+        // Refused (a page home, a broker's ACL): no pong can come, so
+        // there is no hub clock here and nobody waits for one.
+        if (token != _token || !_round) return;
+        _measuredAt = _elapsed();
+        _cancelRound();
+        _demandDone();
+        return;
       }
       if (token == _token && _round) _ping(token);
     }();

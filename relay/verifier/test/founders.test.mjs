@@ -186,7 +186,8 @@ test('founders\' passes, against a real broker', { skip }, async (t) => {
     assert.deepEqual(await internal('GET', '/v1/internal/home/0000000000000000'), { status: 404, body: { error: 'unknown' } });
     const purchase = await api('POST', '/v1/homes', { purchaseToken: 'test-pro-STATUS' });
     assert.deepEqual((await api('GET', `/v1/homes/${purchase.body.homeId}`, undefined, { auth: purchase.body.phone })).body, { kind: null, expires_at: null, ended: false });
-    assert.equal(purchase.body.kind, undefined, 'a purchase\'s answer is unchanged');
+    // Since Plus (docs/design/pro-subscription.md, R5) a purchase's answer says its kind too: null, with no end.
+    assert.deepEqual([purchase.body.kind, purchase.body.expires_at], [null, null]);
   });
 
   await t.test('reissue: a lost founder\'s new code joins the same Home, with the same end', async () => {
@@ -282,12 +283,12 @@ test('founders\' passes, against a real broker', { skip }, async (t) => {
     assert.deepEqual(await up({ purchaseToken: 'free-user', store: 'play' }), { status: 402, body: { error: 'no_purchase' } });
     await api('POST', '/v1/homes', { purchaseToken: 'test-pro-TAKEN' });
     assert.deepEqual(await up({ purchaseToken: 'test-pro-TAKEN', store: 'play' }), { status: 409, body: { error: 'purchase_has_home' } });
-    assert.deepEqual(await up({ purchaseToken: 'test-pro-UP', store: 'play' }), { status: 200, body: { kind: null } });
+    assert.deepEqual(await up({ purchaseToken: 'test-pro-UP', store: 'play' }), { status: 200, body: { kind: null, expires_at: null } });
     assert.deepEqual((await api('GET', `/v1/homes/${H}`, undefined, { auth: phone })).body, { kind: null, expires_at: null, ended: false });
     assert.ok(await canConnect(hubLogin));
     assert.ok((await chatRoleTopics()).includes(client.request_topic));
     assert.deepEqual(pushes.map((p) => [p.path, p.home]), [['/v1/internal/home-changed', H]]);
-    assert.deepEqual(await up({ purchaseToken: 'test-pro-UP', store: 'play' }), { status: 200, body: { kind: null } }, 'a retry is fine');
+    assert.deepEqual(await up({ purchaseToken: 'test-pro-UP', store: 'play' }), { status: 200, body: { kind: null, expires_at: null } }, 'a retry is fine');
     const repair = await api('POST', '/v1/homes', { purchaseToken: 'test-pro-UP' });
     assert.equal(repair.body.homeId, H, 'the purchase now pairs with this Home');
     assert.equal((await api('POST', `/v1/homes/${H}/chat-ticket`, client, { auth: phone })).status, 400, 'a purchase Home\'s ticket needs its token again');

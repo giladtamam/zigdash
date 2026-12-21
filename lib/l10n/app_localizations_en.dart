@@ -5714,6 +5714,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'At home, through Zigbee2MQTT\'s page at $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'At home, through Home Assistant at $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Away, through your own address $address';
   }
@@ -6823,6 +6833,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peopleOwned => 'This home already has an owner.';
 
   @override
+  String get peopleNotOffered => 'People is set up by an installer for now.';
+
+  @override
   String get peopleTurningOn => 'Turning People on…';
 
   @override
@@ -7321,6 +7334,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String gateHistoryToday(int count) {
+    return '$count today';
+  }
+
+  @override
   String get peopleBrokerAddLogin =>
       'Your hub lets anyone in. Add a user and password on your hub, then type them here.';
 
@@ -7604,4 +7622,213 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Couldn\'t reach the App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash is free and open source, built by one person. Plus keeps the app and its servers going.';
+
+  @override
+  String get plusGetRemote =>
+      'Remote control from anywhere, through the ZigDash relay';
+
+  @override
+  String get plusGetChat => 'Chat';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price a month';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price a year';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return '$days days free, then $price a month';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return '$days days free, then $price a year';
+  }
+
+  @override
+  String get plusRenews => 'Renews until you cancel.';
+
+  @override
+  String get plusManage => 'Manage in Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'After a change in Google Play, open ZigDash once.';
+
+  @override
+  String get plusOwner => 'You have everything, for good.';
+
+  @override
+  String get plusOn => 'ZigDash Plus is on.';
+
+  @override
+  String get plusAbout => 'Remote control, longer history and more';
+
+  @override
+  String get plusPending =>
+      'Your payment is waiting in Google Play. Plus turns on when it goes through.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play can\'t sell Plus on this phone right now.';
+
+  @override
+  String get plusTrialKeep => 'Keep it with Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Your plan ended. Everything is kept until $date.';
+  }
+
+  @override
+  String get plusEndedNoDate => 'Your plan ended. Everything is kept for now.';
+
+  @override
+  String get plusGet => 'Get Plus';
+
+  @override
+  String get plusSee => 'See Plus';
+
+  @override
+  String get plusPaymentFailed => 'Your payment didn\'t go through.';
+
+  @override
+  String get plusFixInPlay => 'Fix it in Google Play';
+
+  @override
+  String get peoplePlanEnded => 'This home\'s plan has ended. Tell the owner.';
+
+  @override
+  String get plusHomeBack => 'This home is back on.';
+
+  @override
+  String get plusHomeTaken => 'Your Plus already runs another home.';
+
+  @override
+  String get plusHomeFailed =>
+      'Couldn\'t bring this home back. Try again later.';
+
+  @override
+  String get plusHistoryLocked => 'Longer history is part of ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Readings on the clock, wake on motion, the night schedule and alarms are part of ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash is free and open source, built by one person. Plus gives unlimited automations, history for 7 and 30 days and the wall tablet extras. Your automations keep running whatever you choose.';
+
+  @override
+  String get plusRemoteNeeds => 'Remote control is part of Plus.';
+
+  @override
+  String get plusChatRowNo => 'Part of ZigDash Plus';
+
+  @override
+  String get plusStepNeeded => 'By the month or the year';
+
+  @override
+  String get plusWayRelayBody =>
+      'Through ZigDash\'s encrypted relay. No VPN, nothing to open on your router. Part of Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Control this home from anywhere, with Plus';
+
+  @override
+  String get plusSetUp => 'Set up with Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Your founder\'s pass ends on $date. ZigDash Plus keeps remote control and Chat, with nothing to set up again.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Your founder\'s pass ended on $date. ZigDash Plus brings remote control and Chat back, with nothing to set up again.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Your founder\'s pass ended. ZigDash Plus brings remote control and Chat back, with nothing to set up again.';
+
+  @override
+  String get plusUseTitle => 'Use your Plus purchase for this Home?';
+
+  @override
+  String get plusUseBody =>
+      'Remote control and Chat for this Home move to your Plus purchase: the same phones and Chat links, nothing to set up again. A purchase covers one Home.';
+
+  @override
+  String get plusUse => 'Use Plus for this Home';
+
+  @override
+  String get plusTrialStartedTitle => 'Your trial is on for 14 days';
+
+  @override
+  String get plusTrialEndingTitle => 'Your trial ends in 2 days';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'After it ends, everything you set up stays; the week and month views and new automations past three need Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play doesn\'t confirm a ZigDash Plus purchase for this Home.';
+
+  @override
+  String get plusTerms => 'Terms of use';
+
+  @override
+  String get engineUpdateTitle => 'Update ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Update';
+
+  @override
+  String get remoteStepEngineUpdate => 'Update the Engine';
+
+  @override
+  String get remoteNeedsBroker => 'Remote needs your MQTT broker here';
+
+  @override
+  String get alertsNeedBroker => 'Alerts need your MQTT broker';
+
+  @override
+  String get historyNeedsBroker => 'History needs your MQTT broker';
+
+  @override
+  String get remoteHubNotReached =>
+      'Couldn\'t reach the hub. Tap Reconnect hub.';
+
+  @override
+  String get remoteOnAtHome => 'Turn Remote on at home';
+
+  @override
+  String get remoteOffHubLater => 'The hub will stop by itself';
+
+  @override
+  String get historyLoadFailed => 'Couldn\'t load history';
+
+  @override
+  String get historyHubNotReached => 'Couldn\'t reach the hub. Try again.';
+
+  @override
+  String get historyAway => 'History shows when you\'re at home';
 }

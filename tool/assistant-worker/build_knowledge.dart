@@ -226,7 +226,7 @@ void main(List<String> args) {
       'proFreeTitle', 'proOnce', 'remotePlayOnly',
     ])),
     Section('Remote control', 'The Remote control screen.', claim([
-      'remoteIntroTitle', 'connRemoteHostHint', 'remoteNeedsEngine', 'remoteUnfitHa', 'remoteUnfitZ2m',
+      'remoteIntroTitle', 'connRemoteHostHint', 'remoteNeedsEngine', 'remoteOnAtHome',
     ])),
     Section('Wall tablet and kiosk', 'The Wall display sheet.', claim([
       'wallKeepOn', 'wallAlarmsTitle', 'kioskLock', 'kioskPinForgotBody',

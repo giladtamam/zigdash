@@ -103,7 +103,7 @@ export const maskNumber = (number) => number.slice(0, 6) + '*'.repeat(Math.max(0
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 /** The invite and member routes on [db] for [people] (createPeople's) and [signin] (createSignin's); [notices] createNotices's, or null. */
-export function createInvites(db, people, signin, { now = Date.now, notices = null, inviteBase = INVITE_BASE } = {}) {
+export function createInvites(db, people, signin, { now = Date.now, notices = null, inviteBase = INVITE_BASE, planEnded = () => false } = {}) {
   db.exec(`
     create table if not exists people_invites (id text primary key, home text, hash text unique, contact text, name text,
       created integer, expires_at integer, used_at integer, revoked_at integer);
@@ -353,7 +353,11 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
         return send(res, 200, { home, name });
       }
 
-      if (route === 'POST /v1/people/invites') return reply(await invite(signed, json, address));
+      if (route === 'POST /v1/people/invites') {
+        // A plus Home whose plan ended invites nobody new; listing, revoking and removing still work.
+        if (planEnded(home)) return send(res, 402, { error: 'plan_ended' });
+        return reply(await invite(signed, json, address));
+      }
       if (route === 'GET /v1/people/invites') {
         const invites = db.prepare(`select * from people_invites where home = ? and contact <> '' and ${openInvite} order by created`).all(home, now())
           .map((i) => ({ id: i.id, name: i.name, contact_masked: maskContact(contactByKey(i.contact), maskNumber), expires: i.expires_at }));

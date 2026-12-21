@@ -1,1 +1,1 @@
-Schnelles Zigbee2MQTT-Dashboard. Steuere dein Zuhause von überall, ohne Abo.
+Schnelles Zigbee2MQTT-Dashboard. Steuere dein Zuhause von überall.

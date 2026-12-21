@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/last_known/last_known_store.dart';
 import '../../mqtt/net_switch.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../remote/plan_keeper.dart';
 import 'network_watcher.dart';
 
 /// Forces every live [MqttManager] to reconnect when the app returns to the
@@ -32,6 +33,9 @@ class _AppLifecycleReconnectorState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ref.read(networkWatcherProvider);
+    // Play build: keeps a plus Home bound to this phone's subscription, at
+    // the start and at every resume (pro-subscription.md). Nothing else.
+    ref.read(planKeeperRunnerProvider);
   }
 
   @override

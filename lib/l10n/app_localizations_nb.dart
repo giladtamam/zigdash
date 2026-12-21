@@ -5717,6 +5717,16 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'Hjemme, via Zigbee2MQTT-siden på $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'Hjemme, via Home Assistant på $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Borte, via din egen adresse $address';
   }
@@ -6827,6 +6837,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get peopleOwned => 'Dette hjemmet har allerede en eier.';
 
   @override
+  String get peopleNotOffered =>
+      'People settes foreløpig opp av en installatør.';
+
+  @override
   String get peopleTurningOn => 'Slår på People…';
 
   @override
@@ -7326,6 +7340,11 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String gateHistoryToday(int count) {
+    return '$count i dag';
+  }
+
+  @override
   String get peopleBrokerAddLogin =>
       'Huben din slipper inn hvem som helst. Legg til en bruker og et passord på huben, og skriv dem inn her.';
 
@@ -7610,4 +7629,215 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Fikk ikke kontakt med App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash er gratis og åpen kildekode, laget av én person. Plus holder appen og serverne i gang.';
+
+  @override
+  String get plusGetRemote =>
+      'Fjernstyring fra hvor som helst, gjennom ZigDash-reléet';
+
+  @override
+  String get plusGetChat => 'Chat';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price per måned';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price per år';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return '$days dager gratis, deretter $price per måned';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return '$days dager gratis, deretter $price per år';
+  }
+
+  @override
+  String get plusRenews => 'Fornyes til du sier opp.';
+
+  @override
+  String get plusManage => 'Administrer i Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'Etter en endring i Google Play, åpne ZigDash én gang.';
+
+  @override
+  String get plusOwner => 'Du har alt, for godt.';
+
+  @override
+  String get plusOn => 'ZigDash Plus er på.';
+
+  @override
+  String get plusAbout => 'Fjernstyring, lengre historikk og mer';
+
+  @override
+  String get plusPending =>
+      'Betalingen din venter i Google Play. Plus slås på når den går gjennom.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play kan ikke selge Plus på denne telefonen akkurat nå.';
+
+  @override
+  String get plusTrialKeep => 'Behold det med Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Abonnementet ditt er avsluttet. Alt beholdes til $date.';
+  }
+
+  @override
+  String get plusEndedNoDate =>
+      'Abonnementet ditt er avsluttet. Alt beholdes inntil videre.';
+
+  @override
+  String get plusGet => 'Få Plus';
+
+  @override
+  String get plusSee => 'Se Plus';
+
+  @override
+  String get plusPaymentFailed => 'Betalingen din gikk ikke gjennom.';
+
+  @override
+  String get plusFixInPlay => 'Fiks det i Google Play';
+
+  @override
+  String get peoplePlanEnded =>
+      'Abonnementet til dette hjemmet er avsluttet. Si fra til eieren.';
+
+  @override
+  String get plusHomeBack => 'Dette hjemmet er på igjen.';
+
+  @override
+  String get plusHomeTaken => 'Plus er allerede i bruk for et annet hjem.';
+
+  @override
+  String get plusHomeFailed =>
+      'Kunne ikke slå på dette hjemmet igjen. Prøv igjen senere.';
+
+  @override
+  String get plusHistoryLocked => 'Lengre historikk er en del av ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Målinger på klokken, vekking ved bevegelse, nattplanen og alarmer er en del av ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash er gratis og åpen kildekode, laget av én person. Plus gir ubegrenset antall automasjoner, historikk for 7 og 30 dager og ekstrafunksjonene for veggnettbrettet. Automasjonene dine fortsetter å kjøre uansett hva du velger.';
+
+  @override
+  String get plusRemoteNeeds => 'Fjernstyring er en del av Plus.';
+
+  @override
+  String get plusChatRowNo => 'En del av ZigDash Plus';
+
+  @override
+  String get plusStepNeeded => 'Per måned eller per år';
+
+  @override
+  String get plusWayRelayBody =>
+      'Via ZigDash sitt krypterte relé. Ingen VPN, ingenting å åpne i ruteren. En del av Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Styr dette hjemmet fra hvor som helst, med Plus';
+
+  @override
+  String get plusSetUp => 'Sett opp med Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Grunnleggerpasset ditt slutter $date. Med ZigDash Plus beholder du fjernstyring og Chat, uten å sette opp noe på nytt.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Grunnleggerpasset ditt sluttet $date. ZigDash Plus gir deg fjernstyring og Chat tilbake, uten å sette opp noe på nytt.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Grunnleggerpasset ditt er slutt. ZigDash Plus gir deg fjernstyring og Chat tilbake, uten å sette opp noe på nytt.';
+
+  @override
+  String get plusUseTitle => 'Bruke Plus-kjøpet ditt for dette hjemmet?';
+
+  @override
+  String get plusUseBody =>
+      'Fjernstyring og Chat for dette hjemmet flyttes til Plus-kjøpet ditt: de samme telefonene og Chat-koblingene, ingenting å sette opp på nytt. Ett kjøp dekker ett hjem.';
+
+  @override
+  String get plusUse => 'Bruk Plus for dette hjemmet';
+
+  @override
+  String get plusTrialStartedTitle => 'Prøveperioden din er på i 14 dager';
+
+  @override
+  String get plusTrialEndingTitle => 'Prøveperioden din slutter om 2 dager';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Etterpå blir alt du har satt opp, værende; uke- og månedsvisningen og nye automasjoner utover tre krever Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play bekrefter ikke et kjøp av ZigDash Plus for dette hjemmet.';
+
+  @override
+  String get plusTerms => 'Bruksvilkår';
+
+  @override
+  String get engineUpdateTitle => 'Oppdater ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Oppdater';
+
+  @override
+  String get remoteStepEngineUpdate => 'Oppdater Engine';
+
+  @override
+  String get remoteNeedsBroker => 'Her trenger fjernstyring MQTT-megleren din';
+
+  @override
+  String get alertsNeedBroker => 'Varsler trenger MQTT-megleren din';
+
+  @override
+  String get historyNeedsBroker => 'Historikk trenger MQTT-megleren din';
+
+  @override
+  String get remoteHubNotReached =>
+      'Nådde ikke huben. Trykk på Koble til huben igjen.';
+
+  @override
+  String get remoteOnAtHome => 'Slå på fjernstyring hjemme';
+
+  @override
+  String get remoteOffHubLater => 'Huben stopper av seg selv';
+
+  @override
+  String get historyLoadFailed => 'Kunne ikke laste historikken';
+
+  @override
+  String get historyHubNotReached => 'Nådde ikke huben. Prøv igjen.';
+
+  @override
+  String get historyAway => 'Historikken vises når du er hjemme';
 }

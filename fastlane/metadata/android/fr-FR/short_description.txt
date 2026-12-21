@@ -1,1 +1,1 @@
-Tableau de bord Zigbee2MQTT rapide. Pilotez votre maison de partout, sans abo.
+Tableau de bord Zigbee2MQTT rapide. Pilotez votre maison de partout.

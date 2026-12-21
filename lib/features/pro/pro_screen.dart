@@ -5,8 +5,10 @@ import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../data/repositories/connection_repo.dart';
 import '../../l10n/app_localizations.dart';
-import '../../remote/remote_setup.dart' show remoteFits;
+import '../../remote/remote_setup.dart' show peopleFits, remoteFits;
+import '../../remote/z2m_seen.dart';
 import '../onboarding/demo_service.dart' show isDemoConnection;
+import 'plus_screen.dart';
 import 'pro.dart';
 import 'pro_trial.dart';
 import 'pro_trial_card.dart' show proTrialDaysLeftText;
@@ -22,19 +24,36 @@ Future<void> openPro(BuildContext context, {required ProFrom from}) {
   // "The sale has ended" belongs to the visit in which the tap found it
   // gone, not to every later one.
   scope.read(proSaleEndedProvider.notifier).state = false;
-  return Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => ProScreen(from: from)));
+  // The Play build sells ZigDash Plus (docs/design/pro-subscription.md):
+  // every door that led to the Pro screen leads to the Plus screen there.
+  final plus = scope.read(proPlusBuildProvider);
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => plus ? PlusScreen(from: from) : ProScreen(from: from),
+    ),
+  );
 }
 
 /// Whether the Pro screen may promise remote control on this phone (3.4.4):
-/// not when every real home here is one the relay can't serve (carried by
-/// Home Assistant or by Zigbee2MQTT's page). No home yet counts as yes.
+/// not when every real home here is one it can't work for ([remoteFits]:
+/// a Home Assistant home with no Zigbee2MQTT seen). No home yet counts as
+/// yes.
 final proRemoteLineProvider = Provider.autoDispose<bool>((ref) {
   final homes = ref.watch(connectionsStreamProvider).valueOrNull;
   if (homes == null) return true;
   final real = homes.where((h) => !isDemoConnection(h.host));
-  return real.isEmpty || real.any(remoteFits);
+  final seen = ref.watch(haZ2mSeenProvider);
+  return real.isEmpty || real.any((h) => remoteFits(h, seen));
+});
+
+/// Whether the Plus screen may promise Chat on this phone: as
+/// [proRemoteLineProvider], by People's rule ([peopleFits]), since Chat
+/// stays with homes on their own broker.
+final proPeopleLineProvider = Provider.autoDispose<bool>((ref) {
+  final homes = ref.watch(connectionsStreamProvider).valueOrNull;
+  if (homes == null) return true;
+  final real = homes.where((h) => !isDemoConnection(h.host));
+  return real.isEmpty || real.any(peopleFits);
 });
 
 /// What Pro adds, what stays free, and why it exists: ZigDash is open

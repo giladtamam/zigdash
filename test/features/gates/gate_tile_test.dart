@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
+import 'package:zigdash/core/theme/signal_colors.dart';
 import 'package:zigdash/features/gates/gate_tile.dart';
 import 'package:zigdash/features/gates/gate_tile_view.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -17,6 +18,8 @@ Future<void> _pump(
   Locale locale = const Locale('en'),
   bool animations = true,
   Widget Function(Widget tile)? wrap,
+  GatePressRun? run,
+  num? pressSeconds,
 }) => tester.pumpWidget(
   MaterialApp(
     theme: AppTheme.light(),
@@ -37,6 +40,8 @@ Future<void> _pump(
             onPress: onPress,
             onHoldPress: onHoldPress,
             onOpenDetails: onOpenDetails,
+            run: run,
+            pressSeconds: pressSeconds,
           ),
         ),
       ),
@@ -953,6 +958,451 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('the press you can see (gate-polish.md §2)', () {
+    const pressing = GateTileView(GateChip.closed, GateAction.pressing);
+    const pressed = GateTileView(GateChip.opening, GateAction.pressed);
+    final line = find.byKey(const Key('gate-press-line'));
+    final glow = find.byKey(const Key('gate-press-glow'));
+    // The client's clock (GatePressClient.now), moved by hand.
+    var clock = Duration.zero;
+    GatePressRun runAt(Duration at, {bool late = false}) =>
+        (at: at, now: () => clock, late: late);
+    setUp(() => clock = Duration.zero);
+    // An animation ends at the first frame after its time (a frame exactly
+    // at its end still draws it), as on a phone, 16 ms later.
+    const frame = Duration(milliseconds: 16);
+
+    double lineDone(WidgetTester tester) =>
+        tester.getSize(line).width /
+        tester.getSize(find.byType(FilledButton)).width;
+    double opacityOf(WidgetTester tester, Finder f) => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(of: f, matching: find.byType(AnimatedOpacity)).first,
+        )
+        .opacity;
+    // The glow fades by its shadow's own colour (no opacity over a blur).
+    double glowAlpha(WidgetTester tester) =>
+        (tester.widget<DecoratedBox>(glow).decoration as BoxDecoration)
+            .boxShadow!
+            .single
+            .color
+            .a;
+    Material fill(WidgetTester tester) => tester.widget<Material>(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.byType(Material),
+      ),
+    );
+
+    testWidgets('Pressing… stays grey with no tick; on the ok the fill turns '
+        'the action colour at once, with a tick, and the label follows', (
+      tester,
+    ) async {
+      await _pump(tester, pressing);
+      final roles = SignalColors.of(tester.element(find.byType(GateTile)));
+      expect(find.text('Pressing…'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNothing);
+      expect(fill(tester).color, isNot(roles.active));
+
+      await _pump(tester, pressed);
+      expect(find.text('Pressed'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(fill(tester).color, roles.active);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        DefaultTextStyle.of(tester.element(find.text('Pressed'))).style.color,
+        roles.onActive,
+      );
+      // No run (a press from another phone, or the page's): no line.
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets("a relay's press: a line along the bottom edge for its press "
+        'time, then the line and the glow fade out', (tester) async {
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      expect(lineDone(tester), 0);
+      expect(glowAlpha(tester), closeTo(0.4, 0.001));
+
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(lineDone(tester), closeTo(0.5, 0.01));
+      final button = tester.getRect(find.byType(FilledButton));
+      final drawn = tester.getRect(line);
+      expect(drawn.height, 3);
+      expect(drawn.bottom, button.bottom);
+      expect(drawn.left, button.left);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(frame);
+      expect(lineDone(tester), 1);
+      expect(opacityOf(tester, line), 0);
+
+      // Half way through the fade the glow is half as strong.
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(glowAlpha(tester), closeTo(0.2, 0.01));
+
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(frame);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+      expect(find.text('Pressed'), findsOneWidget);
+    });
+
+    testWidgets('built 0.4 s after the press (the page opened then): the line '
+        'starts at 40 % and ends on time', (tester) async {
+      clock = const Duration(milliseconds: 400);
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      expect(lineDone(tester), closeTo(0.4, 0.01));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(frame);
+      expect(opacityOf(tester, line), 0);
+    });
+
+    testWidgets('the same press built again does not start the line again; '
+        'a new press does', (tester) async {
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      await tester.pump(const Duration(milliseconds: 500));
+      clock = const Duration(milliseconds: 500);
+      await _pump(tester, pressed, run: runAt(Duration.zero), pressSeconds: 1);
+      expect(lineDone(tester), closeTo(0.5, 0.01));
+
+      await _pump(
+        tester,
+        pressed,
+        run: runAt(const Duration(milliseconds: 500)),
+        pressSeconds: 1,
+      );
+      expect(lineDone(tester), 0);
+      expect(opacityOf(tester, line), 1);
+    });
+
+    testWidgets('under a page (tickers off) the line waits; back on, it is '
+        'where the clock says, and it still ends on time', (tester) async {
+      var tickers = false;
+      Widget wrap(Widget tile) => TickerMode(enabled: tickers, child: tile);
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      clock = const Duration(milliseconds: 600);
+      tickers = true;
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      expect(lineDone(tester), closeTo(0.6, 0.01));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(frame);
+      expect(opacityOf(tester, line), 0);
+    });
+
+    testWidgets('back after the line would have ended: no line, no glow, '
+        'nothing fades', (tester) async {
+      var tickers = false;
+      Widget wrap(Widget tile) => TickerMode(enabled: tickers, child: tile);
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      await tester.pump(const Duration(milliseconds: 1500));
+      clock = const Duration(milliseconds: 1500);
+      tickers = true;
+      await _pump(
+        tester,
+        pressed,
+        wrap: wrap,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(line, findsNothing);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+    });
+
+    testWidgets('an ok that came after "no answer": the tick, no line, no '
+        'glow (the relay was done long ago)', (tester) async {
+      await _pump(
+        tester,
+        pressed,
+        run: runAt(Duration.zero, late: true),
+        pressSeconds: 1,
+      );
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets('a controller (no press time): the tick, no line', (
+      tester,
+    ) async {
+      await _pump(tester, pressed, run: runAt(Duration.zero));
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets('animations off: the tick and the colour, no line, no glow', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        pressed,
+        animations: false,
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      final roles = SignalColors.of(tester.element(find.byType(GateTile)));
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(fill(tester).color, roles.active);
+      expect(line, findsNothing);
+      expect(glow, findsNothing);
+    });
+
+    testWidgets('Hebrew: the line runs from the right', (tester) async {
+      await _pump(
+        tester,
+        pressed,
+        locale: const Locale('he'),
+        run: runAt(Duration.zero),
+        pressSeconds: 1,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      final button = tester.getRect(find.byType(FilledButton));
+      final drawn = tester.getRect(line);
+      expect(drawn.right, button.right);
+      expect(drawn.left, closeTo(button.center.dx, 1));
+    });
+
+    testWidgets("the header is read once when a press's outcome comes, not "
+        'while it is on its way', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, pressing, onOpenDetails: () {});
+      expect(
+        tester.getSemantics(find.text('Gate')),
+        isSemantics(isButton: true, isLiveRegion: false),
+      );
+      await _pump(tester, pressed.asOutcome, onOpenDetails: () {});
+      expect(
+        tester.getSemantics(find.text('Gate')),
+        isSemantics(
+          label: 'Gate\nOpening',
+          isButton: true,
+          isLiveRegion: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    // TalkBack keeps its focus on a node only while that node lives. One
+    // that went with the tap's button sent the focus to the gate's name on
+    // a phone, which read the outcome a second time.
+    group('the button keeps one screen-reader node through a press', () {
+      const mayClose = 'May stop or close the gate';
+
+      // The node a phone's screen reader gets: a merged node goes to it as
+      // the node it is merged into, with the label and actions under it.
+      SemanticsFinder readerNode(String label) => find.semantics.byPredicate(
+        (node) =>
+            !node.isMergedIntoParent && node.getSemanticsData().label == label,
+      );
+
+      Future<int> nodeAfter(
+        WidgetTester tester,
+        GateTileView view,
+        String label,
+      ) async {
+        await _pump(
+          tester,
+          view,
+          onPress: () {},
+          onHoldPress: () {},
+          onOpenDetails: () {},
+          run: view.action == GateAction.pressed ? runAt(Duration.zero) : null,
+          pressSeconds: 1,
+        );
+        final nodes = readerNode(label).evaluate();
+        expect(nodes, hasLength(1), reason: label);
+        return nodes.single.id;
+      }
+
+      testWidgets('Open gate, Pressing…, Pressed (with its line), Open gate', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final id = await nodeAfter(
+          tester,
+          const GateTileView(GateChip.closed, GateAction.tap),
+          'Open gate',
+        );
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(await nodeAfter(tester, pressed.asOutcome, 'Pressed'), id);
+        expect(line, findsOneWidget);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(GateChip.closed, GateAction.tap),
+            'Open gate',
+          ),
+          id,
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('Open gate, Pressing…, Try again', (tester) async {
+        final semantics = tester.ensureSemantics();
+        final id = await nodeAfter(
+          tester,
+          const GateTileView(GateChip.open, GateAction.tap),
+          'Open gate',
+        );
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(
+              GateChip.notPressed,
+              GateAction.tryAgain,
+            ).asOutcome,
+            'Try again',
+          ),
+          id,
+        );
+        semantics.dispose();
+      });
+
+      testWidgets('one tap: Press, Pressing…, Pressed, Press', (tester) async {
+        final semantics = tester.ensureSemantics();
+        const press = 'Press the gate. $mayClose';
+        final id = await nodeAfter(tester, pressView, press);
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(GateChip.pressed, GateAction.pressed).asOutcome,
+            'Pressed',
+          ),
+          id,
+        );
+        expect(await nodeAfter(tester, pressView, press), id);
+        semantics.dispose();
+      });
+
+      testWidgets('the hold: Hold, Pressing…, Pressed, Hold', (tester) async {
+        final semantics = tester.ensureSemantics();
+        const hold = 'Long-press to press the gate. $mayClose';
+        const holdView = GateTileView(
+          GateChip.noSensor,
+          GateAction.hold,
+          GateWarning.mayClose,
+        );
+        final id = await nodeAfter(tester, holdView, hold);
+        expect(await nodeAfter(tester, pressing, 'Pressing…'), id);
+        expect(
+          await nodeAfter(
+            tester,
+            const GateTileView(GateChip.pressed, GateAction.pressed).asOutcome,
+            'Pressed',
+          ),
+          id,
+        );
+        expect(await nodeAfter(tester, holdView, hold), id);
+        semantics.dispose();
+      });
+
+      testWidgets('the one node still presses: an enabled button on Open '
+          'gate, Try again and Press (a tap) and on the hold (a long press); '
+          "a disabled one on Pressing… and Pressed", (tester) async {
+        final semantics = tester.ensureSemantics();
+        var taps = 0;
+        var held = 0;
+        Future<void> pump(GateTileView view) => _pump(
+          tester,
+          view,
+          onPress: () => taps++,
+          onHoldPress: () => held++,
+        );
+        Matcher enabledButton({bool tap = false, bool longPress = false}) =>
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: tap,
+              hasLongPressAction: longPress,
+            );
+
+        await pump(const GateTileView(GateChip.closed, GateAction.tap));
+        expect(
+          readerNode('Open gate').evaluate().single,
+          enabledButton(tap: true),
+        );
+        tester.semantics.tap(readerNode('Open gate'));
+        expect(taps, 1);
+
+        await pump(
+          const GateTileView(GateChip.notPressed, GateAction.tryAgain),
+        );
+        expect(
+          readerNode('Try again').evaluate().single,
+          enabledButton(tap: true),
+        );
+        tester.semantics.tap(readerNode('Try again'));
+        expect(taps, 2);
+
+        await pump(pressView);
+        const press = 'Press the gate. $mayClose';
+        expect(readerNode(press).evaluate().single, enabledButton(tap: true));
+        tester.semantics.tap(readerNode(press));
+        expect(held, 1);
+
+        await pump(
+          const GateTileView(
+            GateChip.noSensor,
+            GateAction.hold,
+            GateWarning.mayClose,
+          ),
+        );
+        const hold = 'Long-press to press the gate. $mayClose';
+        expect(
+          readerNode(hold).evaluate().single,
+          enabledButton(longPress: true),
+        );
+        tester.semantics.longPress(readerNode(hold));
+        expect(held, 2);
+        expect(taps, 2);
+
+        for (final (view, label) in [
+          (pressing, 'Pressing…'),
+          (pressed, 'Pressed'),
+        ]) {
+          await pump(view);
+          expect(
+            readerNode(label).evaluate().single,
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: false,
+              hasTapAction: false,
+              hasLongPressAction: false,
+            ),
+          );
+        }
+        semantics.dispose();
+      });
     });
   });
 }

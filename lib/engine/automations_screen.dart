@@ -8,6 +8,7 @@ import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
 import '../features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
+import '../features/pro/pro.dart' show plusSoldIn;
 import '../features/pro/pro_screen.dart';
 import '../core/analytics/analytics.dart';
 import '../alerts/alerts_hint_card.dart';
@@ -222,6 +223,7 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
       case HubEnginePhase.running:
       case HubEnginePhase.unreachable:
       case HubEnginePhase.needsBroker:
+      case HubEnginePhase.needsUpdate:
       // 1.5: the Demo home has no hub: nothing to count as Engine setup.
       case HubEnginePhase.demo:
         break;
@@ -290,17 +292,26 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   /// The consent buttons: rules waiting for the Engine are asked about
   /// first, as before any install.
   Future<void> _consentTapped() async {
-    final rules = await _rules.rules();
+    // On a page home the rules can't be read before the Engine is there:
+    // no switches, and no 2 s wait for them.
+    final rules = _viaPage ? const <Automation>[] : await _rules.rules();
     if (!mounted || !await confirmWaitingRules(context, ref, widget.connectionId, rules) || !mounted) return;
     await _consent();
   }
 
+  /// The Home is connected through Zigbee2MQTT's page.
+  bool get _viaPage =>
+      ref.read(mqttManagerProvider(widget.connectionId)).valueOrNull?.config.viaZ2mPage ?? false;
+
   /// No Engine on the hub, but rules can be made (3.6.2): they wait for it.
+  /// Not on a page home, where nothing is kept before the Engine: there
+  /// the editor opens only when saving can put the Engine on the hub (not
+  /// installed, or consent not yet declined).
   bool _withoutEngine(EngineView v) =>
       !v.away &&
       (v.phase == HubEnginePhase.notInstalled ||
-          v.phase == HubEnginePhase.needsConsent ||
-          v.phase == HubEnginePhase.tooOld);
+          (v.phase == HubEnginePhase.needsConsent && !(_viaPage && v.declined)) ||
+          (v.phase == HubEnginePhase.tooOld && !_viaPage));
 
   /// Away and no Engine this phone has seen: automations are made at home.
   bool _awayWithoutEngine(EngineView v) => engineAwayWithoutEngine(v,
@@ -536,6 +547,18 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
             onPressed: () => context.push('/connections/${widget.connectionId}/edit'),
             icon: const Icon(Icons.settings_ethernet),
             label: Text(l10n.engineNeedsBrokerButton),
+          ),
+        ];
+      case HubEnginePhase.needsUpdate:
+        // A page home whose Engine is from before the page door.
+        return [
+          Text(l10n.engineUpdateTitle,
+              key: const Key('engine-needs-update'), style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const Key('engine-update'),
+            onPressed: _install,
+            child: Text(l10n.engineUpdateButton),
           ),
         ];
       case HubEnginePhase.tooOld:
@@ -901,9 +924,9 @@ class _ProCeilingSheet extends StatelessWidget {
           children: [
             Text(l10n.autoCeilingTitle(freeAutomations), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(l10n.autoCeilingBody),
+            Text(plusSoldIn(context) ? l10n.plusAutoCeilingBody : l10n.autoCeilingBody),
             const SizedBox(height: 16),
-            FilledButton(key: const Key('auto-ceiling-pro'), onPressed: onPro, child: Text(l10n.autoCeilingSeePro)),
+            FilledButton(key: const Key('auto-ceiling-pro'), onPressed: onPro, child: Text(plusSoldIn(context) ? l10n.plusSee : l10n.autoCeilingSeePro)),
           ],
         ),
       ),

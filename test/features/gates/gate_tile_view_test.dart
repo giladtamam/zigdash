@@ -229,14 +229,14 @@ void main() {
     test('just pressed after a hold: a neutral Pressed chip', () {
       expect(
         _v(g, value: false, last: GatePressResult.pressedHold),
-        const GateTileView(GateChip.pressed, GateAction.pressed),
+        const GateTileView(GateChip.pressed, GateAction.pressed).asOutcome,
       );
     });
 
     test('just pressed: the 3 s gap', () {
       expect(
         _v(g, value: true, last: GatePressResult.pressed),
-        const GateTileView(GateChip.opening, GateAction.pressed),
+        const GateTileView(GateChip.opening, GateAction.pressed).asOutcome,
       );
     });
 
@@ -247,7 +247,7 @@ void main() {
           GateChip.notPressed,
           GateAction.hold,
           GateWarning.mayClose,
-        ),
+        ).asOutcome,
       );
     });
 
@@ -265,7 +265,7 @@ void main() {
         ]) {
           expect(
             _v(g, value: true, last: r),
-            GateTileView(chip, GateAction.tryAgain),
+            GateTileView(chip, GateAction.tryAgain).asOutcome,
           );
           expect(_v(g, value: false, last: r).action, GateAction.hold);
         }
@@ -291,7 +291,7 @@ void main() {
           GateChip.cantReachGate,
           GateAction.hold,
           GateWarning.mayClose,
-        ),
+        ).asOutcome,
       );
       expect(
         _v(g, last: GatePressResult.noAnswer),
@@ -299,7 +299,7 @@ void main() {
           GateChip.notResponding,
           GateAction.hold,
           GateWarning.mayClose,
-        ),
+        ).asOutcome,
       );
     });
   });
@@ -320,7 +320,7 @@ void main() {
           value: false,
           last: GatePressResult.unreachable,
         ),
-        const GateTileView(GateChip.cantReachGate, GateAction.tryAgain),
+        const GateTileView(GateChip.cantReachGate, GateAction.tryAgain).asOutcome,
       );
     });
   });
@@ -720,5 +720,39 @@ void _matrix() {
         }
       }
     }
+  });
+
+  group('outcome: the chip a screen reader reads once (gate-polish.md §2)', () {
+    test('on each result that goes by itself, never on a state, a press on '
+        'its way, Engine stopped or Settings missing', () {
+      final g = _gate();
+      for (final r in [
+        GatePressResult.pressed,
+        GatePressResult.pressedHold,
+        GatePressResult.maybeOpen,
+        GatePressResult.late,
+        GatePressResult.unreachable,
+        GatePressResult.noAnswer,
+        GatePressResult.notSent,
+        GatePressResult.pressedElsewhere,
+      ]) {
+        for (final value in [true, false]) {
+          expect(_v(g, value: value, last: r).outcome, isTrue, reason: '$r');
+        }
+      }
+      for (final r in [
+        GatePressResult.none,
+        GatePressResult.sending,
+        GatePressResult.engineStopped,
+        GatePressResult.missingOnHub,
+      ]) {
+        expect(_v(g, value: true, last: r).outcome, isFalse, reason: '$r');
+      }
+      // A view that says the same but isn't an outcome is not equal to one.
+      const plain = GateTileView(GateChip.opening, GateAction.pressed);
+      expect(plain == plain.asOutcome, isFalse);
+      expect(plain.asOutcome, plain.asOutcome);
+      expect(plain.asOutcome.hashCode, plain.asOutcome.hashCode);
+    });
   });
 }

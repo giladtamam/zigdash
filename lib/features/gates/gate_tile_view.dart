@@ -151,7 +151,11 @@ enum GatePressResult {
 }
 
 class GateTileView {
-  const GateTileView(this.chip, this.action, [this.warning, this.cause]);
+  const GateTileView(this.chip, this.action, [this.warning, this.cause])
+    : outcome = false;
+
+  const GateTileView._outcome(this.chip, this.action, this.warning, this.cause)
+    : outcome = true;
 
   final GateChip chip;
   final GateAction action;
@@ -160,20 +164,37 @@ class GateTileView {
   /// Why it can't press, when someone can act on it (the gate page's gear).
   final GateCause? cause;
 
+  /// The chip says how a press went, and goes by itself: Pressed for the
+  /// hub's 3 s gap, a failure for 10 s. A screen reader reads it once when
+  /// it comes (gate-polish.md §2). Never on "Engine stopped" or "Settings
+  /// missing", which stay until the hub changes.
+  final bool outcome;
+
+  /// This view as a press's outcome.
+  GateTileView get asOutcome => GateTileView._outcome(chip, action, warning, cause);
+
   @override
   bool operator ==(Object other) =>
       other is GateTileView &&
       other.chip == chip &&
       other.action == action &&
       other.warning == warning &&
-      other.cause == cause;
+      other.cause == cause &&
+      other.outcome == outcome;
 
   @override
-  int get hashCode => Object.hash(chip, action, warning, cause);
+  int get hashCode => Object.hash(chip, action, warning, cause, outcome);
 
   @override
-  String toString() => 'GateTileView($chip, $action, $warning, $cause)';
+  String toString() =>
+      'GateTileView($chip, $action, $warning, $cause${outcome ? ', outcome' : ''})';
 }
+
+/// An accepted press while its button shows Pressed (gate-polish.md §2):
+/// when the hub's answer was recorded ([at], on the clock [now]), and
+/// whether it came [late], after the "no answer" it replaced. The line on
+/// the button runs from [at] for the press's length, wherever it is drawn.
+typedef GatePressRun = ({Duration at, Duration Function() now, bool late});
 
 /// "Can't reach the gate", nothing to press, and why.
 GateTileView _cantReach([GateCause? cause]) =>
@@ -262,13 +283,14 @@ GateTileView gateTileView(
     case GatePressResult.missingOnHub:
       return _cantReach(GateCause.settingsMissing);
     case GatePressResult.pressed:
-      return const GateTileView(GateChip.opening, GateAction.pressed);
+      return const GateTileView(GateChip.opening, GateAction.pressed).asOutcome;
     case GatePressResult.pressedHold:
-      return const GateTileView(GateChip.pressed, GateAction.pressed);
+      return const GateTileView(GateChip.pressed, GateAction.pressed).asOutcome;
     case GatePressResult.maybeOpen:
-      return openInput
-          ? const GateTileView(GateChip.notPressed, GateAction.tryAgain)
-          : press(GateChip.notPressed);
+      return (openInput
+              ? const GateTileView(GateChip.notPressed, GateAction.tryAgain)
+              : press(GateChip.notPressed))
+          .asOutcome;
     case GatePressResult.late:
     case GatePressResult.unreachable:
     case GatePressResult.noAnswer:
@@ -283,14 +305,14 @@ GateTileView gateTileView(
         GatePressResult.unreachable => GateChip.cantReachGate,
         _ => GateChip.notResponding,
       };
-      if (tapSafe) return GateTileView(chip, GateAction.tryAgain);
+      if (tapSafe) return GateTileView(chip, GateAction.tryAgain).asOutcome;
       // One tap only where nothing went out; after a sent ON, another
       // phone's press or a lost connection the gate may be moving, and a
       // second pulse would stop or reverse it: the hold.
       return switch (last) {
         GatePressResult.late || GatePressResult.notSent => press(chip),
         _ => hold(chip, GateWarning.mayClose),
-      };
+      }.asOutcome;
     case GatePressResult.none:
       break;
   }

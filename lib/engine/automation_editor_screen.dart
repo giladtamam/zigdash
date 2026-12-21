@@ -14,6 +14,7 @@ import '../features/scenes/scenes_providers.dart';
 import '../features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
 import '../core/analytics/analytics.dart';
+import '../mqtt/providers/mqtt_manager_provider.dart';
 import 'automation.dart';
 import 'automation_text.dart';
 import 'automations_repo.dart';
@@ -241,7 +242,11 @@ class _AutomationEditorScreenState extends ConsumerState<AutomationEditorScreen>
     final bool ok;
     var running = true;
     if (view == null || !view.installed && !(view.phase == HubEnginePhase.unreachable && _knownInstalled)) {
-      final waiting = await _rules.rules();
+      // On a page home the rules can't be read before the Engine is
+      // there: no switches, and no 2 s wait for them.
+      final viaPage =
+          ref.read(mqttManagerProvider(widget.connectionId)).valueOrNull?.config.viaZ2mPage ?? false;
+      final waiting = viaPage ? const <Automation>[] : await _rules.rules();
       if (!mounted) return;
       final result = await showEngineSaveSheet(context, ref, widget.connectionId, rule, check, waiting);
       if (!mounted) return;

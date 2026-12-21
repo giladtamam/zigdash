@@ -231,7 +231,8 @@ class _PeopleInviteScreenState extends ConsumerState<PeopleInviteScreen> with Wi
         _fail(l10n.peopleSendDown);
       case PeopleStart.unreachable:
         _fail(l10n.peopleUnreachable);
-      case PeopleStart.refused:
+      // Never here: an invited sign-in sends no Home.
+      case PeopleStart.refused || PeopleStart.notOffered:
         _fail(l10n.peopleRefused);
     }
   }

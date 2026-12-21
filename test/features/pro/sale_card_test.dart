@@ -105,13 +105,19 @@ void main() {
     expect(find.textContaining('from anywhere'), findsNothing);
   });
 
+  // plus-all-z2m.md §3: the card follows remoteFits.
+  testWidgets('a Zigbee2MQTT page home is promised remote control', (
+    tester,
+  ) async {
+    await _pump(tester, home: _home(transport: ConnectionTransport.z2mPage));
+    expect(find.textContaining('from anywhere'), findsOneWidget);
+  });
+
   final hidden = <String, Future<void> Function(WidgetTester)>{
     'Pro owner': (t) => _pump(t, status: ProStatus.unlocked),
     'status not known yet': (t) => _pump(t, status: ProStatus.unavailable),
     'too new': (t) => _pump(t, days: 2),
     'demo home': (t) => _pump(t, home: _home(host: demoHost)),
-    'Zigbee2MQTT page home': (t) =>
-        _pump(t, home: _home(transport: ConnectionTransport.z2mPage)),
     'no offer': (t) => _pump(t, noOffer: true),
     'sale over': (t) => _pump(
       t,

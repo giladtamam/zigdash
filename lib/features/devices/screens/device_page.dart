@@ -32,6 +32,7 @@ import '../../gates/gate_setup_entry.dart';
 import '../../gates/gate_tile.dart' show gateChipText;
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
+import '../../../mqtt/providers/not_page_provider.dart';
 import '../../onboarding/demo_service.dart' show isDemoConnection;
 import '../../../alerts/alert_editor_screen.dart' show alertKindFor;
 import '../../../alerts/alerts_service.dart' show alertsServiceProvider;
@@ -263,7 +264,11 @@ class _DevicePageState extends ConsumerState<DevicePage> {
     final alertKind = device == null
         ? null
         : alertKindFor(classifyExposes(device.rawExposes));
-    final notifyMe = alertKind == null || !AddShortcutButton.available
+    // Not on a page home: Alerts stay with homes on their broker.
+    final notifyMe =
+        alertKind == null ||
+            !AddShortcutButton.available ||
+            !notPage(ref, widget.connectionId)
         ? null
         : IconButton(
             icon: const Icon(Icons.notifications_outlined),
@@ -411,9 +416,12 @@ class _DeviceBody extends ConsumerWidget {
         ),
         // "This relay opens a gate" (gate-press.md §3.1), as in its tile's
         // sheet: a relay that is not a gate, outside a kiosk.
+        // Nor on a page home: gates stay with homes on their broker.
         if (device.ieeeAddress != null &&
             gate == null &&
-            !ref.watch(kioskProvider).on)
+            !ref.watch(kioskProvider).on &&
+            gateRelayEndpoints(profile).isNotEmpty &&
+            notPage(ref, connectionId))
           for (final endpoint in gateRelayEndpoints(profile))
             Align(
               alignment: AlignmentDirectional.centerStart,

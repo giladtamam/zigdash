@@ -51,8 +51,9 @@ answer() {
   shift 2
   rows=""
   while [ $# -ge 3 ]; do
-    if [ "$2" = unknown ]; then row="{\"home\":\"$1\",\"state\":null,\"changed_at\":null}"
-    else row="{\"home\":\"$1\",\"state\":\"$2\",\"changed_at\":$((NOW - $3 * 1000))}"; fi
+    # `people` as the verifier answers it since People only on prepared hubs: the check must not mind it.
+    if [ "$2" = unknown ]; then row="{\"home\":\"$1\",\"state\":null,\"changed_at\":null,\"people\":false}"
+    else row="{\"home\":\"$1\",\"state\":\"$2\",\"changed_at\":$((NOW - $3 * 1000)),\"people\":true}"; fi
     rows="$rows${rows:+,}$row"
     shift 3
   done

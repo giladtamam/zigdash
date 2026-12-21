@@ -1,1 +1,1 @@
-Fast Zigbee2MQTT dashboard. Control your home from anywhere, no monthly fee.
+Fast Zigbee2MQTT dashboard. Control your home from anywhere.

@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zigdash/features/gates/gate_tile.dart' show GateHoldButton;
+import 'package:zigdash/features/gates/gate_tile.dart'
+    show GateChipLabel, GateHoldButton;
+import 'package:zigdash/features/gates/gates_providers.dart'
+    show gateClockProvider;
 import 'package:zigdash/features/people/people_client.dart';
 import 'package:zigdash/features/people/people_gate_state.dart';
 import 'package:zigdash/features/people/people_gate_tile.dart';
@@ -59,11 +63,17 @@ void main() {
     prefs = await SharedPreferences.getInstance();
   });
 
-  Future<void> pump(WidgetTester tester, {List<String> gates = const ['g1'], bool offline = false}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    List<String> gates = const ['g1'],
+    bool offline = false,
+    Duration Function()? clock,
+  }) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         peopleClientProvider.overrideWithValue(verifier),
         sharedPreferencesProvider.overrideWithValue(prefs),
+        if (clock != null) gateClockProvider.overrideWithValue(clock),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -169,6 +179,16 @@ void main() {
     await drain(tester);
   });
 
+  testWidgets('the plan ended between the list and the press: said, and the button is off', (tester) async {
+    await pump(tester);
+    verifier.answers.add(PeoplePress.planEnded);
+    await tapOpen(tester);
+    expect(find.text("This home's plan has ended. Tell the owner."), findsOneWidget);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(peoplePressText(PeoplePress.planEnded, l10n), "This home's plan has ended. Tell the owner.");
+    await drain(tester);
+  });
+
   testWidgets('offline: the offline state; an offline answer too', (tester) async {
     await pump(tester, offline: true);
     expect(find.text("Can't reach the gate"), findsOneWidget);
@@ -229,5 +249,197 @@ void main() {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     expect(peoplePressText(PeoplePress.ok, l10n), isNull);
     expect(peoplePressText(PeoplePress.offline, l10n), isNull);
+  });
+
+  group('the press you can see (gate-polish.md §2)', () {
+    final line = find.byKey(const Key('gate-press-line'));
+    final answer = find.byKey(const Key('people-press-answer'));
+    // An animation ends at the first frame after its time.
+    const frame = Duration(milliseconds: 16);
+    var clock = Duration.zero;
+    late List<Object?> clicks;
+
+    setUp(() {
+      clock = Duration.zero;
+      clicks = [];
+    });
+
+    Future<void> show(WidgetTester tester, {bool offline = false}) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            clicks.add(call.arguments);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pump(tester, offline: offline, clock: () => clock);
+    }
+
+    Future<void> wait(WidgetTester tester, Duration d) async {
+      clock += d;
+      await tester.pump(d);
+    }
+
+    double lineDone(WidgetTester tester) =>
+        tester.getSize(line).width /
+        tester.getSize(find.byType(FilledButton)).width;
+
+    testWidgets('ok: one click, the tick and a 1 s line', (tester) async {
+      await show(tester);
+      await tapOpen(tester);
+      expect(clicks, ['HapticFeedbackType.lightImpact']);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(lineDone(tester), lessThan(0.05));
+      await wait(tester, const Duration(milliseconds: 500));
+      expect(lineDone(tester), closeTo(0.5, 0.03));
+      await wait(tester, const Duration(milliseconds: 500));
+      await wait(tester, frame);
+      await wait(tester, const Duration(milliseconds: 300));
+      await wait(tester, frame);
+      expect(line, findsNothing);
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(clicks, hasLength(1));
+      await drain(tester);
+    });
+
+    testWidgets('a failure: no click, no line, and its answer line is read '
+        'once', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      verifier.answers.add(PeoplePress.busy);
+      await tapOpen(tester);
+      expect(clicks, isEmpty);
+      expect(line, findsNothing);
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: true),
+      );
+      semantics.dispose();
+      await drain(tester);
+    });
+
+    testWidgets("an offline answer: the chip is read once; a tile that is "
+        "offline from the start isn't read", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester, offline: true);
+      expect(
+        tester.getSemantics(find.byType(GateChipLabel)),
+        isSemantics(label: "Can't reach the gate", isLiveRegion: false),
+      );
+      await drain(tester);
+
+      await show(tester);
+      verifier.answers.add(PeoplePress.offline);
+      await tapOpen(tester);
+      expect(
+        tester.getSemantics(find.byType(GateChipLabel)),
+        isSemantics(label: "Can't reach the gate", isLiveRegion: true),
+      );
+      expect(clicks, isEmpty);
+      semantics.dispose();
+      await drain(tester);
+    });
+
+    testWidgets("a new press after a failure: while it is on its way, the "
+        "last answer's line stays but isn't read again", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      verifier.answers.add(PeoplePress.busy);
+      await tapOpen(tester);
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: true),
+      );
+
+      verifier.hold = Completer<void>();
+      await tapOpen(tester);
+      expect(find.text('Pressing…'), findsOneWidget);
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: false),
+      );
+
+      verifier.answers.add(PeoplePress.busy);
+      verifier.hold!.complete();
+      await tester.pump();
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: true),
+      );
+      semantics.dispose();
+      await drain(tester);
+    });
+
+    testWidgets('ok: the chip is read once; the flags go 10 s after an '
+        "answer, and a failure's line stays", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      await tapOpen(tester);
+      expect(
+        tester.getSemantics(find.byType(GateChipLabel)),
+        isSemantics(label: 'Pressed', isLiveRegion: true),
+      );
+      await wait(tester, peoplePressedFor);
+      expect(
+        tester.getSemantics(find.byType(GateChipLabel)),
+        isSemantics(label: 'Closed', isLiveRegion: false),
+      );
+
+      verifier.answers.add(PeoplePress.busy);
+      await tapOpen(tester);
+      expect(tester.getSemantics(answer), isSemantics(isLiveRegion: true));
+      await wait(tester, peopleAnswerLiveFor);
+      expect(find.text('Just pressed'), findsOneWidget);
+      expect(
+        tester.getSemantics(answer),
+        isSemantics(label: 'Just pressed', isLiveRegion: false),
+      );
+      semantics.dispose();
+      await drain(tester);
+    });
+
+    // TalkBack keeps its focus on a node only while that node lives.
+    testWidgets('the button keeps one screen-reader node: Open gate, '
+        'Pressing…, Pressed, Open gate, and after a failure', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // The node a phone's screen reader gets for the button. The chip may
+      // say the same word, but it is no button.
+      int buttonNode(String label) {
+        final nodes = find.semantics.byPredicate((node) {
+          final data = node.getSemanticsData();
+          return !node.isMergedIntoParent &&
+              data.flagsCollection.isButton &&
+              data.label == label;
+        }).evaluate();
+        expect(nodes, hasLength(1), reason: label);
+        return nodes.single.id;
+      }
+
+      await show(tester);
+      final id = buttonNode('Open gate');
+      verifier.hold = Completer<void>();
+      await tapOpen(tester);
+      expect(buttonNode('Pressing…'), id);
+      verifier.hold!.complete();
+      verifier.hold = null;
+      await tester.pump();
+      expect(buttonNode('Pressed'), id);
+      await wait(tester, peoplePressedFor);
+      expect(buttonNode('Open gate'), id);
+
+      verifier.answers.add(PeoplePress.unreachable);
+      await tapOpen(tester);
+      expect(buttonNode('Try again'), id);
+      semantics.dispose();
+      await drain(tester);
+    });
   });
 }

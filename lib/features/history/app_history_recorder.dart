@@ -78,6 +78,12 @@ class _AppHistoryRecorderState extends ConsumerState<AppHistoryRecorder> {
     _running = true;
     final mgr = await ref.read(mqttManagerProvider(widget.connectionId).future);
     if (!mounted || !_running) return;
+    // Through Zigbee2MQTT's page this device can write nothing to the
+    // home's broker: a switch kept on from before records nothing.
+    if (mgr.config.viaZ2mPage) {
+      _running = false;
+      return;
+    }
     _mgr = mgr;
     _publish(historyBridgeTopic, 'online');
     // Today's records come back retained: the slots recorded before a

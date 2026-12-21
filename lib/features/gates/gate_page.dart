@@ -15,9 +15,11 @@ import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/routes.dart';
 import '../../core/theme/signal_colors.dart';
+import '../../core/theme/tokens.dart' show SignalRadii;
 import '../../l10n/app_localizations.dart';
 import '../devices/device_tiles.dart' show isIeeeName;
-import '../devices/devices_providers.dart' show homeBaseTopicProvider;
+import '../devices/devices_providers.dart'
+    show batteryLowProvider, batteryWatchProvider, homeBaseTopicProvider;
 import '../devices/screens/device_page.dart';
 import '../discovery/providers/discovery_provider.dart';
 import '../discovery/models/z2m_device.dart';
@@ -28,12 +30,19 @@ import '../people/people_gate_row.dart';
 import '../people/people_hub.dart' show peopleBrokerOpenProvider, peopleOnProvider;
 import '../people/people_on_screen.dart';
 import '../panels/screens/add_tile_screen.dart' show showAddDeviceSheet;
+import '../../remote/founder.dart'
+    show
+        FounderStore,
+        founderNowProvider,
+        founderRefreshProvider,
+        founderStatusFor;
+import '../../remote/remote_home.dart' show remoteHomeStoreProvider;
 import '../../remote/remote_setup.dart' show atHomeProvider;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import 'gate.dart';
 import 'gate_controls.dart';
-import 'gate_history.dart' show gateRowPreview;
+import 'gate_history.dart' show gateOpensToday, gateRowPreview;
 import 'gate_history_screen.dart' show gateTimeText;
 import 'gate_page_rows.dart';
 import 'gate_phones.dart';
@@ -76,6 +85,26 @@ class _GatePageState extends ConsumerState<GatePage> {
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
+    unawaited(_askPeopleAgain());
+  }
+
+  /// An installer may have set the hub up since the relay was last asked:
+  /// a kept status that says "no People", over an hour old, is asked for
+  /// again, once (docs/design/people-prepared-hubs.md). Under an hour it
+  /// stands; over a day the status is asked for anyway. A store that can't
+  /// be read changes nothing.
+  Future<void> _askPeopleAgain() async {
+    final id = widget.connectionId;
+    final store = ref.read(remoteHomeStoreProvider);
+    final refresh = ref.read(founderRefreshProvider);
+    final now = ref.read(founderNowProvider)();
+    try {
+      final kept = await store.readFounder(id);
+      if (kept == null || kept.people || kept.deleted) return;
+      final age = now.difference(kept.fetchedAt);
+      if (age < const Duration(hours: 1) || age >= founderStatusFor) return;
+      await refresh(id);
+    } catch (_) {}
   }
 
   @override
@@ -166,7 +195,19 @@ class _GatePageState extends ConsumerState<GatePage> {
       )),
     );
 
+    // The door sensor's last battery reading was low: its row goes first
+    // (gate-polish.md §3), and opens its device page by the address the
+    // flag is stored under, so that page marks the same flag seen.
+    final lowSensor = _lowSensor(gate?.sensor);
+
     final rows = <Widget>[
+      if (lowSensor != null)
+        GateBatteryRow(
+          key: const Key('gate-sensor-battery'),
+          onTap: () => context.push(
+            Routes.homeDevice(widget.connectionId, lowSensor),
+          ),
+        ),
       if (notice != GateNoticeRow.hidden)
         _NoticeRow(
           notice,
@@ -241,56 +282,64 @@ class _GatePageState extends ConsumerState<GatePage> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              // Why it can't be reached, said on the page (never the tile);
-              // what to do about it is behind the gear.
-              _Hero(
-                controls: controls,
-                status: cause != null
-                    ? gateCauseText(cause, l10n)
-                    : _status(controls),
-              ),
-              if (brokerOpen) ...[
-                const SizedBox(height: 12),
-                _Card(
-                  children: [
-                    ListTile(
-                      key: const Key('gate-people-broker-open'),
-                      leading: Icon(
-                        Icons.warning_amber_rounded,
-                        color: Theme.of(context).colorScheme.error,
+          // A pull asks the relay about the Home at once: People shows up
+          // right after an installer set the hub up.
+          child: RefreshIndicator(
+            onRefresh: () =>
+                ref.read(founderRefreshProvider)(widget.connectionId),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                // Why it can't be reached, said on the page (never the tile);
+                // what to do about it is behind the gear.
+                _Hero(
+                  controls: controls,
+                  status: cause != null
+                      ? gateCauseText(cause, l10n)
+                      : _status(controls),
+                ),
+                if (brokerOpen) ...[
+                  const SizedBox(height: 12),
+                  _Card(
+                    children: [
+                      ListTile(
+                        key: const Key('gate-people-broker-open'),
+                        leading: Icon(
+                          Icons.warning_amber_rounded,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        title: Text(l10n.peopleBrokerWarning),
+                        onTap: () => _openBrokerGuide(brokerAtHome),
                       ),
-                      title: Text(l10n.peopleBrokerWarning),
-                      onTap: () => _openBrokerGuide(brokerAtHome),
-                    ),
-                  ],
-                ),
-              ],
-              if (rows.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _Card(
-                  children: [
-                    for (final (i, row) in rows.indexed) ...[
-                      if (i > 0) const Divider(height: 1),
-                      row,
                     ],
-                  ],
-                ),
-              ],
-              // An Engine without the log: no row (why is behind the gear).
-              if (history.kind == GateHistoryKind.history) ...[
-                const SizedBox(height: 12),
-                _HistoryCard(
-                  history,
-                  now: ref.watch(gateNowProvider)(),
-                  onOpen: () => context.push(
-                    Routes.homeGateHistory(widget.connectionId, entry.ieee),
                   ),
-                ),
+                ],
+                if (rows.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _Card(
+                    children: [
+                      for (final (i, row) in rows.indexed) ...[
+                        if (i > 0) const Divider(height: 1),
+                        row,
+                      ],
+                    ],
+                  ),
+                ],
+                // An Engine without the log: no row (why is behind the gear).
+                if (history.kind == GateHistoryKind.history) ...[
+                  const SizedBox(height: 12),
+                  GateHistoryCard(
+                    history,
+                    today: _opensToday(entry.ieee, hasSensor: gate?.sensor != null),
+                    now: ref.watch(gateNowProvider)(),
+                    onOpen: () => context.push(
+                      Routes.homeGateHistory(widget.connectionId, entry.ieee),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -468,8 +517,38 @@ class _GatePageState extends ConsumerState<GatePage> {
     await _openSetup(entry, settable, choice);
   }
 
+  /// How many times the gate opened today (gate-polish.md §4); null when
+  /// the log can't show all of today. The minute timer moves it past
+  /// midnight.
+  int? _opensToday(String ieee, {required bool hasSensor}) {
+    final log = ref.watch(gateLogProvider(widget.connectionId)).valueOrNull;
+    if (log == null) return null;
+    return gateOpensToday(
+      log,
+      ieee,
+      hasSensor: hasSensor,
+      now: ref.watch(gateNowProvider)(),
+    );
+  }
+
   /// The door sensor's Zigbee2MQTT name, from the Home's device list.
   String? _sensorName(GateSensor sensor) => _device(sensor.ieee)?.friendlyName;
+
+  /// [sensor]'s address as its battery flag stores it while its last
+  /// reading was low, else null. The page keeps the battery watch on itself
+  /// too: opened from a gate notice, no home shell is under it.
+  String? _lowSensor(GateSensor? sensor) {
+    final base = ref.watch(homeBaseTopicProvider(widget.connectionId));
+    if (base != null) {
+      ref.watch(
+        batteryWatchProvider((connectionId: widget.connectionId, base: base)),
+      );
+    }
+    if (sensor == null) return null;
+    final low = ref.watch(batteryLowProvider(widget.connectionId)).valueOrNull;
+    final ieee = normalizeIeee(sensor.ieee);
+    return low?.where((i) => normalizeIeee(i) == ieee).firstOrNull;
+  }
 
   /// "Press with one tap" for gate [ieee] on this phone.
   Future<void> _setOneTap(String ieee, bool on) async {
@@ -551,7 +630,15 @@ class _Hero extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        Center(child: GateChipLabel(view.chip, large: true)),
+        // Its own node, so a press's outcome is read alone, once, when it
+        // comes (gate-polish.md §2); otherwise it merges into the card.
+        Center(
+          child: Semantics(
+            container: true,
+            liveRegion: view.outcome,
+            child: GateChipLabel(view.chip, large: true),
+          ),
+        ),
         if (status != null) ...[
           const SizedBox(height: 8),
           Text(
@@ -564,10 +651,16 @@ class _Hero extends StatelessWidget {
         ],
         if (view.action != GateAction.none) ...[
           const SizedBox(height: 14),
+          // Keyed: the "Last seen" line above and the warning below come and
+          // go with the sensor, and an unkeyed button between them would be
+          // built anew, its screen-reader node with it (gate-polish.md §2).
           GateActionButton(
+            key: const Key('gate-page-press'),
             view: view,
             onPress: controls.onPress,
             onHoldPress: controls.onHoldPress,
+            run: controls.run,
+            pressSeconds: controls.pressSeconds,
           ),
         ],
         if (warning != null) ...[
@@ -623,6 +716,83 @@ class _Row extends StatelessWidget {
   );
 }
 
+/// The door sensor's battery is low: "Door sensor", the chip "Battery low"
+/// and a chevron; a tap opens the sensor's page. Public for its fit test.
+@visibleForTesting
+class GateBatteryRow extends StatelessWidget {
+  const GateBatteryRow({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final roles = SignalColors.of(context);
+    return ListTile(
+      minTileHeight: 60,
+      contentPadding: const EdgeInsetsDirectional.only(start: 18, end: 10),
+      leading: Icon(Icons.battery_alert, color: roles.onAttention),
+      title: _TitleAndChip(
+        title: Text(l10n.gateSetupSensorTitle),
+        chip: _RowChip(
+          l10n.deviceBatteryLow,
+          fill: roles.attention,
+          ink: roles.onAttention,
+        ),
+      ),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+/// A row's title with its chip at the end of the same line, or under the
+/// title when the two don't fit side by side (a long word, large text), so
+/// no word is ever broken.
+class _TitleAndChip extends StatelessWidget {
+  const _TitleAndChip({required this.title, required this.chip});
+
+  final Widget title;
+  final Widget chip;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 8,
+    runSpacing: 4,
+    children: [title, chip],
+  );
+}
+
+/// A row's short chip ("Battery low", "5 today"), drawn as the gate's
+/// state chip is.
+class _RowChip extends StatelessWidget {
+  const _RowChip(this.text, {super.key, required this.fill, this.ink});
+
+  final String text;
+  final Color fill;
+  final Color? ink;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: const BorderRadius.all(Radius.circular(SignalRadii.chip)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink),
+      ),
+    ),
+  );
+}
+
 /// Gate alerts: the switch, or "Set up alerts" when this phone has no
 /// Alerts on the Home yet.
 class _NoticeRow extends StatelessWidget {
@@ -647,20 +817,34 @@ class _NoticeRow extends StatelessWidget {
   }
 }
 
-/// History with its newest row.
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard(this.row, {required this.now, required this.onOpen});
+/// History with its newest row, and "5 today" when it is sure (§4 of
+/// gate-polish.md). Public for its fit test.
+@visibleForTesting
+class GateHistoryCard extends StatelessWidget {
+  const GateHistoryCard(
+    this.row, {
+    super.key,
+    required this.now,
+    required this.onOpen,
+    this.today,
+  });
 
   final GateHistoryRow row;
   final DateTime now;
   final VoidCallback onOpen;
+
+  /// "5 today" on the title's line, when above 0.
+  final int? today;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final roles = SignalColors.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final title = Text(
+      l10n.historyTitle,
+      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    );
     return _Card(
       children: [
         ListTile(
@@ -675,12 +859,17 @@ class _HistoryCard extends StatelessWidget {
             ),
             child: const Icon(Icons.history),
           ),
-          title: Text(
-            l10n.historyTitle,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+          title: switch (today) {
+            final n? when n > 0 => _TitleAndChip(
+              title: title,
+              chip: _RowChip(
+                l10n.gateHistoryToday(n),
+                key: const Key('gate-history-today'),
+                fill: roles.raised,
+              ),
             ),
-          ),
+            _ => title,
+          },
           subtitle: row.newest == null
               ? null
               : Text(
@@ -691,7 +880,10 @@ class _HistoryCard extends StatelessWidget {
                     time: (t) => gateTimeText(context, t),
                   ),
                 ),
-          trailing: Icon(Icons.chevron_right, color: muted),
+          trailing: Icon(
+            Icons.chevron_right,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           onTap: onOpen,
         ),
       ],

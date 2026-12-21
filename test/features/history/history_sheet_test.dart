@@ -19,6 +19,8 @@ import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
+import '../../stored_home.dart';
+
 final _now = DateTime(2026, 10, 15, 12);
 
 class _Sink implements AnalyticsSink {
@@ -49,6 +51,7 @@ Widget _app({
   VoidCallback? onRangeDataSeen,
 }) => ProviderScope(
   overrides: [
+    storedHome(),
     if (kiosk) kioskProvider.overrideWith(_KioskOn.new),
     proStatusProvider.overrideWithValue(pro),
     historyRecorderOnlineProvider.overrideWith(
@@ -125,6 +128,7 @@ Future<_FakeLauncher> _pumpOpener(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        storedHome(),
         sharedPreferencesProvider.overrideWithValue(prefs),
         reviewPromptControllerProvider.overrideWithValue(
           ReviewPromptController(prefs: prefs, launcher: launcher),

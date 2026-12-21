@@ -537,12 +537,13 @@ void main() {
       await line([_home('ha', transport: ConnectionTransport.homeAssistant)]),
       isFalse,
     );
+    // plus-all-z2m.md §3: a page home can use it.
     expect(
       await line([
         _home('ha', transport: ConnectionTransport.homeAssistant),
         _home('z', transport: ConnectionTransport.z2mPage),
       ]),
-      isFalse,
+      isTrue,
     );
     expect(
       await line([

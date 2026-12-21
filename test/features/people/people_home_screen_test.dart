@@ -265,6 +265,40 @@ void main() {
       await end(tester);
     });
 
+    testWidgets("the plan ended: said plainly, with no gate to press and never \"offline\"", (tester) async {
+      final (_, hold) = await joined(
+          tester, (PeopleCall.ok, const [PeopleHome(home: _a, gates: _gates, planEnded: true)], 0));
+      await answer(tester, hold);
+      expect(spinner, findsNothing);
+      expect(find.byKey(const Key('people-home-plan-ended')), findsOneWidget);
+      expect(find.text("This home's plan has ended. Tell the owner."), findsOneWidget);
+      expect(find.text('Front'), findsNothing);
+      expect(offline, findsNothing);
+      expect(noGates, findsNothing);
+      expect(find.byKey(const Key('people-home-check')), findsOneWidget);
+      // Nothing to buy for an invited person.
+      expect(find.byKey(const Key('plan-get-plus')), findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('the plan ended, and this person owns the home: not told to tell the owner', (tester) async {
+      final (_, hold) = await joined(
+          tester, (PeopleCall.ok, const [PeopleHome(home: _a, role: 'owner', planEnded: true)], 0));
+      await answer(tester, hold);
+      expect(find.text('Your plan ended. Everything is kept for now.'), findsOneWidget);
+      expect(find.text("This home's plan has ended. Tell the owner."), findsNothing);
+      await end(tester);
+    });
+
+    testWidgets('the plan back on: the gates return at the next ask', (tester) async {
+      await start(const [PeopleHome(home: _a, gates: _gates, planEnded: true)]);
+      final verifier = _Verifier((PeopleCall.ok, const [PeopleHome(home: _a, gates: _gates)], 0));
+      await pump(tester, verifier);
+      expect(find.byKey(const Key('people-home-plan-ended')), findsNothing);
+      expect(find.text('Front'), findsOneWidget);
+      await end(tester);
+    });
+
     testWidgets('known gates stay during a refresh', (tester) async {
       await start(const [PeopleHome(home: _a, gates: _gates)]);
       final hold = Completer<void>();

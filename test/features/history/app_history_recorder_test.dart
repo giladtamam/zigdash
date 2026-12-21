@@ -17,16 +17,20 @@ import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
 /// A broker in memory: subscriptions by exact topic or `+` pattern.
 class _Broker extends MqttManager {
-  _Broker()
+  _Broker({ConnectionTransport transport = ConnectionTransport.mqtt})
     : super(
-        config: const BrokerConfig(
+        config: BrokerConfig(
           id: 'c1',
           host: 'localhost',
           port: 1883,
           protocol: MqttProtocol.tcp,
+          transport: transport,
         ),
         password: '',
       );
+
+  /// Every pattern asked for.
+  final subscribed = <String>[];
 
   final published = <String, String>{};
   final _streams = <String, StreamController<MqttRxMessage>>{};
@@ -35,9 +39,11 @@ class _Broker extends MqttManager {
   bool get isConnected => true;
 
   @override
-  Stream<MqttRxMessage> subscribe(String pattern) =>
-      (_streams[pattern] ??= StreamController<MqttRxMessage>.broadcast())
-          .stream;
+  Stream<MqttRxMessage> subscribe(String pattern) {
+    subscribed.add(pattern);
+    return (_streams[pattern] ??= StreamController<MqttRxMessage>.broadcast())
+        .stream;
+  }
 
   @override
   void unsubscribe(String pattern) {}
@@ -90,12 +96,16 @@ void main() {
     ],
   );
 
-  Future<void> pump(WidgetTester tester, {required bool on}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required bool on,
+    ConnectionTransport transport = ConnectionTransport.mqtt,
+  }) async {
     SharedPreferences.setMockInitialValues({
       if (on) 'history_record_here_c1': true,
     });
     final prefs = await SharedPreferences.getInstance();
-    broker = _Broker();
+    broker = _Broker(transport: transport);
     now = DateTime(2026, 10, 17, 10, 1);
     await tester.pumpWidget(
       ProviderScope(
@@ -119,6 +129,16 @@ void main() {
     broker.send('zigbee2mqtt/Living room', '{"temperature": 21}');
     await tester.pump(const Duration(minutes: 20));
     expect(broker.published, isEmpty);
+  });
+
+  testWidgets("on, on a home through Zigbee2MQTT's page (a switch kept from "
+      'before): nothing is said, asked or left running', (tester) async {
+    await pump(tester, on: true, transport: ConnectionTransport.z2mPage);
+    broker.send('zigbee2mqtt/Living room', '{"temperature": 21}');
+    await tester.pump(const Duration(minutes: 20));
+    expect(broker.published, isEmpty);
+    expect(broker.subscribed, isEmpty);
+    // No timer is left: the test would fail on one still pending.
   });
 
   testWidgets('on: the heartbeat, then day records as slots close', (

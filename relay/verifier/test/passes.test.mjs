@@ -72,9 +72,9 @@ test('a database from before the founders\' pass opens, keeps its Homes and gain
   for (let i = 0; i < 2; i++) { // twice: the migration runs once and then finds its columns
     const v = createVerifier({ DB: file, VERIFY: 'fake' });
     const cols = v.db.prepare('pragma table_info(homes)').all().map((c) => c.name);
-    assert.deepEqual(cols, ['id', 'token_hash', 'created', 'kind', 'expires_at', 'disabled_at']);
+    assert.deepEqual(cols, ['id', 'token_hash', 'created', 'kind', 'expires_at', 'disabled_at', 'people_ok']);
     const row = v.db.prepare('select * from homes').get();
-    assert.deepEqual({ ...row }, { id: '00112233445566aa', token_hash: 'hash-of-a-purchase', created: 1700000000000, kind: null, expires_at: null, disabled_at: null });
+    assert.deepEqual({ ...row }, { id: '00112233445566aa', token_hash: 'hash-of-a-purchase', created: 1700000000000, kind: null, expires_at: null, disabled_at: null, people_ok: null });
     assert.equal(v.entitled('00112233445566aa'), true, 'a purchase Home stays entitled');
     for (const t of ['passes', 'chat_acls', 'tombstones']) assert.ok(v.db.prepare('select name from sqlite_master where name = ?').get(t), t);
     assert.equal(v.db.prepare('select count(*) as n from phones').get().n, 1);

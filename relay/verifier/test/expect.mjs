@@ -21,3 +21,14 @@ export function expectContact(v, body) {
       .run(crypto.randomBytes(8).toString('hex'), EXPECT_HOME, crypto.randomBytes(16).toString('hex'), key, 'Test', t, 8640000000000000);
   }
 }
+
+/**
+ * Marks [homes] as Homes People may be turned on for (homes.people_ok = 1), as `homes install`
+ * does for a prepared hub (docs/design/people-prepared-hubs.md). A test that turns People on
+ * for a Home it just made calls this first; a Home left out is refused with 409 people_not_offered.
+ */
+export function offerPeople(v, ...homes) {
+  for (const home of homes) {
+    if (v.db.prepare('update homes set people_ok = 1 where id = ?').run(home).changes !== 1) throw new Error(`no such Home: ${home}`);
+  }
+}

@@ -20,6 +20,8 @@ import 'package:zigdash/features/discovery/providers/discovery_provider.dart';
 import 'package:zigdash/features/kiosk/kiosk.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
+import '../../stored_home.dart';
+
 const _door = Z2mDevice(
   friendlyName: 'Back door',
   type: 'EndDevice',
@@ -60,6 +62,7 @@ Widget _app({
   final db = AppDatabase.test(NativeDatabase.memory());
   return ProviderScope(
     overrides: [
+      storedHome(),
       // No gates in these Homes; the cached list is read from prefs.
       homeGateGuardProvider.overrideWith(
         (ref, _) async => HomeGateGuard.fixed(gates ?? HomeGates()),

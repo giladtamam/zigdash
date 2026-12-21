@@ -111,6 +111,12 @@ class DeviceRegistryDao extends DatabaseAccessor<AppDatabase>
       (update(panels)..where((p) => p.id.equals(panelId)))
           .write(PanelsCompanion(deviceIeee: Value(ieee)));
 
+  /// A device tile's copy of what its device can do (DeviceRegistry.sync).
+  Future<void> setConfig(String panelId, String config) =>
+      (update(panels)..where((p) => p.id.equals(panelId))).write(
+          PanelsCompanion(
+              config: Value(config), updatedAt: Value(DateTime.now())));
+
   Future<void> setName(String panelId, String name) =>
       (update(panels)..where((p) => p.id.equals(panelId))).write(
           PanelsCompanion(name: Value(fitName(name)), updatedAt: Value(DateTime.now())));
@@ -172,6 +178,19 @@ class DeviceRegistryDao extends DatabaseAccessor<AppDatabase>
             ..where((f) =>
                 f.connectionId.equals(connectionId) & f.ieee.equals(ieee)))
           .write(const DeviceHealthFlagsCompanion(acknowledged: Value(true)));
+
+  /// Devices whose last battery reading the app heard was low, seen or not:
+  /// a gate's door sensor row (gate-polish.md §3). Unlike
+  /// [watchBatteryAlerts], a battery low at its first reading is in, and a
+  /// device stays in after its page opened, until a reading above 20 %.
+  Stream<Set<String>> watchBatteryLow(String connectionId) =>
+      (select(deviceHealthFlags)
+            ..where((f) =>
+                f.connectionId.equals(connectionId) &
+                f.batteryLow.equals(true)))
+          .map((f) => f.ieee)
+          .watch()
+          .map((l) => l.toSet());
 
   /// Devices whose battery went low while the app watched, not yet seen.
   Stream<Set<String>> watchBatteryAlerts(String connectionId) =>

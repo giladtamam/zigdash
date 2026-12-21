@@ -1319,6 +1319,12 @@ enum ProStep {
   buyResult,
   ackFailed,
   restore,
+
+  /// Play build (pro-subscription.md): a subscriber Play no longer lists.
+  lapsed,
+
+  /// Plus is held again after [lapsed], or a failed payment went through.
+  fixed,
 }
 
 /// The Play code names a `pro` event may carry; anything else is `other`.
@@ -1369,13 +1375,20 @@ class ProEvent extends AnalyticsEvent {
     this.trial,
     this.result,
     this.code,
+    this.plan,
   });
 
   final ProStep step;
 
   /// 3.6: the 14-day trial at the time: none, running or ended, so a
   /// purchase on day 20 from Settings still shows it came after a trial.
+  /// Play build with Plus: `store` when Play's own free trial was on the
+  /// button tapped.
   final String? trial;
+
+  /// Play build with Plus: the base plan tapped (`month`, `year`), or
+  /// `owner` for someone who holds today's one-time Pro.
+  final String? plan;
 
   /// The view that led to the Pro screen; null for a locked view.
   final ProFrom? from;
@@ -1402,6 +1415,7 @@ class ProEvent extends AnalyticsEvent {
     if (from != null) 'path': '${_snake(from!.name)}/${_snake(step.name)}',
     if (sale != null) 'sale': sale! ? 'yes' : 'no',
     if (trial != null) 'trial': trial!,
+    if (plan != null) 'plan': plan!,
     if (result != null) 'result': result!,
     if (code != null) 'code': code!,
   };

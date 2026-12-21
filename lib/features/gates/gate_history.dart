@@ -304,6 +304,41 @@ List<GateRow> gateRows(
   return rows;
 }
 
+/// No hub wrote a gate log before this (the year gates came in): an entry
+/// before it is from a hub with no clock yet.
+final _gateLogStart = DateTime.utc(2026).millisecondsSinceEpoch;
+
+/// How many times gate [ieee] opened today, from local midnight to [now]
+/// (gate-polish.md §4): its openings (`o`) with a sensor, else its presses
+/// the relay confirmed (`p` with no `w`). An entry more than 10 minutes
+/// ahead of [now] doesn't count (a hub with a wrong clock).
+///
+/// Null when the log can't be shown to hold all of today. The hub trims its
+/// log only from the front, so the proof is its first entry as written (any
+/// gate's): from before midnight, at a possible time. A young log and a cut
+/// one look the same, and both give null.
+int? gateOpensToday(
+  GateLog log,
+  String ieee, {
+  required bool hasSensor,
+  required DateTime now,
+}) {
+  if (log.entries.isEmpty) return null;
+  final from = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+  final latest = now
+      .add(const Duration(minutes: 10))
+      .millisecondsSinceEpoch;
+  final first = log.entries.first.t;
+  if (first < _gateLogStart || first > latest || first >= from) return null;
+  final gate = normalizeIeee(ieee);
+  var n = 0;
+  for (final e in log.entries) {
+    if (e.g != gate || e.t < from || e.t > latest) continue;
+    if (hasSensor ? e.k == 'o' : e.k == 'p' && e.w == null) n++;
+  }
+  return n;
+}
+
 /// A row's bold first line.
 String gateRowTitle(GateRow row, AppLocalizations l10n) => switch (row.kind) {
   GateRowKind.opened => l10n.gateHistoryOpened,

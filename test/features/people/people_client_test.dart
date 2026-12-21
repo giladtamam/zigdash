@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/alerts/alert_event.dart';
 import 'package:zigdash/features/people/people_client.dart';
+import 'package:zigdash/features/people/people_homes.dart' show PeopleHome;
 import 'package:zigdash/remote/remote_home.dart';
 
 // The vector, from Node's crypto as relay/verifier/people.mjs checks it:
@@ -426,6 +427,29 @@ void main() {
       expect(seen, hasLength(3));
     });
 
+    test('409 people_not_offered: its own answer from the owner claim, the service key and the owner\'s sign-in start', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        peopleSeedKey: _seed,
+        'people_session': jsonEncode({'phone': '00112233aabbccdd', 'person': 'p1'}),
+      });
+      const notice = PeopleNotice(text: 't', version: '1');
+      answers['POST /v1/people/owner'] = (409, {'error': 'people_not_offered'});
+      expect(await client.claimOwner(_login), PeopleCall.notOffered);
+      answers['POST /v1/people/service'] = (409, {'error': 'people_not_offered'});
+      expect(await client.newService(_login), (PeopleCall.notOffered, null));
+      answers['POST /v1/people/signin/start'] = (409, {'error': 'people_not_offered'});
+      expect(await client.startSignIn('noa@gmail.com', notice, login: _login), PeopleStart.notOffered);
+      // The session stays: it is the Home that is refused, not the phone.
+      expect(await client.session(), isNotNull);
+      // Any other 409 is as it was.
+      answers['POST /v1/people/owner'] = (409, {'error': 'owned'});
+      expect(await client.claimOwner(_login), PeopleCall.owned);
+      answers['POST /v1/people/owner'] = (409, {'error': 'something else'});
+      expect(await client.claimOwner(_login), PeopleCall.refused);
+      answers['POST /v1/people/signin/start'] = (409, {'error': 'something else'});
+      expect(await client.startSignIn('noa@gmail.com', notice, login: _login), PeopleStart.refused);
+    });
+
     test('People off not heard: kept, sent at the next start until it is', () async {
       FlutterSecureStorage.setMockInitialValues({
         peopleSeedKey: _seed,
@@ -566,6 +590,36 @@ void main() {
         expect([for (final h in homes) h.name], ['Beach house', null, null], reason: 'no name: absent');
         answers['GET /v1/people/home'] = (200, {'homes': [], 'pending': 2});
         expect((await client.homes()).$3, 2);
+      });
+
+      test("a Home whose plan ended says so, instead of offline; kept on the phone as that", () async {
+        answers['GET /v1/people/home'] = (200, {
+          'homes': [
+            {'home': '0123456789abcdef', 'role': 'member', 'gates': [{'key': 'g1', 'name': 'Front'}], 'plan_ended': true},
+            {'home': 'fedcba9876543210', 'role': 'member', 'gates': []},
+          ],
+        });
+        final (r, homes, _) = await client.homes();
+        expect(r, PeopleCall.ok);
+        expect([for (final h in homes) (h.planEnded, h.offline)], [(true, false), (false, false)]);
+        final kept = PeopleHome.fromJson(jsonDecode(jsonEncode(homes.first.toJson())))!;
+        expect(kept.planEnded, isTrue);
+        expect(homes.last.toJson().containsKey('plan_ended'), isFalse);
+      });
+
+      test('plan_ended: a press, a new link and a new invite each say the plan ended', () async {
+        answers['POST /v1/people/press'] = (200, {'ok': false, 'why': 'plan_ended'});
+        expect(await client.press('0123456789abcdef', 'g1', 'id1'), PeoplePress.planEnded);
+        answers['POST /v1/people/press'] = (402, {'error': 'plan_ended'});
+        expect(await client.press('0123456789abcdef', 'g1', 'id2'), PeoplePress.planEnded);
+        answers['POST /v1/people/links'] = (402, {'error': 'plan_ended'});
+        expect(await client.makeLink('0123456789abcdef', gate: 'g1', label: 'Courier', days: 1, presses: 1),
+            (PeopleLinkMade.planEnded, null));
+        answers['POST /v1/people/invites'] = (402, {'error': 'plan_ended'});
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@example.com'), PeopleInvited.planEnded);
+        // Any other 402 is a refusal as before.
+        answers['POST /v1/people/invites'] = (402, {'error': 'other'});
+        expect(await client.invite('0123456789abcdef', 'Noa', 'noa@example.com'), PeopleInvited.refused);
       });
 
       test('home name: the owner puts it, signed', () async {

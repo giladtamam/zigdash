@@ -22,6 +22,8 @@ import '../../support/support_log.dart';
 import '../first_run.dart';
 import '../../ha_import/ha_import_offer.dart';
 import '../../zha_move/zha_move.dart';
+import '../../../data/database/tables/connections.dart';
+import '../../../remote/z2m_seen.dart';
 import 'setup_analytics.dart';
 import 'setup_coordinator.dart';
 import 'setup_creator.dart';
@@ -99,6 +101,15 @@ final setupCoordinatorProvider = Provider.autoDispose<SetupCoordinator>((ref) {
       l10n: appL10n(ref.read(settingsControllerProvider).locale),
     ),
     onCreated: (result) async {
+      // Setup only gets this far through Home Assistant when Zigbee2MQTT
+      // answered there: remote control fits the home from the start.
+      final home = await ref
+          .read(connectionRepoProvider)
+          .getById(result.connectionId);
+      if (home != null &&
+          transportOf(home.transport) == ConnectionTransport.homeAssistant) {
+        await ref.read(haZ2mSeenProvider.notifier).add(home.id);
+      }
       await ref.read(firstRunProvider).finish(result.connectionId);
       // Home Assistant nearby, or a move from ZHA (3.8; Home Assistant may
       // be out of the scan's sight, in Docker): the new dashboard offers

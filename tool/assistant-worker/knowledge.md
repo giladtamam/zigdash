@@ -116,6 +116,7 @@ The tips Get help shows, by situation.
 - **Are you at home?** — Away from home, the app needs a remote address (for example Tailscale). Set it in the home's connection settings.
 - **Use the Tailscale IP, not the name** — Names ending in .ts.net often don't resolve inside apps. Open the Tailscale app on the phone and make sure it's connected, then use the hub's 100.x.y.z address as the Remote host.
 - **Restart Zigbee2MQTT** — If the broker restarted, Zigbee2MQTT's device list is gone until Zigbee2MQTT restarts. Use the Restart Zigbee2MQTT button on the Devices tab.
+- If the name doesn't work, try the hub's number address, like 192.168.1.20.
 
 ## Setup errors
 
@@ -127,7 +128,8 @@ What each setup error means, in the app's words.
 - **Login required** — This broker needs a username and password.
 - **Login rejected** — The broker rejected these credentials.
 - **No Zigbee2MQTT here** — An MQTT broker answers here, but Zigbee2MQTT topics weren't found. It may be a different broker.
-- **No devices received** — Zigbee2MQTT is running, but no devices were published during the check. Pair devices in Zigbee2MQTT first.
+- Zigbee2MQTT is running and has no devices yet. Pair the first one here.
+- **Zigbee2MQTT is stopped** — Your MQTT broker answers, but Zigbee2MQTT isn't running. Start Zigbee2MQTT, then try again.
 - **Zigbee2MQTT didn't send its device list** — Zigbee2MQTT answers, but its device list didn't come. This usually happens after the MQTT broker restarts: Zigbee2MQTT before 2.14.2 only sends the list again when it restarts. Restart Zigbee2MQTT (or update it), then try again.
 - **No Zigbee2MQTT in this Home Assistant** — You're signed in to Home Assistant, but Zigbee2MQTT isn't sending anything on its MQTT. If your Zigbee devices are in ZHA (Home Assistant's built-in Zigbee), ZigDash can't see them: it works with Zigbee2MQTT. If you use the Zigbee2MQTT app, open it under Settings › Apps, check that it's started, then try again.
 - **No local network** — Couldn't determine this device's local network. Connect to Wi-Fi and try again.
@@ -145,6 +147,7 @@ What the broker form's step-by-step check reports.
 - The encrypted connection didn't start. The broker may want a client certificate, which ZigDash doesn't support. On your home network, connect without encryption instead: TCP rather than TLS, usually on port 1883.
 - Your phone couldn't find this name. Android often can't look up names ending in .local, so enter the IP address instead (Home Assistant shows it under Settings › System › Network).
 - Zigbee2MQTT runs at this address, but it reaches its broker under another name (see Zigbee2MQTT's Settings › MQTT › Server). If that is another machine, type its address, usually with port 1883. If it is a container on this machine, publish its port (ports: "1883:1883") and let it listen to the network, then try again.
+- Your phone couldn't find this name. Check that it's spelled right, or enter the IP address instead (Home Assistant shows it under Settings › System › Network).
 
 ## Home Assistant
 
@@ -219,7 +222,7 @@ For a home that is already connected: using the app, and a home that misbehaves.
 - Scenes tab › **New scene**: a **Scene name** and **Devices to capture** (set them first). Tap a scene to activate it (home connected). Its menu: **Edit**, **Delete**, **Add to dashboard** (a **Scene button** tile). **All shutters** is built in (open, close or stop every shutter; **Which shutters…** unticks some).
 
 ## Automations and ZigDash Engine
-- ZigDash Engine: one JavaScript file ZigDash puts inside Zigbee2MQTT on the hub as an extension (**Install on hub** / **Remove from hub** on the Automations tab; rules stay on the broker). It runs automations, alerts, the history recorder and gates on the hub. Needs Zigbee2MQTT 2.4 or newer and a home connected to its MQTT broker.
+- ZigDash Engine: one JavaScript file ZigDash puts inside Zigbee2MQTT on the hub as an extension (**Install on hub** / **Remove from hub** on the Automations tab; rules stay on the broker). It runs automations, alerts, the history recorder and gates on the hub. Needs Zigbee2MQTT 2.4 or newer; before 3.20 also a home connected to its MQTT broker.
 - An automation: **When** (**A device changes**, or **A time comes**: clock time or sunrise/sunset with a **Town**, on chosen days), **Only if** (**Between hours**, **A device is…**), **Then** (**Run a scene** or **Set a device**, optionally **Turn off again** after some minutes), **Enabled**. Three per home are free. **Running on hub** is the good status.
 
 ## Alerts
@@ -236,6 +239,7 @@ For a home that is already connected: using the app, and a home that misbehaves.
 ## Remote control
 - Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address they already have, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Pro).
 - The relay: **Turn on remote control** at home. **Your hub is connected to the relay** is the good status (else **Reconnect the hub** at home). **Add a phone** shows a code to scan at home; **Save a key backup** with a passphrase moves it to a new phone. Away, the chip reads **Connected · Away via ZigDash**. A Home Assistant home works away whenever its Home Assistant address does, no relay needed.
+- From 3.20 (Android): a home on Zigbee2MQTT's page also gets automations, History and the relay (Automations › **Install on hub**, or **Update**), and a Home Assistant home gets the relay; turn it on at home. People and Chat still need the broker; on a page home so do Alerts and gates.
 
 ## Wall tablet and kiosk
 - ⋯ › **Wall display**: **Keep the screen on and hide the bars**, **Fullscreen**, **When no one touches it** (**Dimmed**, **Clock**, **Black** or **Readings**), **Wake on motion**, **Alarms take over the screen**, **Night**, **Record history on this device**, **Kiosk lock** (optional 4-digit **PIN**, **Also pin ZigDash on Android**). Readings on the clock, wake on motion, night and alarms are Pro.
@@ -291,6 +295,7 @@ Creating and using scenes.
 
 What the Automations tab says, by state.
 
+- **Automations run on your hub, not on your phone** — ZigDash puts ZigDash Engine inside Zigbee2MQTT on your hub. It watches your devices and runs your rules, so a light turns on when the door opens even with your phone off and the internet down.
 - **Automations need your MQTT broker** — This home connects through the Zigbee2MQTT page, which is all your dashboards need. Automations, Alerts and history run in the ZigDash Engine on your hub, which talks through your MQTT broker. Add its details once, and ZigDash connects through the broker from then on.
 - **Zigbee2MQTT needs one setting changed** — Your Zigbee2MQTT blocks add-ons like ZigDash Engine, as new installs do. To run automations on your hub, ZigDash would turn on "Allow external JavaScript" in Zigbee2MQTT and restart it.
 - **Automations paused** — Your hub hasn't reported in for over a minute, so no automation can run until it does. Your rules are kept.
@@ -327,8 +332,7 @@ The Remote control screen.
 
 - **Control your home from anywhere** — Your hub keeps one connection to ZigDash's relay. Away from home, this phone reaches your devices through it. Everything is encrypted on your hub and your phone, so the relay can't read your devices or what they do.
 - Remote control runs in ZigDash Engine. Install it under Automations first.
-- This home is reached through Home Assistant. Away from home it works when your Home Assistant address does.
-- This home is reached through Zigbee2MQTT's own page. Remote control needs a home connected to its broker.
+- Turn Remote on at home.
 
 ## Wall tablet and kiosk
 

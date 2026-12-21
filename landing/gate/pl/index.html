@@ -73,7 +73,7 @@
   <li><strong>Przekaźnik Zigbee ze stykiem bezpotencjałowym.</strong> Mój to "1 channel Zigbee/WiFi Tuya smart relay, dry contact NO/NC/COM" z AliExpress, około $10. Sprzedawany jest w wersji WiFi i Zigbee: wybierz <strong>Zigbee</strong> (na płytce jest moduł ZT3L). Jest też sprzedawany na różne napięcia zasilania; wziąłem wersję <strong>AC 85–250V</strong>.</li>
   <li><strong>Styk bezpotencjałowy to najważniejsza część.</strong> Styk bezpotencjałowy (suchy) to zwykły łącznik bez własnego napięcia: łączy tylko COM z NO, dokładnie jak przycisk pilota. Przekaźnik, który podaje napięcie na swoje zaciski (taki do włączania lampy), może uszkodzić wejście sterownika bramy. Szukaj oznaczenia "dry contact" i zacisków opisanych <strong>COM</strong>, <strong>NO</strong> i <strong>NC</strong>.</li>
   <li><strong>Hub Zigbee2MQTT w domu</strong>, którego zasięg dochodzi do bramy. Ja już miałem taki (SMLIGHT SMHUB) dla reszty domu. Jeśli nie masz, zobacz <a href="../../hubs/">Huby</a>.</li>
-  <li><strong>ZigDash</strong> na telefonie (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> lub <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Otwieranie bramy w domu jest bezpłatne. Do otwierania jej z dowolnego miejsca służy zdalne sterowanie ZigDash Pro: jednorazowy zakup, bez abonamentu.</li>
+  <li><strong>ZigDash</strong> na telefonie (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> lub <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Otwieranie bramy w domu jest bezpłatne. Do otwierania jej z dowolnego miejsca służy zdalne sterowanie ZigDash Plus.</li>
 </ul>
 
 <figure><img src="../../assets/gate/zigbee-relay.jpg" alt="Płytka przekaźnika Zigbee: zaciski zasilania po lewej, moduł Zigbee ZT3L pośrodku, przekaźnik i jego zaciski COM/NO/NC po prawej" loading="lazy" width="675" height="900"><figcaption>Przekaźnik Zigbee wyjęty z obudowy: zasilanie po lewej, moduł Zigbee ZT3L, przycisk parowania i bezpotencjałowe zaciski przekaźnika po prawej.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>Na dashboardzie dotknij <strong>Dodaj z urządzenia</strong> i wybierz <strong>Brama</strong>.</li>
   <li>Dotknij kafelka: przekaźnik zwiera styk i brama zaczyna się ruszać, tak jak z pilotem.</li>
   <li>Wejście otwierania bramy oczekuje krótkiego naciśnięcia, jak przycisk pilota; Spider domyślnie zwiera styk na 2 sekundy. Wiele przekaźników z bezpotencjałowym stykiem ma <strong>tryb impulsowy</strong> (inching), który sam się wyłącza: jeśli Zigbee2MQTT pokazuje go dla twojego przekaźnika, ustaw około 2 sekund, a każde dotknięcie będzie jednym naciśnięciem. Jeśli nie, wyłącz kafelek po sekundzie czy dwóch. Styk, który zostaje zwarty, może liczyć się jako długie naciśnięcie, co w niektórych bramach oznacza zatrzymanie albo pozostawienie bramy otwartej. Sceny i automatyzacje tylko włączają przekaźnik, więc używaj ich do bramy dopiero z włączonym trybem impulsowym.</li>
-  <li><strong>Z dowolnego miejsca:</strong> z ZigDash Pro włącz zdalne sterowanie, a ten sam kafelek działa poza domem, bez otwierania portu na routerze i bez miesięcznej opłaty. Obejmuje do pięciu telefonów; <strong>Udostępnij innemu telefonowi</strong> dodaje telefony rodziny jednym kodem QR.</li>
+  <li><strong>Z dowolnego miejsca:</strong> z ZigDash Plus włącz zdalne sterowanie, a ten sam kafelek działa poza domem, bez otwierania portu na routerze. Obejmuje do pięciu telefonów; <strong>Udostępnij innemu telefonowi</strong> dodaje telefony rodziny jednym kodem QR.</li>
 </ol>
 
 <h2 id="trade">Z czego rezygnujesz</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>Przekaźnik Zigbee + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>Koszt</th><td>Około ₪770 nowy (cena w sklepie), plus karta SIM z danymi</td><td>Około ₪37 jednorazowo; zdalne sterowanie to jednorazowy zakup ZigDash Pro</td></tr>
+    <tr><th>Koszt</th><td>Około ₪770 nowy (cena w sklepie), plus karta SIM z danymi</td><td>Około ₪37 jednorazowo; zdalne sterowanie jest częścią ZigDash Plus</td></tr>
     <tr><th>Połączenie</th><td>Własna karta SIM 4G, do tego Bluetooth do otwierania przy bramie: działa, gdy w domu nie ma internetu</td><td>Twój hub Zigbee w domu; poza domem potrzebny jest domowy internet</td></tr>
     <tr><th>Sposoby otwierania</th><td>Aplikacja, połączenie telefoniczne, automatycznie po przyjeździe, Apple CarPlay i Android Auto, Siri, Asystent Google, Apple Watch</td><td>Kafelek w ZigDash; sceny i automatyzacje też, gdy przekaźnik sam daje impuls (krok 4)</td></tr>
     <tr><th>Kto może otworzyć</th><td>Do 50 użytkowników w Spider-50, zarządzanych w aplikacji PalGate, każdy z harmonogramem dostępu i opcjonalnym ograniczeniem „tylko z bliska”; mogą też otwierać połączeniem telefonicznym</td><td>Telefony, którym udostępniasz dom (zdalnie do pięciu)</td></tr>

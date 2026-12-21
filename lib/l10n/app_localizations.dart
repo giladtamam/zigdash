@@ -9960,6 +9960,18 @@ abstract class AppLocalizations {
   /// **'At home, straight to your broker at {address}'**
   String remoteNowHome(String address);
 
+  /// No description provided for @remoteNowHomePage.
+  ///
+  /// In en, this message translates to:
+  /// **'At home, through Zigbee2MQTT\'s page at {address}'**
+  String remoteNowHomePage(String address);
+
+  /// No description provided for @remoteNowHomeHa.
+  ///
+  /// In en, this message translates to:
+  /// **'At home, through Home Assistant at {address}'**
+  String remoteNowHomeHa(String address);
+
   /// No description provided for @remoteNowOwn.
   ///
   /// In en, this message translates to:
@@ -11898,6 +11910,12 @@ abstract class AppLocalizations {
   /// **'This home already has an owner.'**
   String get peopleOwned;
 
+  /// Turning People on stops here: People can be turned on only for a hub that a ZigDash installer set up. One line, with only Back.
+  ///
+  /// In en, this message translates to:
+  /// **'People is set up by an installer for now.'**
+  String get peopleNotOffered;
+
   /// Turning People on: while the app sets up the keys with the server and the hub.
   ///
   /// In en, this message translates to:
@@ -12702,6 +12720,12 @@ abstract class AppLocalizations {
   /// **'{name} · People'**
   String gateHistoryNamePeople(String name);
 
+  /// Chip on the gate page's History row: how many times the gate opened today (a gate with no sensor: presses the relay confirmed). A number and the word for today only, no noun.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} today'**
+  String gateHistoryToday(int count);
+
   /// People's broker-login guide, screen 1: the hub's broker takes logins with no password. The owner adds a user and password on the hub, then types them in the two fields below.
   ///
   /// In en, this message translates to:
@@ -13133,6 +13157,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reach the App Store.'**
   String get proPlayUnreachableIos;
+
+  /// No description provided for @plusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash Plus'**
+  String get plusTitle;
+
+  /// No description provided for @plusBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Plus'**
+  String get plusBadge;
+
+  /// No description provided for @plusIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash is free and open source, built by one person. Plus keeps the app and its servers going.'**
+  String get plusIntro;
+
+  /// No description provided for @plusGetRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control from anywhere, through the ZigDash relay'**
+  String get plusGetRemote;
+
+  /// No description provided for @plusGetChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get plusGetChat;
+
+  /// No description provided for @plusMonthPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} a month'**
+  String plusMonthPrice(String price);
+
+  /// No description provided for @plusYearPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} a year'**
+  String plusYearPrice(String price);
+
+  /// No description provided for @plusTrialThenMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days free, then {price} a month'**
+  String plusTrialThenMonth(int days, String price);
+
+  /// No description provided for @plusTrialThenYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days free, then {price} a year'**
+  String plusTrialThenYear(int days, String price);
+
+  /// No description provided for @plusRenews.
+  ///
+  /// In en, this message translates to:
+  /// **'Renews until you cancel.'**
+  String get plusRenews;
+
+  /// No description provided for @plusManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage in Google Play'**
+  String get plusManage;
+
+  /// No description provided for @plusAfterChange.
+  ///
+  /// In en, this message translates to:
+  /// **'After a change in Google Play, open ZigDash once.'**
+  String get plusAfterChange;
+
+  /// No description provided for @plusOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'You have everything, for good.'**
+  String get plusOwner;
+
+  /// No description provided for @plusOn.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash Plus is on.'**
+  String get plusOn;
+
+  /// No description provided for @plusAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control, longer history and more'**
+  String get plusAbout;
+
+  /// No description provided for @plusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is waiting in Google Play. Plus turns on when it goes through.'**
+  String get plusPending;
+
+  /// No description provided for @plusCantSell.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play can\'t sell Plus on this phone right now.'**
+  String get plusCantSell;
+
+  /// No description provided for @plusTrialKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it with Plus'**
+  String get plusTrialKeep;
+
+  /// No description provided for @plusEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan ended. Everything is kept until {date}.'**
+  String plusEnded(String date);
+
+  /// No description provided for @plusEndedNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan ended. Everything is kept for now.'**
+  String get plusEndedNoDate;
+
+  /// No description provided for @plusGet.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Plus'**
+  String get plusGet;
+
+  /// No description provided for @plusSee.
+  ///
+  /// In en, this message translates to:
+  /// **'See Plus'**
+  String get plusSee;
+
+  /// No description provided for @plusPaymentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment didn\'t go through.'**
+  String get plusPaymentFailed;
+
+  /// No description provided for @plusFixInPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix it in Google Play'**
+  String get plusFixInPlay;
+
+  /// No description provided for @peoplePlanEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'This home\'s plan has ended. Tell the owner.'**
+  String get peoplePlanEnded;
+
+  /// No description provided for @plusHomeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'This home is back on.'**
+  String get plusHomeBack;
+
+  /// No description provided for @plusHomeTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Plus already runs another home.'**
+  String get plusHomeTaken;
+
+  /// No description provided for @plusHomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t bring this home back. Try again later.'**
+  String get plusHomeFailed;
+
+  /// No description provided for @plusHistoryLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Longer history is part of ZigDash Plus.'**
+  String get plusHistoryLocked;
+
+  /// No description provided for @plusWallNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings on the clock, wake on motion, the night schedule and alarms are part of ZigDash Plus.'**
+  String get plusWallNote;
+
+  /// No description provided for @plusAutoCeilingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'ZigDash is free and open source, built by one person. Plus gives unlimited automations, history for 7 and 30 days and the wall tablet extras. Your automations keep running whatever you choose.'**
+  String get plusAutoCeilingBody;
+
+  /// No description provided for @plusRemoteNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control is part of Plus.'**
+  String get plusRemoteNeeds;
+
+  /// No description provided for @plusChatRowNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of ZigDash Plus'**
+  String get plusChatRowNo;
+
+  /// No description provided for @plusStepNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'By the month or the year'**
+  String get plusStepNeeded;
+
+  /// No description provided for @plusWayRelayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Through ZigDash\'s encrypted relay. No VPN, nothing to open on your router. Part of Plus.'**
+  String get plusWayRelayBody;
+
+  /// No description provided for @plusRemoteSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Control this home from anywhere, with Plus'**
+  String get plusRemoteSettingsSubtitle;
+
+  /// No description provided for @plusSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up with Plus'**
+  String get plusSetUp;
+
+  /// No description provided for @plusFounderEndsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your founder\'s pass ends on {date}. ZigDash Plus keeps remote control and Chat, with nothing to set up again.'**
+  String plusFounderEndsOn(String date);
+
+  /// No description provided for @plusFounderEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your founder\'s pass ended on {date}. ZigDash Plus brings remote control and Chat back, with nothing to set up again.'**
+  String plusFounderEnded(String date);
+
+  /// No description provided for @plusFounderEndedNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Your founder\'s pass ended. ZigDash Plus brings remote control and Chat back, with nothing to set up again.'**
+  String get plusFounderEndedNoDate;
+
+  /// No description provided for @plusUseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your Plus purchase for this Home?'**
+  String get plusUseTitle;
+
+  /// No description provided for @plusUseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote control and Chat for this Home move to your Plus purchase: the same phones and Chat links, nothing to set up again. A purchase covers one Home.'**
+  String get plusUseBody;
+
+  /// No description provided for @plusUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Plus for this Home'**
+  String get plusUse;
+
+  /// No description provided for @plusTrialStartedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trial is on for 14 days'**
+  String get plusTrialStartedTitle;
+
+  /// No description provided for @plusTrialEndingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your trial ends in 2 days'**
+  String get plusTrialEndingTitle;
+
+  /// No description provided for @plusTrialAfterEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'After it ends, everything you set up stays; the week and month views and new automations past three need Plus.'**
+  String get plusTrialAfterEnd;
+
+  /// No description provided for @plusChatFailPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play doesn\'t confirm a ZigDash Plus purchase for this Home.'**
+  String get plusChatFailPurchase;
+
+  /// Link to the Terms of Use on the ZigDash Plus screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of use'**
+  String get plusTerms;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update ZigDash Engine'**
+  String get engineUpdateTitle;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get engineUpdateButton;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Engine'**
+  String get remoteStepEngineUpdate;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Remote needs your MQTT broker here'**
+  String get remoteNeedsBroker;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts need your MQTT broker'**
+  String get alertsNeedBroker;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'History needs your MQTT broker'**
+  String get historyNeedsBroker;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the hub. Tap Reconnect hub.'**
+  String get remoteHubNotReached;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Remote on at home'**
+  String get remoteOnAtHome;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'The hub will stop by itself'**
+  String get remoteOffHubLater;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load history'**
+  String get historyLoadFailed;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the hub. Try again.'**
+  String get historyHubNotReached;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'History shows when you\'re at home'**
+  String get historyAway;
 }
 
 class _AppLocalizationsDelegate
