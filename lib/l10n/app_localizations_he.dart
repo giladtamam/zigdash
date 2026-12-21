@@ -5650,12 +5650,12 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String remoteNowHomePage(String address) {
-    return 'At home, through Zigbee2MQTT\'s page at $address';
+    return 'בבית, דרך דף ה-Zigbee2MQTT בכתובת $address';
   }
 
   @override
   String remoteNowHomeHa(String address) {
-    return 'At home, through Home Assistant at $address';
+    return 'בבית, דרך Home Assistant בכתובת $address';
   }
 
   @override
@@ -7711,39 +7711,39 @@ class AppLocalizationsHe extends AppLocalizations {
   String get plusTerms => 'תנאי שימוש';
 
   @override
-  String get engineUpdateTitle => 'Update ZigDash Engine';
+  String get engineUpdateTitle => 'עדכון ZigDash Engine';
 
   @override
-  String get engineUpdateButton => 'Update';
+  String get engineUpdateButton => 'עדכון';
 
   @override
-  String get remoteStepEngineUpdate => 'Update the Engine';
+  String get remoteStepEngineUpdate => 'עדכון ה-Engine';
 
   @override
-  String get remoteNeedsBroker => 'Remote needs your MQTT broker here';
+  String get remoteNeedsBroker => 'כאן שליטה מרחוק צריכה את ברוקר ה-MQTT שלכם';
 
   @override
-  String get alertsNeedBroker => 'Alerts need your MQTT broker';
+  String get alertsNeedBroker => 'התראות צריכות את ברוקר ה-MQTT שלכם';
 
   @override
-  String get historyNeedsBroker => 'History needs your MQTT broker';
+  String get historyNeedsBroker => 'היסטוריה צריכה את ברוקר ה-MQTT שלכם';
 
   @override
   String get remoteHubNotReached =>
-      'Couldn\'t reach the hub. Tap Reconnect hub.';
+      'לא הצלחנו להגיע לרכזת. הקישו על חיבור הרכזת מחדש.';
 
   @override
-  String get remoteOnAtHome => 'Turn Remote on at home';
+  String get remoteOnAtHome => 'הפעילו שליטה מרחוק בבית';
 
   @override
-  String get remoteOffHubLater => 'The hub will stop by itself';
+  String get remoteOffHubLater => 'הרכזת תפסיק בעצמה';
 
   @override
-  String get historyLoadFailed => 'Couldn\'t load history';
+  String get historyLoadFailed => 'לא הצלחנו לטעון את ההיסטוריה';
 
   @override
-  String get historyHubNotReached => 'Couldn\'t reach the hub. Try again.';
+  String get historyHubNotReached => 'לא הצלחנו להגיע לרכזת. נסו שוב.';
 
   @override
-  String get historyAway => 'History shows when you\'re at home';
+  String get historyAway => 'ההיסטוריה מוצגת כשאתם בבית';
 }

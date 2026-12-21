@@ -5722,12 +5722,12 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String remoteNowHomePage(String address) {
-    return 'At home, through Zigbee2MQTT\'s page at $address';
+    return 'Doma, přes stránku Zigbee2MQTT na adrese $address';
   }
 
   @override
   String remoteNowHomeHa(String address) {
-    return 'At home, through Home Assistant at $address';
+    return 'Doma, přes Home Assistant na adrese $address';
   }
 
   @override
@@ -7819,39 +7819,40 @@ class AppLocalizationsCs extends AppLocalizations {
   String get plusTerms => 'Podmínky použití';
 
   @override
-  String get engineUpdateTitle => 'Update ZigDash Engine';
+  String get engineUpdateTitle => 'Aktualizovat ZigDash Engine';
 
   @override
-  String get engineUpdateButton => 'Update';
+  String get engineUpdateButton => 'Aktualizovat';
 
   @override
-  String get remoteStepEngineUpdate => 'Update the Engine';
+  String get remoteStepEngineUpdate => 'Aktualizovat Engine';
 
   @override
-  String get remoteNeedsBroker => 'Remote needs your MQTT broker here';
+  String get remoteNeedsBroker =>
+      'Dálkové ovládání tady potřebuje váš MQTT broker';
 
   @override
-  String get alertsNeedBroker => 'Alerts need your MQTT broker';
+  String get alertsNeedBroker => 'Upozornění potřebují váš MQTT broker';
 
   @override
-  String get historyNeedsBroker => 'History needs your MQTT broker';
+  String get historyNeedsBroker => 'Historie potřebuje váš MQTT broker';
 
   @override
   String get remoteHubNotReached =>
-      'Couldn\'t reach the hub. Tap Reconnect hub.';
+      'Hub je nedostupný. Klepněte na Znovu připojit hub.';
 
   @override
-  String get remoteOnAtHome => 'Turn Remote on at home';
+  String get remoteOnAtHome => 'Zapněte dálkové ovládání doma';
 
   @override
-  String get remoteOffHubLater => 'The hub will stop by itself';
+  String get remoteOffHubLater => 'Hub přestane sám';
 
   @override
-  String get historyLoadFailed => 'Couldn\'t load history';
+  String get historyLoadFailed => 'Historii se nepodařilo načíst';
 
   @override
-  String get historyHubNotReached => 'Couldn\'t reach the hub. Try again.';
+  String get historyHubNotReached => 'Hub je nedostupný. Zkuste to znovu.';
 
   @override
-  String get historyAway => 'History shows when you\'re at home';
+  String get historyAway => 'Historie se zobrazuje, když jste doma';
 }
