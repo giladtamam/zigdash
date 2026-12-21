@@ -51,6 +51,9 @@ class FakeZ2mPage {
   /// The home's broker: retained messages by full topic.
   final broker = <String, String>{};
 
+  /// How far the hub's clock is from the phone's.
+  Duration hubClockOff = Duration.zero;
+
   /// Zigbee2MQTT's link to the broker is up.
   bool brokerUp = true;
 
@@ -104,6 +107,13 @@ class FakeZ2mPage {
   List<Object?> _extensionList() => [
     for (final e in extensions.entries) {'name': e.key, 'code': e.value},
   ];
+
+  /// Puts an Engine on the hub as if saved earlier, before anyone
+  /// connects.
+  void install(String code) {
+    extensions[engineExtensionName] = code;
+    _boot();
+  }
 
   /// The app's side of a new page socket.
   Future<PageSocket> connect(Uri uri) async {
@@ -363,7 +373,7 @@ class FakeEngine {
       'rules_loaded': rulesLoaded,
       'rules_unknown': <String>[],
       'stopped_self': stoppedSelf,
-      'at': _page.now().toUtc().toIso8601String(),
+      'at': _page.now().add(_page.hubClockOff).toUtc().toIso8601String(),
     });
     _page.broker[_state] = report;
     _live(_state, report);

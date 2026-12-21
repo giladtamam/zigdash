@@ -236,7 +236,10 @@ class Z2mFrontendClient extends mc.MqttClient implements PageDoorLink {
     final text = payload is String ? payload : jsonEncode(payload);
     // The door follows an Engine saved or removed on this connection
     // (§2b): a save may have brought one that answers, a removal took it.
-    if (!kept && payload is Map && payload['status'] == 'ok') {
+    // Whatever the replay mark says: Zigbee2MQTT never keeps a response,
+    // and an install can come within the first half second of a socket
+    // (right after the restart that allowed add-ons).
+    if (payload is Map && payload['status'] == 'ok') {
       if (topic == 'bridge/response/extension/save') _door.rehello();
       if (topic == 'bridge/response/extension/remove') _door.extensionRemoved();
     }

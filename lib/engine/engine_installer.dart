@@ -198,8 +198,9 @@ class EngineInstaller {
     } on TimeoutException {
       return HubAnswer.noAnswer;
     } finally {
-      await sub.cancel();
-      await infoSub?.cancel();
+      // Not awaited: a cancel may wait on the manager's stream.
+      unawaited(sub.cancel());
+      unawaited(infoSub?.cancel());
     }
   }
 
