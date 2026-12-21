@@ -58,7 +58,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.20.0';
+const ENGINE_VERSION = '3.21.0';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
@@ -303,7 +303,7 @@ class ZigDashEngine {
     this.remote = null; // { config, key, client, connected, error }
     this.flowState = {};
     for (const name of Object.keys(FLOWS)) {
-      this.flowState[name] = { store: {}, active: false, startedAt: 0, foreignAt: 0, ownAt: 0 };
+      this.flowState[name] = { store: {}, active: false, startedAt: 0, foreignAt: 0, ownAt: 0, pendingDevices: [] };
     }
   }
 
@@ -404,6 +404,15 @@ class ZigDashEngine {
       stopped_self: this.stoppedSelf,
       remote: this.remote ? { connected: !!this.remote.connected, error: this.remote.error || undefined } : undefined,
       flows: Object.fromEntries(Object.entries(this.flowState).map(([n, f]) => [n, f.active ? 'active' : 'passive'])),
+      // Alerts (docs/design/alert-limits.md): 2 adds CO and reading-limit rules
+      // on zigdash/alerts/rules, plus whether the Engine, startup observe window,
+      // or a legacy Node-RED tab currently holds alerts.
+      alerts: 2,
+      alerts_runner: this.flowState.alerts.active
+        ? 'engine'
+        : (this.flowState.alerts.foreignAt && Date.now() - this.flowState.alerts.foreignAt < FLOW_TAKEOVER_MS)
+          ? 'node_red'
+          : 'starting',
       // ZigGate (hub/src/gates.js): the gate format this Engine handles.
       // 2: gate history and notices (docs/design/ziggate-history.md).
       gates: 2,
@@ -610,9 +619,51 @@ class ZigDashEngine {
     this.remoteUp(data.topic, data.payload);
     for (const [name, def] of Object.entries(FLOWS)) {
       for (const input of def.inputs) {
-        if (input.devices) this.deliver(name, input.to, { topic: data.topic, payload: String(data.payload) });
+        if (!input.devices) continue;
+        const m = { topic: data.topic, payload: String(data.payload) };
+        const f = this.flowState[name];
+        if (name === 'alerts' && !f.active && !f.foreignAt) {
+          this.bufferAlertDevice(f, input.to, m);
+        } else {
+          this.deliver(name, input.to, m);
+        }
       }
     }
+  }
+
+  /**
+   * Holds device messages during alerts' initial 40 s observe window so they
+   * are evaluated only after retained config, rules, and state have all landed
+   * (avoiding duplicate alarms and state overwrites on Z2M restart bursts).
+   * Capped per topic so a chatty air sensor never evicts another device's alarm.
+   */
+  bufferAlertDevice(f, to, msg) {
+    const topic = msg.topic;
+    if (topic.endsWith('/set') || topic.endsWith('/get') || topic.endsWith('/availability') || topic.includes('/bridge/')) return;
+    const list = f.pendingDevices;
+    let count = 0;
+    let firstIdx = -1;
+    let lastIdx = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].msg.topic === topic) {
+        count++;
+        if (firstIdx < 0) firstIdx = i;
+        lastIdx = i;
+      }
+    }
+    if (lastIdx >= 0 && list[lastIdx].msg.payload === msg.payload) return;
+    if (count >= 5) list.splice(firstIdx, 1);
+    else if (list.length >= 200) {
+      // Full (a big home's restart burst): drop the oldest message of a topic
+      // that has a newer one waiting, so every device keeps its latest state.
+      // The incoming message counts too, so a topic with a newer reading
+      // waiting (this one included) loses its oldest before a lone device does.
+      const seen = new Map([[topic, 1]]);
+      for (let i = 0; i < list.length; i++) seen.set(list[i].msg.topic, (seen.get(list[i].msg.topic) || 0) + 1);
+      const i = list.findIndex((e) => seen.get(e.msg.topic) > 1);
+      list.splice(i >= 0 ? i : 0, 1);
+    }
+    list.push({ to, msg });
   }
 
   /** A message on zigdash/<flow>/...: a flow input, or a heartbeat from a Node-RED copy. */
@@ -641,26 +692,42 @@ class ZigDashEngine {
     if (String(message).trim() !== 'online') return;
     if (now - f.startedAt < OWN_ECHO_MS) return; // the retained copy, delivered on subscribe
     if (f.active && now - f.ownAt < OWN_ECHO_MS) return; // our own beat coming back
+    const wasForeign = !f.active && f.foreignAt > 0 && now - f.foreignAt < FLOW_TAKEOVER_MS;
     f.foreignAt = now;
     if (f.active) {
       f.active = false;
       this.log('info', `${name}: Node-RED is running this flow too; ZigDash stays passive`);
       this.publishState();
+    } else if (!wasForeign) {
+      this.publishState();
+    }
+    // Replay buffered startup device messages passively (f.active is false, so
+    // pushes and publishes are dropped) to warm memory in case Node-RED later stops.
+    for (const { to, msg } of f.pendingDevices.splice(0)) {
+      this.deliver(name, to, msg);
     }
   }
 
   checkTakeover() {
     const now = Date.now();
-    let changed = false;
+    const taken = [];
     for (const [name, f] of Object.entries(this.flowState)) {
       if (f.active) continue;
       if (now - f.startedAt < FLOW_OBSERVE_MS) continue;
       if (f.foreignAt && now - f.foreignAt < FLOW_TAKEOVER_MS) continue;
       f.active = true;
-      changed = true;
+      taken.push(name);
       this.log('info', `${name}: running in ZigDash`);
     }
-    if (changed) this.publishState();
+    if (taken.length) this.publishState();
+    // Replay device messages buffered during the initial observe window now that
+    // retained config, rules, and state have settled and this Engine is active.
+    for (const name of taken) {
+      const f = this.flowState[name];
+      for (const { to, msg } of f.pendingDevices.splice(0)) {
+        this.deliver(name, to, msg);
+      }
+    }
   }
 
   /** Runs one function body with [msg] and routes what it returns along its wires. */
@@ -700,8 +767,7 @@ class ZigDashEngine {
   }
 
   flowHttp(flowName, m) {
-    const f = this.flowState[flowName];
-    if (!f.active || !m || !m.url) return;
+    if (!this.flowState[flowName].active || !m || !m.url) return;
     const def = FLOWS[flowName];
     const body = m.payload === undefined || m.payload === null ? undefined
       : Buffer.isBuffer(m.payload) || typeof m.payload === 'string' ? m.payload : JSON.stringify(m.payload);

@@ -9,23 +9,27 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/analytics/analytics.dart';
 import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
+import '../engine/engine_installer.dart' show HubAnswer;
+import '../engine/engine_providers.dart' show EngineView, engineViewProvider;
+import '../engine/engine_setup.dart';
+import '../features/devices/device_profile.dart' show classifyExposes;
 import '../features/devices/devices_providers.dart';
+import '../features/discovery/providers/discovery_provider.dart';
+import '../features/history/history_setup_flow.dart' show installEngineOn;
+import '../features/panels/providers/panel_value_provider.dart' show composeTopic;
 import '../l10n/app_localizations.dart';
 import '../mqtt/providers/not_page_provider.dart';
+import 'alert_editor_screen.dart' show alertKindsOf;
+import 'alert_event.dart' show formatAlertValue, readingLabel, usesCommaDecimal;
 import 'alert_push.dart';
 import 'alerts_config.dart';
 import 'alerts_providers.dart';
 import 'alerts_service.dart';
-import 'alert_editor_screen.dart' show alertKindsOf;
-import '../features/devices/device_profile.dart' show classifyExposes;
-import '../features/discovery/providers/discovery_provider.dart';
-import '../features/panels/providers/panel_value_provider.dart' show composeTopic;
-import '../engine/engine_setup.dart';
 import 'share_alerts_sheet.dart';
 
-/// A Home's alerts (docs/design/alerts-2.3.md, "Alerts screen"): status,
-/// Recent alerts, the alerts with their switches, and the buttons that set
-/// things up: the hub's flow, this phone's notifications, a test.
+/// A Home's alerts (docs/design/alerts-2.3.md, docs/design/alert-limits.md):
+/// status, Recent alerts, the alerts with their switches, and the buttons
+/// that set things up: the hub's flow, this phone's notifications, a test.
 class AlertsScreen extends ConsumerStatefulWidget {
   const AlertsScreen(
       {super.key, required this.connectionId, this.kind, this.ieee});
@@ -46,6 +50,7 @@ const _settleFor = Duration(seconds: 3);
 
 class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   bool _busy = false;
+  bool _updatingHub = false;
   StreamSubscription<Object?>? _retained;
 
   /// Set up waits a moment for the broker's copy, so it doesn't start a
@@ -123,11 +128,17 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     }
     final config = ref.watch(alertsConfigProvider(_id)).valueOrNull;
     final online = ref.watch(alertsBridgeOnlineProvider(_id)).valueOrNull;
+    final engineView = ref.watch(engineViewProvider(_id)).valueOrNull;
+    final readiness = judgeAlertsHub(engineView, online);
     final recent = ref.watch(recentAlertsProvider(_id)).valueOrNull ?? const [];
     final push = ref.watch(pushAvailabilityProvider).valueOrNull;
     final service = ref.read(alertsServiceProvider);
     final theme = Theme.of(context);
     final thisPhone = config != null && service.thisPhoneIn(config);
+    final showV2Warning = config != null &&
+        config.v2Alerts.isNotEmpty &&
+        (readiness == AlertsHubReadiness.needsHubUpdate ||
+            readiness == AlertsHubReadiness.nodeRedRunning);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.alertsTitle)),
       body: Center(
@@ -142,6 +153,12 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                 thisPhone: thisPhone,
                 push: push,
               ),
+              if (showV2Warning)
+                _HubV2WarningCard(
+                  readiness: readiness,
+                  updating: _updatingHub,
+                  onUpdate: () => _updateHub(l10n, engineView),
+                ),
               if (config == null) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -175,19 +192,24 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                           ? null
                           : () => context.push(Routes.homeDevice(_id, e.device!)),
                     ),
-                if (config.alerts.isEmpty) _Suggestions(connectionId: _id, config: config),
+                if (config.allAlerts.isEmpty)
+                  _Suggestions(
+                    connectionId: _id,
+                    config: config,
+                    v2Ready: readiness == AlertsHubReadiness.ready,
+                    onPublishError: (s) => _showPublishError(l10n, s),
+                  ),
                 _Header(l10n.alertsYourAlerts),
-                for (final a in config.alerts)
+                for (final a in config.allAlerts)
                   ListTile(
                     leading: Icon(_iconFor(a.kind.name)),
-                    title: Text(kindLabel(l10n, a.kind)),
+                    title: Text(alertRuleTitle(l10n, a)),
                     subtitle: Text(a.devices.map((d) => d.name).join(', ')),
                     trailing: Switch(
                       value: a.enabled,
-                      onChanged: (v) => _update(config.copyWith(alerts: [
-                        for (final r in config.alerts)
-                          r.id == a.id ? r.copyWith(enabled: v) : r,
-                      ])),
+                      onChanged: _busy
+                          ? null
+                          : (v) => _toggleRule(config, a, v, l10n),
                     ),
                     onTap: () => context.push(Routes.homeAlertEdit(_id, a.id)),
                   ),
@@ -232,7 +254,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                       color: theme.colorScheme.error),
                   title: Text(l10n.alertsTurnOff,
                       style: TextStyle(color: theme.colorScheme.error)),
-                  onTap: () => _turnOff(l10n),
+                  onTap: _busy ? null : () => _turnOff(l10n),
                 ),
               ],
             ],
@@ -244,18 +266,79 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
 
   void _track(AnalyticsEvent e) => ref.read(analyticsProvider).track(e);
 
-  Future<void> _update(AlertsConfig config) async {
-    final service = ref.read(alertsServiceProvider);
-    await service.save(config);
-    await service.publish(_id);
+  void _showPublishError(AppLocalizations l10n, AlertPublishStatus status) {
+    if (!mounted || status == AlertPublishStatus.ok) return;
+    final msg = status == AlertPublishStatus.away
+        ? l10n.alertsNeedHome
+        : l10n.alertsNotConnected;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// First time: the config with fresh keys, the flow on the hub, this
-  /// phone registered, then a test.
+  Future<void> _toggleRule(
+      AlertsConfig _, AlertRule rule, bool enabled, AppLocalizations l10n) async {
+    final service = ref.read(alertsServiceProvider);
+    final AlertPublishStatus status;
+    if (rule.kind.isV2) {
+      status = await service.mutateRules(
+        _id,
+        (cur) => cur.copyWith(
+          v2Alerts: [
+            for (final r in cur.v2Alerts)
+              r.id == rule.id ? r.copyWith(enabled: enabled) : r,
+          ],
+          v2Text: AlertsService.hasAllV2Texts(cur.v2Text)
+              ? cur.v2Text
+              : AlertsService.v2TextsFor(l10n),
+        ),
+      );
+    } else {
+      status = await service.mutateConfig(
+        _id,
+        (cur) => cur.copyWith(
+          alerts: [
+            for (final r in cur.alerts)
+              r.id == rule.id ? r.copyWith(enabled: enabled) : r,
+          ],
+        ),
+      );
+    }
+    _showPublishError(l10n, status);
+  }
+
+  Future<void> _updateHub(AppLocalizations l10n, EngineView? view) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _updatingHub = true);
+    try {
+      final (answer, _) = await installEngineOn(
+        ref,
+        _id,
+        from: EngineFrom.update,
+        z2m: view?.hub?.version,
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(answer == HubAnswer.ok
+            ? l10n.alertsHubUpdated
+            : l10n.alertsHubFailed),
+      ));
+    } finally {
+      if (mounted) setState(() => _updatingHub = false);
+    }
+  }
+
+  /// First time: clear any orphaned retained `rules` (from before an older
+  /// phone turned alerts off), create the config with fresh keys, install the
+  /// Engine on the hub, register this phone, then open any deep-linked alert.
   Future<void> _setUp(AppLocalizations l10n) async {
     setState(() => _busy = true);
     try {
-      await ref.read(alertsServiceProvider).ensure(_id, l10n);
+      final service = ref.read(alertsServiceProvider);
+      final cleared = await service.clearRules(_id);
+      if (cleared != AlertPublishStatus.ok) {
+        _showPublishError(l10n, cleared);
+        return;
+      }
+      await service.ensure(_id, l10n);
       final ok = await _install(l10n);
       if (ok && mounted) {
         if (await AlertPush.availability() == PushAvailability.none) {
@@ -286,7 +369,12 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
         case EngineSetup.ready:
           _track(const AlertsSetup(AlertsSetupStep.flowInstalled));
           messenger.showSnackBar(SnackBar(content: Text(l10n.alertsHubInstalled)));
-          await ref.read(alertsServiceProvider).publish(_id);
+          final service = ref.read(alertsServiceProvider);
+          await service.publishConfig(_id);
+          final cfg = await service.load(_id);
+          if (cfg != null && cfg.v2Alerts.isNotEmpty) {
+            await service.publishRules(_id);
+          }
           return true;
         case EngineSetup.needsUser:
         case EngineSetup.cancelled:
@@ -351,9 +439,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
         ],
       ),
     );
-    if (yes == true) await ref.read(alertsServiceProvider).turnOff(_id);
+    if (yes == true) {
+      final status = await ref.read(alertsServiceProvider).turnOff(_id);
+      _showPublishError(l10n, status);
+    }
   }
-
 
   String _age(BuildContext context, DateTime at) {
     final m = MaterialLocalizations.of(context);
@@ -364,14 +454,33 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
 String kindLabel(AppLocalizations l10n, AlertKind kind) => switch (kind) {
       AlertKind.leak => l10n.alertKindLeak,
       AlertKind.smoke => l10n.alertKindSmoke,
+      AlertKind.co => l10n.alertKindCo,
       AlertKind.opened => l10n.alertKindOpened,
+      AlertKind.limit => l10n.alertKindLimit,
       AlertKind.battery => l10n.alertKindBattery,
     };
+
+/// Title for one rule row in "Your alerts": reading + direction + limit for
+/// [AlertKind.limit], else [kindLabel].
+String alertRuleTitle(AppLocalizations l10n, AlertRule rule) {
+  if (rule.kind != AlertKind.limit ||
+      rule.property == null ||
+      rule.limit == null) {
+    return kindLabel(l10n, rule.kind);
+  }
+  final label = readingLabel(l10n, rule.property!, fallback: rule.reading);
+  final lim = '\u2066${formatAlertValue(rule.limit!, rule.unit, comma: usesCommaDecimal(l10n.localeName))}\u2069';
+  return rule.direction == LimitDirection.below
+      ? l10n.alertLimitRuleBelow(label, lim)
+      : l10n.alertLimitRuleAbove(label, lim);
+}
 
 IconData _iconFor(String kind) => switch (kind) {
       'leak' => Icons.water_drop_outlined,
       'smoke' => Icons.local_fire_department_outlined,
+      'co' => Icons.warning_amber_rounded,
       'opened' => Icons.door_front_door_outlined,
+      'limit' => Icons.tune_outlined,
       'battery' => Icons.battery_alert_outlined,
       _ => Icons.notifications_outlined,
     };
@@ -394,6 +503,68 @@ class _Header extends StatelessWidget {
                 .labelLarge
                 ?.copyWith(color: Theme.of(context).colorScheme.primary)),
       );
+}
+
+class _HubV2WarningCard extends StatelessWidget {
+  const _HubV2WarningCard({
+    required this.readiness,
+    required this.updating,
+    required this.onUpdate,
+  });
+
+  final AlertsHubReadiness readiness;
+  final bool updating;
+  final VoidCallback onUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final needsUpdate = readiness == AlertsHubReadiness.needsHubUpdate;
+    return Card(
+      key: const Key('alerts-v2-hub-warning'),
+      color: theme.colorScheme.errorContainer,
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    color: theme.colorScheme.onErrorContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    needsUpdate
+                        ? l10n.alertsHubNeedsUpdate
+                        : l10n.alertsNodeRedRunning,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.onErrorContainer),
+                  ),
+                ),
+              ],
+            ),
+            if (needsUpdate) ...[
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const Key('alerts-update-hub'),
+                onPressed: updating ? null : onUpdate,
+                child: updating
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.alertsUpdateHub),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _StatusCard extends ConsumerWidget {
@@ -439,11 +610,19 @@ class _StatusCard extends ConsumerWidget {
 }
 
 /// On first visit (no alerts yet): one suggestion per kind the Home's
-/// devices report, turned on with one tap (alerts-2.3.md).
+/// devices report, turned on with one tap (alerts-2.3.md). `limit` is not
+/// auto-suggested because it needs a user-chosen reading and threshold.
 class _Suggestions extends ConsumerWidget {
-  const _Suggestions({required this.connectionId, required this.config});
+  const _Suggestions({
+    required this.connectionId,
+    required this.config,
+    required this.v2Ready,
+    required this.onPublishError,
+  });
   final String connectionId;
   final AlertsConfig config;
+  final bool v2Ready;
+  final void Function(AlertPublishStatus) onPublishError;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -458,6 +637,8 @@ class _Suggestions extends ConsumerWidget {
       final ieee = d.ieeeAddress;
       if (ieee == null) continue;
       for (final k in alertKindsOf(classifyExposes(d.rawExposes))) {
+        if (k == AlertKind.limit) continue;
+        if (k == AlertKind.co && !v2Ready) continue;
         (byKind[k] ??= []).add(AlertDevice(
             ieee: ieee, topic: composeTopic(base, d.friendlyName), name: d.friendlyName));
       }
@@ -476,17 +657,34 @@ class _Suggestions extends ConsumerWidget {
               trailing: FilledButton.tonal(
                 onPressed: () async {
                   final service = ref.read(alertsServiceProvider);
-                  await service.save(config.copyWith(alerts: [
-                    ...config.alerts,
-                    AlertRule(
-                        id: newAlertId(),
-                        kind: k,
-                        devices: list,
-                        from: k == AlertKind.opened ? '23:00' : null,
-                        to: k == AlertKind.opened ? '06:00' : null),
-                  ]));
-                  await service.publish(connectionId);
-                  ref.read(analyticsProvider).track(AlertAdded(k.name));
+                  final rule = AlertRule(
+                      id: newAlertId(),
+                      kind: k,
+                      devices: list,
+                      from: k == AlertKind.opened ? '23:00' : null,
+                      to: k == AlertKind.opened ? '06:00' : null);
+                  final AlertPublishStatus status;
+                  if (k.isV2) {
+                    status = await service.mutateRules(
+                      connectionId,
+                      (cur) => cur.copyWith(
+                        v2Alerts: [...cur.v2Alerts, rule],
+                        v2Text: AlertsService.hasAllV2Texts(cur.v2Text)
+                            ? cur.v2Text
+                            : AlertsService.v2TextsFor(l10n),
+                      ),
+                    );
+                  } else {
+                    status = await service.mutateConfig(
+                      connectionId,
+                      (cur) => cur.copyWith(alerts: [...cur.alerts, rule]),
+                    );
+                  }
+                  if (status == AlertPublishStatus.ok) {
+                    ref.read(analyticsProvider).track(AlertAdded(k.name));
+                  } else {
+                    onPublishError(status);
+                  }
                 },
                 child: Text(l10n.alertsTurnOn),
               ),

@@ -158,6 +158,24 @@ void main() {
       expect(p.alarm?.property, 'water_leak');
     });
 
+    test('a carbon monoxide detector classifies as leakSmoke with alarm carbon_monoxide', () {
+      final p = classifyExposes([
+        _binary('carbon_monoxide'),
+        {'type': 'numeric', 'name': 'co', 'property': 'co', 'access': 1, 'unit': 'ppm'},
+      ]);
+      expect(p.deviceClass, DeviceClass.leakSmoke);
+      expect(p.alarm?.property, 'carbon_monoxide');
+    });
+
+    test('a combined gas and CO detector keeps gas as primary alarm', () {
+      final p = classifyExposes([
+        _binary('carbon_monoxide'),
+        _binary('gas'),
+      ]);
+      expect(p.deviceClass, DeviceClass.leakSmoke);
+      expect(p.alarm?.property, 'gas');
+    });
+
     test('a leak sensor with only device_temperature is never climate', () {
       final p = classifyExposes([_numeric('device_temperature')]);
       expect(p.deviceClass, DeviceClass.generic);

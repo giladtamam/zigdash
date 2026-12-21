@@ -3781,13 +3781,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get alertsChannel => 'Тревоги';
 
   @override
-  String get alertsChannelDescription => 'Протечки и дым';
+  String get alertsChannelDescription => 'Протечки, дым и угарный газ';
 
   @override
   String get noticesChannel => 'Уведомления';
 
   @override
-  String get noticesChannelDescription => 'Двери, окна и батареи';
+  String get noticesChannelDescription =>
+      'Двери, окна, батареи и пороги значений';
 
   @override
   String get alertsTitle => 'Тревоги';
@@ -3807,7 +3808,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get alertsIntro =>
-      'Получайте уведомление на этот телефон о протечке, дыме, открытой двери или разряде батареи, даже когда ZigDash закрыт. ZigDash Engine на хабе следит за устройствами; ZigDash его настраивает.';
+      'Получайте уведомления на этот телефон при протечке, дыме, угарном газе, превышении порога, открытии двери или низком заряде батареи, даже когда ZigDash закрыт. ZigDash Engine на вашем хабе следит за устройствами; ZigDash настраивает его.';
 
   @override
   String get alertsSetUpHub => 'Настроить тревоги на хабе';
@@ -3989,7 +3990,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get alertsPushoverBody =>
-      'Тревоги о дыме и протечке повторяются до подтверждения. Нужен аккаунт Pushover (4,99 \$ однократно после пробного периода); ключи хранятся на вашем брокере.';
+      'Сигналы дыма, протечки и угарного газа повторяются до подтверждения. Нужен аккаунт Pushover (\$4.99 разово после пробного периода); ключи хранятся на вашем брокере.';
 
   @override
   String get alertsPushoverUser => 'Ключ пользователя';
@@ -5255,7 +5256,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get alertsHintBody =>
-      'Протечка, дым, открытая дверь или слабая батарея могут прислать уведомление на этот телефон, даже когда ZigDash закрыт.';
+      'Протечка, дым, угарный газ, порог значения, открытая дверь или слабая батарея могут отправить уведомление на этот телефон, даже когда ZigDash закрыт.';
 
   @override
   String get alertsHintButton => 'Настроить тревоги';
@@ -7831,6 +7832,123 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get plusTerms => 'Условия использования';
+
+  @override
+  String get alertKindCo => 'Угарный газ';
+
+  @override
+  String get alertKindLimit => 'Порог значения';
+
+  @override
+  String alertCo(Object name) {
+    return '⚠️ Угарный газ — $name';
+  }
+
+  @override
+  String alertCoValue(Object name, Object value) {
+    return '⚠️ Угарный газ — $name, $value ppm';
+  }
+
+  @override
+  String alertCoCleared(Object name) {
+    return '✅ Угарный газ исчез: $name';
+  }
+
+  @override
+  String alertLimitAbove(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📈 $name — $reading $value (выше $limit)';
+  }
+
+  @override
+  String alertLimitBelow(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📉 $name — $reading $value (ниже $limit)';
+  }
+
+  @override
+  String alertLimitRuleAbove(Object reading, Object limit) {
+    return '$reading выше $limit';
+  }
+
+  @override
+  String alertLimitRuleBelow(Object reading, Object limit) {
+    return '$reading ниже $limit';
+  }
+
+  @override
+  String get alertsReading => 'Показатель';
+
+  @override
+  String get alertsLimitAbove => 'Выше';
+
+  @override
+  String get alertsLimitBelow => 'Ниже';
+
+  @override
+  String get alertsLimitValue => 'Порог';
+
+  @override
+  String get alertsNeedHome => 'Подключитесь дома, чтобы изменить оповещения.';
+
+  @override
+  String get alertsHubNeedsUpdate =>
+      'Обновите ZigDash Engine на хабе, чтобы использовать оповещения о CO и порогах.';
+
+  @override
+  String get alertsUpdateHub => 'Обновить хаб';
+
+  @override
+  String get alertsNodeRedRunning =>
+      'Оповещения всё ещё работают в Node-RED. Остановите вкладку ZigDash alerts в Node-RED, чтобы ZigDash Engine перехватил работу.';
+
+  @override
+  String get alertsHubNotReady =>
+      'Настройте ZigDash Engine на хабе, чтобы использовать оповещения о CO и порогах.';
+
+  @override
+  String get deviceCoDetected => 'Обнаружен CO';
+
+  @override
+  String get readingTemperature => 'Температура';
+
+  @override
+  String get readingHumidity => 'Влажность';
+
+  @override
+  String get readingFormaldehyde => 'Формальдегид';
+
+  @override
+  String get readingPower => 'Мощность';
+
+  @override
+  String get readingEnergy => 'Энергия';
+
+  @override
+  String get readingPressure => 'Давление';
+
+  @override
+  String get readingLight => 'Освещённость';
+
+  @override
+  String get readingVoltage => 'Напряжение';
+
+  @override
+  String get readingCurrent => 'Ток';
+
+  @override
+  String get readingSoilMoisture => 'Влажность почвы';
+
+  @override
+  String get readingAirQuality => 'Качество воздуха';
 
   @override
   String get engineUpdateTitle => 'Обновить ZigDash Engine';

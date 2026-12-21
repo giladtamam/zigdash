@@ -43,8 +43,11 @@ class _Broker extends mc.MqttClient {
       _updates.stream;
   @override
   mc.Subscription? subscribe(String topic, mc.MqttQos qosLevel) => null;
+  final unsubscribed = <String>[];
   @override
-  void unsubscribe(String topic, {expectAcknowledge = false}) {}
+  void unsubscribe(String topic, {expectAcknowledge = false}) {
+    unsubscribed.add(topic);
+  }
 
   void emit(String topic, String payload) {
     final m = mc.MqttPublishMessage();
@@ -58,6 +61,16 @@ class _Broker extends mc.MqttClient {
       {bool retain = false}) {
     sent.add((topic, utf8.decode(data), retain));
     return 1;
+  }
+}
+
+class _UnsubSpy extends FakeHub {
+  _UnsubSpy(FakeHub _, this.unsubbed);
+  final List<String> unsubbed;
+  @override
+  void unsubscribe(String pattern) {
+    unsubbed.add(pattern);
+    super.unsubscribe(pattern);
   }
 }
 
@@ -273,6 +286,229 @@ void main() {
     test('repairBatteryText: nothing to repair in a whole or empty config', () {
       expect(AlertsService.repairBatteryText(retained(en.alertBattery('{name}', '{value}'))), isNull);
       expect(AlertsService.repairBatteryText(''), isNull);
+    });
+  });
+
+  group('v2 sync, serialization, and away/offline guards', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    const coRule = AlertRule(
+      id: 'v2co',
+      kind: AlertKind.co,
+      devices: [AlertDevice(ieee: '0xco', topic: 'zigbee2mqtt/CO', name: 'CO')],
+    );
+    final v2Json = jsonEncode({
+      'version': 2,
+      'text': AlertsService.v2TextsFor(en),
+      'alerts': [coRule.toJson()],
+    });
+
+    test('same-tick retained config and rules preserve both in either order (no local row)', () async {
+      final cfgWithV1 = config().copyWith(alerts: const [
+        AlertRule(
+          id: 'a1',
+          kind: AlertKind.leak,
+          devices: [AlertDevice(ieee: '0x1', topic: 'zigbee2mqtt/Kitchen', name: 'Kitchen')],
+        ),
+      ]);
+      // Order 1: rules then config synchronously.
+      var sub = await service.followRetained('home');
+      broker.emit(AlertsConfig.rulesTopic, v2Json);
+      broker.emit(AlertsConfig.configTopic, cfgWithV1.encodeV1());
+      await pumpEventQueue();
+      var loaded = (await service.load('home'))!;
+      expect(loaded.alerts.map((r) => r.id), ['a1']);
+      expect(loaded.v2Alerts.map((r) => r.id), ['v2co']);
+      await sub?.cancel();
+
+      // Verify composite cancel stops receiving BOTH topics and unsubscribes both.
+      final fake = FakeHub();
+      final unsubbed = <String>[];
+      final spy = _UnsubSpy(fake, unsubbed);
+      final spyService = AlertsService(db, prefs, (_) async => spy);
+      final spySub = await spyService.followRetained('home');
+      await spySub?.cancel();
+      expect(unsubbed, containsAll([AlertsConfig.configTopic, AlertsConfig.rulesTopic]));
+
+      // After cancelling `sub`, neither config nor rules updates reach SQLite.
+      broker.emit(AlertsConfig.configTopic, cfgWithV1.copyWith(home: 'Ignored').encodeV1());
+      broker.emit(AlertsConfig.rulesTopic, '');
+      await pumpEventQueue();
+      loaded = (await service.load('home'))!;
+      expect(loaded.home, 'My Home');
+      expect(loaded.v2Alerts.map((r) => r.id), ['v2co']);
+
+      // Order 2: config then rules synchronously on a fresh row.
+      await db.delete(db.alertConfigs).go();
+      sub = await service.followRetained('home');
+      broker.emit(AlertsConfig.configTopic, cfgWithV1.encodeV1());
+      broker.emit(AlertsConfig.rulesTopic, v2Json);
+      await pumpEventQueue();
+      loaded = (await service.load('home'))!;
+      expect(loaded.alerts.map((r) => r.id), ['a1']);
+      expect(loaded.v2Alerts.map((r) => r.id), ['v2co']);
+      await sub?.cancel();
+    });
+
+    test('same-tick retained config and rules with existing local row never race', () async {
+      const co2Rule = AlertRule(
+        id: 'v2co2',
+        kind: AlertKind.limit,
+        devices: [AlertDevice(ieee: '0xair', topic: 'zigbee2mqtt/Air', name: 'Air')],
+        property: 'co2',
+        reading: 'CO₂',
+        direction: LimitDirection.above,
+        limit: 1200,
+        unit: 'ppm',
+      );
+      final co2Json = jsonEncode({
+        'version': 2,
+        'text': AlertsService.v2TextsFor(en),
+        'alerts': [co2Rule.toJson()],
+      });
+
+      // Order 1: config then rules (different from local row).
+      await service.save(config().copyWith(v2Alerts: const [coRule]));
+      var sub = await service.followRetained('home');
+      broker.emit(AlertsConfig.configTopic, config().copyWith(home: 'Renamed').encodeV1());
+      broker.emit(AlertsConfig.rulesTopic, co2Json);
+      await pumpEventQueue();
+      var loaded = (await service.load('home'))!;
+      expect(loaded.home, 'Renamed');
+      expect(loaded.v2Alerts.map((r) => r.id), ['v2co2']);
+      await sub?.cancel();
+
+      // Order 2: rules then config (different from local row).
+      await service.save(config().copyWith(v2Alerts: const [coRule]));
+      sub = await service.followRetained('home');
+      broker.emit(AlertsConfig.rulesTopic, co2Json);
+      broker.emit(AlertsConfig.configTopic, config().copyWith(home: 'Renamed2').encodeV1());
+      await pumpEventQueue();
+      loaded = (await service.load('home'))!;
+      expect(loaded.home, 'Renamed2');
+      expect(loaded.v2Alerts.map((r) => r.id), ['v2co2']);
+      await sub?.cancel();
+    });
+
+    test('deleting the last v2 rule publishes retained alerts:[] so an offline phone clears it on reconnect', () async {
+      await service.save(config().copyWith(
+        v2Alerts: const [coRule],
+        v2Text: AlertsService.v2TextsFor(en),
+      ));
+      final status = await service.mutateRules(
+        'home',
+        (cur) => cur.copyWith(v2Alerts: const []),
+      );
+      expect(status, AlertPublishStatus.ok);
+      final (topic, payload, retain) = broker.sent.last;
+      expect(topic, AlertsConfig.rulesTopic);
+      expect(retain, isTrue);
+      expect(payload, isNotEmpty);
+      expect(jsonDecode(payload)['alerts'], isEmpty);
+
+      // Simulate another phone that was offline and still holds the deleted CO rule locally.
+      await service.save(config().copyWith(
+        v2Alerts: const [coRule],
+        v2Text: AlertsService.v2TextsFor(en),
+      ));
+      await service.onRetainedV2('home', payload);
+      expect((await service.load('home'))!.v2Alerts, isEmpty);
+    });
+
+    test('mutateRules uses the latest SQLite row so concurrent v1 updates are not clobbered', () async {
+      await service.save(config().copyWith(home: 'Initial'));
+      // Concurrent retained v1 update changes home name before mutateRules runs.
+      await service.onRetained('home', config().copyWith(home: 'UpdatedByOtherPhone').encodeV1());
+      final status = await service.mutateRules(
+        'home',
+        (cur) => cur.copyWith(
+          v2Alerts: const [coRule],
+          v2Text: AlertsService.v2TextsFor(en),
+        ),
+      );
+      expect(status, AlertPublishStatus.ok);
+      final loaded = (await service.load('home'))!;
+      expect(loaded.home, 'UpdatedByOtherPhone');
+      expect(loaded.v2Alerts.map((r) => r.id), ['v2co']);
+    });
+
+    test('cached (-1) rules replay updates local v2Alerts without publishing', () async {
+      await service.save(config());
+      mgr.seedLastKnown([
+        MqttRxMessage(
+          topic: AlertsConfig.rulesTopic,
+          payload: v2Json,
+          receivedAt: t,
+          connectionGeneration: -1,
+        ),
+      ]);
+      final sub = await service.followRetained('home');
+      await pumpEventQueue();
+      expect((await service.load('home'))!.v2Alerts.map((r) => r.id), ['v2co']);
+      expect(broker.sent, isEmpty);
+      await sub?.cancel();
+    });
+
+    test('enableThisPhone with cached registration does not deadlock _serialized', () async {
+      await service.save(config().copyWith(
+        vapid: const VapidKeys(publicKey: 'PUB', privateJwk: {'kty': 'EC', 'd': 'D'}),
+      ));
+      await prefs.setString(
+        'alerts.endpoint.home',
+        jsonEncode({'endpoint': 'https://fcm/cached', 'p256dh': 'K', 'auth': 'A'}),
+      );
+      await service.enableThisPhone('home', en).timeout(const Duration(seconds: 2));
+      final loaded = (await service.load('home'))!;
+      expect(loaded.phones.any((p) => p.endpoint == 'https://fcm/cached'), isTrue);
+      // onEndpoint only publishes config, never touches rules.
+      expect(broker.sent.where((s) => s.$1 == AlertsConfig.rulesTopic), isEmpty);
+    });
+
+    test('away (relay) and offline refuse commit/mutate/clear/turnOff without mutating SQLite', () async {
+      await service.save(config().copyWith(v2Alerts: const [coRule]));
+      final relay = FakeHub()..endpoint = MqttEndpoint.relay;
+      final away = AlertsService(db, prefs, (_) async => relay);
+      final updated = config().copyWith(v2Alerts: const []);
+
+      expect(await away.commitConfig('home', updated), AlertPublishStatus.away);
+      expect(await away.commitRules('home', updated), AlertPublishStatus.away);
+      expect(await away.commitBoth('home', updated), AlertPublishStatus.away);
+      expect(await away.mutateConfig('home', (c) => c.copyWith(home: 'X')), AlertPublishStatus.away);
+      expect(await away.mutateRules('home', (c) => c.copyWith(v2Alerts: const [])), AlertPublishStatus.away);
+      expect(await away.mutateBoth('home', (c) => c.copyWith(v2Alerts: const [])), AlertPublishStatus.away);
+      expect(await away.clearRules('home'), AlertPublishStatus.away);
+      expect(await away.turnOff('home'), AlertPublishStatus.away);
+      expect(relay.published, isEmpty);
+      expect((await away.load('home'))!.v2Alerts.map((r) => r.id), ['v2co']);
+
+      final offline = AlertsService(db, prefs, (_) async => null);
+      expect(await offline.commitRules('home', updated), AlertPublishStatus.offline);
+      expect(await offline.mutateRules('home', (c) => c.copyWith(v2Alerts: const [])), AlertPublishStatus.offline);
+      expect(await offline.clearRules('home'), AlertPublishStatus.offline);
+      expect(await offline.turnOff('home'), AlertPublishStatus.offline);
+      expect((await offline.load('home'))!.v2Alerts.map((r) => r.id), ['v2co']);
+    });
+
+    test('clearRules publishes empty retained rules list, clears pending buffer and local v2Alerts', () async {
+      // Simulate zombie rules arriving before fresh setup.
+      await service.onRetainedV2('home', v2Json);
+      expect(await service.clearRules('home'), AlertPublishStatus.ok);
+      final (topic, payload, retain) = broker.sent.last;
+      expect(topic, AlertsConfig.rulesTopic);
+      expect(retain, isTrue);
+      expect(jsonDecode(payload)['alerts'], isEmpty);
+      await service.onRetained('home', config().encodeV1());
+      expect((await service.load('home'))!.v2Alerts, isEmpty);
+
+      // An offline phone that still holds old v2Alerts clears them when it gets the retained empty list.
+      await service.save(config().copyWith(v2Alerts: const [coRule]));
+      await service.onRetainedV2('home', payload);
+      expect((await service.load('home'))!.v2Alerts, isEmpty);
+    });
+
+    test('hasAllV2Texts detects empty/partial vs complete v2Text maps', () {
+      expect(AlertsService.hasAllV2Texts(const {}), isFalse);
+      expect(AlertsService.hasAllV2Texts(const {'co': 'x'}), isFalse);
+      expect(AlertsService.hasAllV2Texts(AlertsService.v2TextsFor(en)), isTrue);
     });
   });
 }

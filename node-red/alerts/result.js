@@ -9,7 +9,7 @@ if (msg.phone && (status === 404 || status === 410)) {
         dead[msg.phone] = true;
         flow.set('dead', dead);
         out.push({ topic: 'zigdash/alerts/state', retain: true,
-                   payload: JSON.stringify({ mem: flow.get('mem') || {}, dead }) });
+                   payload: JSON.stringify({ mem: flow.get('mem') || {}, mem2: flow.get('mem2') || {}, dead }) });
     }
 }
 if (msg.isTest) {

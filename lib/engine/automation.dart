@@ -262,7 +262,7 @@ class TriggerOption {
 }
 
 const _numericTriggers = {
-  'temperature', 'humidity', 'illuminance', 'illuminance_lux', 'co2', 'pm25', 'voc', 'power', 'battery', 'soil_moisture',
+  'temperature', 'humidity', 'illuminance', 'illuminance_lux', 'co', 'co2', 'pm25', 'pm10', 'voc', 'formaldehyd', 'formaldehyde', 'aqi', 'power', 'battery', 'soil_moisture',
 };
 
 /// What [device] can trigger an automation on: binary states (occupancy,

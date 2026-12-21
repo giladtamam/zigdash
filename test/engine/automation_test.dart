@@ -1,10 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/engine/automation.dart';
+import 'package:zigdash/engine/automation_text.dart';
 import 'package:zigdash/engine/automations_repo.dart';
 import 'package:zigdash/features/discovery/models/z2m_device.dart';
 import 'package:zigdash/features/scenes/models/scene.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
 
 Z2mDevice _device(String name, String ieee, List<Map<String, Object?>> exposes) => parseBridgeDevices(jsonEncode([{
       'friendly_name': name,
@@ -110,5 +113,20 @@ void main() {
     final runs = decodeRuns('[{"id":"a1","at":"2026-10-22T15:40:08.339Z","commands":1}]');
     expect(runs.single.id, 'a1');
     expect(decodeRuns('garbage'), isEmpty);
+  });
+
+  test('co and formaldehyd are offered as numeric triggers and formatted cleanly', () {
+    final air = _device('Air sensor', '0xair', const [
+      {'type': 'numeric', 'property': 'co', 'access': 1, 'unit': 'ppm'},
+      {'type': 'numeric', 'property': 'formaldehyd', 'access': 1, 'unit': 'mg/m³'},
+    ]);
+    final props = [for (final o in triggerOptionsFor(air)) o.property];
+    expect(props, containsAll(['co', 'formaldehyd']));
+    final en = lookupAppLocalizations(const Locale('en'));
+    final de = lookupAppLocalizations(const Locale('de'));
+    final ml = const DefaultMaterialLocalizations();
+    const trig = DeviceTrigger(ieee: '0xair', property: 'formaldehyd', above: 0.08, label: 'Air sensor');
+    expect(triggerText(en, ml, trig), contains('Formaldehyde'));
+    expect(triggerText(de, ml, trig), contains('Formaldehyd'));
   });
 }

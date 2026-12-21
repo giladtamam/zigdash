@@ -3739,13 +3739,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get alertsChannel => 'התראות';
 
   @override
-  String get alertsChannelDescription => 'נזילות ועשן';
+  String get alertsChannelDescription => 'דליפות, עשן ופחמן חד-חמצני';
 
   @override
   String get noticesChannel => 'הודעות';
 
   @override
-  String get noticesChannelDescription => 'דלתות, חלונות וסוללות';
+  String get noticesChannelDescription => 'דלתות, חלונות, סוללות וגבולות מדידה';
 
   @override
   String get alertsTitle => 'התראות';
@@ -3765,7 +3765,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get alertsIntro =>
-      'קבלת התראה בטלפון הזה על נזילה, עשן, דלת שנפתחה או סוללה חלשה, גם כש־ZigDash סגור. ZigDash Engine ברכזת עוקב אחרי המכשירים; ZigDash מגדיר אותו.';
+      'קבל התראה בטלפון הזה כשמתגלים דליפה, עשן, פחמן חד-חמצני, חריגה מגבול מדידה, דלת שנפתחה או סוללה חלשה, גם כש-ZigDash סגורה. ZigDash Engine ברכזת עוקב אחרי המכשירים; ZigDash מגדירה אותו.';
 
   @override
   String get alertsSetUpHub => 'הגדרת התראות על הרכזת';
@@ -3943,7 +3943,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get alertsPushoverBody =>
-      'התראות עשן ונזילה חוזרות עד שמאשרים אותן. נדרש חשבון Pushover (‏4.99 \$ פעם אחת אחרי תקופת ניסיון); המפתחות נשמרים ב-broker שלכם.';
+      'התראות עשן, דליפה ופחמן חד-חמצני חוזרות עד לאישור. דורש חשבון Pushover (\$4.99 חד-פעמי לאחר ניסיון); המפתחות נשמרים בברוקר שלך.';
 
   @override
   String get alertsPushoverUser => 'מפתח משתמש';
@@ -5191,7 +5191,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get alertsHintBody =>
-      'נזילה, עשן, דלת שנפתחה או סוללה חלשה יכולים לשלוח התראה לטלפון הזה, גם כש-ZigDash סגור.';
+      'דליפה, עשן, פחמן חד-חמצני, גבול מדידה, דלת שנפתחה או סוללה חלשה יכולים לשלוח התראה לטלפון הזה, גם כש-ZigDash סגורה.';
 
   @override
   String get alertsHintButton => 'הגדרת התראות';
@@ -7709,6 +7709,123 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get plusTerms => 'תנאי שימוש';
+
+  @override
+  String get alertKindCo => 'פחמן חד-חמצני';
+
+  @override
+  String get alertKindLimit => 'גבול מדידה';
+
+  @override
+  String alertCo(Object name) {
+    return '⚠️ פחמן חד-חמצני — $name';
+  }
+
+  @override
+  String alertCoValue(Object name, Object value) {
+    return '⚠️ פחמן חד-חמצני — $name, $value ppm';
+  }
+
+  @override
+  String alertCoCleared(Object name) {
+    return '✅ אין יותר פחמן חד-חמצני ב-$name';
+  }
+
+  @override
+  String alertLimitAbove(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📈 $name — $reading $value (מעל $limit)';
+  }
+
+  @override
+  String alertLimitBelow(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📉 $name — $reading $value (מתחת ל-$limit)';
+  }
+
+  @override
+  String alertLimitRuleAbove(Object reading, Object limit) {
+    return '$reading מעל $limit';
+  }
+
+  @override
+  String alertLimitRuleBelow(Object reading, Object limit) {
+    return '$reading מתחת ל-$limit';
+  }
+
+  @override
+  String get alertsReading => 'מדידה';
+
+  @override
+  String get alertsLimitAbove => 'מעל';
+
+  @override
+  String get alertsLimitBelow => 'מתחת';
+
+  @override
+  String get alertsLimitValue => 'גבול';
+
+  @override
+  String get alertsNeedHome => 'התחבר בבית כדי לשנות התראות.';
+
+  @override
+  String get alertsHubNeedsUpdate =>
+      'עדכן את ZigDash Engine ברכזת כדי להשתמש בהתראות פחמן חד-חמצני וגבולות מדידה.';
+
+  @override
+  String get alertsUpdateHub => 'עדכן רכזת';
+
+  @override
+  String get alertsNodeRedRunning =>
+      'ההתראות עדיין רצות ב-Node-RED. עצור את הלשונית ZigDash alerts ב-Node-RED כדי ש-ZigDash Engine יחליף אותה.';
+
+  @override
+  String get alertsHubNotReady =>
+      'הגדר את ZigDash Engine ברכזת כדי להשתמש בהתראות פחמן חד-חמצני וגבולות מדידה.';
+
+  @override
+  String get deviceCoDetected => 'זוהה CO';
+
+  @override
+  String get readingTemperature => 'טמפרטורה';
+
+  @override
+  String get readingHumidity => 'לחות';
+
+  @override
+  String get readingFormaldehyde => 'פורמלדהיד';
+
+  @override
+  String get readingPower => 'הספק';
+
+  @override
+  String get readingEnergy => 'אנרגיה';
+
+  @override
+  String get readingPressure => 'לחץ אוויר';
+
+  @override
+  String get readingLight => 'אור';
+
+  @override
+  String get readingVoltage => 'מתח';
+
+  @override
+  String get readingCurrent => 'זרם';
+
+  @override
+  String get readingSoilMoisture => 'לחות קרקע';
+
+  @override
+  String get readingAirQuality => 'איכות אוויר';
 
   @override
   String get engineUpdateTitle => 'עדכון ZigDash Engine';

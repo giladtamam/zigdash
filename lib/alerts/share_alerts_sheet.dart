@@ -71,7 +71,7 @@ class _ShareAlertsSheetState extends ConsumerState<ShareAlertsSheet> {
             const SizedBox(height: 12),
             if (link == null)
               FilledButton.tonal(
-                onPressed: () => _update(config.copyWith(
+                onPressed: () => _update((cur) => cur.copyWith(
                     ntfy: () => NtfySettings(topic: _newTopic(), server: _server.text.trim()))),
                 child: Text(l10n.alertsShare),
               )
@@ -101,12 +101,12 @@ class _ShareAlertsSheetState extends ConsumerState<ShareAlertsSheet> {
                     label: Text(l10n.alertsGetWithNtfy),
                   ),
                   TextButton(
-                    onPressed: () => _update(config.copyWith(
-                        ntfy: () => NtfySettings(topic: _newTopic(), server: ntfy!.server))),
+                    onPressed: () => _update((cur) => cur.copyWith(
+                        ntfy: () => NtfySettings(topic: _newTopic(), server: cur.ntfy?.server ?? ntfy!.server))),
                     child: Text(l10n.alertsShareNewLink),
                   ),
                   TextButton(
-                    onPressed: () => _update(config.copyWith(ntfy: () => null)),
+                    onPressed: () => _update((cur) => cur.copyWith(ntfy: () => null)),
                     child: Text(l10n.alertsShareOff),
                   ),
                 ],
@@ -115,14 +115,14 @@ class _ShareAlertsSheetState extends ConsumerState<ShareAlertsSheet> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.alertsHideNames),
                 value: config.hideNames,
-                onChanged: (v) => _update(config.copyWith(hideNames: v)),
+                onChanged: (v) => _update((cur) => cur.copyWith(hideNames: v)),
               ),
               TextField(
                 controller: _server,
                 decoration: InputDecoration(labelText: l10n.alertsNtfyServer),
                 keyboardType: TextInputType.url,
-                onSubmitted: (v) => _update(config.copyWith(
-                    ntfy: () => NtfySettings(topic: ntfy!.topic, server: v.trim()))),
+                onSubmitted: (v) => _update((cur) => cur.copyWith(
+                    ntfy: () => NtfySettings(topic: cur.ntfy?.topic ?? ntfy!.topic, server: v.trim()))),
               ),
             ],
             const Divider(height: 32),
@@ -143,7 +143,7 @@ class _ShareAlertsSheetState extends ConsumerState<ShareAlertsSheet> {
               child: FilledButton(
                 onPressed: () {
                   final user = _user.text.trim(), token = _token.text.trim();
-                  _update(config.copyWith(
+                  _update((cur) => cur.copyWith(
                       pushover: () => user.isEmpty || token.isEmpty
                           ? null
                           : PushoverSettings(user: user, token: token)));
@@ -169,9 +169,15 @@ class _ShareAlertsSheetState extends ConsumerState<ShareAlertsSheet> {
     return 'zd-${List.generate(22, (_) => chars[r.nextInt(chars.length)]).join()}';
   }
 
-  Future<void> _update(AlertsConfig config) async {
+  Future<void> _update(AlertsConfig Function(AlertsConfig) transform) async {
     final service = ref.read(alertsServiceProvider);
-    await service.save(config);
-    await service.publish(widget.connectionId);
+    final status = await service.mutateConfig(widget.connectionId, transform);
+    if (!mounted || status == AlertPublishStatus.ok) return;
+    final l10n = context.l10n;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(status == AlertPublishStatus.away
+          ? l10n.alertsNeedHome
+          : l10n.alertsNotConnected),
+    ));
   }
 }

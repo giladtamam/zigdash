@@ -421,6 +421,8 @@ String deviceStateLine(
             ? l10n.deviceClear
             : p == 'smoke'
             ? l10n.deviceSmokeDetected
+            : p == 'carbon_monoxide'
+            ? l10n.deviceCoDetected
             : p == 'gas'
             ? l10n.deviceGasDetected
             : l10n.deviceLeakDetected,

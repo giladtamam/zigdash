@@ -9,12 +9,46 @@ const dead = flow.get('dead') || {};
 const b64 = s => Buffer.from(s, 'base64url');
 const out = [];
 
+const fmtNum = n => (typeof n === 'number' && Number.isFinite(n)) ? String(Number(n.toFixed(3))) : '';
+const fmtWithUnit = (n, unit) => {
+    const s = fmtNum(n);
+    if (!s) return '';
+    if (!unit) return s;
+    return (unit === '%' || unit === '°C' || unit === '°F') ? s + unit : s + ' ' + unit;
+};
+
+const FALLBACK = {
+    co: '⚠️ Carbon monoxide — {name}',
+    coValue: '⚠️ Carbon monoxide — {name}, {value} ppm',
+    coCleared: '✅ No more carbon monoxide at {name}',
+    limitAbove: '📈 {name} — {reading} {value} (above {limit})',
+    limitBelow: '📉 {name} — {reading} {value} (below {limit})',
+};
+
 const text = () => {
-    const key = ev.kind === 'test' ? 'test' : ev.cleared ? ev.kind + 'Cleared' : ev.kind;
-    const t = (cfg.text || {})[key] || key;
-    return t.replace('{name}', cfg.hideNames ? '' : (ev.name || '')).replace('{home}', ev.home || '')
-            .replace('{value}', ev.value === null || ev.value === undefined ? '' : String(ev.value))
-            .replace(/\s+/g, ' ').replace(/\(\s*\)/, '').trim();
+    const textMap = { ...FALLBACK, ...(cfg.text || {}), ...((flow.get('v2') || {}).text || {}) };
+    let key;
+    if (ev.kind === 'test') key = 'test';
+    else if (ev.kind === 'co') key = ev.cleared ? 'coCleared' : (ev.value != null && ev.value > 0 ? 'coValue' : 'co');
+    else if (ev.kind === 'limit') key = ev.direction === 'below' ? 'limitBelow' : 'limitAbove';
+    else key = ev.cleared ? ev.kind + 'Cleared' : ev.kind;
+    const rawT = textMap[key];
+    const t = typeof rawT === 'string' && rawT ? rawT : (rawT === undefined || rawT === null ? key : String(rawT));
+    const vals = {
+        name: cfg.hideNames ? '' : (ev.name || ''),
+        home: ev.home || '',
+        reading: ev.reading || ev.property || '',
+        value: ev.kind === 'limit' ? fmtWithUnit(ev.value, ev.unit) : fmtNum(ev.value),
+        limit: ev.kind === 'limit' ? fmtWithUnit(ev.limit, ev.unit) : '',
+    };
+    return t
+        .replace(/\{(name|home|reading|value|limit)\}/g, (_, k) => vals[k])
+        .replace(/\s+/g, ' ')
+        .replace(/\(\s*\)/g, '')
+        .replace(/—\s*,\s*/u, '— ')
+        .replace(/\s*—\s*$/u, '')
+        .replace(/^(\S+\s+)—\s+/u, '$1')
+        .trim();
 };
 
 // Web Push to each phone.
@@ -61,7 +95,7 @@ if (cfg.vapid && cfg.vapid.privateJwk) {
     flow.set('jwts', jwts);
 }
 
-const urgent = ev.kind === 'leak' || ev.kind === 'smoke';
+const urgent = ev.kind === 'leak' || ev.kind === 'smoke' || ev.kind === 'co';
 if (cfg.ntfy && cfg.ntfy.topic && !msg.onlyPhone) {
     out.push({
         url: (cfg.ntfy.server || 'https://ntfy.sh').replace(/\/$/, '') + '/' + cfg.ntfy.topic,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../alerts/alert_event.dart' show readingLabel;
 import '../l10n/app_localizations.dart';
 import 'automation.dart';
 
@@ -41,8 +42,8 @@ String triggerText(AppLocalizations l10n, MaterialLocalizations ml, AutomationTr
   switch (t) {
     case DeviceTrigger():
       final name = deviceName ?? t.label ?? t.ieee;
-      if (t.above != null) return l10n.autoWhenAbove(name, t.property.replaceAll('_', ' '), _num(t.above!));
-      if (t.below != null) return l10n.autoWhenBelow(name, t.property.replaceAll('_', ' '), _num(t.below!));
+      if (t.above != null) return l10n.autoWhenAbove(name, readingLabel(l10n, t.property), _num(t.above!));
+      if (t.below != null) return l10n.autoWhenBelow(name, readingLabel(l10n, t.property), _num(t.below!));
       return l10n.autoWhenDevice(name, valueText(l10n, t.property, t.equals));
     case TimeTrigger():
       final when = switch (t.sun) {

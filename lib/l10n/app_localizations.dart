@@ -6663,7 +6663,7 @@ abstract class AppLocalizations {
   /// What the urgent channel carries.
   ///
   /// In en, this message translates to:
-  /// **'Leaks and smoke'**
+  /// **'Leaks, smoke and carbon monoxide'**
   String get alertsChannelDescription;
 
   /// Android notification channel for doors and batteries.
@@ -6675,7 +6675,7 @@ abstract class AppLocalizations {
   /// What the notices channel carries.
   ///
   /// In en, this message translates to:
-  /// **'Doors, windows and batteries'**
+  /// **'Doors, windows, batteries and reading limits'**
   String get noticesChannelDescription;
 
   /// Alerts screen.
@@ -6711,7 +6711,7 @@ abstract class AppLocalizations {
   /// Alerts screen.
   ///
   /// In en, this message translates to:
-  /// **'Get a notification on this phone when a leak, smoke, an opened door or a low battery is reported, even with ZigDash closed. ZigDash Engine on your hub watches the devices; ZigDash sets it up.'**
+  /// **'Get a notification on this phone when a leak, smoke, carbon monoxide, a reading limit, an opened door or a low battery is reported, even with ZigDash closed. ZigDash Engine on your hub watches the devices; ZigDash sets it up.'**
   String get alertsIntro;
 
   /// Alerts screen.
@@ -7029,7 +7029,7 @@ abstract class AppLocalizations {
   /// Alerts screen: sharing with the household (ntfy) and Pushover.
   ///
   /// In en, this message translates to:
-  /// **'Smoke and leak alerts repeat until acknowledged. Needs a Pushover account (\$4.99 once after a trial); its keys are kept on your broker.'**
+  /// **'Smoke, leak and carbon monoxide alerts repeat until acknowledged. Needs a Pushover account (\$4.99 once after a trial); its keys are kept on your broker.'**
   String get alertsPushoverBody;
 
   /// Alerts screen: sharing with the household (ntfy) and Pushover.
@@ -9165,7 +9165,7 @@ abstract class AppLocalizations {
   /// Automations tab: card pointing to Alerts (3.2.1).
   ///
   /// In en, this message translates to:
-  /// **'A leak, smoke, an opened door or a low battery can send a notification to this phone, even with ZigDash closed.'**
+  /// **'A leak, smoke, carbon monoxide, a reading limit, an opened door or a low battery can send a notification to this phone, even with ZigDash closed.'**
   String get alertsHintBody;
 
   /// Automations tab: card pointing to Alerts (3.2.1).
@@ -13445,6 +13445,196 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Terms of use'**
   String get plusTerms;
+
+  /// Alert kind chip: carbon monoxide.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbon monoxide'**
+  String get alertKindCo;
+
+  /// Alert kind chip: reading limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading limit'**
+  String get alertKindLimit;
+
+  /// Notification: carbon monoxide detected. {name} is the device's name.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠️ Carbon monoxide — {name}'**
+  String alertCo(Object name);
+
+  /// Notification: carbon monoxide detected with a ppm reading.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠️ Carbon monoxide — {name}, {value} ppm'**
+  String alertCoValue(Object name, Object value);
+
+  /// Notification: carbon monoxide cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'✅ No more carbon monoxide at {name}'**
+  String alertCoCleared(Object name);
+
+  /// Notification: a numeric reading rose above a set limit.
+  ///
+  /// In en, this message translates to:
+  /// **'📈 {name} — {reading} {value} (above {limit})'**
+  String alertLimitAbove(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  );
+
+  /// Notification: a numeric reading fell below a set limit.
+  ///
+  /// In en, this message translates to:
+  /// **'📉 {name} — {reading} {value} (below {limit})'**
+  String alertLimitBelow(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  );
+
+  /// Alerts screen row title for an above-limit alert.
+  ///
+  /// In en, this message translates to:
+  /// **'{reading} above {limit}'**
+  String alertLimitRuleAbove(Object reading, Object limit);
+
+  /// Alerts screen row title for a below-limit alert.
+  ///
+  /// In en, this message translates to:
+  /// **'{reading} below {limit}'**
+  String alertLimitRuleBelow(Object reading, Object limit);
+
+  /// Alert editor section: which sensor reading to watch.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get alertsReading;
+
+  /// Alert editor direction chip: above.
+  ///
+  /// In en, this message translates to:
+  /// **'Above'**
+  String get alertsLimitAbove;
+
+  /// Alert editor direction chip: below.
+  ///
+  /// In en, this message translates to:
+  /// **'Below'**
+  String get alertsLimitBelow;
+
+  /// Alert editor numeric threshold field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit'**
+  String get alertsLimitValue;
+
+  /// Shown when trying to edit alerts while away over the relay.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect at home to change alerts.'**
+  String get alertsNeedHome;
+
+  /// Shown when the hub runs an older Engine that does not support CO or reading-limit alerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ZigDash Engine on your hub to use carbon monoxide and reading-limit alerts.'**
+  String get alertsHubNeedsUpdate;
+
+  /// Button to update ZigDash Engine on the hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Update hub'**
+  String get alertsUpdateHub;
+
+  /// Shown when a legacy Node-RED alerts tab keeps the Engine passive.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts are running in Node-RED. Stop the ZigDash alerts tab in Node-RED so ZigDash Engine can take over.'**
+  String get alertsNodeRedRunning;
+
+  /// Shown when ZigDash Engine is not set up on the hub yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up ZigDash Engine on your hub to use carbon monoxide and reading-limit alerts.'**
+  String get alertsHubNotReady;
+
+  /// Device tile status when carbon monoxide is detected.
+  ///
+  /// In en, this message translates to:
+  /// **'CO detected'**
+  String get deviceCoDetected;
+
+  /// Sensor reading label: temperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get readingTemperature;
+
+  /// Sensor reading label: humidity.
+  ///
+  /// In en, this message translates to:
+  /// **'Humidity'**
+  String get readingHumidity;
+
+  /// Sensor reading label: formaldehyde.
+  ///
+  /// In en, this message translates to:
+  /// **'Formaldehyde'**
+  String get readingFormaldehyde;
+
+  /// Sensor reading label: power.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get readingPower;
+
+  /// Sensor reading label: energy.
+  ///
+  /// In en, this message translates to:
+  /// **'Energy'**
+  String get readingEnergy;
+
+  /// Sensor reading label: pressure.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure'**
+  String get readingPressure;
+
+  /// Sensor reading label: illuminance / light.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get readingLight;
+
+  /// Sensor reading label: voltage.
+  ///
+  /// In en, this message translates to:
+  /// **'Voltage'**
+  String get readingVoltage;
+
+  /// Sensor reading label: electrical current.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get readingCurrent;
+
+  /// Sensor reading label: soil moisture.
+  ///
+  /// In en, this message translates to:
+  /// **'Soil moisture'**
+  String get readingSoilMoisture;
+
+  /// Sensor reading label: air quality index.
+  ///
+  /// In en, this message translates to:
+  /// **'Air quality'**
+  String get readingAirQuality;
 
   /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
   ///

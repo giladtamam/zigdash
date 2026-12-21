@@ -2,6 +2,60 @@ import 'dart:convert';
 
 import '../l10n/app_localizations.dart';
 
+/// Formats [v] with up to 3 decimal places and no trailing fractional zeros
+/// (matching `node-red/alerts/push.js`: `0.08` stays `'0.08'`, `50.0` → `'50'`,
+/// `0` → `'0'`).
+/// [comma]: written with a decimal comma (`0,08`), as in German.
+String formatAlertNumber(num v, {bool comma = false}) {
+  final d = v.toDouble();
+  if (!d.isFinite) return '';
+  final rounded = double.parse(d.toStringAsFixed(3));
+  if (rounded == 0) return '0';
+  final s = rounded.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+  return comma ? s.replaceFirst('.', ',') : s;
+}
+
+/// Whether numbers in [localeName]'s language are written with a decimal
+/// comma: every ZigDash language but English and Hebrew.
+bool usesCommaDecimal(String localeName) =>
+    !const {'en', 'he'}.contains(localeName.split(RegExp('[_-]')).first);
+
+/// Formats [v] with its optional [unit]: no space before `%`, `°C`, `°F`, a
+/// single space before other units (`ppm`, `ppb`, `µg/m³`, `mg/m³`, `W`…).
+String formatAlertValue(num v, String? unit, {bool comma = false}) {
+  final s = formatAlertNumber(v, comma: comma);
+  if (s.isEmpty) return '';
+  final u = unit?.trim() ?? '';
+  if (u.isEmpty) return s;
+  return (u == '%' || u == '°C' || u == '°F') ? '$s$u' : '$s $u';
+}
+
+/// Human-readable sensor reading label in [l10n] for a Z2M expose [property]
+/// (e.g. `formaldehyd` → Formaldehyde / Formaldehyd; chemical symbols stay
+/// standard).
+String readingLabel(AppLocalizations l10n, String property, {String? fallback}) =>
+    switch (property) {
+      'co' => 'CO',
+      'co2' => 'CO₂',
+      'voc' => 'VOC',
+      'pm25' => 'PM2.5',
+      'pm10' => 'PM10',
+      'formaldehyd' || 'formaldehyde' => l10n.readingFormaldehyde,
+      'temperature' => l10n.readingTemperature,
+      'humidity' => l10n.readingHumidity,
+      'power' => l10n.readingPower,
+      'energy' => l10n.readingEnergy,
+      'pressure' => l10n.readingPressure,
+      'illuminance' || 'illuminance_lux' => l10n.readingLight,
+      'voltage' => l10n.readingVoltage,
+      'current' => l10n.readingCurrent,
+      'soil_moisture' => l10n.readingSoilMoisture,
+      'aqi' => l10n.readingAirQuality,
+      _ => (fallback != null && fallback.isNotEmpty)
+          ? fallback
+          : property.replaceAll('_', ' '),
+    };
+
 /// One alert as the hub sends it (docs/design/alerts-2.3.md, "What it
 /// sends"): the kind, which device, in which Home, and whether it fired or
 /// cleared. The phone writes the words (CONTEXT.md: Notification).
@@ -15,6 +69,11 @@ class AlertEvent {
     required this.cleared,
     this.value,
     required this.at,
+    this.property,
+    this.reading,
+    this.direction,
+    this.limit,
+    this.unit,
     this.by,
     this.masked,
     this.effective,
@@ -22,8 +81,8 @@ class AlertEvent {
     this.stateAnswers = 0,
   });
 
-  /// `leak`, `smoke`, `opened`, `battery` or `test`; from the gate
-  /// history's Engine (ziggate-history.md §2.2) also [gateKinds].
+  /// `leak`, `smoke`, `co`, `opened`, `limit`, `battery` or `test`; from the
+  /// gate history's Engine (ziggate-history.md §2.2) also [gateKinds].
   final String kind;
   final String? connectionId;
   final String? device;
@@ -32,6 +91,13 @@ class AlertEvent {
   final bool cleared;
   final num? value;
   final DateTime at;
+
+  /// Reading-limit metadata (when `kind == 'limit'`).
+  final String? property;
+  final String? reading;
+  final String? direction;
+  final double? limit;
+  final String? unit;
 
   /// Who pressed the gate (a gate notice): the phone's name, null when
   /// none is known ("a phone").
@@ -102,6 +168,7 @@ class AlertEvent {
       // An effective that isn't a date drops the notice.
       final effective = effectiveMs(j['effective']);
       if (j['effective'] != null && effective == null) return null;
+      final rawLimit = j['limit'];
       return AlertEvent(
         kind: j['kind'] as String? ?? '',
         connectionId: j['connection'] as String?,
@@ -113,6 +180,19 @@ class AlertEvent {
         at:
             DateTime.tryParse(j['at'] as String? ?? '')?.toLocal() ??
             DateTime.now(),
+        property: j['property'] is String && (j['property'] as String).isNotEmpty
+            ? j['property'] as String
+            : null,
+        reading: j['reading'] is String && (j['reading'] as String).isNotEmpty
+            ? j['reading'] as String
+            : null,
+        direction: j['direction'] is String && (j['direction'] as String).isNotEmpty
+            ? j['direction'] as String
+            : null,
+        limit: rawLimit is num && rawLimit.isFinite ? rawLimit.toDouble() : null,
+        unit: j['unit'] is String && (j['unit'] as String).isNotEmpty
+            ? j['unit'] as String
+            : null,
         by: j['by'] is String && (j['by'] as String).isNotEmpty
             ? j['by'] as String
             : null,
@@ -148,6 +228,11 @@ class AlertEvent {
         'cleared': cleared,
         'value': value,
         'at': at.toUtc().toIso8601String(),
+        if (property != null) 'property': property,
+        if (reading != null) 'reading': reading,
+        if (direction != null) 'direction': direction,
+        if (limit != null) 'limit': limit,
+        if (unit != null) 'unit': unit,
         'by': by,
         if (masked != null) 'masked': masked,
         if (effective != null) 'effective': effective!.millisecondsSinceEpoch,
@@ -155,8 +240,10 @@ class AlertEvent {
         if (stateAnswers != 0) 'stateAnswers': stateAnswers,
       };
 
-  /// Leak and smoke ring; the rest (People's too) just show.
-  bool get urgent => (kind == 'leak' || kind == 'smoke') && !cleared;
+  /// Leak, smoke, and carbon monoxide ring; the rest (People's and reading
+  /// limits too) just show.
+  bool get urgent =>
+      (kind == 'leak' || kind == 'smoke' || kind == 'co') && !cleared;
 
   /// The notification's text, in the app's language. [oneHome]: leave the
   /// Home's name out.
@@ -164,6 +251,13 @@ class AlertEvent {
     final body = switch (kind) {
       'leak' => cleared ? l10n.alertLeakCleared(name) : l10n.alertLeak(name),
       'smoke' => cleared ? l10n.alertSmokeCleared(name) : l10n.alertSmoke(name),
+      'co' => cleared
+          ? l10n.alertCoCleared(name)
+          : value != null && value! > 0
+              ? l10n.alertCoValue(name,
+                  _ltr(formatAlertNumber(value!, comma: usesCommaDecimal(l10n.localeName))))
+              : l10n.alertCo(name),
+      'limit' => _limitText(l10n),
       'opened' => l10n.alertOpened(name),
       'battery' => l10n.alertBattery(name, value?.round().toString() ?? '?'),
       'test' => l10n.alertTest,
@@ -193,6 +287,20 @@ class AlertEvent {
       _ => name,
     };
     return oneHome || home.isEmpty ? body : '$body ($home)';
+  }
+
+  String _limitText(AppLocalizations l10n) {
+    final label = property != null
+        ? readingLabel(l10n, property!, fallback: reading)
+        : (reading ?? '');
+    final comma = usesCommaDecimal(l10n.localeName);
+    final val =
+        value == null ? '?' : _ltr(formatAlertValue(value!, unit, comma: comma));
+    final lim =
+        limit == null ? '?' : _ltr(formatAlertValue(limit!, unit, comma: comma));
+    return direction == 'below'
+        ? l10n.alertLimitBelow(name, label, val, lim)
+        : l10n.alertLimitAbove(name, label, val, lim);
   }
 
   String _gate(AppLocalizations l10n) =>
