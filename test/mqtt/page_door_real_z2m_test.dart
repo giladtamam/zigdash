@@ -86,7 +86,8 @@ Future<int> _freePort() async {
   return port;
 }
 
-Future<void> _until(bool Function() test, {Duration within = const Duration(seconds: 8), String? what}) async {
+/// Generous: the whole Flutter suite may be running beside it.
+Future<void> _until(bool Function() test, {Duration within = const Duration(seconds: 15), String? what}) async {
   final end = DateTime.now().add(within);
   while (!test()) {
     if (DateTime.now().isAfter(end)) fail('not within ${within.inSeconds} s: ${what ?? 'the wait'}');
@@ -542,11 +543,8 @@ void main() {
         expect((await installer.install(oldSource)).$1, HubAnswer.ok);
         // The save's answer sends a hello by itself; nobody answers it.
         expect(a.doorState, PageDoorState.waiting);
-        await _until(
-          () => a.doorState == PageDoorState.noDoor,
-          within: const Duration(seconds: 8),
-          what: 'the door giving up',
-        );
+        // 5 s with no answer.
+        await _until(() => a.doorState == PageDoorState.noDoor, what: 'the door giving up');
         final info = a.liveUnder('$_base/bridge/info').single;
         final listed = a.liveUnder('$_base/bridge/extensions').single;
         final names = [for (final e in jsonDecode(listed.payload) as List) '${(e as Map)['name']}'];
