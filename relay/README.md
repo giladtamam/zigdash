@@ -217,7 +217,7 @@ recorded.
 | `... homes uninstall <home id>` | removes it (the day the installer's service for the Home ends); its mark for People stays; kept in the audit log |
 | `... homes status [--json]` | the installed Homes: online, offline or unknown, since when, and `people` (whether People may be turned on for it). Not kept in the audit log (the monitor runs it every 5 minutes) |
 | `... homes people [--json]` | every Home that is marked for People, has People on or has an owner: `{home, people_ok, people_on, installed}`. A Home listed with both `people_ok` and `people_on` false has an owner who can't turn People on (again) until it is marked. Only reads; not kept in the audit log |
-| `... homes people <home id> on\|off` | sets or clears the mark by hand; kept in the audit log. An empty id is refused. `off` turns nothing off: a Home with People on keeps running. But once the mark is cleared, a Start over or a hub restore also ends People for that Home, as its owner turning it off does, and it can't be turned on again until the Home is marked |
+| `... homes people <home id> on\|off` | sets or clears the mark by hand; kept in the audit log. An empty id is refused. `off` turns nothing off: a Home with People on keeps running. But once the mark is cleared, a Start over (also the new pairing after a hub is replaced) ends People for that Home, as its owner turning it off does, and it can't be turned on again until the Home is marked. Restoring a backup on the same hub changes nothing |
 
 What is stored: one row per installed Home in `installed_homes` (the Home's id,
 when it was added, its hub's last state and when that changed); no history. The

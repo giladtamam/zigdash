@@ -1786,8 +1786,9 @@ export function createVerifier(env = process.env, hooks = {}) {
     // and People off is locked out: its owner can't turn People on again). With one: the mark set
     // (on) or cleared (off) by hand, under the Home's lock as `homes install` sets it. Clearing
     // turns nothing off: a Home with People on runs until its owner turns it off, or until a
-    // start over or a hub restore, which also end People for it; after any of the three it can't
-    // be turned on again until it is marked.
+    // start over (also the new pairing after a hub is replaced), which also ends People for it;
+    // after either it can't be turned on again until it is marked. Restoring a backup on the same
+    // hub changes nothing.
     'homes people': ({ home: homeId, people: to } = {}) => {
       if (homeId === undefined || homeId === null) {
         const rows = db.prepare(`select h.id as home, h.people_ok as ok, exists (select 1 from people_svc s where s.home = h.id) as people_on
