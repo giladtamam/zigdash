@@ -110,6 +110,9 @@ class FakeZ2mPage {
   /// blocked).
   bool answersSave = true;
 
+  /// An extension save is answered with an error, and nothing is saved.
+  bool refusesSave = false;
+
   /// Called with every Engine the page loads (to set how it answers).
   void Function(FakeEngine engine)? onEngine;
 
@@ -257,6 +260,7 @@ class FakeZ2mPage {
     switch (topic) {
       case 'bridge/request/extension/save':
         if (!answersSave || !externalJs) return;
+        if (refusesSave) return respond('extension/save', error: 'refused');
         extensions['${body!['name']}'] = '${body['code']}';
         if (body['name'] == engineExtensionName) {
           engine?.stop();
