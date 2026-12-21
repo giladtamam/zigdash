@@ -32,6 +32,8 @@ import 'package:zigdash/engine/automations_repo.dart';
 import 'package:zigdash/engine/engine_installer.dart';
 import 'package:zigdash/engine/engine_providers.dart';
 import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/features/history/history_config.dart';
+import 'package:zigdash/features/history/history_record.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
@@ -40,6 +42,28 @@ import 'package:zigdash/mqtt/page_door.dart';
 const _versions = ['2.13.0', '2.14.4'];
 const _base = 'zigbee2mqtt';
 const _rules = 'zigdash/automations/rules/+';
+
+// History (stage 4): one reading's days, read by gets.
+const _historyIeee = '0x00124b0000000001';
+const _historyBeat = 'zigdash/history/bridge/state';
+const _historyConfig = 'zigdash/history/config';
+
+/// A day on the broker before Zigbee2MQTT started.
+const _dayBefore = 'zigdash/history/$_historyIeee/temperature/2026-01-05';
+const _dayBeforeOther = 'zigdash/history/$_historyIeee/humidity/2026-01-05';
+
+/// A day nobody ever wrote.
+const _dayAbsent = 'zigdash/history/$_historyIeee/temperature/2026-01-01';
+
+/// A day record as the recorder writes it: [slot, average, min, max].
+String _dayRecord(int slots, {String? by}) => jsonEncode({
+  'v': 1,
+  'unit': '°C',
+  if (by != null) 'by': by,
+  'b': [
+    for (var i = 0; i < slots; i++) [i, 20 + i / 10, 19.5, 21.5],
+  ],
+});
 
 /// The Engine of ZigDash 3.19.0, the last release without the door.
 const _oldEngineRef = 'v3.19.0:hub/zigdash-engine.js';
@@ -104,7 +128,8 @@ class _Hub {
   Process? _z2m;
   final _z2mOut = StringBuffer();
 
-  Future<void> start(String version) async {
+  /// [seed]: kept messages put on the broker before Zigbee2MQTT starts.
+  Future<void> start(String version, {Map<String, String> seed = const {}}) async {
     dir = await Directory.systemTemp.createTemp('zigdash-e2e-');
     brokerPort = await _freePort();
     pagePort = await _freePort();
@@ -123,6 +148,18 @@ class _Hub {
         return false;
       }
     }, what: 'Mosquitto');
+    if (seed.isNotEmpty) {
+      final writer = MqttServerClient.withPort('127.0.0.1', 'zd-e2e-seed', brokerPort)..logging(on: false);
+      await writer.connect();
+      final acked = <int>{};
+      writer.published!.listen((m) => acked.add(m.variableHeader!.messageIdentifier!));
+      for (final e in seed.entries) {
+        final b = mc.MqttClientPayloadBuilder()..addUTF8String(e.value);
+        writer.publishMessage(e.key, mc.MqttQos.atLeastOnce, b.payload!, retain: true);
+      }
+      await _until(() => acked.length == seed.length, what: 'the broker keeping the seed');
+      writer.disconnect();
+    }
 
     final clone = _clone(version);
     await Directory('$clone/test/zd-serve').create(recursive: true);
@@ -284,7 +321,7 @@ void main() {
       setUpAll(() async {
         SharedPreferences.setMockInitialValues({});
         engineSource = await File('hub/zigdash-engine.js').readAsString();
-        await hub.start(version);
+        await hub.start(version, seed: {_dayBefore: _dayRecord(40), _dayBeforeOther: _dayRecord(8)});
         await phone.connect(hub.brokerPort);
         await raw.connect(hub.pagePort);
         repo = AutomationsRepo(
@@ -483,6 +520,137 @@ void main() {
         await subB.cancel();
         a.unsubscribe(_rules);
         b.unsubscribe(_rules);
+      });
+
+      test('History: a day from before the start, a day the Engine wrote this run, an absent day', () async {
+        final mgr = await connect('h1');
+        expect(mgr.doorState, PageDoorState.open);
+        // The recorder, 40 s after the Engine started.
+        await _until(
+          () => phone.retained[_historyBeat] == 'online',
+          within: const Duration(seconds: 80),
+          what: 'the recorder',
+        );
+        // Today, by the recorder's clock (UTC in this config). In the day's
+        // first slot it has nothing closed to write, and at its very end
+        // the date would turn under the test: then that day is left out.
+        final utc = DateTime.now().toUtc();
+        final minute = utc.hour * 60 + utc.minute;
+        final own = minute >= 20 && minute < 1435;
+        final today = historyRecordTopic(_historyIeee, 'temperature', utc);
+        String config(List<HistoryReading> readings) => encodeHistoryConfig(
+          home: 'Home',
+          base: _base,
+          timeZone: 'UTC',
+          readings: readings,
+        );
+        if (own) {
+          // The recorder forgets the reading, takes it again, and reads
+          // today's first slot back from the broker; at its next minute it
+          // writes the day itself, which Zigbee2MQTT's own connection then
+          // never hears again.
+          phone.write(_historyConfig, config(const []));
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          phone.write(_historyConfig, config(const [
+            HistoryReading(ieee: _historyIeee, path: 'temperature', topic: '$_base/Sensor', unit: '°C'),
+          ]));
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          phone.write(today, _dayRecord(1, by: 'seed'));
+          await _until(
+            () => phone.retained.containsKey(today) && !phone.retained[today]!.contains('seed'),
+            within: const Duration(seconds: 90),
+            what: 'the Engine writing today',
+          );
+        } else {
+          printOnFailure('no day written by the Engine at ${utc.toIso8601String()}');
+        }
+        phone.topics.clear();
+        raw.out.clear();
+        final topics = [_dayBefore, if (own) today, _dayAbsent];
+        final got = <String, MqttRxMessage>{};
+        final subs = [
+          for (final t in topics) mgr.subscribe(t).listen((m) => got[t] = m),
+        ];
+        final asked = Stopwatch()..start();
+        await Future.wait([for (final t in topics) mgr.subscribedOn(t)]).timeout(const Duration(seconds: 9));
+        asked.stop();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(got[_dayBefore]!.payload, _dayRecord(40));
+        expect(got[_dayBefore]!.retained, isTrue);
+        expect(parseDayRecord(got[_dayBefore]!.payload, DateTime(2026, 1, 5)), hasLength(40));
+        if (own) {
+          expect(got[today]!.payload, phone.retained[today]);
+          expect(got[today]!.payload, isNot(contains('seed')));
+          expect(parseDayRecord(got[today]!.payload, utc), hasLength(1));
+        }
+        // Acknowledged with nothing: a day with no record.
+        expect(got.containsKey(_dayAbsent), isFalse);
+        // An absent day never answers: the Engine ends 1.5 s after its
+        // subscribe, and the app's 10 s are far.
+        expect(asked.elapsed, lessThan(const Duration(seconds: 5)));
+        // The get is nothing on the broker.
+        expect(phone.topics.where((t) => t.contains('zigdash/in') || t.contains('zigdash/out')), isEmpty);
+        for (final s in subs) {
+          await s.cancel();
+        }
+        for (final t in topics) {
+          mgr.unsubscribe(t);
+        }
+        // Left, the day is read again when asked again (never kept warm).
+        final again = <MqttRxMessage>[];
+        final sub = mgr.subscribe(_dayBefore).listen(again.add);
+        await mgr.subscribedOn(_dayBefore).timeout(const Duration(seconds: 9));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        // (This session's copy comes first, then what the new get read.)
+        expect(again.last.payload, _dayRecord(40));
+        expect(raw.out.where((f) => f['done'] == 1), hasLength(greaterThanOrEqualTo(2)));
+        await sub.cancel();
+        mgr.unsubscribe(_dayBefore);
+      });
+
+      test('History: two gets at once, each phone its own days', () async {
+        final one = managers['h1']!;
+        final two = await connect('h2');
+        final gotOne = <String, String>{};
+        final gotTwo = <String, String>{};
+        raw.out.clear();
+        final subs = [
+          one.subscribe(_dayBefore).listen((m) => gotOne[m.topic] = m.payload),
+          two.subscribe(_dayBeforeOther).listen((m) => gotTwo[m.topic] = m.payload),
+          two.subscribe(_dayAbsent).listen((m) => gotTwo[m.topic] = m.payload),
+        ];
+        await Future.wait([
+          one.subscribedOn(_dayBefore),
+          two.subscribedOn(_dayBeforeOther),
+          two.subscribedOn(_dayAbsent),
+        ]).timeout(const Duration(seconds: 9));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(gotOne, {_dayBefore: _dayRecord(40)});
+        expect(gotTwo, {_dayBeforeOther: _dayRecord(8)});
+        // On the page both were broadcast, each under its own id, each
+        // ended by its own done.
+        final ids = raw.out.where((f) => f['done'] == 1).map((f) => f['id']).toSet();
+        expect(ids, hasLength(2));
+        for (final id in ids) {
+          expect(raw.out.where((f) => f['id'] == id && f['err'] != null), isEmpty);
+        }
+        for (final s in subs) {
+          await s.cancel();
+        }
+        one.unsubscribe(_dayBefore);
+        two
+          ..unsubscribe(_dayBeforeOther)
+          ..unsubscribe(_dayAbsent);
+        await drop('h1');
+        await drop('h2');
+      });
+
+      test('History: the config goes through the door and is kept on the broker', () async {
+        final a = managers['a']!;
+        final config = encodeHistoryConfig(home: 'Home', base: _base, timeZone: 'UTC', readings: const []);
+        phone.topics.clear();
+        expect(await a.pageDoor!.send(_historyConfig, config, retain: true), isTrue);
+        await _until(() => phone.retained[_historyConfig] == config, what: 'the config on the broker');
       });
 
       test("someone else's extension saved and removed: the door comes back by itself", () async {
