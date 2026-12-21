@@ -304,6 +304,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
       await _pump(tester, running);
+      expect(find.text('Running on hub'), findsOneWidget);
       expect(find.byKey(const Key('alerts-hint')), findsNothing);
       expect(find.text('Set up Alerts'), findsNothing);
     } finally {
