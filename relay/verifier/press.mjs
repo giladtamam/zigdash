@@ -6,7 +6,8 @@
 //     signed by the person's device key (people.mjs), the phone approved for that Home
 //     -> {ok:true} or {why}: why is the Engine's (busy, may_be_open, late, limit,
 //        not_people, refused, not_pressed = "couldn't confirm, check the gate", ...)
-//        or the verifier's: offline (no answer from the hub in time)
+//        or the verifier's: offline (no answer from the hub in time), plan_ended (a plus Home
+//        whose plan ended: nothing is asked, logged or counted)
 //     400 home, gate or id missing; 401 the signature or phone (people.mjs's reason; pending:
 //     a phone approved for no Home, e.g. a deleted person's contact signed in again);
 //     403 not a member, pending (the phone not approved for the Home), not a gate for people;
@@ -41,7 +42,7 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
  * The press route on [people] (createPeople's) and [svc] (createSvc's).
  * [now] is the clock svc's lastPong is kept in.
  */
-export function createPress(db, people, svc, { now = Date.now } = {}) {
+export function createPress(db, people, svc, { now = Date.now, planEnded = () => false } = {}) {
   db.exec(`
     create table if not exists people_presses (id text primary key, home text, gate text, person text, phone text,
       at integer, why text, method text);
@@ -154,6 +155,8 @@ export function createPress(db, people, svc, { now = Date.now } = {}) {
       if (typeof id !== 'string' || !ID_RE.test(id)) return send(res, 400, { error: 'id missing' });
       if (signed.pendingHomes.some((h) => h.home === home)) return send(res, 403, { error: 'pending' });
       if (!signed.homes.some((h) => h.home === home)) return send(res, 403, { error: 'not a member' });
+      // A plus Home whose plan ended: said as it is, not as a hub that is away.
+      if (planEnded(home)) return send(res, 200, { why: 'plan_ended' });
       if (!svc.isOn(home)) return send(res, 200, { why: 'offline' });
 
       const person = signed.person.id;

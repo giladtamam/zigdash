@@ -73,7 +73,7 @@
   <li><strong>Un relé Zigbee de contacto seco.</strong> El mío es un "1 channel Zigbee/WiFi Tuya smart relay, dry contact NO/NC/COM" de AliExpress, de unos $10. Se vende en versión WiFi y en versión Zigbee: elige <strong>Zigbee</strong> (la placa lleva un módulo ZT3L). También se vende para distintas tensiones de alimentación; yo cogí la de <strong>AC 85–250V</strong>.</li>
   <li><strong>Lo importante es el contacto seco.</strong> Un contacto seco es un simple interruptor sin tensión propia: solo conecta COM con NO, exactamente como el botón de un mando. Un relé que saca tensión por sus bornes (el tipo pensado para encender una lámpara) puede dañar la entrada de la centralita del portón. Busca "dry contact" y bornes marcados <strong>COM</strong>, <strong>NO</strong> y <strong>NC</strong>.</li>
   <li><strong>Un hub Zigbee2MQTT en casa</strong> que llegue hasta el portón. Yo ya tenía uno (un SMLIGHT SMHUB) para el resto de la casa. Si no lo tienes, consulta <a href="../../hubs/">Hubs</a>.</li>
-  <li><strong>ZigDash</strong> en tu móvil (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> o <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Abrir el portón en casa es gratis. Abrirlo desde cualquier lugar usa el control remoto de ZigDash Pro: una compra única, sin suscripción.</li>
+  <li><strong>ZigDash</strong> en tu móvil (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> o <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Abrir el portón en casa es gratis. Abrirlo desde cualquier lugar usa el control remoto de ZigDash Plus.</li>
 </ul>
 
 <figure><img src="../../assets/gate/zigbee-relay.jpg" alt="La placa del relé Zigbee: bornes de alimentación a la izquierda, el módulo Zigbee ZT3L en el centro, el relé y sus bornes COM/NO/NC a la derecha" loading="lazy" width="675" height="900"><figcaption>El relé Zigbee fuera de su caja: la alimentación a la izquierda, el módulo Zigbee ZT3L, el botón de emparejamiento y los bornes de contacto seco del relé a la derecha.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>En tu tablero, toca <strong>Añadir desde un dispositivo</strong> y elige <strong>Portón</strong>.</li>
   <li>Toca el mosaico: el relé se cierra y el portón empieza a moverse, igual que con el mando.</li>
   <li>La entrada de apertura del portón espera una pulsación corta, como el botón de un mando; el Spider cierra su contacto 2 segundos por defecto. Muchos relés de contacto seco tienen un modo <strong>de pulso</strong> (inching) que se apaga solo: si Zigbee2MQTT lo muestra para tu relé, ponlo en unos 2 segundos y cada toque será una pulsación. Si no, vuelve a apagar el mosaico tras un segundo o dos. Un contacto que se queda cerrado puede contar como una pulsación larga, que en algunos portones significa parar o quedarse abierto. Las escenas y automatizaciones solo encienden el relé, así que úsalas para el portón solo con el modo de pulso activado.</li>
-  <li><strong>Desde cualquier lugar:</strong> con ZigDash Pro, activa el control remoto y el mismo mosaico funciona fuera de casa, sin abrir ningún puerto en tu router y sin cuota mensual. Cubre hasta cinco móviles; <strong>Compartir con otro teléfono</strong> añade los móviles de la familia con un solo código QR.</li>
+  <li><strong>Desde cualquier lugar:</strong> con ZigDash Plus, activa el control remoto y el mismo mosaico funciona fuera de casa, sin abrir ningún puerto en tu router. Cubre hasta cinco móviles; <strong>Compartir con otro teléfono</strong> añade los móviles de la familia con un solo código QR.</li>
 </ol>
 
 <h2 id="trade">A qué renuncias</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>Relé Zigbee + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>Coste</th><td>Unos ₪770 nuevo (precio de tienda), más una SIM de datos</td><td>Unos ₪37 una sola vez; el control remoto es una compra única de ZigDash Pro</td></tr>
+    <tr><th>Coste</th><td>Unos ₪770 nuevo (precio de tienda), más una SIM de datos</td><td>Unos ₪37 una sola vez; el control remoto forma parte de ZigDash Plus</td></tr>
     <tr><th>Conexión</th><td>Su propia SIM 4G, más Bluetooth para abrir cerca del portón: funciona aunque la casa no tenga internet</td><td>Tu hub Zigbee en casa; fuera de casa necesita el internet de casa</td></tr>
     <tr><th>Formas de abrir</th><td>App, llamada, automáticamente al llegar, Apple CarPlay y Android Auto, Siri, Asistente de Google, Apple Watch</td><td>Un mosaico en ZigDash; también escenas y automatizaciones, cuando el relé ya pulse solo (paso 4)</td></tr>
     <tr><th>Quién puede abrir</th><td>Hasta 50 usuarios en el Spider-50, gestionados en la app de PalGate, cada uno con horario de acceso y un límite opcional «solo cerca»; también pueden abrir con una llamada</td><td>Los móviles con los que compartes la casa (hasta cinco en remoto)</td></tr>

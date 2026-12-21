@@ -76,7 +76,7 @@ GateEngine gateEngineFor(HubEnginePhase? phase, GateEngineHeard heard) {
         HubEnginePhase.needsConsent ||
         HubEnginePhase.needsBroker:
       return GateEngine.off;
-    case HubEnginePhase.tooOld:
+    case HubEnginePhase.tooOld || HubEnginePhase.needsUpdate:
       return GateEngine.outdated;
     case HubEnginePhase.stoppedSelf:
       return GateEngine.stopped;

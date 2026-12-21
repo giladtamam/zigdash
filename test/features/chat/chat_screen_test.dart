@@ -23,6 +23,8 @@ import 'package:zigdash/remote/remote_setup.dart';
 import 'chat_controls_test.dart' as fx;
 import 'chat_fakes.dart';
 
+import '../pro/plus_words.dart';
+
 class _Sink implements AnalyticsSink {
   final sent = <String>[];
   @override
@@ -80,6 +82,7 @@ Future<_Page> _open(
   _Page? reuse,
   FounderStatus? founder,
   ProStatus pro = ProStatus.locked,
+  List<Override> extra = const [],
 }) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.5;
@@ -129,6 +132,7 @@ Future<_Page> _open(
         launched.add(uri);
         return true;
       }),
+      ...extra,
     ],
     child: MaterialApp.router(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -257,7 +261,7 @@ void main() {
       final box = ProviderContainer(overrides: [
         sharedPreferencesProvider.overrideWithValue(p),
         chatOfferedProvider.overrideWithValue(true),
-        remoteFitsProvider.overrideWith((ref, _) => true),
+        peopleFitsProvider.overrideWith((ref, _) => true),
         proStatusProvider.overrideWithValue(ProStatus.unlocked),
         remoteHomeProvider.overrideWith((ref, _) async => relayLogin),
         engineViewProvider.overrideWith((ref, _) => Stream.value(EngineView(phase: phase))),
@@ -280,7 +284,7 @@ void main() {
       final box = ProviderContainer(overrides: [
         sharedPreferencesProvider.overrideWithValue(p),
         chatOfferedProvider.overrideWithValue(true),
-        remoteFitsProvider.overrideWith((ref, _) => true),
+        peopleFitsProvider.overrideWith((ref, _) => true),
         // By default Play billing isn't available on this phone.
         proStatusProvider.overrideWithValue(pro),
         remoteHomeProvider.overrideWith((ref, _) async => relayLogin),
@@ -460,6 +464,164 @@ void main() {
         expect(find.text(text), findsOneWidget);
       });
     }
+  });
+
+  group('the Play build without Plus says Plus, never Pro', () {
+    Widget row() => Scaffold(body: ListView(children: const [ChatSettingsRow(connectionId: 'c1')]));
+    final plus = [
+      proPlusBuildProvider.overrideWithValue(true),
+      proKindProvider.overrideWith((ref) => ProKind.none),
+    ];
+
+    testWidgets("Home settings' Chat row", (tester) async {
+      await _open(tester, state: ChatRowState.noPro, child: row(), extra: plus);
+      expect(find.text('Part of ZigDash Plus'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 2);
+    });
+
+    testWidgets('the Chat screen itself, opened without Plus', (tester) async {
+      await _open(tester, state: ChatRowState.noPro, extra: plus);
+      expect(find.descendant(of: find.byKey(const Key('chat-not-ready')), matching: find.text('Part of ZigDash Plus')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 2);
+    });
+
+    testWidgets("a founder's pass in its last days: Plus keeps Chat", (tester) async {
+      await _open(tester,
+          founder: FounderStatus(kind: 'founder', expiresAt: _now.add(const Duration(days: 3)), fetchedAt: _now),
+          extra: plus);
+      expect(find.byKey(const Key('chat-founder-line')), findsOneWidget);
+      expect(find.textContaining('ZigDash Plus keeps remote control and Chat'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets("a Home whose purchase Google Play doesn't confirm", (tester) async {
+      await _open(tester, ticketFails: ChatFail.purchase, extra: plus);
+      await _tap(tester, find.byKey(const Key('chat-link')));
+      expect(find.text("Google Play doesn't confirm a ZigDash Plus purchase for this Home."), findsWidgets);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets('where Pro is sold, each says what it always said', (tester) async {
+      await _open(tester, state: ChatRowState.noPro);
+      expectShown(tester, 'Part of ZigDash Pro (not included in the trial)');
+    });
+
+    testWidgets("where Pro is sold, a founder's last days name Pro", (tester) async {
+      await _open(tester,
+          founder: FounderStatus(kind: 'founder', expiresAt: _now.add(const Duration(days: 3)), fetchedAt: _now));
+      expectShown(tester, 'ZigDash Pro keeps remote control and Chat, with nothing to set up again.');
+    });
+
+    testWidgets("where Pro is sold, an unconfirmed purchase names Pro", (tester) async {
+      await _open(tester, ticketFails: ChatFail.purchase);
+      await _tap(tester, find.byKey(const Key('chat-link')));
+      expectShown(tester, "Google Play doesn't confirm a ZigDash Pro purchase for this Home.");
+    });
+  });
+
+  group('a Home on Plus', () {
+    final paidTo = _end;
+    FounderStatus plan({bool ended = false}) =>
+        FounderStatus(kind: 'plus', expiresAt: paidTo, ended: ended, fetchedAt: _now);
+    final playBuild = [
+      proPlusBuildProvider.overrideWithValue(true),
+      proKindProvider.overrideWith((ref) => ProKind.none),
+    ];
+
+    /// The row's state as the app works it out, for a phone holding [pro].
+    Future<ChatRowState> rowOf(FounderStatus? status, ProStatus pro, {DateTime? now}) async {
+      SharedPreferences.setMockInitialValues({});
+      final c = ProviderContainer(overrides: [
+        sharedPreferencesProvider.overrideWithValue(await SharedPreferences.getInstance()),
+        chatOfferedProvider.overrideWithValue(true),
+        peopleFitsProvider.overrideWith((ref, _) => true),
+        proStatusProvider.overrideWithValue(pro),
+        remoteHomeProvider.overrideWith((ref, _) async => relayLogin),
+        founderStatusProvider.overrideWith((ref, _) async => status),
+        founderNowProvider.overrideWithValue(() => now ?? _now),
+        engineViewProvider.overrideWith((ref, _) => Stream.value(_engine('3.7.0'))),
+      ]);
+      addTearDown(c.dispose);
+      final sub = c.listen(chatRowStateProvider('c1'), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(remoteHomeProvider('c1').future);
+      await c.read(founderStatusProvider('c1').future);
+      await c.read(engineViewProvider('c1').future);
+      await Future<void>.delayed(Duration.zero);
+      return c.read(chatRowStateProvider('c1'));
+    }
+
+    test('a phone paired to a running plus Home is let in without a purchase of its own', () async {
+      expect(await rowOf(plan(), ProStatus.locked), ChatRowState.ready);
+      expect(await rowOf(plan(), ProStatus.unavailable), ChatRowState.ready);
+      // Past the paid period by this phone's clock: still the relay's call.
+      expect(await rowOf(plan(), ProStatus.locked, now: paidTo.add(const Duration(days: 30))), ChatRowState.ready);
+      // The same phone on a Home of Pro needs its own purchase, as before.
+      expect(await rowOf(FounderStatus(fetchedAt: _now), ProStatus.locked), ChatRowState.noPro);
+    });
+
+    test('an ended plus Home is manage-only, whatever this phone holds', () async {
+      expect(await rowOf(plan(ended: true), ProStatus.locked), ChatRowState.passEnded);
+      expect(await rowOf(plan(ended: true), ProStatus.unlocked), ChatRowState.passEnded);
+    });
+
+    testWidgets('running: Chat as usual, with no pass line', (tester) async {
+      await _open(tester, founder: plan(), extra: playBuild);
+      expect(find.byKey(const Key('chat-link')), findsOneWidget);
+      expect(find.byKey(const Key('chat-founder-line')), findsNothing);
+      expect(find.byKey(const Key('founder-get-pro')), findsNothing);
+    });
+
+    testWidgets('in its last days: still no "ends soon"', (tester) async {
+      await _open(tester,
+          founder: FounderStatus(kind: 'plus', expiresAt: _now.add(const Duration(days: 3)), fetchedAt: _now),
+          extra: playBuild);
+      expect(find.byKey(const Key('chat-founder-line')), findsNothing);
+      expect(find.byKey(const Key('chat-link')), findsOneWidget);
+    });
+
+    testWidgets('after the end: links listed and removable, Link replaced by the plan line and Get Plus',
+        (tester) async {
+      final page = await _open(
+        tester,
+        state: ChatRowState.passEnded,
+        founder: plan(ended: true),
+        listed: [const ChatLinkInfo(clientId: 'tg-bbbbbb', telegramName: 'Noa', scope: 'read')],
+        extra: playBuild,
+      );
+      expect(find.text('Noa'), findsOneWidget);
+      expect(find.byKey(const Key('chat-link')), findsNothing);
+      expect(find.text('Your plan ended. Everything is kept until May 15, 2027.'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('plan-get-plus')), matching: find.text('Get Plus')),
+          findsOneWidget);
+      expect(find.textContaining("founder's pass"), findsNothing);
+      expect(find.byKey(const Key('founder-get-pro')), findsNothing);
+      expect(page.refreshed, ['c1']);
+    });
+
+    testWidgets('the plan ending on a ticket speaks of the plan, not of a pass or a purchase', (tester) async {
+      final page = await _open(tester, founder: plan(), extra: playBuild);
+      page.api.ticketFails = ChatFail.passEnded;
+      await _tap(tester, find.byKey(const Key('chat-link')));
+      expect(find.text('Your plan ended. Everything is kept for now.'), findsOneWidget);
+      expect(find.textContaining("founder's pass"), findsNothing);
+      expect(find.textContaining('Google Play'), findsNothing);
+      expect(page.hub.configs, isEmpty);
+    });
+
+    testWidgets("Home settings: the row of an ended plus Home says the plan ended, and opens Chat",
+        (tester) async {
+      await _open(tester,
+          state: ChatRowState.passEnded,
+          founder: plan(ended: true),
+          extra: playBuild,
+          child: Scaffold(body: ListView(children: const [ChatSettingsRow(connectionId: 'c1')])));
+      expect(find.text('Your plan ended. Everything is kept for now.'), findsOneWidget);
+      expect(find.textContaining("Founder's pass"), findsNothing);
+      await _tap(tester, find.byKey(const Key('home-chat')));
+      expect(find.text('chat page'), findsOneWidget);
+    });
   });
 
   group("founder's pass", () {

@@ -128,6 +128,38 @@ run verifier
 ok "two passes: recovered" is "$(sent)" 8
 ok "it says recovered" has "$(last)" "ZigDash relay: verifier recovered."
 
+# 5b. ZigDash Plus health fields (plan_key and last_plan_sweep_ok).
+now_ms=$(( $(date +%s) * 1000 ))
+stale_ms=$(( ($(date +%s) - 25 * 3600) * 1000 ))
+printf '{"ok":true,"db":true,"mqtt":{"admin":true,"svc":true,"presence":true},"people_key":true,"plus":true,"plan_key":true,"last_plan_sweep_ok":%s}\n' "$now_ms" > "$stub/health.json"
+run verifier
+ok "plus ok with fresh sweep: no message" is "$(sent)/$code" "8/0"
+
+printf '{"ok":false,"db":true,"mqtt":{"admin":true,"svc":true,"presence":true},"people_key":true,"plus":true,"plan_key":false,"last_plan_sweep_ok":%s}\n' "$now_ms" > "$stub/health.json"
+aged verifier
+run verifier
+ok "plus plan key missing: told" is "$(sent)/$code" "9/1"
+ok "it names the plan key" has "$(last)" "The plan key is not loaded (PLAN_KEY_FILE)"
+
+printf '{"ok":true,"db":true,"mqtt":{"admin":true,"svc":true,"presence":true},"people_key":true,"plus":true,"plan_key":true,"last_plan_sweep_ok":%s}\n' "$stale_ms" > "$stub/health.json"
+aged verifier
+run verifier
+ok "plus sweep stale (>24 h): told" is "$(sent)/$code" "10/1"
+ok "it names the stale sweep" has "$(last)" "Google Play has not answered for every Plus plan in a sweep for 25 hours"
+
+printf '{"ok":true,"db":true,"mqtt":{"admin":true,"svc":true,"presence":true},"people_key":true,"plus":true,"plan_key":true,"last_plan_sweep_ok":null}\n' > "$stub/health.json"
+aged verifier
+run verifier
+ok "plus sweep timestamp missing: told" is "$(sent)/$code" "11/1"
+ok "it notes missing sweep time" has "$(last)" "does not say when the Plus plans were last checked"
+
+# PLUS=off: neither plan_key nor last_plan_sweep_ok fails the check.
+printf '{"ok":true,"db":true,"mqtt":{"admin":true,"svc":true,"presence":true},"people_key":true,"plus":false,"plan_key":false,"last_plan_sweep_ok":null}\n' > "$stub/health.json"
+run verifier
+run verifier
+ok "PLUS=off recovers cleanly" is "$(sent)/$code" "12/0"
+ok "it says recovered after Plus alerts" has "$(last)" "ZigDash relay: verifier recovered."
+
 # ---------- logs: email, email-cap, notice-cap ----------
 : > "$stub/logs"
 CAP='2026-12-14T10:00:00Z verifier: sign-in and invite emails over 30 an hour or 90 a day in all (invites half of it, sign-in codes two thirds, at least 1); they answer 503'
@@ -135,47 +167,47 @@ DROP='verifier: a press notice dropped: phone 0123456789abcdef had 30 today'
 
 # 6. Quiet log: nothing.
 run logs
-ok "quiet log: no message, the run passes" is "$(sent)/$code" "8/0"
+ok "quiet log: no message, the run passes" is "$(sent)/$code" "12/0"
 ok "the verifier's log is read" has "$(cat "$stub/docker.calls")" "logs --since 6m test-verifier"
 
 # 7. The email cap: its own name, once a day, no "recovered".
 echo "$CAP" > "$stub/logs"
 run logs
-ok "cap line: one message" is "$(sent)/$code" "9/1"
+ok "cap line: one message" is "$(sent)/$code" "13/1"
 ok "it is email-cap" has "$(last)" "ZigDash relay: email-cap failed."
 ok "it quotes the cap" has "$(last)" "over 30 an hour or 90 a day"
 ok "and is not the email check" is "$(grep -c 'email failed' "$stub/sent")" 0
 run logs
-ok "the same line in the next run: no second message" is "$(sent)" 9
+ok "the same line in the next run: no second message" is "$(sent)" 13
 : > "$stub/logs"
 run logs
 run logs
-ok "line gone: no recovered message" is "$(sent)/$code" "9/0"
+ok "line gone: no recovered message" is "$(sent)/$code" "13/0"
 ok "line gone: no longer down" is "$(ls "$tmp/state" | grep -c '^email-cap\.\(down\|failing\)$')" 0
 echo "$CAP" > "$stub/logs"
 aged email-cap
 run logs
-ok "an hour later, capped again: quiet (once a day)" is "$(sent)" 9
+ok "an hour later, capped again: quiet (once a day)" is "$(sent)" 13
 aged email-cap 86401
 run logs
-ok "a day later: told again" is "$(sent)" 10
+ok "a day later: told again" is "$(sent)" 14
 
 # 8. Dropped notices: their own name, while email-cap's day is still running.
 printf '%s\n%s\n%s\n' "$DROP" "$DROP" "$DROP" > "$stub/logs"
 run logs
-ok "3 notices dropped: one message" is "$(sent)" 11
+ok "3 notices dropped: one message" is "$(sent)" 15
 ok "it is notice-cap" has "$(last)" "ZigDash relay: notice-cap failed. 3 push notice(s) dropped in 6 minutes"
 ok "no phone id in it" lacks "$(last)" "0123456789abcdef"
 : > "$stub/logs"
 run logs
 run logs
-ok "gone: no recovered message" is "$(sent)" 11
+ok "gone: no recovered message" is "$(sent)" 15
 
 # 9. Email sending errors stay the email check's.
 echo 'verifier: email refused (429)' > "$stub/logs"
 run logs
 ok "a 429: email failed" has "$(last)" "ZigDash relay: email failed."
-ok "and no cap alert" is "$(sent)" 12
+ok "and no cap alert" is "$(sent)" 16
 
 # 10. The log can't be read: email fails, the caps keep their state.
 rm -f "$stub/logs"

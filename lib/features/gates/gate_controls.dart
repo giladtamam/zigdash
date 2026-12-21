@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/analytics/analytics.dart';
@@ -22,7 +23,9 @@ import 'gates_providers.dart';
 /// this phone's "Press with one tap" for the gate, null where it doesn't
 /// apply (anything but a step-by-step gate with no sensor,
 /// docs/design/gate-one-tap.md): the gate's page shows its switch only
-/// when it isn't null.
+/// when it isn't null. [run] is the accepted press while it shows Pressed
+/// and [pressSeconds] how long the relay holds it, null for a controller:
+/// the line on the button (gate-polish.md §2).
 typedef GateControls = ({
   GateEntry entry,
   GateTileView view,
@@ -31,7 +34,19 @@ typedef GateControls = ({
   VoidCallback? onPress,
   VoidCallback? onHoldPress,
   bool? oneTap,
+  GatePressRun? run,
+  num? pressSeconds,
 });
+
+/// The light tap a gate's press gives when the hub says the relay clicked
+/// (gate-polish.md §2): once, from the press that was touched, never from
+/// a redraw, so a page over the dashboard's tile can't give two.
+void gateClicked(GatePressResult? result) {
+  if (result == GatePressResult.pressed ||
+      result == GatePressResult.pressedHold) {
+    unawaited(HapticFeedback.lightImpact());
+  }
+}
 
 /// [GateControls] for device [ieee] of Home [connectionId], watched from a
 /// build; null when it isn't a gate (no ieee, not in the Home's gates, or
@@ -75,7 +90,11 @@ GateControls? gateControls(WidgetRef ref, String connectionId, String? ieee) {
     ),
     engine: live.engine,
     sensor: live.sensor,
-    onPress: press == null ? null : () => unawaited(press(hold: false)),
+    onPress: press == null
+        ? null
+        : () => unawaited(() async {
+            gateClicked(await press(hold: false));
+          }()),
     // The hold's press, and the one-tap button's (gate_tile.dart): the
     // same `hold: true` on the wire. Counted only where the switch
     // applies, once the hub took the press; never the gate or the Home.
@@ -83,11 +102,16 @@ GateControls? gateControls(WidgetRef ref, String connectionId, String? ieee) {
         ? null
         : () => unawaited(() async {
             final result = await press(hold: true);
+            gateClicked(result);
             if (oneTap != null && result == GatePressResult.pressedHold) {
               analytics.track(GateAppPress(oneTap: oneTap));
             }
           }()),
     oneTap: oneTap,
+    run: live.run,
+    pressSeconds: gate == null || gate.kind == GateKind.trigger
+        ? null
+        : gate.pressSeconds,
   );
 }
 

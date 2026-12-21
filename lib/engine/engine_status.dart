@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../mqtt/page_door.dart';
+
 /// The ZigDash Engine (CONTEXT.md: Engine; docs/design/zigdash-3.0.md §2):
 /// what the hub says about it, and what the app should show.
 
@@ -166,9 +168,14 @@ enum HubEnginePhase {
   /// Not installed, and Zigbee2MQTT allows extensions: offer Install.
   notInstalled,
 
-  /// The Home is connected through the Zigbee2MQTT page (3.2): the Engine
-  /// talks over the broker, so its details come first.
+  /// The Home is connected through the Zigbee2MQTT page and the Engine
+  /// can't be reached there even after an update from this app run
+  /// (docs/design/plus-all-z2m.md §2): its broker's details come first.
   needsBroker,
+
+  /// A page home whose Engine is installed but doesn't answer on the page:
+  /// one from before the page door. "Update".
+  needsUpdate,
 
   /// Not installed, and Zigbee2MQTT blocks extensions: the consent screen.
   needsConsent,
@@ -218,6 +225,8 @@ abstract final class EngineHealth {
     bool gaveUp = false,
     bool retained = true,
     bool inGrace = false,
+    PageDoorState? door,
+    bool updatedHere = false,
   }) =>
       judge(
         hub: hub,
@@ -229,6 +238,8 @@ abstract final class EngineHealth {
         gaveUp: gaveUp,
         retained: retained,
         inGrace: inGrace,
+        door: door,
+        updatedHere: updatedHere,
       ).phase;
 
   /// The phase, and why when it is paused. [retained]: the report was
@@ -236,6 +247,9 @@ abstract final class EngineHealth {
   /// heartbeat with an old hub time is a slow hub clock, not a stopped
   /// Engine). [inGrace]: the Engine is listed and its report may still be
   /// on its way (automation-reliability.md 1.3): checking, not paused.
+  /// [door]: the page door of a Home connected through Zigbee2MQTT's page
+  /// right now, null for every other Home; [updatedHere]: this app run
+  /// saved the Engine on it (docs/design/plus-all-z2m.md §2).
   static ({HubEnginePhase phase, PausedWhy? why}) judge({
     required HubInfo? hub,
     required List<String>? extensions,
@@ -246,6 +260,8 @@ abstract final class EngineHealth {
     bool gaveUp = false,
     bool retained = true,
     bool inGrace = false,
+    PageDoorState? door,
+    bool updatedHere = false,
   }) {
     ({HubEnginePhase phase, PausedWhy? why}) of(HubEnginePhase p, [PausedWhy? why]) =>
         (phase: p, why: why);
@@ -275,6 +291,17 @@ abstract final class EngineHealth {
     if (!hub.externalJsAllowed) return of(HubEnginePhase.needsConsent);
     if (extensions == null) return of(HubEnginePhase.checking);
     if (!extensions.contains(engineExtensionName)) return of(HubEnginePhase.notInstalled);
+    // The door comes after everything bridge/info and bridge/extensions
+    // say alone, so a hub that is too old or needs consent says so on the
+    // first frame instead of waiting for a hello.
+    switch (door) {
+      case PageDoorState.waiting:
+        return of(HubEnginePhase.checking);
+      case PageDoorState.noDoor:
+        return of(updatedHere ? HubEnginePhase.needsBroker : HubEnginePhase.needsUpdate);
+      case PageDoorState.open || null:
+        break;
+    }
     if (report == null || lastHeardAt == null) {
       return inGrace ? of(HubEnginePhase.checking) : of(HubEnginePhase.paused, PausedWhy.noReport);
     }

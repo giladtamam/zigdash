@@ -12,7 +12,7 @@ DASHBORDET BYGGER SEG SELV
 • Rom og scener, pluss egne MQTT-fliser for alt annet på megleren.
 
 HISTORIKK
-• Temperaturer, strøm og dører over flere dager, registrert av ZigDash Engine på huben, også når mobilen er av. I dag er gratis; 7 og 30 dager er i Pro, med 14 dagers gratis prøve.
+• Temperaturer, strøm og dører over flere dager, registrert av ZigDash Engine på huben, også når mobilen er av. I dag er gratis; 7 og 30 dager er i Plus.
 
 AUTOMASJONER PÅ HUBEN
 • «Når døren åpnes, slå på lyset i gangen.» ZigDash Engine kjører reglene dine inne i Zigbee2MQTT, så de virker med mobilen av og uten internett. Tre per hjem er gratis.
@@ -21,7 +21,7 @@ VARSLER
 • Lekkasje, røyk, en åpen dør eller lavt batteri: et varsel på hver mobil i hjemmet, også når ZigDash er lukket, ende-til-ende-kryptert fra huben.
 
 VEGGNETTBRETT
-• En veggskjerm med klokke og kiosklås, gratis. Pro legger til målinger på klokken, vekking ved bevegelse, nattplan og alarmer.
+• En veggskjerm med klokke og kiosklås, gratis. Plus legger til målinger på klokken, vekking ved bevegelse, nattplan og alarmer.
 
 UTEN Å ÅPNE APPEN
 • Widgeter på startskjermen, hurtiginnstillingsfliser og Androids enhetskontroller.
@@ -30,7 +30,7 @@ HUB-SIKKERHETSKOPI
 • Hver dag en kopi av Zigbee2MQTT-innstillingene, Zigbee-nettet og enhetsnavnene, lagret på mobilen, for å få tilbake en hub som er nullstilt.
 
 FJERNSTYRING
-• Styr hjemmet fra hvor som helst gjennom ZigDash sitt krypterte relé: én betaling, ingen månedsavgift, ingen portvideresending eller VPN. Hjem koblet til via Home Assistant virker borte overalt der Home Assistant-adressen din virker.
+• Styr hjemmet fra hvor som helst gjennom ZigDash sitt krypterte relé, med ZigDash Plus: ingen portvideresending eller VPN. Hjem koblet til via Home Assistant virker borte overalt der Home Assistant-adressen din virker.
 
 HJELP I APPEN
 • En assistent svarer på norsk om fliser, enheter og automasjoner, og et menneske er ett trykk unna.
@@ -44,6 +44,6 @@ DETTE TRENGER DU
 • Zigbee2MQTT, i Home Assistant, på en SMLIGHT-hub, en Raspberry Pi eller i Docker. Automasjoner og historikk krever Zigbee2MQTT 2.4 eller nyere.
 • ZHA (Home Assistants innebygde Zigbee) støttes ikke.
 
-ZigDash Pro er én betaling: historikk over dager, ubegrensede automasjoner, ekstrafunksjonene for veggnettbrettet og fjernstyring. Alt som er gratis i dag, forblir gratis.
+ZigDash Plus er et måneds- eller årsabonnement med 7 dagers gratis prøve: historikk over dager, ubegrensede automasjoner, ekstrafunksjonene for veggnettbrettet og fjernstyring. Alt som er gratis i dag, forblir gratis. Har du allerede kjøpt Pro? Du beholder alt.
 
 På norsk, engelsk, fransk, hebraisk, italiensk, nederlandsk, polsk, portugisisk, russisk, spansk, svensk, tsjekkisk og tysk.

@@ -1,1 +1,1 @@
-Snabb Zigbee2MQTT-panel. Styr ditt hem var du än är, utan månadsavgift.
+Snabb Zigbee2MQTT-panel. Styr ditt hem var du än är.

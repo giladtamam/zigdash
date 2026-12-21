@@ -13,6 +13,8 @@ import 'package:zigdash/alerts/alerts_service.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 
+import '../stored_home.dart';
+
 /// Follows the broker's copy as [follow] says.
 class _Service extends AlertsService {
   _Service(AppDatabase db, SharedPreferences prefs, this.follow)
@@ -36,6 +38,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        storedHome(),
         alertsServiceProvider.overrideWithValue(_Service(db, prefs, follow)),
         alertsConfigProvider.overrideWith((ref, id) => Stream.value(null)),
         alertsBridgeOnlineProvider.overrideWith(

@@ -21,8 +21,9 @@
 //                                     own, apart from sign-in codes),
 //                                     503 email is off | email busy | email failed (sms … for a number)
 //   POST   /v1/people/invites/accept  {token}, signed by a phone of a person with the invited
-//                                     contact, a pending one too (it stays pending for the Home
-//                                     until its owner approves it) -> {home, role:"member"}; 410 gone
+//                                     contact, a pending one too (let into the Home by an email
+//                                     invite, see below; else it stays pending for the Home until
+//                                     its owner approves it) -> {home, role:"member"}; 410 gone
 //                                     for another contact, an expired or revoked invite alike. The
 //                                     person's other open invites to the Home (to any of their
 //                                     contacts) are revoked with it. A used invite answers the same
@@ -52,8 +53,13 @@
 // contact (its key, people.mjs's contactKey); one open per Home and contact;
 // at most 20 a day per Home and 30 a day per owner across their Homes (failed
 // sends count, refused ones don't). A person's first phone acts in the Home
-// they accept as sign-in approved it; any later phone waits for the owner's
-// approval for that Home. An open invite to an email address also joins at a
+// they accept as sign-in approved it. Accepting an invite to an email address
+// also lets the accepting phone into that Home (that Home only) when it waits
+// there: a later phone, one on an address deleted in the last 30 days, one of a
+// person an ownership move put in a Home first; not a phone of a person support
+// revoked, nor of a person with a number, nor by an SMS invite (a swapped SIM
+// gets the codes): those wait for the owner's approval for that Home, as does
+// any phone that joins otherwise. An open invite to an email address also joins at a
 // sign-in that proves the address (signin.mjs's onSignedIn), as an accept by
 // its link would, while its sender owns the Home; not at an owner's People-on
 // sign-in, and never by a number (a SIM swap gets new codes, not an old SMS).
@@ -97,7 +103,7 @@ export const maskNumber = (number) => number.slice(0, 6) + '*'.repeat(Math.max(0
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 /** The invite and member routes on [db] for [people] (createPeople's) and [signin] (createSignin's); [notices] createNotices's, or null. */
-export function createInvites(db, people, signin, { now = Date.now, notices = null, inviteBase = INVITE_BASE } = {}) {
+export function createInvites(db, people, signin, { now = Date.now, notices = null, inviteBase = INVITE_BASE, planEnded = () => false } = {}) {
   db.exec(`
     create table if not exists people_invites (id text primary key, home text, hash text unique, contact text, name text,
       created integer, expires_at integer, used_at integer, revoked_at integer);
@@ -189,20 +195,40 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
       if (role !== 'member' || people.phoneIn(people.phone(signed.phone.id), row.home) === 'rejected') return gone;
       return [200, { home: row.home, role: 'member' }];
     }
+    // As at sign-in (joinWaiting): no invite joins once its sender no longer owns the Home. Every
+    // real way out of owning revokes them already; invites from before senders were kept were the owner's.
+    if (row.owner != null && people.membership(row.owner, row.home)?.role !== 'owner') return gone;
     join(row, signed.person, signed.phone);
     return [200, { home: row.home, role: 'member' }];
   }
 
   /**
+   * Whether joining by [row] lets the phone [phoneId] of [personId] into the invite's Home at
+   * once: an invite to an email address (the owner's consent for whoever holds it), a person
+   * with no number (so the address is how they got in) whom support hasn't revoked, and the
+   * phone, not revoked, pending there. Read at the join, so a revoke after the invite counts.
+   */
+  function letsIn(row, personId, phoneId) {
+    // Today a person with no number has no sms: contact to accept with, so this check and the
+    // number's below can't be told apart in a test; kept for the day a person has both.
+    if (!row.contact.startsWith('email:')) return false;
+    const person = people.person(personId), phone = people.phone(phoneId);
+    return person != null && phone != null && person.phone_number == null && person.revoked_at == null &&
+      phone.revoked_at == null && people.phoneIn(phone, row.home) === 'pending';
+  }
+
+  /**
    * [person] (a row) joins the Home of the open invite [row] as a member, signed in on [phone]
-   * (a row): the invite used, their other open invites to the Home revoked, its owner told,
-   * and the owner asked to approve the phone when it waits there.
+   * (a row): the invite used, their other open invites to the Home revoked, the phone let in
+   * when letsIn says so (for that Home only), its owner told, and the owner asked to approve
+   * the phone when it still waits there.
    */
   function join(row, person, phone) {
     tx(() => {
       db.prepare('update people_invites set used_at = ? where id = ?').run(now(), row.id);
       for (const c of contactsOf(person)) revokeInvites(row.home, c.key);
       people.addToHome(person.id, row.home, 'member', row.name);
+      if (letsIn(row, person.id, phone.id)) people.approvePhone(phone.id, row.home);
     });
     notices?.inviteAccepted(row.owner, row.home, row.name);
     if (people.phoneIn(people.phone(phone.id), row.home) === 'pending') notices?.phoneWaiting(phone.id, row.home);
@@ -327,7 +353,11 @@ export function createInvites(db, people, signin, { now = Date.now, notices = nu
         return send(res, 200, { home, name });
       }
 
-      if (route === 'POST /v1/people/invites') return reply(await invite(signed, json, address));
+      if (route === 'POST /v1/people/invites') {
+        // A plus Home whose plan ended invites nobody new; listing, revoking and removing still work.
+        if (planEnded(home)) return send(res, 402, { error: 'plan_ended' });
+        return reply(await invite(signed, json, address));
+      }
       if (route === 'GET /v1/people/invites') {
         const invites = db.prepare(`select * from people_invites where home = ? and contact <> '' and ${openInvite} order by created`).all(home, now())
           .map((i) => ({ id: i.id, name: i.name, contact_masked: maskContact(contactByKey(i.contact), maskNumber), expires: i.expires_at }));

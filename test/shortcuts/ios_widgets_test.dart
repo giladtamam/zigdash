@@ -2,11 +2,17 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/features/gates/gate_store.dart' show gateListChanged, homeGatesKey;
+import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
 import 'package:zigdash/features/panels/models/panel_config.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
+import 'package:zigdash/shortcuts/shortcut_service.dart' show appChannel;
 import 'package:zigdash/shortcuts/shortcut_store.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
@@ -50,11 +56,15 @@ Map<String, Object?> _device(DeviceProfile p) => iosWidgetDevice(
       profile: p,
     );
 
-Connection _conn({MqttProtocol protocol = MqttProtocol.tcp, ConnectionTransport? transport}) =>
+Connection _conn({
+  MqttProtocol protocol = MqttProtocol.tcp,
+  ConnectionTransport? transport,
+  String host = '192.168.68.64',
+}) =>
     Connection(
       id: 'home',
       name: 'My Home',
-      host: '192.168.68.64',
+      host: host,
       port: 1883,
       protocol: protocol,
       keepAliveSeconds: 60,
@@ -98,6 +108,43 @@ void main() {
     final ha = iosWidgetHome(_conn(transport: ConnectionTransport.homeAssistant));
     expect(ha['direct'], isFalse);
     expect(ha.containsKey('host'), isFalse);
+    // It never connects: no button that can only say "Can't reach home".
+    final demo = iosWidgetHome(_conn(host: demoHost));
+    expect(demo['direct'], isFalse);
+    expect(demo.containsKey('host'), isFalse);
+  });
+
+  test('a password is shared only for a home a widget logs in to', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    final t = DateTime(2026, 12, 15);
+    for (final (id, host, user) in [
+      ('home', 'h', 'me'),
+      ('no-name', 'h', ''),
+      ('demo', demoHost, 'me'),
+    ]) {
+      await db.into(db.connections).insert(ConnectionsCompanion.insert(
+          id: id, name: id, host: host, port: 1883, protocol: MqttProtocol.tcp,
+          username: Value(user), createdAt: t, updatedAt: t));
+    }
+    FlutterSecureStorage.setMockInitialValues(
+        {for (final id in ['home', 'no-name', 'demo']) 'mqtt_pw::$id': 'secret'});
+    SharedPreferences.setMockInitialValues({});
+    Map<Object?, Object?>? sent;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(appChannel, (call) async {
+      if (call.method == 'shareWidgets') sent = call.arguments as Map<Object?, Object?>;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(appChannel, null));
+
+    await shareIosWidgets(
+        db, await SharedPreferences.getInstance(), lookupAppLocalizations(const Locale('en')));
+
+    expect(sent!['passwords'], {'home': 'secret'});
   });
 }
 

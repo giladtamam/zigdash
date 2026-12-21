@@ -27,10 +27,17 @@ class GateTile extends StatelessWidget {
     this.onPress,
     this.onHoldPress,
     this.onOpenDetails,
+    this.run,
+    this.pressSeconds,
   });
 
   final String name;
   final GateTileView view;
+
+  /// The accepted press and the relay's hold, for the line on the button
+  /// ([GateActionButton.run], [GateActionButton.pressSeconds]).
+  final GatePressRun? run;
+  final num? pressSeconds;
 
   /// A one-tap press (Open gate, Try again): the hub opens only a closed
   /// gate. Disabled while a press is on its way ("Pressing…").
@@ -105,8 +112,11 @@ class GateTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // The name and the chip are one node: read once, with the name,
+          // when a press's outcome comes (gate-polish.md §2).
           Semantics(
             button: onOpenDetails != null,
+            liveRegion: view.outcome,
             child: InkWell(
               onTap: onOpenDetails,
               borderRadius: const BorderRadius.all(
@@ -125,6 +135,8 @@ class GateTile extends StatelessWidget {
               onPress: onPress,
               onHoldPress: onHoldPress,
               claimEarly: true,
+              run: run,
+              pressSeconds: pressSeconds,
             ),
           ],
           if (warning != null) ...[
@@ -140,13 +152,21 @@ class GateTile extends StatelessWidget {
 /// A gate's one action as [view] says (gate-press.md §3.4): Open gate, Try
 /// again, the hold button, or Pressing… / Pressed. The tile and the gate's
 /// page both draw it; the callbacks send nothing themselves.
-class GateActionButton extends StatelessWidget {
+///
+/// Pressed shows the press (gate-polish.md §2): the action colour and a
+/// tick and, for a relay ([pressSeconds]), a line along the bottom edge and
+/// a glow behind it while the relay holds, counted from [run] on its clock.
+/// The line is where that clock says, also after its tickers were off
+/// under a page: never behind it, and never run twice.
+class GateActionButton extends StatefulWidget {
   const GateActionButton({
     super.key,
     required this.view,
     this.onPress,
     this.onHoldPress,
     this.claimEarly = false,
+    this.run,
+    this.pressSeconds,
   });
 
   final GateTileView view;
@@ -157,8 +177,132 @@ class GateActionButton extends StatelessWidget {
   /// has its own long press (a dashboard tile), or that parent wins.
   final bool claimEarly;
 
+  /// The accepted press while the button shows Pressed.
+  final GatePressRun? run;
+
+  /// How long the relay holds a press (0.5–3 s): the line's length. Null
+  /// draws no line (a controller).
+  final num? pressSeconds;
+
+  @override
+  State<GateActionButton> createState() => _GateActionButtonState();
+}
+
+/// The press's line and glow: not drawn, running, or fading at the end.
+enum _Line { none, running, fading }
+
+class _GateActionButtonState extends State<GateActionButton>
+    with SingleTickerProviderStateMixin {
+  // Drawing only, as the hold's fill: its length goes through SignalMotion
+  // (zero with animations off, and then no line at all).
+  late final AnimationController _line = AnimationController(
+    vsync: this,
+    animationBehavior: AnimationBehavior.preserve,
+  )..addStatusListener(_onStatus);
+
+  var _phase = _Line.none;
+
+  // The run being drawn, and whether its tickers were on when last seen.
+  Duration? _at;
+  var _tickers = false;
+  var _started = false;
+
+  Duration? get _length {
+    final s = widget.pressSeconds;
+    return s == null ? null : Duration(milliseconds: (s * 1000).round());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _line.duration = SignalMotion.of(context, _length ?? Duration.zero);
+    // Off under a page that covers the dashboard: back on, the line is set
+    // again from the clock, so it never runs behind it.
+    final on = TickerMode.valuesOf(context).enabled;
+    final back = on && !_tickers;
+    _tickers = on;
+    if (!_started || back) {
+      _started = true;
+      _sync();
+    }
+  }
+
+  @override
+  void didUpdateWidget(GateActionButton old) {
+    super.didUpdateWidget(old);
+    if (widget.pressSeconds != old.pressSeconds) {
+      _line.duration = SignalMotion.of(context, _length ?? Duration.zero);
+    }
+    if (widget.run?.at != _at ||
+        widget.view.action != old.view.action ||
+        widget.pressSeconds != old.pressSeconds) {
+      _sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    _line.dispose();
+    super.dispose();
+  }
+
+  /// The line from the run's clock: where it is now, then the rest of it.
+  /// At or past its end, late, with no length or no motion: nothing shows,
+  /// and nothing fades.
+  void _sync() {
+    final run = widget.run;
+    final length = _length;
+    _at = run?.at;
+    _line.stop();
+    final ran = run == null ? null : run.now() - run.at;
+    if (run == null ||
+        ran == null ||
+        run.late ||
+        length == null ||
+        length <= Duration.zero ||
+        widget.view.action != GateAction.pressed ||
+        _line.duration == Duration.zero ||
+        ran >= length) {
+      _phase = _Line.none;
+      _line.value = 0;
+      return;
+    }
+    _phase = _Line.running;
+    _line.value = ran.isNegative
+        ? 0
+        : ran.inMicroseconds / length.inMicroseconds;
+    unawaited(_line.forward());
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed &&
+        _phase == _Line.running &&
+        mounted) {
+      setState(() => _phase = _Line.fading);
+    }
+  }
+
+  void _faded() {
+    if (mounted && _phase == _Line.fading) {
+      setState(() => _phase = _Line.none);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.view.action == GateAction.none) return const SizedBox.shrink();
+    // One screen-reader node in every state with a button (gate-polish.md
+    // §2; `none` has neither). A press
+    // swaps the widgets under it: the tap's button, Pressing… and Pressed
+    // with their line, the hold's button, and back. A node that went with
+    // them would send TalkBack's focus to the gate's name, read again.
+    return MergeSemantics(child: _button(context));
+  }
+
+  Widget _button(BuildContext context) {
+    final view = widget.view;
+    final onPress = widget.onPress;
+    final onHoldPress = widget.onHoldPress;
     final l10n = context.l10n;
     final warning = view.warning == null
         ? null
@@ -213,22 +357,117 @@ class GateActionButton extends StatelessWidget {
           label: l10n.gateActionHold,
           semanticLabel: l10n.gateHoldSemantics(warning ?? ''),
           onHeld: onHoldPress,
-          claimEarly: claimEarly,
+          claimEarly: widget.claimEarly,
         );
       case GateAction.pressed:
       case GateAction.pressing:
-        return FilledButton(
-          onPressed: null,
-          style: FilledButton.styleFrom(minimumSize: size, shape: shape),
-          child: Text(
-            view.action == GateAction.pressed
-                ? l10n.gateActionPressed
-                : l10n.gateActionPressing,
-          ),
+        // One button for both, so Pressing… turns into Pressed in place:
+        // the fill at once, with the click; the label's colour follows.
+        final pressed = view.action == GateAction.pressed;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(child: _glow(roles)),
+            FilledButton(
+              onPressed: null,
+              style: FilledButton.styleFrom(
+                minimumSize: size,
+                shape: shape,
+                // Both labels stay on one line, so the button keeps its
+                // 56 dp from tap to Pressed and no tile moves: less room
+                // at the sides, and a long word in large text is drawn a
+                // little smaller rather than broken or cut (a half-width
+                // tile leaves the words about 84 dp).
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                disabledBackgroundColor: pressed ? roles.active : null,
+                disabledForegroundColor: pressed ? roles.onActive : null,
+                animationDuration: SignalMotion.of(
+                  context,
+                  SignalMotion.stateChange,
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: pressed
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.check, size: 18),
+                          const SizedBox(width: 6),
+                          Text(l10n.gateActionPressed),
+                        ],
+                      )
+                    : Text(l10n.gateActionPressing),
+              ),
+            ),
+            Positioned.fill(child: _pressLine(roles)),
+          ],
         );
       case GateAction.none:
         return const SizedBox.shrink();
     }
+  }
+
+  /// The glow behind the button while the relay holds: a 10 dp blur, inside
+  /// the cards' 14 dp edge, so nothing clips it. It fades by its own colour,
+  /// never under an opacity: Impeller draws a blurred shadow under one at
+  /// full strength, so it would stay bright and then vanish.
+  Widget _glow(SignalColors roles) {
+    if (_phase == _Line.none) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: _phase == _Line.running ? 0.4 : 0),
+        duration: SignalMotion.of(context, SignalMotion.standard),
+        builder: (context, alpha, _) => DecoratedBox(
+          key: const Key('gate-press-glow'),
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(
+              Radius.circular(SignalRadii.button),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: roles.active.withValues(alpha: alpha),
+                blurRadius: 10,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The 3 dp line along the bottom edge, inside the rounded corners, from
+  /// the start side (the right in Hebrew).
+  Widget _pressLine(SignalColors roles) {
+    if (_phase == _Line.none) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: _phase == _Line.running ? 1 : 0,
+        duration: SignalMotion.of(context, SignalMotion.standard),
+        onEnd: _faded,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(SignalRadii.button),
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: AnimatedBuilder(
+              animation: _line,
+              builder: (context, _) => FractionallySizedBox(
+                key: const Key('gate-press-line'),
+                widthFactor: _phase == _Line.fading ? 1 : _line.value,
+                child: SizedBox(
+                  height: 3,
+                  child: ColoredBox(
+                    color: roles.onActive.withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

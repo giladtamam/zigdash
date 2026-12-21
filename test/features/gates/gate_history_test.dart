@@ -238,6 +238,144 @@ void main() {
   test('day header', () {
     expect(gateDayHeader(DateTime(2026, 12, 1), 'en'), 'Dec 1 (Tuesday)');
   });
+
+  group('opens today (gate-polish.md §4)', () {
+    // Local times, as the phone counts its day.
+    final now = DateTime(2026, 12, 18, 21, 30);
+    final yesterday = DateTime(2026, 12, 17, 23, 59);
+    final midnight = DateTime(2026, 12, 18);
+    GateLogEntry e(
+      DateTime at,
+      String k, {
+      String g = '0xgate',
+      String? w,
+    }) => GateLogEntry(t: at.millisecondsSinceEpoch, g: g, k: k, w: w);
+    int? today(
+      List<GateLogEntry> entries, {
+      bool hasSensor = true,
+      String ieee = '0xGATE',
+    }) => gateOpensToday(
+      GateLog(entries),
+      ieee,
+      hasSensor: hasSensor,
+      now: now,
+    );
+
+    test('with a sensor: today\'s openings, whoever opened it', () {
+      expect(
+        today([
+          e(yesterday, 'o'),
+          e(DateTime(2026, 12, 18, 7), 'p'),
+          e(DateTime(2026, 12, 18, 7), 'o'),
+          e(DateTime(2026, 12, 18, 7, 2), 'c'),
+          // The remote: an opening with no press.
+          e(DateTime(2026, 12, 18, 12), 'o'),
+          e(DateTime(2026, 12, 18, 12, 1), 'l'),
+        ]),
+        2,
+      );
+    });
+
+    test('with no sensor: the presses the relay confirmed; no answer and a '
+        'refusal are not counted', () {
+      expect(
+        today(hasSensor: false, [
+          e(yesterday, 'p'),
+          e(DateTime(2026, 12, 18, 7), 'p'),
+          e(DateTime(2026, 12, 18, 8), 'p', w: 'no_answer'),
+          e(DateTime(2026, 12, 18, 9), 'x', w: 'may_be_open'),
+          e(DateTime(2026, 12, 18, 10), 'p'),
+        ]),
+        2,
+      );
+    });
+
+    test('just before midnight is yesterday; midnight itself is today', () {
+      expect(
+        today([
+          e(yesterday, 'o'),
+          e(midnight.subtract(const Duration(milliseconds: 1)), 'o'),
+          e(midnight, 'o'),
+        ]),
+        1,
+      );
+    });
+
+    test('an entry more than 10 minutes ahead is not counted', () {
+      expect(
+        today([
+          e(yesterday, 'o'),
+          e(now.add(const Duration(minutes: 9)), 'o'),
+          e(now.add(const Duration(minutes: 11)), 'o'),
+        ]),
+        1,
+      );
+    });
+
+    test('a young log (its first entry today): no count', () {
+      expect(today([e(DateTime(2026, 12, 18, 7), 'o')]), isNull);
+    });
+
+    test('a cut log (its first entry today, a day of entries cut before '
+        'it): no count', () {
+      expect(
+        today([
+          for (var m = 0; m < 300; m++)
+            e(midnight.add(Duration(minutes: m)), m.isEven ? 'o' : 'c'),
+        ]),
+        isNull,
+      );
+    });
+
+    test('a first entry at an impossible time (no clock yet, or ahead): no '
+        'count', () {
+      final later = [e(DateTime(2026, 12, 18, 7), 'o')];
+      expect(today([e(DateTime.utc(1970, 1, 2), 'o'), ...later]), isNull);
+      expect(today([e(DateTime(2025, 12, 31), 'o'), ...later]), isNull);
+      expect(
+        today([e(now.add(const Duration(hours: 5)), 'o'), ...later]),
+        isNull,
+      );
+    });
+
+    test('the first entry as written decides, not the earliest time', () {
+      // Written first today; a later entry carries an old time.
+      expect(
+        today([
+          e(DateTime(2026, 12, 18, 7), 'o'),
+          e(yesterday, 'o'),
+          e(DateTime(2026, 12, 18, 8), 'o'),
+        ]),
+        isNull,
+      );
+      // Written first yesterday: the log holds all of today.
+      expect(
+        today([
+          e(yesterday, 'o'),
+          e(DateTime(2026, 12, 18, 8), 'o'),
+          e(DateTime(1970, 1, 2), 'o'),
+        ]),
+        1,
+      );
+    });
+
+    test("two gates in one log: each its own; the other gate's first entry "
+        'counts as the proof', () {
+      final entries = [
+        e(yesterday, 'o', g: '0xother'),
+        e(DateTime(2026, 12, 18, 7), 'o'),
+        e(DateTime(2026, 12, 18, 7, 5), 'o', g: '0xother'),
+        e(DateTime(2026, 12, 18, 9), 'o', g: '0xother'),
+      ];
+      expect(today(entries), 1);
+      expect(today(entries, ieee: '0xOTHER'), 2);
+    });
+
+    test('none today: 0; an empty log: no count', () {
+      expect(today([e(yesterday, 'o'), e(yesterday, 'c')]), 0);
+      expect(today(const []), isNull);
+    });
+  });
 }
 
 String _hm(DateTime t) =>

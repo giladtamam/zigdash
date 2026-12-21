@@ -6,7 +6,8 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../core/review/review_prompt_controller.dart';
 import '../../data/database/tables/connections.dart';
 import '../../data/repositories/connection_repo.dart';
-import '../../remote/remote_setup.dart' show remoteHomeProvider;
+import '../../remote/remote_setup.dart' show remoteFits, remoteHomeProvider;
+import '../../remote/z2m_seen.dart';
 import '../onboarding/demo_service.dart' show isDemoConnection;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
@@ -34,11 +35,12 @@ final saleCardOfferProvider = FutureProvider<ProOffer?>(
 enum SaleCardLine { remote, homeAssistant }
 
 /// The line for [connectionId], or null while no card may show. Everything
-/// here is known without asking Play. A Zigbee2MQTT-page home has no Engine,
-/// so neither remote control, history nor automations can be promised; a
-/// phone paired without Pro already has remote control.
+/// here is known without asking Play. The remote line follows `remoteFits`;
+/// a phone paired without Pro already has remote control.
 final saleCardLineProvider = Provider.autoDispose.family<SaleCardLine?, String>(
   (ref, connectionId) {
+    // The Play build sells Plus only: no one-time sale, so no card.
+    if (ref.watch(proPlusBuildProvider)) return null;
     if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
     // A payment waiting in Play: nothing to sell.
     if (ref.watch(proPendingProvider)) return null;
@@ -49,11 +51,12 @@ final saleCardLineProvider = Provider.autoDispose.family<SaleCardLine?, String>(
     if (home == null || isDemoConnection(home.host)) return null;
     final paired = ref.watch(remoteHomeProvider(connectionId));
     if (!paired.hasValue || paired.value != null) return null;
-    return switch (transportOf(home.transport)) {
-      ConnectionTransport.mqtt => SaleCardLine.remote,
-      ConnectionTransport.homeAssistant => SaleCardLine.homeAssistant,
-      ConnectionTransport.z2mPage => null,
-    };
+    // Remote control where it fits; a Home Assistant home with no
+    // Zigbee2MQTT seen (ZHA) keeps its own line.
+    if (remoteFits(home, ref.watch(haZ2mSeenProvider))) return SaleCardLine.remote;
+    return transportOf(home.transport) == ConnectionTransport.homeAssistant
+        ? SaleCardLine.homeAssistant
+        : null;
   },
 );
 

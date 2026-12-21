@@ -5,7 +5,7 @@
 - On iPhone: no home-screen widgets, Quick Settings tiles or NFC tags, and alerts do not arrive as notifications (Android only). If the person refused iOS's one-time local-network question, every scan finds nothing: allow it in Settings › Privacy & Security › Local Network.
 - It talks to Zigbee2MQTT over MQTT. It needs an MQTT broker (usually Mosquitto) that Zigbee2MQTT publishes to, or a Home Assistant sign-in when Zigbee2MQTT runs there.
 - No cloud, no account. Setup happens at home, with the phone on the same Wi-Fi as the hub.
-- Free: setup, dashboards, every device control, widgets, Quick Settings tiles, alerts, three automations per home, the wall tablet. Pro is a one-time purchase (no subscription) on Google Play and the App Store: unlimited automations, 7- and 30-day history, wall-tablet extras, and remote control through the ZigDash relay. Nothing about connecting a hub is behind Pro.
+- Free: setup, dashboards, every device control, widgets, Quick Settings tiles, alerts, three automations per home, the wall tablet. ZigDash Plus is a subscription on Google Play (by the month or the year, 7 days free first): unlimited automations, 7- and 30-day history, wall-tablet extras, and remote control through the ZigDash relay. Whoever bought the earlier one-time ZigDash Pro keeps all of it for good; on iPhone the one-time Pro is still what is sold. Nothing about connecting a hub is behind Plus or Pro.
 
 ## Help inside the app
 - Get help has a Send button that reaches the developer directly ("Talk to a person" under the assistant's answer). Every message gets an answer, usually within 3 days, in English or Hebrew.

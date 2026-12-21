@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database/daos/device_registry_dao.dart';
@@ -6,7 +9,10 @@ import '../../data/database/fit_name.dart';
 import '../../data/database/tables/panels.dart';
 import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
+import 'device_profile.dart';
+import 'device_tiles.dart';
 import 'devices_providers.dart';
+import '../panels/models/panel_config.dart';
 import '../panels/providers/panel_value_provider.dart';
 
 /// Keeps a home's tiles in step with its Zigbee2MQTT device list. Runs on
@@ -54,6 +60,10 @@ class DeviceRegistry {
             }
           }
         }
+        if (device != null && tile.type == PanelType.device) {
+          final fresh = freshDeviceTileConfig(tile, device);
+          if (fresh != null) await _dao.setConfig(tile.id, fresh.encode());
+        }
         continue;
       }
       // Link custom tiles that read or command a known device's topic, so
@@ -87,6 +97,55 @@ class DeviceRegistry {
       await _dao.markDevicesSeen(connectionId);
     }
   }
+}
+
+/// A device tile keeps a copy of what its device can do, so it draws with
+/// the hub unreachable. That copy is taken when the tile is made: a sensor
+/// that joined half-read has nothing to show then, and Zigbee2MQTT fills it
+/// in later (or changes it with an update). The new copy for [tile], or null
+/// when the one it has is right. A device with nothing to show now (being
+/// read again, or no longer supported) never takes from a tile that has
+/// something: it can only give a tile that has no model its model.
+@visibleForTesting
+DeviceTileConfig? freshDeviceTileConfig(Panel tile, Z2mDevice device) {
+  DeviceTileConfig? has;
+  try {
+    final c = PanelConfig.decode(tile.type, tile.config);
+    if (c is DeviceTileConfig) has = c;
+  } catch (_) {
+    // A copy that can't be read is replaced.
+  }
+  final model = deviceModelLabel(device);
+  final DeviceProfile profile;
+  try {
+    profile = classifyExposes(device.rawExposes);
+  } catch (_) {
+    // An expose we can't read (an add-on's own): the tile stays as it is,
+    // and the rest of the sync goes on.
+    return null;
+  }
+  // Nothing but its battery and signal, as a button has. A tile that shows
+  // more keeps it. One that has no more than that takes the list only when
+  // it grew (every property it has, and a new one): so nothing is lost,
+  // whatever the order the lists come in.
+  if (profile.normal.isEmpty && has != null) {
+    final had = {for (final f in has.profile.features) f.property};
+    final now = {for (final f in profile.features) f.property};
+    final grew = has.profile.normal.isEmpty &&
+        now.length > had.length &&
+        now.containsAll(had);
+    if (!grew) {
+      return has.model == null && model != null
+          ? DeviceTileConfig(profile: has.profile, model: model)
+          : null;
+    }
+  }
+  if (has != null &&
+      json.encode(has.profile.toJson()) == json.encode(profile.toJson()) &&
+      (model == null || has.model == model)) {
+    return null;
+  }
+  return DeviceTileConfig(profile: profile, model: model ?? has?.model);
 }
 
 /// Devices of a home that are on no dashboard and not dismissed: what the

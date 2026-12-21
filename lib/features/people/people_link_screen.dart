@@ -75,6 +75,7 @@ class _PeopleLinkScreenState extends ConsumerState<PeopleLinkScreen> {
         PeopleLinkMade.badLabel => l10n.peopleLinkBadLabel,
         PeopleLinkMade.notPeopleGate => l10n.peopleLinkNotPeopleGate,
         PeopleLinkMade.offline => l10n.peopleLinkOffline,
+        PeopleLinkMade.planEnded => l10n.plusEndedNoDate,
         PeopleLinkMade.tooManyLive => l10n.peopleLinkTooManyLive,
         PeopleLinkMade.tooMany => l10n.peopleLinkTooMany,
         PeopleLinkMade.wait => l10n.peopleWaitMoment,

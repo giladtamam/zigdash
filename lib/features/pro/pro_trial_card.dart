@@ -29,11 +29,12 @@ ProTrialCardShows? proTrialCardFor(WidgetRef ref, String connectionId) {
   if (home == null || isDemoConnection(home.host)) return null;
   final now = ref.read(proTrialNowProvider)();
   if (trial.start == null) {
+    // Where Plus is sold no local trial is offered: the store has its own.
+    if (!ref.watch(proTrialStartsProvider)) return null;
     if (trial.offerAnswered || trial.pendingFrom != null) return null;
-    final viaPage = transportOf(home.transport) == ConnectionTransport.z2mPage;
-    final online = viaPage
-        ? false
-        : ref.watch(historyRecorderOnlineProvider(connectionId)).valueOrNull;
+    final online = ref
+        .watch(historyRecorderOnlineProvider(connectionId))
+        .valueOrNull;
     return online == true ? ProTrialCardShows.offer : null;
   }
   if (!trial.runningAt(now)) return null;
@@ -71,8 +72,9 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
     final home = ref
         .watch(connectionByIdProvider(widget.connectionId))
         .valueOrNull;
-    final viaPage = transportOf(home?.transport) == ConnectionTransport.z2mPage;
-    if (!viaPage && home != null && !isDemoConnection(home.host)) {
+    if (home != null &&
+        !isDemoConnection(home.host) &&
+        ref.watch(proTrialStartsProvider)) {
       final online = ref
           .watch(historyRecorderOnlineProvider(widget.connectionId))
           .valueOrNull;
@@ -98,10 +100,13 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
       });
     }
     final price = ref.watch(proPriceProvider).valueOrNull;
+    // A trial started before Plus still runs where Plus is sold: its card
+    // names what is sold there.
+    final plus = ref.watch(proPlusBuildProvider);
 
     final (title, body, actions) = switch (shows) {
       ProTrialCardShows.started => (
-        l10n.proTrialStartedTitle,
+        plus ? l10n.plusTrialStartedTitle : l10n.proTrialStartedTitle,
         '${l10n.proTrialWhat} ${l10n.proTrialNoPayment}',
         <Widget>[
           TextButton(
@@ -131,8 +136,8 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
         ],
       ),
       ProTrialCardShows.ending => (
-        l10n.proTrialEndingTitle,
-        _endingBody(l10n, trial),
+        plus ? l10n.plusTrialEndingTitle : l10n.proTrialEndingTitle,
+        _endingBody(l10n, trial, plus: plus),
         <Widget>[
           TextButton(
             key: const Key('pro-trial-ending-not-now'),
@@ -142,7 +147,13 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
           FilledButton(
             key: const Key('pro-trial-keep'),
             onPressed: () => openPro(context, from: ProFrom.trialEnd),
-            child: Text(price == null ? l10n.proBuy : l10n.proTrialKeep(price)),
+            child: Text(
+              plus
+                  ? l10n.plusTrialKeep
+                  : price == null
+                  ? l10n.proBuy
+                  : l10n.proTrialKeep(price),
+            ),
           ),
         ],
       ),
@@ -176,7 +187,7 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
     );
   }
 
-  String _endingBody(AppLocalizations l10n, ProTrial trial) {
+  String _endingBody(AppLocalizations l10n, ProTrial trial, {required bool plus}) {
     final used = [
       if (trial.used.contains(ProTrialUse.history)) l10n.proTrialUsedHistory,
       if (trial.used.contains(ProTrialUse.wall)) l10n.proTrialUsedWall,
@@ -186,7 +197,7 @@ class _ProTrialCardState extends ConsumerState<ProTrialCard> {
     final first = used.isEmpty
         ? l10n.proTrialWhat
         : l10n.proTrialYouUsed(used.join(', '));
-    return '$first ${l10n.proTrialAfterEnd}';
+    return '$first ${plus ? l10n.plusTrialAfterEnd : l10n.proTrialAfterEnd}';
   }
 }
 

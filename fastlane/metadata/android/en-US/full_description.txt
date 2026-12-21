@@ -12,7 +12,7 @@ THE DASHBOARD BUILDS ITSELF
 • Rooms and scenes, plus custom MQTT tiles for anything else on your broker.
 
 HISTORY
-• Temperatures, power and doors over days, recorded on your hub by ZigDash Engine, even when your phone is off. Today is free; 7 and 30 days are in Pro, with a 14-day free trial.
+• Temperatures, power and doors over days, recorded on your hub by ZigDash Engine, even when your phone is off. Today is free; 7 and 30 days are in Plus.
 
 AUTOMATIONS ON YOUR HUB
 • "When the door opens, turn on the hall light." ZigDash Engine runs your rules inside Zigbee2MQTT, so they work with your phone off and the internet down. Three per home are free.
@@ -21,7 +21,7 @@ ALERTS
 • A leak, smoke, an open door or a low battery: a notification on every phone of the home, even with ZigDash closed, encrypted end to end from your hub.
 
 WALL TABLET
-• A wall display with a clock and a kiosk lock, free. Pro adds readings on the clock, wake on motion, a night schedule and alarms.
+• A wall display with a clock and a kiosk lock, free. Plus adds readings on the clock, wake on motion, a night schedule and alarms.
 
 WITHOUT OPENING THE APP
 • Home-screen widgets, Quick Settings tiles and Android's device controls.
@@ -30,7 +30,7 @@ HUB BACKUP
 • A daily copy of Zigbee2MQTT's settings, Zigbee network and device names, kept on your phone, to bring a reset hub back.
 
 REMOTE CONTROL
-• Control your home from anywhere through the encrypted ZigDash relay: one payment, no monthly fee, no port forwarding or VPN. Homes connected through Home Assistant work away from home wherever your Home Assistant address does.
+• Control your home from anywhere through the encrypted ZigDash relay, with ZigDash Plus: no port forwarding or VPN. Homes connected through Home Assistant work away from home wherever your Home Assistant address does.
 
 HELP INSIDE THE APP
 • An assistant answers questions about tiles, devices and automations in your language, and a person is one tap away.
@@ -44,6 +44,6 @@ WHAT YOU NEED
 • Zigbee2MQTT, in Home Assistant, on an SMLIGHT hub, a Raspberry Pi or in Docker. Automations and History need Zigbee2MQTT 2.4 or newer.
 • ZHA (Home Assistant's built-in Zigbee) is not supported.
 
-ZigDash Pro is one payment: History over days, unlimited automations, the wall tablet extras and remote control. Everything that is free today stays free.
+ZigDash Plus is a monthly or yearly plan with a 7-day free trial: History over days, unlimited automations, the wall tablet extras and remote control. Everything that is free today stays free. Already bought Pro? You keep everything.
 
 In English, Czech, Dutch, French, German, Hebrew, Italian, Norwegian, Polish, Portuguese, Russian, Spanish and Swedish.

@@ -13,6 +13,7 @@ import '../features/devices/device_profile.dart';
 import '../features/devices/device_state.dart';
 import '../features/gates/gate.dart' show HomeGates;
 import '../features/gates/gate_store.dart' show readHomeGates;
+import '../features/onboarding/demo_service.dart' show isDemoConnection;
 import '../features/panels/models/panel_config.dart';
 import '../l10n/app_localizations.dart';
 import '../features/panels/providers/panel_value_provider.dart' show composeTopic;
@@ -57,10 +58,11 @@ Map<String, Object?> iosWidgetDevice({
 
 /// A Home as a widget reaches it: straight to the broker over MQTT (TCP or
 /// TLS), or not at all ([direct] false: Home Assistant, WebSocket and relay
-/// Homes open the app instead).
+/// Homes, and the demo home, open the app instead).
 Map<String, Object?> iosWidgetHome(Connection c) {
   final direct = transportOf(c.transport) == ConnectionTransport.mqtt &&
-      (c.protocol == MqttProtocol.tcp || c.protocol == MqttProtocol.tcpSsl);
+      (c.protocol == MqttProtocol.tcp || c.protocol == MqttProtocol.tcpSsl) &&
+      !isDemoConnection(c.host);
   return {
     'name': c.name,
     'direct': direct,
@@ -147,7 +149,8 @@ Future<void> shareIosWidgets(
   for (final conn in await db.select(db.connections).get()) {
     final home = iosWidgetHome(conn);
     homes[conn.id] = home;
-    if (home['direct'] == true && conn.username != null) {
+    // Only for a direct Home with a username: MQTT has no password alone.
+    if (home['username'] != null) {
       final pw = await store.readPassword(conn.id);
       if (pw != null && pw.isNotEmpty) passwords[conn.id] = pw;
     }

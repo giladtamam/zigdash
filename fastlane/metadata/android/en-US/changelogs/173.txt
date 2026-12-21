@@ -1,0 +1,1 @@
+New: homes connected through the Zigbee2MQTT page now get automations, History and remote control, with no MQTT broker details needed. Homes connected through Home Assistant get remote control too. Open the Automations tab at home and tap Update.

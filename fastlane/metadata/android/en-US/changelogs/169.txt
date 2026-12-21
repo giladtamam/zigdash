@@ -1,0 +1,1 @@
+Devices whose Zigbee2MQTT name has a "/" in it (like kitchen/lamp) now show their state in the Devices list, in scenes and on the wall display.

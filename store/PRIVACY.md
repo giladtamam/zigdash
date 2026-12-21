@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 15 December 2026 (an invite can also be accepted by signing in with the invited email address while it is open; a Home's members are kept until the owner removes them or they delete their account, as the app has no way to leave a Home; the app sends nothing new; replaces the policy of 14 December 2026)
+**Effective date:** 21 December 2026 (ZigDash Plus, a subscription in the Google Play version, takes the place of the one-time ZigDash Pro for new buyers; for a subscriber's Home with Remote control the relay keeps the Google Play purchase token, encrypted, to ask Google Play whether the plan is still paid; from 3.20, a Home reached through Zigbee2MQTT's page or through Home Assistant can turn Remote control on too; replaces the policy of 15 December 2026)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
@@ -22,7 +22,7 @@ account except for People.
 
 The developer runs these servers: a small service on Cloudflare that
 passes support messages on and keeps the early-access list; the ZigDash
-relay, used only if you turn on **Remote control** (part of ZigDash Pro or
+relay, used only if you turn on **Remote control** (part of ZigDash Pro, ZigDash Plus or
 a founder's pass), which carries your home's data
 encrypted so the developer cannot read it (see
 [Remote control](#remote-control-from-31)); from 3.4.7 the usage-data
@@ -789,17 +789,54 @@ install, when History first records (or, for a Home that already recorded,
 when you start it). No payment is taken and nothing renews. The trial's dates
 stay on your phone, in a file that is not included in Android backups.
 
+## ZigDash Plus (Google Play version)
+
+ZigDash Plus is an optional subscription, by the month or the year, in the
+Google Play version. It holds everything ZigDash Pro holds, and it is what
+new buyers get in place of the one-time Pro; whoever bought Pro keeps it.
+Google Play handles the payment, the free trial, renewals and cancelling
+under its own privacy policy; ZigDash never sees your payment details. On
+your phone the app keeps only whether Google Play last listed Pro or Plus
+and when, so Plus keeps working for up to 7 days without an answer from
+Google Play. This sits in the app's settings on your phone and, like them,
+can be part of your phone's own Android backup; it holds no purchase token.
+
+If you turn on Remote control with Plus, the app sends the Google Play
+purchase token of your subscription to the relay. Unlike for Pro, the relay
+keeps this token, encrypted with a key that is not in its database or its
+backups, next to a one-way hash of it, because it has to ask Google Play
+again (in a regular check, at most hourly, and when your phone reports a
+change) whether the plan is still paid, in its grace period,
+on hold or ended, and until when. It keeps Google Play's answer (the state
+and the paid-until date) with the Home. The token identifies a purchase, not
+you: the relay never learns your Google account, name or payment details.
+When a plan ends, the Home is switched off and, unless you subscribe again,
+deleted with its token at least 90 days later, as described under Remote
+control. The `pro` usage event (in the table above, if usage data is on) also says
+which plan was tapped (month or year, or that the phone holds the one-time
+Pro), whether Google Play's free trial was on
+the button, and that a plan lapsed or came back; never the price, the
+currency or the token.
+
 ## Remote control (from 3.1)
 
 Remote control is off until you turn it on for a Home (Settings › Home ›
 Remote control). It is part of ZigDash Pro in the Google Play and App Store
-versions, or of a founder's pass (below). When
+versions, of ZigDash Plus in the Google Play version, or of a founder's pass
+(below). When
 you turn it on:
 
 - **How it works.** ZigDash Engine on your hub keeps one connection open to
   the ZigDash relay at relay.zigdash.app, a server the developer runs at
   netcup in Vienna, Austria (EU). Away from home, your phone reaches your hub
   through it. At home, your phone talks to your broker directly, as before.
+- **Homes on Zigbee2MQTT's page or Home Assistant** (from 3.20, Google Play
+  version). A Home that ZigDash reaches through Zigbee2MQTT's own page, or
+  through Home Assistant, can turn Remote control on too, and then uses the
+  relay in the same way. At home, your phone keeps talking to that page or
+  to Home Assistant directly. The Home's key and the hub's relay login are
+  handed to ZigDash Engine over that direct connection only: at home, or at
+  your own encrypted (HTTPS) address. They never pass through the relay.
 - **Encrypted end to end.** Your hub and your phones seal every device state
   and every command with a key made on your phone (AES-256-GCM). The key is
   kept only on your hub and your phones, never on the relay. Device and topic
@@ -868,7 +905,7 @@ you turn it on:
   given with a founder's pass (Art. 6(1)(b) GDPR). It is shared with no
   one (an installer's warning, above, goes through Telegram); only the Google Play purchase check goes to Google, under Google's
   privacy policy.
-- **Fair use.** Remote control is included with Pro while the relay runs, for
+- **Fair use.** Remote control is included with Pro or Plus while the relay runs, for
   one Home, up to five phones and normal household use. It may change or end
   with notice.
 

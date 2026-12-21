@@ -15,6 +15,7 @@ import '../features/people/people_hub.dart' show peopleForgetOn, peopleOnKey, pe
 import '../features/people/people_row.dart';
 import '../features/pro/pro.dart';
 import '../features/pro/pro_screen.dart';
+import '../l10n/app_localizations.dart';
 import '../features/settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../mqtt/endpoint.dart';
@@ -24,6 +25,7 @@ import 'founder.dart';
 import 'founder_ui.dart';
 import 'remote_phones.dart';
 import 'remote_setup.dart';
+import 'z2m_seen.dart';
 
 /// Step 1 of remote control, ZigDash Engine on the hub, as far as this
 /// phone can tell right now.
@@ -39,6 +41,14 @@ enum RemoteEngineStep {
 
   /// Connected, the hub hasn't said yet.
   checking,
+
+  /// Connected through Zigbee2MQTT's page, and the Engine there is from
+  /// before the page door: "Update the Engine".
+  update,
+
+  /// Connected through Zigbee2MQTT's page, and the Engine can't be
+  /// reached there: remote control needs the broker's details.
+  needsBroker,
 
   /// Not connected; it was there when this phone last saw the hub.
   seenBefore,
@@ -63,6 +73,9 @@ RemoteEngineStep remoteEngineStep({
     HubEnginePhase.tooOld => RemoteEngineStep.tooOld,
     HubEnginePhase.notInstalled ||
     HubEnginePhase.needsConsent => RemoteEngineStep.install,
+    HubEnginePhase.needsUpdate => RemoteEngineStep.update,
+    // Never checking: a page home that fell back would spin for good.
+    HubEnginePhase.needsBroker => RemoteEngineStep.needsBroker,
     _ => RemoteEngineStep.checking,
   };
 }
@@ -202,7 +215,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       if (!mounted) return;
       r = RemoteSetupResult.refused;
     }
-    if (r == RemoteSetupResult.ready) {
+    // Not reached: remote control is on all the same (the relay and this
+    // phone have it); the page says so and offers Reconnect hub.
+    if (r == RemoteSetupResult.ready || r == RemoteSetupResult.hubNotReached) {
       ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOn));
       ref.invalidate(remoteHomeProvider(widget.connectionId));
       ref.invalidate(mqttManagerProvider(widget.connectionId)); // the relay joins the endpoints
@@ -211,8 +226,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       _busy = false;
       _error = switch (r) {
         RemoteSetupResult.ready => null,
-        RemoteSetupResult.noPro => l10n.remoteNeedsPro,
-        RemoteSetupResult.notAtHome => l10n.remoteNotAtHome,
+        RemoteSetupResult.hubNotReached => l10n.remoteHubNotReached,
+        RemoteSetupResult.noPro => plusSoldIn(context) ? l10n.plusRemoteNeeds : l10n.remoteNeedsPro,
+        RemoteSetupResult.notAtHome => _atHomeFirst(l10n),
         RemoteSetupResult.unreachable => l10n.remoteUnreachable,
         RemoteSetupResult.refused || RemoteSetupResult.homeInUse => l10n.remoteRefused,
       };
@@ -263,7 +279,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       r = FounderRedeemResult.refused;
     }
     if (!mounted) return;
-    if (r == FounderRedeemResult.ready) {
+    // Not reached: the pass is in, as in [_turnOn].
+    final done = r == FounderRedeemResult.ready || r == FounderRedeemResult.hubNotReached;
+    if (done) {
       ref.invalidate(remoteHomeProvider(widget.connectionId));
       ref.invalidate(founderStatusProvider(widget.connectionId));
       ref.invalidate(mqttManagerProvider(widget.connectionId)); // the relay joins the endpoints
@@ -271,16 +289,17 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     }
     setState(() {
       _busy = false;
-      _codeOpen = r != FounderRedeemResult.ready;
+      _codeOpen = !done;
       _notice = ends == null ? null : l10n.founderCodeDone(founderDate(context, ends));
       _error = switch (r) {
         FounderRedeemResult.ready => null,
+        FounderRedeemResult.hubNotReached => l10n.remoteHubNotReached,
         FounderRedeemResult.wrongCode => l10n.founderCodeWrong,
         FounderRedeemResult.used => l10n.founderCodeUsed,
         FounderRedeemResult.deadline => l10n.founderCodeDeadline,
         FounderRedeemResult.revoked => l10n.founderCodeRevoked,
         FounderRedeemResult.tooMany => l10n.chatFailTooMany,
-        FounderRedeemResult.notAtHome => l10n.remoteNotAtHome,
+        FounderRedeemResult.notAtHome => _atHomeFirst(l10n),
         FounderRedeemResult.unreachable => l10n.remoteUnreachable,
         FounderRedeemResult.refused => l10n.remoteRefused,
       };
@@ -314,11 +333,21 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       _busy = false;
       _error = switch (r) {
         RemoteSetupResult.ready => null,
-        RemoteSetupResult.notAtHome => l10n.remoteNotAtHome,
+        RemoteSetupResult.hubNotReached => l10n.remoteHubNotReached,
+        RemoteSetupResult.notAtHome => _atHomeFirst(l10n),
         RemoteSetupResult.unreachable => l10n.remoteUnreachable,
         _ => l10n.remoteRefused,
       };
     });
+  }
+
+  /// "At home first": a home on its broker reads as before; Zigbee2MQTT's
+  /// page and Home Assistant have no broker to name.
+  String _atHomeFirst(AppLocalizations l10n) {
+    final home = ref.read(connectionByIdProvider(widget.connectionId)).valueOrNull;
+    return home == null || transportOf(home.transport) == ConnectionTransport.mqtt
+        ? l10n.remoteNotAtHome
+        : l10n.remoteOnAtHome;
   }
 
   Future<void> _turnOff() async {
@@ -335,6 +364,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       ),
     );
     if (yes != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     // The verifier drops its keys while this phone's relay login still
     // works: one try, a few seconds at most. Remote off goes on whatever it
@@ -349,9 +379,14 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
         await people.dropServiceOnce(widget.connectionId, login);
       }
     } catch (_) {} // nothing here stops remote off
-    await ref.read(remoteSetupProvider).turnOff(widget.connectionId);
+    // The Engine on Zigbee2MQTT's page says when it took the off; no
+    // answer is said below. Any other home reads as before.
+    final manager = mqttManagerProvider(widget.connectionId);
+    final viaPage = ref.exists(manager) && ref.read(manager).valueOrNull?.pageDoor != null;
+    final told = await ref.read(remoteSetupProvider).turnOff(widget.connectionId);
     await peopleForgetOn(ref.read(sharedPreferencesProvider), widget.connectionId);
     ref.read(analyticsProvider).track(const RemoteEvent(RemoteStep.turnedOff));
+    if (viaPage && !told) messenger.showSnackBar(SnackBar(content: Text(l10n.remoteOffHubLater)));
     if (!mounted) return;
     ref.invalidate(remoteHomeProvider(widget.connectionId));
     ref.invalidate(mqttManagerProvider(widget.connectionId));
@@ -408,7 +443,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     // The yes was for one setup: once this phone has a login (set up, a
     // founder's code, or restored), a later setup asks again.
     if (on) _startOver = false;
-    final fits = home != null && remoteFits(home);
+    final fits = home != null && remoteFits(home, ref.watch(haZ2mSeenProvider));
 
     // A home that can't use the relay: say so, and keep the way out for
     // one that got in before 3.4.4.
@@ -422,10 +457,10 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
           child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Only a Home Assistant home with no Zigbee2MQTT seen (and the
+            // demo) is left here.
             Text(
-              home != null && transportOf(home.transport) == ConnectionTransport.z2mPage
-                  ? l10n.remoteUnfitZ2m
-                  : l10n.remoteUnfitHa,
+              l10n.remoteUnfitHa,
               key: const Key('remote-unfit'),
               style: theme.textTheme.bodyLarge,
             ),
@@ -446,7 +481,6 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     final status = ref.watch(connectionStatusProvider(id)).valueOrNull;
     final connected = status == MqttStatus.connected;
     final endpoint = ref.watch(connectionEndpointProvider(id)).valueOrNull;
-    final viaRelay = connected && endpoint == MqttEndpoint.relay;
     final engineAsync = ref.watch(engineViewProvider(id));
     final engine = engineAsync.valueOrNull;
     // Only a hub heard now: an old report, kept by the broker or from
@@ -527,17 +561,16 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
             FilledButton(
               key: const Key('remote-set-up-with-pro'),
               onPressed: _busy ? null : _setUpAgain,
-              child: Text(l10n.founderSetUpWithPro),
+              child: Text(ref.watch(plusWordsProvider) ? l10n.plusSetUp : l10n.founderSetUpWithPro),
             ),
           ] else if (state == RemoteState.passEnded) ...[
             // Reconnect hub and Phones are gone: the relay refuses both
             // until the Home moves to Pro.
-            FounderProLine(
+            endedHomeLine(
+              context,
               key: const Key('remote-pass-ended'),
               connectionId: id,
-              text: founder?.expiresAt == null
-                  ? l10n.founderEndedNoDate
-                  : l10n.founderEnded(founderDate(context, founder!.expiresAt!)),
+              status: founder,
               from: _proFrom,
             ),
             const SizedBox(height: 8),
@@ -555,12 +588,18 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
             ],
             // 7 days before the end, or Pro bought elsewhere: the date and
             // the way on.
-            if (founder != null && founder.activeAt(now) && (founder.endsSoonAt(now) || pro) && founder.expiresAt != null) ...[
+            // A founder's pass only: a plus Home renews, and never shows
+            // "ends soon" or "Use Pro".
+            if (founder != null &&
+                founder.founder &&
+                founder.activeAt(now) &&
+                (founder.endsSoonAt(now) || pro) &&
+                founder.expiresAt != null) ...[
               FounderProLine(
                 key: const Key('remote-founder-line'),
                 connectionId: id,
                 text: founder.endsSoonAt(now)
-                    ? l10n.founderEndsOn(founderDate(context, founder.expiresAt!))
+                    ? founderEndsOnText(l10n, founderDate(context, founder.expiresAt!), plus: ref.watch(plusWordsProvider))
                     : l10n.founderCodeDone(founderDate(context, founder.expiresAt!)),
                 from: _proFrom,
               ),
@@ -580,8 +619,9 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
                   key: const Key('remote-hub-status'),
                 ),
               ),
-            // Gives the hub a new login, which only a running Engine takes.
-            if (heard != null && !hubOnRelay && !viaRelay)
+            // Gives the hub a new login, which only a running Engine takes,
+            // and only where the Home's key may be handed over.
+            if (heard != null && !hubOnRelay && atHome)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
@@ -735,23 +775,35 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
           FilledButton(
             key: const Key('remote-see-pro'),
             onPressed: _seePro,
-            child: Text(price == null ? l10n.autoCeilingSeePro : l10n.remoteSeePro(price)),
+            child: Text(
+              plusSoldIn(context)
+                  ? l10n.plusSee
+                  : price == null
+                  ? l10n.autoCeilingSeePro
+                  : l10n.remoteSeePro(price),
+            ),
           ),
         ];
       case RemoteState.noEngine:
         return [
-          if (step1 == RemoteEngineStep.install)
+          if (step1 == RemoteEngineStep.install || step1 == RemoteEngineStep.update)
             FilledButton.tonal(
               key: const Key('remote-engine'),
               onPressed: () => context.go(Routes.homeAutomations(id)),
               child: Text(l10n.automationsTitle),
+            ),
+          if (step1 == RemoteEngineStep.needsBroker)
+            FilledButton.tonal(
+              key: const Key('remote-broker'),
+              onPressed: () => context.push('/connections/$id/edit'),
+              child: Text(l10n.engineNeedsBrokerButton),
             ),
           restore(),
         ];
       case RemoteState.away || RemoteState.proOffline:
         return [
           Text(
-            state == RemoteState.away ? l10n.remoteNotAtHome : l10n.remoteStepOnLater,
+            state == RemoteState.away ? _atHomeFirst(l10n) : l10n.remoteStepOnLater,
             key: const Key('remote-at-home-first'),
           ),
           const SizedBox(height: 8),
@@ -805,6 +857,9 @@ class _Now extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    // A Home Assistant home keeps a URL: printed as it is, with no second
+    // port after it.
+    final transport = transportOf(home.transport);
     final (icon, text) = !connected
         ? (Icons.cloud_off_outlined, l10n.remoteNowOffline)
         : switch (endpoint) {
@@ -813,9 +868,15 @@ class _Now extends StatelessWidget {
               Icons.vpn_lock_outlined,
               l10n.remoteNowOwn(home.remoteHost ?? home.host),
             ),
+            // At home each kind of home is reached its own way: only a
+            // broker home goes straight to its broker.
             _ => (
               Icons.home_outlined,
-              l10n.remoteNowHome('${home.host}:${home.port}'),
+              switch (transport) {
+                ConnectionTransport.homeAssistant => l10n.remoteNowHomeHa(home.host),
+                ConnectionTransport.z2mPage => l10n.remoteNowHomePage('${home.host}:${home.port}'),
+                _ => l10n.remoteNowHome('${home.host}:${home.port}'),
+              },
             ),
           };
     final version = z2mVersion;
@@ -850,20 +911,26 @@ class _Now extends StatelessWidget {
 
 /// The free way and the Pro way to reach the home from away, side by side:
 /// nothing free moves behind Pro, and the page says so.
-class _Ways extends StatelessWidget {
+class _Ways extends ConsumerWidget {
   const _Ways({required this.home});
 
   final Connection home;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final own = home.remoteHost?.trim() ?? '';
+    // The connection form would turn a page home into a broker home, and
+    // can't edit a Home Assistant address: no "Your own address" there.
+    final ownWay = transportOf(home.transport) == ConnectionTransport.mqtt;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.remoteWaysTitle, style: theme.textTheme.titleMedium),
+        // "Two ways": only where both are offered.
+        if (ownWay)
+          Text(l10n.remoteWaysTitle, style: theme.textTheme.titleMedium),
+        if (ownWay)
         ListTile(
           key: const Key('remote-way-own'),
           contentPadding: EdgeInsets.zero,
@@ -879,7 +946,7 @@ class _Ways extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.public),
           title: Text(l10n.remoteTitle),
-          subtitle: Text(l10n.remoteWayRelayBody),
+          subtitle: Text(ref.watch(plusWordsProvider) ? l10n.plusWayRelayBody : l10n.remoteWayRelayBody),
         ),
       ],
     );
@@ -901,6 +968,7 @@ class _Steps extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final plus = ref.watch(plusWordsProvider);
     final offer = ref.watch(proOfferProvider).valueOrNull;
     final sale = !pro && offer != null && offer.onSale(DateTime.now())
         ? proSaleLine(context, l10n, offer)
@@ -958,15 +1026,22 @@ class _Steps extends ConsumerWidget {
             RemoteEngineStep.install => l10n.remoteStepEngineInstall,
             RemoteEngineStep.tooOld => l10n.remoteStepEngineTooOld,
             RemoteEngineStep.checking => l10n.engineChecking,
+            RemoteEngineStep.update => l10n.remoteStepEngineUpdate,
+            RemoteEngineStep.needsBroker => l10n.remoteNeedsBroker,
             RemoteEngineStep.seenBefore => l10n.remoteStepEngineSeen,
             RemoteEngineStep.unknown => l10n.remoteStepEngineLater,
           },
           done: engine == RemoteEngineStep.installed,
         ),
+        // Where Plus is sold, step 2 is Plus (an owner of Pro reads "Pro").
         step(
           2,
-          l10n.proTitle,
-          pro ? l10n.remoteStepDone : sale ?? l10n.remoteStepProNeeded,
+          plus ? l10n.plusTitle : l10n.proTitle,
+          pro
+              ? l10n.remoteStepDone
+              : plus
+              ? l10n.plusStepNeeded
+              : sale ?? l10n.remoteStepProNeeded,
           done: pro,
         ),
         step(

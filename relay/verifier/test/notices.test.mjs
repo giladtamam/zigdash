@@ -409,7 +409,7 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     assert.ok(logged.some((l) => /answered 503 to a invite_accepted notice/.test(l)));
   });
 
-  await t.test('a sign-in that joins: invite_accepted to each inviting owner once; a later phone waits once per Home', async () => {
+  await t.test('a sign-in that joins: invite_accepted to each inviting owner once; a later phone waits once per Home no invite let it into', async () => {
     /** Signs [address] in by email on [device] (a new one unless given): {person, phone, key, pending, device}. */
     const signInEmail = async (address, model = 'iPhone', device = crypto.generateKeyPairSync('ed25519')) => {
       v.db.prepare('delete from people_signin_starts').run();
@@ -451,23 +451,40 @@ test('ZigGate people: notices to people\'s phones', async (t) => {
     await inviteTo(C, 'Tal', 'tal@example.com');
     from = service.got.length;
     const pad = await signInEmail('tal@example.com', 'iPad');
-    assert.equal(pad.pending, true);
+    assert.equal(pad.pending, false, 'let into B and C by their invites');
     assert.deepEqual(await seen(from), [
       [A.o.phone, 'phone_waiting', 'Tal', A.home],
       [B.o.phone, 'invite_accepted', 'Tal', B.home],
-      [B.o.phone, 'phone_waiting', 'Tal', B.home],
       [C.o.phone, 'invite_accepted', 'Tal', C.home],
-      [C.o.phone, 'phone_waiting', 'Tal', C.home],
     ].sort());
 
-    // That phone signs out and in again with a new open invite: its owner hears each once.
+    // That phone signs out and in again with a new open invite: its owner hears once, and nothing waits.
     const D = await ownerOf('+972501000804');
     await inviteTo(D, 'Tal', 'tal@example.com');
     assert.equal((await as(pad, 'POST', '/v1/people/signout')).status, 200);
     from = service.got.length;
     const again = await signInEmail('tal@example.com', 'iPad', pad.device);
     assert.equal(again.phone, pad.phone);
-    assert.deepEqual(await seen(from), [[D.o.phone, 'invite_accepted', 'Tal', D.home], [D.o.phone, 'phone_waiting', 'Tal', D.home]].sort());
+    assert.deepEqual(await seen(from), [[D.o.phone, 'invite_accepted', 'Tal', D.home]]);
+
+    // Someone with a number too: their address's invites let no phone in, so a later phone of
+    // theirs in E, invited to F and G, waits in each, and each owner hears it once.
+    const E = await ownerOf('+972501000805'), F = await ownerOf('+972501000806'), G = await ownerOf('+972501000807');
+    people.createPerson({ email: 'noa@example.com', phoneNumber: '+972501000808' });
+    const noa = await signInEmail('noa@example.com', 'Pixel 9');
+    people.addToHome(noa.person, E.home, 'member', 'Noa');
+    await inviteTo(F, 'Noa', 'noa@example.com');
+    await inviteTo(G, 'Noa', 'noa@example.com');
+    from = service.got.length;
+    const noaPad = await signInEmail('noa@example.com', 'iPad');
+    assert.equal(noaPad.pending, true);
+    assert.deepEqual(await seen(from), [
+      [E.o.phone, 'phone_waiting', 'Noa', E.home],
+      [F.o.phone, 'invite_accepted', 'Noa', F.home],
+      [F.o.phone, 'phone_waiting', 'Noa', F.home],
+      [G.o.phone, 'invite_accepted', 'Noa', G.home],
+      [G.o.phone, 'phone_waiting', 'Noa', G.home],
+    ].sort());
   });
 });
 

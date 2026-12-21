@@ -5761,6 +5761,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'À la maison, par la page Zigbee2MQTT à $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'À la maison, par Home Assistant à $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'À distance, par votre propre adresse $address';
   }
@@ -6811,6 +6821,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gateButtonsNotSaved => 'Non enregistré. Réessayez.';
 
   @override
+  String gatePeopleStopped(String gate) {
+    return '$gate ne s\'ouvre plus pour People.';
+  }
+
+  @override
+  String gatePeopleWillStop(String gate) {
+    return '$gate ne s\'ouvrira plus pour People.';
+  }
+
+  @override
   String get peopleTitle => 'People';
 
   @override
@@ -6873,6 +6893,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get peopleOwned => 'Cette maison a déjà un propriétaire.';
+
+  @override
+  String get peopleNotOffered =>
+      'Pour l\'instant, People est configuré par un installateur.';
 
   @override
   String get peopleTurningOn => 'Activation de People…';
@@ -7385,6 +7409,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String gateHistoryToday(int count) {
+    return '$count aujourd\'hui';
+  }
+
+  @override
   String get peopleBrokerAddLogin =>
       'Votre hub laisse entrer n\'importe qui. Ajoutez un utilisateur et un mot de passe sur le hub, puis saisissez-les ici.';
 
@@ -7672,4 +7701,219 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Impossible de joindre l\'App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash est gratuit et open source, développé par une seule personne. Plus fait vivre l\'app et ses serveurs.';
+
+  @override
+  String get plusGetRemote =>
+      'Contrôle à distance de partout, via le relais ZigDash';
+
+  @override
+  String get plusGetChat => 'Chat';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price par mois';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price par an';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return '$days jours gratuits, puis $price par mois';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return '$days jours gratuits, puis $price par an';
+  }
+
+  @override
+  String get plusRenews => 'Se renouvelle jusqu\'à ce que vous annuliez.';
+
+  @override
+  String get plusManage => 'Gérer dans Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'Après un changement dans Google Play, ouvrez ZigDash une fois.';
+
+  @override
+  String get plusOwner => 'Vous avez tout, pour de bon.';
+
+  @override
+  String get plusOn => 'ZigDash Plus est actif.';
+
+  @override
+  String get plusAbout => 'Contrôle à distance, historique plus long et plus';
+
+  @override
+  String get plusPending =>
+      'Votre paiement est en attente dans Google Play. Plus s\'active dès qu\'il est validé.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play ne peut pas vendre Plus sur ce téléphone pour le moment.';
+
+  @override
+  String get plusTrialKeep => 'Garder avec Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Votre abonnement est terminé. Tout est conservé jusqu\'au $date.';
+  }
+
+  @override
+  String get plusEndedNoDate =>
+      'Votre abonnement est terminé. Tout est conservé pour l\'instant.';
+
+  @override
+  String get plusGet => 'Obtenir Plus';
+
+  @override
+  String get plusSee => 'Voir Plus';
+
+  @override
+  String get plusPaymentFailed => 'Votre paiement n\'a pas abouti.';
+
+  @override
+  String get plusFixInPlay => 'Corriger dans Google Play';
+
+  @override
+  String get peoplePlanEnded =>
+      'L\'abonnement de cette maison est terminé. Prévenez le propriétaire.';
+
+  @override
+  String get plusHomeBack => 'Cette maison est de nouveau active.';
+
+  @override
+  String get plusHomeTaken => 'Votre Plus sert déjà une autre maison.';
+
+  @override
+  String get plusHomeFailed =>
+      'Impossible de réactiver cette maison. Réessayez plus tard.';
+
+  @override
+  String get plusHistoryLocked =>
+      'L\'historique plus long fait partie de ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Les relevés sur l\'horloge, le réveil au mouvement, l\'horaire de nuit et les alarmes font partie de ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash est gratuit et open source, développé par une seule personne. Plus apporte des automatisations illimitées, l\'historique sur 7 et 30 jours et les extras de la tablette murale. Vos automatisations continuent de fonctionner quel que soit votre choix.';
+
+  @override
+  String get plusRemoteNeeds => 'Le contrôle à distance fait partie de Plus.';
+
+  @override
+  String get plusChatRowNo => 'Inclus dans ZigDash Plus';
+
+  @override
+  String get plusStepNeeded => 'Au mois ou à l\'année';
+
+  @override
+  String get plusWayRelayBody =>
+      'Par le relais chiffré de ZigDash. Pas de VPN, rien à ouvrir sur votre routeur. Inclus dans Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Commandez ce domicile de partout, avec Plus';
+
+  @override
+  String get plusSetUp => 'Configurer avec Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Votre pass fondateur se termine le $date. Avec ZigDash Plus, vous gardez le contrôle à distance et Chat, sans rien reconfigurer.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Votre pass fondateur s\'est terminé le $date. ZigDash Plus rétablit le contrôle à distance et Chat, sans rien reconfigurer.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Votre pass fondateur est terminé. ZigDash Plus rétablit le contrôle à distance et Chat, sans rien reconfigurer.';
+
+  @override
+  String get plusUseTitle => 'Utiliser votre achat Plus pour cette maison ?';
+
+  @override
+  String get plusUseBody =>
+      'Le contrôle à distance et Chat de cette maison passent sur votre achat Plus : les mêmes téléphones et liens Chat, rien à reconfigurer. Un achat couvre une maison.';
+
+  @override
+  String get plusUse => 'Utiliser Plus pour cette maison';
+
+  @override
+  String get plusTrialStartedTitle => 'Votre essai est activé pour 14 jours';
+
+  @override
+  String get plusTrialEndingTitle => 'Votre essai se termine dans 2 jours';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'Ensuite, tout ce que vous avez configuré reste ; les vues semaine et mois et les nouvelles automatisations au-delà de trois demandent Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play ne confirme aucun achat de ZigDash Plus pour cette maison.';
+
+  @override
+  String get plusTerms => 'Conditions d\'utilisation';
+
+  @override
+  String get engineUpdateTitle => 'Mettre à jour ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Mettre à jour';
+
+  @override
+  String get remoteStepEngineUpdate => 'Mettre à jour l\'Engine';
+
+  @override
+  String get remoteNeedsBroker =>
+      'Ici, le contrôle à distance a besoin de votre broker MQTT';
+
+  @override
+  String get alertsNeedBroker => 'Les alertes ont besoin de votre broker MQTT';
+
+  @override
+  String get historyNeedsBroker =>
+      'L\'historique a besoin de votre broker MQTT';
+
+  @override
+  String get remoteHubNotReached =>
+      'Hub injoignable. Touchez Reconnecter le hub.';
+
+  @override
+  String get remoteOnAtHome => 'Activez le contrôle à distance à la maison';
+
+  @override
+  String get remoteOffHubLater => 'Le hub s\'arrêtera de lui-même';
+
+  @override
+  String get historyLoadFailed => 'Impossible de charger l\'historique';
+
+  @override
+  String get historyHubNotReached => 'Hub injoignable. Réessayez.';
+
+  @override
+  String get historyAway =>
+      'L\'historique s\'affiche quand vous êtes à la maison';
 }

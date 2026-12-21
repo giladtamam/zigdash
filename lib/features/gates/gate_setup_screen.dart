@@ -43,6 +43,92 @@ enum GateSetupError {
   noAnswer,
 }
 
+/// Which of the setup's marks [GateBeforeMark] is asked about
+/// (docs/design/people-invite-simple.md A3).
+enum GateMarkKind {
+  /// The test press's step-by-step mark of a new relay.
+  step,
+
+  /// The input the guided presses found.
+  input,
+
+  /// The sensor step's save.
+  sensor,
+
+  /// A save on the gate's Buttons screen.
+  buttons,
+}
+
+/// What a screen does about People before a mark ([GateBeforeMark]).
+sealed class GateMarkGo {
+  const GateMarkGo();
+}
+
+/// Send, and say nothing.
+class GateMarkProceed extends GateMarkGo {
+  const GateMarkProceed();
+}
+
+/// Send; once stored, say [gate] no longer opens for People.
+class GateMarkTellAfter extends GateMarkGo {
+  const GateMarkTellAfter(this.gate);
+  final String gate;
+}
+
+/// Ask first: [gate] will stop opening for People. "Save anyway" sends,
+/// Cancel sends nothing.
+class GateMarkAskFirst extends GateMarkGo {
+  const GateMarkAskFirst(this.gate);
+  final String gate;
+}
+
+/// Asked right before each mark with what the mark will say: whether it
+/// takes the gate off People (gate_people_guard.dart). The screens show
+/// the line or the question.
+typedef GateBeforeMark =
+    GateMarkGo Function(
+      GateMarkKind kind, {
+      required GateInput input,
+      required GateSensor? sensor,
+      List<String>? buttons,
+    });
+
+/// After a mark that took [gate] off People: one line and OK.
+Future<void> showGatePeopleStopped(BuildContext context, String gate) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(context.l10n.gatePeopleStopped(gate)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+
+/// Before a mark that would take [gate] off People: true for "Save
+/// anyway"; Cancel, or the dialog dismissed, is false.
+Future<bool> askGatePeopleWillStop(BuildContext context, String gate) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(context.l10n.gatePeopleWillStop(gate)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.connSaveAnyway),
+          ),
+        ],
+      ),
+    ) ==
+    true;
+
 /// How setup ended, for the caller to redraw the relay.
 enum GateSetupResult {
   /// Left before anything was saved: still a plain relay.
@@ -180,11 +266,16 @@ class GateSetupScreen extends StatefulWidget {
     this.existing,
     this.start = GateSetupStart.input,
     this.openUnconfirmed = false,
+    this.beforeMark,
   });
 
   final GateSetupPort port;
   final num pressSeconds;
   final DateTime Function() now;
+
+  /// Asked before each mark whether it takes the gate off People; null:
+  /// never (A3).
+  final GateBeforeMark? beforeMark;
 
   /// The gate as the hub has it, when setup is run again on one: no test
   /// press, its input and sensor kept until changed here.
@@ -302,9 +393,36 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
     open();
   }
 
+  // People was told in this run (the line shown, or Save anyway answered):
+  // nothing more is said. The hub's People state may still list the gate
+  // (an Engine before 3.17.0 doesn't publish it again after a change), and
+  // a save sent back through the PIN step would ask again.
+  var _peopleTold = false;
+
+  /// What [GateSetupScreen.beforeMark] says about this mark (A3).
+  GateMarkGo _people(
+    GateMarkKind kind, {
+    required GateInput input,
+    required GateSensor? sensor,
+  }) => _peopleTold
+      ? const GateMarkProceed()
+      : widget.beforeMark?.call(kind, input: input, sensor: sensor) ??
+            const GateMarkProceed();
+
+  /// Once [err] says the mark was stored, the line [go] asks for, if any:
+  /// over the step that comes next (not awaited, so the step that sent the
+  /// mark doesn't stay busy under it).
+  void _tellAfter(GateMarkGo go, GateSetupError? err) {
+    if (err != null || go is! GateMarkTellAfter || !mounted) return;
+    _peopleTold = true;
+    unawaited(showGatePeopleStopped(context, go.gate));
+  }
+
   /// After the test press works: a step-by-step mark, so the guided
   /// presses go through the gate path. No PIN is ever set here.
   Future<GateSetupError?> _markStep() async {
+    // A new relay is no one's gate: People never speaks here in practice.
+    final go = _people(GateMarkKind.step, input: GateInput.step, sensor: null);
     var err = await widget.port.mark(
       input: GateInput.step,
       sensor: null,
@@ -316,23 +434,37 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
       _marked = true;
       _stored = GateInput.step;
     }
+    _tellAfter(go, err);
     return err;
   }
 
   /// After the guided presses: the Engine stores what the latest check
   /// found, so an OPEN from an earlier run never outlives a step-by-step
-  /// answer (§3.2: "step-by-step and stays so").
+  /// answer (§3.2: "step-by-step and stays so"). Always sent, even when it
+  /// takes the gate off People: the line says so once it's stored.
   Future<GateSetupError?> _markInput(GateInput input) async {
     _wanted = input;
     if (input == _stored) return null;
     // A gate's sensor stays until the sensor step changes it.
-    final err = await widget.port.mark(
-      input: input,
-      sensor: widget.existing?.sensor,
-      pin: _pin,
-    );
+    final sensor = widget.existing?.sensor;
+    final go = _people(GateMarkKind.input, input: input, sensor: sensor);
+    final err = await widget.port.mark(input: input, sensor: sensor, pin: _pin);
     if (err == null) _stored = input;
+    _tellAfter(go, err);
     return err;
+  }
+
+  /// Before the sensor step's save, and before it shows as saving: when
+  /// the save would take the gate off People, asks first. True to save;
+  /// Cancel (or the question dismissed) sends nothing.
+  Future<bool> _sensorGo(GateSensor? sensor) async {
+    final go = _people(GateMarkKind.sensor, input: _input!, sensor: sensor);
+    if (go is! GateMarkAskFirst) return true;
+    if (!mounted || !await askGatePeopleWillStop(context, go.gate)) {
+      return false;
+    }
+    _peopleTold = true;
+    return true;
   }
 
   /// Step 1 asks for the Home's PIN only when it has one (set earlier),
@@ -436,6 +568,7 @@ class _GateSetupScreenState extends State<GateSetupScreen> {
         input: _input!,
         kept: widget.existing?.sensor?.ieee,
         onBusy: _setBusy,
+        before: _sensorGo,
         onSave: (sensor) =>
             port.mark(input: _input!, sensor: sensor, pin: _pin),
         onRefused: _fromV(3, (GateSetupError err) {
@@ -1272,6 +1405,7 @@ class _SensorStep extends StatefulWidget {
     required this.input,
     this.kept,
     required this.onBusy,
+    this.before,
     required this.onSave,
     required this.onRefused,
     required this.onSaved,
@@ -1283,6 +1417,10 @@ class _SensorStep extends StatefulWidget {
   /// A gate's current sensor, chosen first when the Home still lists it.
   final String? kept;
   final ValueChanged<bool> onBusy;
+
+  /// Asked before the save starts (A3's "will stop opening for People");
+  /// false sends nothing and leaves the step as it is.
+  final Future<bool> Function(GateSensor? sensor)? before;
   final Future<GateSetupError?> Function(GateSensor? sensor) onSave;
   final ValueChanged<GateSetupError> onRefused;
   final VoidCallback onSaved;
@@ -1314,6 +1452,8 @@ class _SensorStepState extends State<_SensorStep> {
   var _learner = const GateSensorLearner.start();
   StreamSubscription<Object?>? _sub;
   var _saving = false;
+  // The People question is up: a second tap on Done asks nothing more.
+  var _asking = false;
   String? _error;
 
   GateSensorChoice? get _sensor {
@@ -1369,12 +1509,7 @@ class _SensorStepState extends State<_SensorStep> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    widget.onBusy(true);
+    if (_saving || _asking) return;
     final sensor = _sensor;
     final gateSensor = sensor == null
         ? null
@@ -1383,6 +1518,21 @@ class _SensorStepState extends State<_SensorStep> {
             property: sensor.property,
             closedValue: _learner.closedValue,
           );
+    if (widget.before case final before?) {
+      _asking = true;
+      final bool go;
+      try {
+        go = await before(gateSensor);
+      } finally {
+        _asking = false;
+      }
+      if (!go || !mounted) return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    widget.onBusy(true);
     GateSetupError? err;
     try {
       err = await widget.onSave(gateSensor);

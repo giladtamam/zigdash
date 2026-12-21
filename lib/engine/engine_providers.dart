@@ -1,5 +1,4 @@
 import '../data/repositories/connection_repo.dart';
-import '../data/database/tables/connections.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -15,6 +14,7 @@ import '../features/settings/providers/settings_controller.dart' show sharedPref
 import '../mqtt/endpoint.dart';
 import '../mqtt/mqtt_manager.dart';
 import '../mqtt/mqtt_status.dart';
+import '../mqtt/page_door.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
 import '../features/gates/gate_store.dart' show saveGateEngine;
 import 'engine_installer.dart';
@@ -22,9 +22,15 @@ import 'engine_setup.dart' show installWhy;
 import 'engine_status.dart';
 
 /// [HubLink] over a Home's live broker connection.
-class MqttHubLink implements HubLink {
+class MqttHubLink implements HubLink, PageHubLink {
   MqttHubLink(this._mgr);
   final MqttManager _mgr;
+
+  @override
+  PageDoorLink? get pageDoor => _mgr.pageDoor;
+
+  @override
+  int get generation => _mgr.connectionGeneration;
 
   @override
   Stream<String> listen(String topic) {
@@ -65,11 +71,11 @@ final engineSourceProvider =
     FutureProvider<String>((ref) => rootBundle.loadString(engineAsset));
 const engineAsset = 'hub/zigdash-engine.js';
 
-/// The Engine's source as this release ships it (3.15.0), never `main`: what
+/// The Engine's source as this release ships it (3.20.0), never `main`: what
 /// someone reads before installing is what ZigDash installs. Move the tag
 /// to the release that ships a changed `hub/zigdash-engine.js`.
 final engineSourceUrl =
-    Uri.parse('https://github.com/giladtamam/zigdash/blob/v3.15.0/hub/zigdash-engine.js');
+    Uri.parse('https://github.com/giladtamam/zigdash/blob/v3.20.0/hub/zigdash-engine.js');
 
 /// Everything the Automations screen and the dashboard banner show about a
 /// Home's Engine.
@@ -138,6 +144,17 @@ class EngineView {
       );
 }
 
+/// The Homes whose Engine this app run saved (installed or updated), for
+/// a page home with no door (docs/design/plus-all-z2m.md §2): before an
+/// update from here it reads "Update", after one "needs your MQTT
+/// broker". Kept for the app's run, never auto-disposed.
+final engineUpdatedHereProvider = StateProvider<Set<String>>((ref) => const {});
+
+void _markUpdatedHere(Ref ref, String connectionId) {
+  final notifier = ref.read(engineUpdatedHereProvider.notifier);
+  if (!notifier.state.contains(connectionId)) notifier.state = {...notifier.state, connectionId};
+}
+
 /// How long the hub's kept Engine report may take after the Engine is
 /// listed or its state's SUBSCRIBE went out (automation-reliability.md 1.3).
 const engineReportGrace = Duration(seconds: 10);
@@ -157,13 +174,7 @@ final engineViewProvider =
   // manager) starts nothing: the new build does.
   var superseded = false;
   ref.onDispose(() => superseded = true);
-  // 3.2: through Zigbee2MQTT's page there is no broker for the Engine's
-  // topics (Automations, Alerts, history): ask for it before anything.
   final home = await ref.read(connectionRepoProvider).getById(connectionId);
-  if (transportOf(home?.transport) == ConnectionTransport.z2mPage) {
-    yield const EngineView(phase: HubEnginePhase.needsBroker);
-    return;
-  }
   // 1.5: the Demo home never connects; there is no hub to check.
   if (isDemoConnection(home?.host)) {
     yield const EngineView(phase: HubEnginePhase.demo);
@@ -184,6 +195,13 @@ final engineViewProvider =
   var connected = mgr.status == MqttStatus.connected;
   final startedAt = mgr.now();
   bool viaRelay() => mgr.activeEndpoint == MqttEndpoint.relay;
+
+  // Through Zigbee2MQTT's page the Engine answers on the page door
+  // (docs/design/plus-all-z2m.md §2); null for every other Home, and
+  // through the relay, where a page home has no door.
+  final viaPage = mgr.config.viaZ2mPage;
+  PageDoorState? door() => viaPage && !viaRelay() ? mgr.doorState : null;
+  bool updatedHere() => ref.read(engineUpdatedHereProvider).contains(connectionId);
 
   /// When the Engine was first listed, or its state was cleared while
   /// listed; null while not listed.
@@ -287,8 +305,9 @@ final engineViewProvider =
   (EngineView, bool) view(DateTime now) {
     final away = viaRelay();
     final sent = mgr.subscribeSentAt(EngineTopics.state);
-    // Not connected: hold, don't judge.
-    if (!connected || sent == null) {
+    // Not connected: hold, don't judge. A page socket that just closed
+    // has said "no door" before the status moved: never judged either.
+    if (!connected || sent == null || (viaPage && !mgr.isConnected)) {
       final held = last;
       if (held != null) return (held.withLink(connected: connected, away: away), true);
       return (
@@ -318,6 +337,8 @@ final engineViewProvider =
       gaveUp: !now.isBefore(relayGaveUpAt()),
       retained: m?.retained ?? true,
       inGrace: end != null && now.isBefore(end),
+      door: door(),
+      updatedHere: updatedHere(),
     );
     var phase = judged.phase;
     // A known slow hub clock: a stale-looking kept report waits for the
@@ -402,7 +423,7 @@ final engineViewProvider =
       // carries: it waits until the phone is home.
       if (!updateTried && v.phase == HubEnginePhase.running && !v.away) {
         updateTried = true;
-        unawaited(_updateIfOutdated(ref, link, base, report, z2m: hub?.version));
+        unawaited(_updateIfOutdated(ref, link, base, report, connectionId, z2m: hub?.version));
       }
     }
     arm(now);
@@ -453,10 +474,23 @@ final engineViewProvider =
     lateHoldUntil = null;
     emit();
   });
+  // The door's every turn. Open: the snapshot crosses another stream and
+  // may land a moment later, so the report's grace starts again. Waiting
+  // after it was open (the hello after an update): held on the last view
+  // like a cleared state, so a silent update shows no spinner.
+  final doorSub = !viaPage
+      ? null
+      : mgr.doorState$.listen((s) {
+          if (s == PageDoorState.open && engineListedAt != null) engineListedAt = mgr.now();
+          if (s == PageDoorState.waiting && last?.phase == HubEnginePhase.running) clearedAt ??= mgr.now();
+          emit();
+        });
+  ref.listen(engineUpdatedHereProvider, (_, _) => emit());
   final ticker = Timer.periodic(const Duration(seconds: 15), (_) => emit(fromTimer: true));
   ref.onDispose(() {
     ticker.cancel();
     deadline?.cancel();
+    unawaited(doorSub?.cancel());
     unawaited(statusSub.cancel());
     for (final s in subs) {
       unawaited(s.cancel());
@@ -477,7 +511,7 @@ Future<String> engineBaseTopic(Ref ref, String connectionId) async =>
     await homeBaseTopicFrom(ref.read, connectionId) ??
     'zigbee2mqtt';
 
-Future<void> _updateIfOutdated(Ref ref, HubLink link, String base, EngineReport? report,
+Future<void> _updateIfOutdated(Ref ref, HubLink link, String base, EngineReport? report, String connectionId,
     {String? z2m}) async {
   // Taken before the first await: after a 30 s save the provider can be
   // gone (automation-reliability.md 1.7).
@@ -485,7 +519,10 @@ Future<void> _updateIfOutdated(Ref ref, HubLink link, String base, EngineReport?
   try {
     final source = await ref.read(engineSourceProvider.future);
     if (!EngineHealth.outdated(report, bundledEngineVersion(source))) return;
-    final (answer, _) = await EngineInstaller(link, base: base).install(source);
+    final updated = ref.read(engineUpdatedHereProvider.notifier);
+    final (answer, _) = await EngineInstaller(link, base: base, onInstalled: () {
+      if (!updated.state.contains(connectionId)) updated.state = {...updated.state, connectionId};
+    }).install(source);
     analytics.track(EngineEvent(answer == HubAnswer.ok ? EngineStep.updated : EngineStep.failed,
         z2m: z2m, from: EngineFrom.update, why: answer == HubAnswer.ok ? null : installWhy(answer)));
   } catch (_) {
@@ -499,7 +536,7 @@ final engineInstallerProvider =
     FutureProvider.autoDispose.family<EngineInstaller, String>((ref, connectionId) async {
   final mgr = await ref.watch(mqttManagerProvider(connectionId).future);
   final base = await engineBaseTopic(ref, connectionId);
-  return EngineInstaller(MqttHubLink(mgr), base: base);
+  return EngineInstaller(MqttHubLink(mgr), base: base, onInstalled: () => _markUpdatedHere(ref, connectionId));
 });
 
 String _installedKey(String connectionId) => 'engine.installed.$connectionId';

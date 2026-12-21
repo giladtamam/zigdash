@@ -12,7 +12,7 @@ import 'package:zigdash/features/people/people_hub.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
-import 'package:zigdash/remote/founder.dart' show remoteSoldForProvider;
+import 'package:zigdash/remote/founder.dart' show FounderStatus, founderStatusProvider, remoteSoldForProvider;
 import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/remote/remote_setup.dart';
 
@@ -21,6 +21,10 @@ import '../gates/fake_hub.dart';
 const _homeId = 'h1';
 
 final _login = RemoteHome(homeId: _homeId, url: 'https://relay.example', username: 'u', password: 'p', key: Uint8List(32));
+
+/// What the relay says of the Home: People offered, or not.
+final _offered = FounderStatus(people: true, fetchedAt: DateTime(2026, 12, 21));
+final _notOffered = FounderStatus(fetchedAt: DateTime(2026, 12, 21));
 
 const _session = PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: '+97250****123');
 
@@ -56,8 +60,12 @@ void main() {
 
   void hubSays(bool on) => hub.send(PeopleTopics.state, {'v': 1, 'on': on}, retain: true);
 
-  /// The row for this phone; the remote login from [login] (none: no login).
+  /// The row for this phone; the remote login from [login] (none: no login);
+  /// [status] is the Home's status as the relay gave it (none: nothing
+  /// kept and no answer), or [statusRead] when it is still on its way.
   Future<bool> row({
+    FounderStatus? status,
+    Future<FounderStatus?> Function()? statusRead,
     bool sold = true,
     bool fits = true,
     Future<RemoteHome?> Function()? login,
@@ -70,7 +78,8 @@ void main() {
     final c = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       remoteSoldForProvider.overrideWith((ref, _) => sold),
-      remoteFitsProvider.overrideWith((ref, _) => fits),
+      peopleFitsProvider.overrideWith((ref, _) => fits),
+      founderStatusProvider.overrideWith((ref, _) => statusRead?.call() ?? Future.value(status)),
       remoteHomeProvider.overrideWith((ref, _) => noLogin ? Future.value(null) : login?.call() ?? Future.value(_login)),
       mqttManagerProvider.overrideWith((ref, _) async => hub),
       atHomeProvider.overrideWith((ref, _) => hub.endpoint == MqttEndpoint.local),
@@ -183,18 +192,63 @@ void main() {
       hub.endpoint = MqttEndpoint.remote;
       await prefs.setBool(peopleOnKey('c1'), true);
       hubSays(false);
+      expect(await row(status: _offered), isFalse);
+    });
+
+    // People only on prepared hubs (docs/design/people-prepared-hubs.md).
+    test('no remote login on this phone, even where People would be offered', () async {
+      expect(await row(noLogin: true, status: _offered), isFalse);
+    });
+
+    test('at home, the hub says off, and the relay doesn\'t offer People for the home', () async {
+      hubSays(false);
+      expect(await row(status: _notOffered), isFalse);
+    });
+
+    test('at home, the hub says off, and the relay said nothing about the home', () async {
+      hubSays(false);
       expect(await row(), isFalse);
+    });
+
+    test('at home, the hub says off, while the relay is still asked', () async {
+      hubSays(false);
+      expect(await row(statusRead: () => Completer<FounderStatus?>().future), isFalse);
+    });
+
+    test('at home, the hub says off, and the status can\'t be read', () async {
+      hubSays(false);
+      expect(await row(statusRead: () => Future.error(StateError('keystore'))), isFalse);
     });
   });
 
   group('shown', () {
-    test('no remote login on this phone (the address offers Remote control)', () async {
-      expect(await row(noLogin: true), isTrue);
+    test('at home, the hub says off, and the relay offers People: turning on, for any phone with a remote login', () async {
+      hubSays(false);
+      expect(await row(session: null, homes: const [], status: _offered), isTrue);
     });
 
-    test('at home, the hub says off: turning on, for any phone with a remote login', () async {
+    test('the row appears once the relay says People is offered (after a pull)', () async {
       hubSays(false);
-      expect(await row(session: null, homes: const []), isTrue);
+      FounderStatus? said = _notOffered;
+      late ProviderContainer container;
+      expect(await row(statusRead: () async => said, then: (c) => container = c), isFalse);
+      said = _offered;
+      container.invalidate(founderStatusProvider('c1'));
+      await settle();
+      expect(container.read(peopleGateRowProvider('c1')), isTrue);
+    });
+
+    // A Home that has People on is not asked the new question: the
+    // owner's phones stay in, whatever the status says.
+    test('People on at home for a signed-in owner, on a home the relay doesn\'t offer People for', () async {
+      hubSays(true);
+      expect(await row(status: _notOffered), isTrue);
+    });
+
+    test('People on, away, the owner\'s other phone, with no status at all', () async {
+      hub.endpoint = MqttEndpoint.relay;
+      expect(await row(), isTrue);
+      expect(await row(status: _notOffered), isTrue);
     });
 
     test('at home, the hub says on, and this phone owns the home', () async {

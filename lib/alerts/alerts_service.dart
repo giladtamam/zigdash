@@ -210,6 +210,9 @@ class AlertsService {
   Future<StreamSubscription<Object?>?> followRetained(String connectionId) async {
     final mgr = await _managerOf(connectionId);
     if (mgr == null) return null;
+    // A page home has no Alerts (docs/design/plus-all-z2m.md, Scope):
+    // nothing is subscribed there.
+    if (mgr.config.viaZ2mPage) return null;
     final sub = mgr.subscribe(AlertsConfig.configTopic).listen((m) {
       final repaired = m.connectionGeneration >= 0 && mgr.activeEndpoint != MqttEndpoint.relay
           ? repairBatteryText(m.payload)

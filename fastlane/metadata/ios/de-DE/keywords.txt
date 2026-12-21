@@ -1,1 +1,1 @@
-zigbee,dashboard,mqtt,smart,home,steckdose,schalter,fernsteuerung,broker,hub,lampe,automation
+steckdose,schalter,lampe,rollladen,rollo,heizung,temperatur,fernsteuerung,fernbedienung,smart,home

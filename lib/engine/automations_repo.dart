@@ -104,18 +104,25 @@ class AutomationsRepo {
   }
 
   /// Publishes [rule] retained, and the Home's meta with it. False when the
-  /// broker isn't connected.
+  /// broker isn't connected. Through Zigbee2MQTT's page nothing is kept
+  /// before the Engine has it (docs/design/plus-all-z2m.md §2b): false
+  /// without an open door, true only on the Engine's ok.
   Future<bool> save(String connectionId, Automation rule) async {
     final mgr = await _managerOf(connectionId);
     if (!mgr.isConnected) return false;
     await publishMeta(connectionId, mgr: mgr);
+    final door = mgr.pageDoor;
+    if (door != null) return door.send(EngineTopics.rule(rule.id), rule.encode(), retain: true);
     mgr.publishRaw(EngineTopics.rule(rule.id), rule.encode(), qos: mc.MqttQos.atLeastOnce, retain: true);
     return true;
   }
 
+  /// As [save]: on a page home true only on the Engine's ok.
   Future<bool> delete(String connectionId, String id) async {
     final mgr = await _managerOf(connectionId);
     if (!mgr.isConnected) return false;
+    final door = mgr.pageDoor;
+    if (door != null) return door.send(EngineTopics.rule(id), '', retain: true);
     mgr.publishRaw(EngineTopics.rule(id), '', qos: mc.MqttQos.atLeastOnce, retain: true);
     return true;
   }

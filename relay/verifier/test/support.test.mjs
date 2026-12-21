@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { expectContact } from './expect.mjs';
+import { expectContact, offerPeople } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
@@ -111,6 +111,7 @@ test('ZigGate people: admin and support', async (t) => {
   const ownedHome = async (number) => {
     const home = crypto.randomBytes(8).toString('hex');
     v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t${++homes}`, clock);
+    offerPeople(v, home);
     const login = { username: `phone-${home}-abcdef`, password: crypto.randomBytes(24).toString('base64url') };
     const salt = crypto.randomBytes(16);
     v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
@@ -1114,6 +1115,7 @@ test('moves by email: the warning email in the owner\'s language, a move to an e
   const ownedHome = (fields, lang = null) => {
     const home = crypto.randomBytes(8).toString('hex');
     v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, home, clock);
+    offerPeople(v, home);
     const person = people.createPerson(fields);
     if (lang) people.setLang(person.id, lang);
     assert.equal(people.claimOwner(person.id, home), 'ok');
@@ -1241,6 +1243,7 @@ test('moves need a contact of the owner\'s that can be sent to; the CLI takes an
   v.svc.notice = async () => {};
   const home = 'bbbbbbbbbbbbbbbb';
   v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, home, clock);
+  offerPeople(v, home);
   const owner = v.people.createPerson({ phoneNumber: '+972501900010' });
   assert.equal(v.people.claimOwner(owner.id, home), 'ok');
   const run = async (args) => v.command({ op: 'people move-owner', args, by: 'installer' });

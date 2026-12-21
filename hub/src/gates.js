@@ -390,7 +390,9 @@ Object.assign(ZigDashEngine.prototype, {
   /**
    * One change: [mutate] works on a copy, the copy is written, and only then
    * becomes the Engine's; then what changed is published. Throws (nothing
-   * changed) when the file can't be written.
+   * changed) when the file can't be written. A second argument ({setup:
+   * ieee} when a setup step marks or removes that gate) is for people.js's
+   * wrapper; the gates themselves don't read it.
    */
   gatesCommit(mutate) {
     const g = gatesState(this);
@@ -829,7 +831,7 @@ Object.assign(ZigDashEngine.prototype, {
           const rev = this.gatesNextRev(ieee, s); // before the delete: above the gate's own rev
           s.gates.delete(ieee);
           s.removed.set(ieee, rev);
-        });
+        }, { setup: ieee });
         g.checks.delete(ieee);
         // The press waiting for an answer gets not_pressed now (the pair
         // is gone anyway); its OFF still fires (always the safe direction).
@@ -881,7 +883,9 @@ Object.assign(ZigDashEngine.prototype, {
         at: this.clock().toISOString(),
       });
       s.removed.delete(ieee);
-    });
+      // A mark that doesn't name buttons is a setup step (the app's Buttons save names them, [] too):
+      // People's "closes by itself" is asked again for it (people.js).
+    }, asked.buttons == null ? { setup: ieee } : {});
     if (reset) {
       try { this.gatesResetHistory(ieee); } catch (e) { this.log('warning', `gates: history: ${e && e.message}`); }
     }

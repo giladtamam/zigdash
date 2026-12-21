@@ -568,4 +568,70 @@ void main() {
       });
     });
   });
+
+  group('the run: the line on the button (gate-polish.md §2)', () {
+    test("a tap's or a hold's ok: its run for the 3 s of Pressed, on the "
+        "client's clock; none after, none for a failure", () {
+      fakeAsync((async) {
+        final r = _rig(async);
+        for (final hold in [false, true]) {
+          _answer(r.hub, {'ok': true});
+          r.client.press(_gate, hold: hold, how: GateHow.app);
+          async.elapse(Duration.zero);
+          final run = r.client.run(_ieee)!;
+          expect(run.late, isFalse);
+          expect(run.at, r.client.record(_ieee)!.at);
+          expect(run.now() - run.at, Duration.zero);
+          async.elapse(const Duration(milliseconds: 400));
+          expect(run.now() - run.at, const Duration(milliseconds: 400));
+          expect(r.client.now(), run.now());
+          async.elapse(const Duration(milliseconds: 2599));
+          expect(r.client.run(_ieee), isNotNull);
+          async.elapse(const Duration(milliseconds: 1));
+          expect(r.client.run(_ieee), isNull, reason: 'Pressed went');
+        }
+        for (final why in ['busy', 'may_be_open', 'not_pressed', 'stopped']) {
+          _answer(r.hub, {'why': why});
+          r.client.press(_gate, hold: false, how: GateHow.app);
+          async.elapse(Duration.zero);
+          expect(r.client.run(_ieee), isNull, reason: why);
+          async.elapse(const Duration(seconds: 11));
+        }
+      });
+    });
+
+    test('a press on its way has no run', () {
+      fakeAsync((async) {
+        final r = _rig(async);
+        r.client.press(_gate, hold: false, how: GateHow.app);
+        async.elapse(Duration.zero);
+        expect(r.client.shown(_ieee), GatePressResult.sending);
+        expect(r.client.run(_ieee), isNull);
+      });
+    });
+
+    test('an ok after "no answer" makes a late run, from its arrival', () {
+      fakeAsync((async) {
+        final r = _rig(async);
+        r.client.press(_gate, hold: false, how: GateHow.app);
+        async.elapse(const Duration(seconds: 7));
+        expect(r.client.shown(_ieee), GatePressResult.noAnswer);
+        expect(r.client.run(_ieee), isNull);
+        async.elapse(const Duration(seconds: 2));
+        final id = _presses(r.hub).single['id'];
+        r.hub.send(GateTopics.result(_ieee), {'id': id, 'ok': true, 'hub': 1});
+        async.elapse(Duration.zero);
+        final run = r.client.run(_ieee)!;
+        expect(run.late, isTrue);
+        expect(run.at, const Duration(seconds: 9));
+        expect(r.client.record(_ieee)!.late, isTrue);
+        // The next press's ok is on time again.
+        async.elapse(const Duration(seconds: 3));
+        _answer(r.hub, {'ok': true});
+        r.client.press(_gate, hold: false, how: GateHow.app);
+        async.elapse(Duration.zero);
+        expect(r.client.run(_ieee)!.late, isFalse);
+      });
+    });
+  });
 }

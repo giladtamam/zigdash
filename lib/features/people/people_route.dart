@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/analytics/analytics_events.dart' show RemoteFrom;
+import '../../core/analytics/analytics_events.dart' show ProFrom, RemoteFrom;
 import '../../core/l10n/l10n_ext.dart';
 import '../../core/router/last_dashboard_store.dart';
 import '../../core/router/routes.dart';
@@ -13,8 +13,9 @@ import '../../data/repositories/connection_repo.dart';
 import '../../mqtt/endpoint.dart';
 import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/founder.dart';
+import '../../remote/founder_ui.dart' show PlanEndedLine;
 import '../../remote/remote_home.dart';
-import '../../remote/remote_setup.dart' show remoteFits, remoteSoldProvider;
+import '../../remote/remote_setup.dart' show peopleFits, remoteSoldProvider;
 import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import 'people_account.dart' show peopleSessionProvider;
 import 'people_flow.dart';
@@ -23,18 +24,21 @@ import 'people_hub.dart';
 import 'people_screen.dart';
 
 /// What [PeopleRoutePage] shows, decided once.
-enum _Shows { deciding, remoteControl, turnOn, people }
+enum _Shows { deciding, remoteControl, planEnded, notOffered, turnOn, people }
 
 /// People for a Home at one address, `/connections/:id/people`: from the
 /// gate page's People row and from People notifications. It decides once,
 /// from what this phone keeps or hears from the hub, and keeps to it (the
 /// hub says "on" in the middle of the steps that turn People on):
 /// 1. no such connection: the start page;
-/// 2. remote control can't work here or isn't sold, no remote login, or the
-///    Home ended or was deleted: a People page with one "Remote control"
-///    button;
+/// 2. no remote login: one line, People is set up by an installer. Remote
+///    control can't work here or isn't sold, or the Home ended or was
+///    deleted: a People page with one "Remote control" button;
 /// 3. straight on the hub's broker, and the hub says People is off: the
-///    steps that turn it on, then People;
+///    relay is asked about the Home (docs/design/people-prepared-hubs.md).
+///    Ended or deleted, as row 2; People offered, the steps that turn it
+///    on, then People; else the installer line. With no answer in time,
+///    the status this phone keeps is judged the same way, however old;
 /// 4. this phone owns the Home, and People is on: People;
 /// 5. anything else: Remote control, where People can be turned off.
 class PeopleRoutePage extends ConsumerStatefulWidget {
@@ -42,12 +46,17 @@ class PeopleRoutePage extends ConsumerStatefulWidget {
     super.key,
     required this.connectionId,
     this.stateWait = const Duration(seconds: 5),
+    this.statusWait = const Duration(seconds: 8),
   });
 
   final String connectionId;
 
   /// How long the hub's People state is waited for.
   final Duration stateWait;
+
+  /// How long the relay's word on the Home is waited for, before People is
+  /// turned on.
+  final Duration statusWait;
 
   @override
   ConsumerState<PeopleRoutePage> createState() => _PeopleRoutePageState();
@@ -56,6 +65,13 @@ class PeopleRoutePage extends ConsumerStatefulWidget {
 class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
   var _shows = _Shows.deciding;
   PeopleHome? _owned;
+
+  /// The kept status of a plus Home whose plan ended, when that is why
+  /// People can't open.
+  FounderStatus? _planEnded;
+
+  /// This phone has no remote login for the Home (or it can't be read).
+  var _noLogin = false;
 
   /// Ends the wait under way when the page goes first: its timer stops, and
   /// [_decide] goes on to find the page gone.
@@ -103,11 +119,34 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
       context.go(ref.read(lastDashboardStoreProvider).startLocation);
       return;
     }
-    if (!await _remoteWorks(home)) return _show(_Shows.remoteControl);
+    if (!await _remoteWorks(home)) {
+      // A plus Home whose plan ended: said here, with the way back.
+      if (_planEnded != null) return _show(_Shows.planEnded);
+      return _show(_noLogin ? _Shows.notOffered : _Shows.remoteControl);
+    }
     final heard = await _hubState();
     if (!mounted) return;
     final atHome = ref.read(connectionEndpointProvider(_id)).asData?.value == MqttEndpoint.local;
-    if (atHome && heard != null && !heard.on) return _show(_Shows.turnOn);
+    if (atHome && heard != null && !heard.on) {
+      // What the relay says now can be news: row 2 looked only at what
+      // was kept. So it is judged by row 2's rule before `people` is read.
+      var status = await _status();
+      if (!mounted) return;
+      if (status == null) {
+        // No answer in time, or a failure: what this phone keeps, however
+        // old, so a slow relay doesn't hide People where it was offered.
+        try {
+          status = await ref.read(remoteHomeStoreProvider).readFounder(_id);
+        } catch (_) {}
+        if (!mounted) return;
+      }
+      if (status != null && (status.deleted || status.endedAt(ref.read(founderNowProvider)()))) {
+        if (!status.plus || status.deleted) return _show(_Shows.remoteControl);
+        _planEnded = status;
+        return _show(_Shows.planEnded);
+      }
+      return _show(status?.people == true ? _Shows.turnOn : _Shows.notOffered);
+    }
     final owned = await _ownedHome();
     if (!mounted) return;
     if (owned != null && _on(heard, owned)) return _show(_Shows.people, owned);
@@ -130,9 +169,50 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     } catch (_) {}
     if (!mounted) return false;
     final now = ref.read(founderNowProvider)();
-    final sold = ref.read(remoteSoldProvider) || (founder?.founder ?? false);
+    // A paired phone of a founder's or a plus Home needs no purchase of
+    // its own, so nothing has to be sold here for remote control to work.
+    final sold = ref.read(remoteSoldProvider) || (founder?.timed ?? false);
     final gone = founder != null && (founder.deleted || founder.endedAt(now));
-    return remoteFits(home) && sold && login != null && !gone;
+    _planEnded = founder != null && founder.plus && !founder.deleted && founder.endedAt(now) && login != null
+        ? founder
+        : null;
+    _noLogin = login == null;
+    return peopleFits(home) && sold && login != null && !gone;
+  }
+
+  /// The Home's status as [founderStatusProvider] gives it: the kept one,
+  /// or the relay's when nothing is kept (a phone paired by QR) or it is
+  /// old. A failure, or no answer within [PeopleRoutePage.statusWait],
+  /// counts as no status here: [_decide] then reads the kept one itself.
+  Future<FounderStatus?> _status() async {
+    final done = Completer<FounderStatus?>();
+    void end(FounderStatus? status) {
+      if (!done.isCompleted) done.complete(status);
+    }
+
+    final limit = Timer(widget.statusWait, () => end(null));
+    _endWait = () {
+      limit.cancel();
+      end(null);
+    };
+    ProviderSubscription<AsyncValue<FounderStatus?>>? sub;
+    try {
+      sub = ref.listenManual<AsyncValue<FounderStatus?>>(
+        founderStatusProvider(_id),
+        (_, next) {
+          if (next.isLoading) return;
+          end(next.hasError ? null : next.valueOrNull);
+        },
+        fireImmediately: true,
+      );
+      return await done.future;
+    } catch (_) {
+      return null;
+    } finally {
+      _endWait = null;
+      limit.cancel();
+      sub?.close();
+    }
   }
 
   /// The hub's People state, when this phone talks to the hub's own broker:
@@ -219,9 +299,26 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     return peopleOnKept(prefs, _id) || (prefs.getBool(peopleOnKey(_id)) != false && !owned.offline);
   }
 
+  /// "Get Plus" brought the Home back (or the relay says it runs again):
+  /// the page decides once more. Only from the plan-ended line; every
+  /// other state keeps to what was decided.
+  void _planBack(FounderStatus? status) {
+    if (_shows != _Shows.planEnded || status == null) return;
+    if (status.deleted || status.endedAt(ref.read(founderNowProvider)())) return;
+    _planEnded = null;
+    _show(_Shows.deciding);
+    unawaited(_decide());
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Only on the plan-ended line: nothing else here asks for the status.
+    if (_shows == _Shows.planEnded) {
+      ref.listen<AsyncValue<FounderStatus?>>(founderStatusProvider(_id), (_, next) {
+        if (!next.isLoading && next.hasValue) _planBack(next.value);
+      });
+    }
     return switch (_shows) {
       _Shows.turnOn => PeopleFlow(connectionId: _id),
       _Shows.people => PeopleScreen(home: _owned!.home, connectionId: _id, name: _owned!.name),
@@ -239,6 +336,29 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
                   child: Text(l10n.remoteSetUp),
                 ),
               ],
+            ),
+          ),
+        ),
+      _Shows.planEnded => Scaffold(
+          appBar: AppBar(title: Text(l10n.peopleTitle)),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: PlanEndedLine(
+              key: const Key('people-route-plan-ended'),
+              connectionId: _id,
+              keptUntil: _planEnded?.keptUntil,
+              from: ProFrom.remoteSettings,
+            ),
+          ),
+        ),
+      _Shows.notOffered => Scaffold(
+          appBar: AppBar(title: Text(l10n.peopleTitle)),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              l10n.peopleNotOffered,
+              key: const Key('people-route-not-offered'),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
         ),

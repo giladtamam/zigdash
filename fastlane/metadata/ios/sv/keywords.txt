@@ -1,1 +1,1 @@
-zigbee,dashboard,mqtt,smart,hem,uttag,sensor,strömbrytare,fjärr,broker,hubb,lampa,automation
+uttag,strömbrytare,lampa,belysning,ljus,smart,hem,värme,rullgardin,fjärrkontroll,styrning,termostat

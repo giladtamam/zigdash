@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../remote/remote_setup.dart';
+import '../../../remote/z2m_seen.dart';
 
 import '../../chat/chat_screen.dart' show ChatSettingsRow;
 import '../../nfc/nfc_tags.dart' show NfcState, nfcStateProvider;
@@ -25,6 +26,7 @@ import '../../../alerts/alert_push.dart' show AlertPush;
 import '../../devices/devices_providers.dart';
 import '../../hub_backup/hub_backup_providers.dart';
 import '../../network_map/network_map_providers.dart';
+import '../../pro/pro.dart' show plusWordsProvider;
 import '../../network_map/network_map_share.dart' show clearSharedPictures;
 import '../../gates/gate_store.dart' show forgetHomeGates;
 import '../../gates/gates_providers.dart'
@@ -93,13 +95,17 @@ class HomeSettingsScreen extends ConsumerWidget {
               ),
               // 3.4.4: not for a home the relay can't serve, unless a
               // remote login is stored here: then it is the way to remove it.
-              if (remoteFits(home) ||
+              if (remoteFits(home, ref.watch(haZ2mSeenProvider)) ||
                   ref.watch(remoteHomeProvider(home.id)).valueOrNull != null)
                 ListTile(
                   key: const Key('home-remote'),
                   leading: const Icon(Icons.public),
                   title: Text(l10n.remoteTitle),
-                  subtitle: Text(l10n.remoteSettingsSubtitle),
+                  subtitle: Text(
+                    ref.watch(plusWordsProvider)
+                        ? l10n.plusRemoteSettingsSubtitle
+                        : l10n.remoteSettingsSubtitle,
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push(Routes.homeRemote(home.id)),
                 ),
@@ -113,7 +119,9 @@ class HomeSettingsScreen extends ConsumerWidget {
               ),
               // Alerts arrive through Android's push (alerts-2.3.md); iOS
               // gets them over APNs in a later release (docs/design/ios.md).
-              if (AlertPush.available)
+              // Not for a page home: Alerts stay with homes on their broker.
+              if (AlertPush.available &&
+                  transportOf(home.transport) != ConnectionTransport.z2mPage)
                 ListTile(
                   leading: const Icon(Icons.notifications_outlined),
                   title: Text(l10n.alertsTitle),
@@ -279,6 +287,7 @@ class HomeSettingsScreen extends ConsumerWidget {
     }
     await repo.delete(home.id);
     await store.forget(home.id);
+    await ref.read(haZ2mSeenProvider.notifier).remove(home.id);
     // Its last-known values go with it.
     await ref.read(lastKnownStoreProvider).keepOnly(remaining.toSet());
     // Its gates on this phone (the phone's own id and name stay). Their

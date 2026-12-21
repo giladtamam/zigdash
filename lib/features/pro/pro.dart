@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, BuildContext;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/analytics/analytics.dart';
 import 'pro_trial.dart'
-    show proTrialOfferedProvider, proTrialProp, proTrialProvider;
+    show proTrialOfferedProvider, proTrialProp, proTrialProvider, proTrialWire;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 
@@ -52,6 +52,143 @@ const proStore = proFlavor == 'appstore' ? 'apple' : 'play';
 const proLive = bool.fromEnvironment('ZIGDASH_PRO_LIVE');
 
 const _billing = MethodChannel('zigdash/billing');
+
+/// Whether this build sells ZigDash Plus, the subscription
+/// (docs/design/pro-subscription.md): the Play build. The App Store build
+/// keeps the one-time Pro until its own stage, and everything new is behind
+/// this. A provider, so tests can run the Play rules.
+final proPlusBuildProvider = Provider<bool>((_) => proFlavor == 'play');
+
+/// [proPlusBuildProvider] where only a [BuildContext] is at hand: the
+/// texts that name what is sold ("Plus" here, "Pro" elsewhere).
+bool plusSoldIn(BuildContext context) =>
+    ProviderScope.containerOf(context, listen: false).read(proPlusBuildProvider);
+
+/// Whether the texts name Plus and not Pro: where Plus is sold, for
+/// everyone but an owner of today's Pro, who keeps reading "Pro" where it
+/// says what they own. Watched, since Play names the kind a moment after
+/// the start.
+final plusWordsProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(proPlusBuildProvider) &&
+      ref.watch(proKindProvider) != ProKind.owner,
+);
+
+/// How everything is held in the Play build: today's one-time Pro
+/// ([owner], for good), the Plus subscription ([plus]), or not at all.
+enum ProKind { owner, plus, none }
+
+/// "owner" or "plus": the kind Play's `plan` last answered (Play build).
+const proKindKey = 'pro_kind';
+
+/// "1" once the one-time migration ran: a phone that had [proOwnedKey] from
+/// before Plus existed is an owner, and nobody who bought Pro is re-asked.
+const proKindMigratedKey = 'pro_kind_migrated';
+
+/// When (ms) Play last said this phone holds Plus. The cached subscription
+/// opens the features for [plusCachedFor] without a store answer, no more.
+const plusSeenAtKey = 'plus_seen_at';
+const plusCachedFor = Duration(days: 7);
+
+/// "1" after Play said a subscriber no longer holds Plus, until it does
+/// again: `lapsed` and `fixed` are each counted once.
+const plusLapsedKey = 'plus_lapsed';
+
+/// Plus's base plans, as the billing channel names them.
+const plusMonth = 'month';
+const plusYear = 'year';
+
+/// The one-time migration, at the first start of the version with Plus and
+/// before any billing call: [proOwnedKey] "1" with no kind is an owner.
+/// The writes land in the preferences' own cache at once.
+void migrateProKind(SharedPreferences prefs) {
+  if (prefs.getString(proKindMigratedKey) == '1') return;
+  if (prefs.getString(proOwnedKey) == '1' &&
+      prefs.getString(proKindKey) == null) {
+    unawaited(
+      prefs.setString(proKindKey, ProKind.owner.name).then((_) {}, onError: (_) {}),
+    );
+  }
+  unawaited(
+    prefs.setString(proKindMigratedKey, '1').then((_) {}, onError: (_) {}),
+  );
+}
+
+/// The kind this phone last stored.
+ProKind storedProKind(SharedPreferences prefs) =>
+    switch (prefs.getString(proKindKey)) {
+      'owner' => ProKind.owner,
+      'plus' => ProKind.plus,
+      _ => ProKind.none,
+    };
+
+/// The latest clock time (ms) seen since Play last said this phone holds
+/// Plus: a clock set back can't stretch [plusCachedFor] (as the trial's
+/// `seenMax` does, pro_trial.dart). Set to that answer's own time whenever
+/// Play says Plus again, so a clock that was wrongly ahead locks nobody.
+const plusClockMaxKey = 'plus_clock_max';
+
+/// Whether the stored subscription still stands at [now] without a store
+/// answer: Play said so less than [plusCachedFor] ago, by the latest clock
+/// time seen since ([plusClockMaxKey]), and [now] isn't before that answer.
+/// Every look keeps the latest time, so each cold start and each
+/// six-hourly check counts.
+bool plusCacheHolds(SharedPreferences prefs, DateTime now) {
+  final at = prefs.getInt(plusSeenAtKey);
+  if (at == null) return false;
+  final ms = now.millisecondsSinceEpoch;
+  final seen = prefs.getInt(plusClockMaxKey);
+  var latest = ms;
+  if (seen != null && seen > ms) {
+    latest = seen;
+  } else if (seen == null || ms > seen) {
+    unawaited(prefs.setInt(plusClockMaxKey, ms).then((_) {}, onError: (_) {}));
+  }
+  // No time kept since the answer, and a clock before the answer itself.
+  if (latest < at) return false;
+  return latest - at < plusCachedFor.inMilliseconds;
+}
+
+/// When (ms) `fixed` was last counted on this phone. One recovery is seen
+/// twice, by Play's answer here and by the relay's (PlanKeeper), a moment
+/// apart: it is counted once.
+const plusFixedAtKey = 'plus_fixed_at';
+const plusFixedOnceFor = Duration(days: 1);
+
+/// Whether a recovery seen at [now] is still to be counted: true once per
+/// [plusFixedOnceFor], and remembered.
+bool plusFixedCounts(SharedPreferences prefs, DateTime now) {
+  final ms = now.millisecondsSinceEpoch;
+  final last = prefs.getInt(plusFixedAtKey);
+  if (last != null && ms >= last && ms - last < plusFixedOnceFor.inMilliseconds) {
+    return false;
+  }
+  unawaited(prefs.setInt(plusFixedAtKey, ms).then((_) {}, onError: (_) {}));
+  return true;
+}
+
+/// Counts up whenever Play itself reports a status (`statusChanged`: a
+/// payment fixed in Play's own message, a purchase confirmed later), even
+/// when it changes nothing this phone shows: PlanKeeper then asks the relay
+/// at once.
+final proPlayWordProvider = StateProvider<int>((ref) => 0);
+
+/// The clock the cached subscription is read against; replaced in tests.
+final proNowProvider = Provider<DateTime Function()>((_) => DateTime.now);
+
+/// How this phone holds everything (Play build; [ProKind.none] elsewhere):
+/// read by the Plus screen, the Settings row, the payment card and the
+/// usage events. Before Play answers, what was stored stands.
+final proKindProvider = StateProvider<ProKind>((ref) {
+  if (!ref.watch(proPlusBuildProvider)) return ProKind.none;
+  try {
+    final prefs = ref.read(sharedPreferencesProvider);
+    migrateProKind(prefs);
+    return storedProKind(prefs);
+  } catch (_) {
+    return ProKind.none;
+  }
+});
 
 /// The words of the billing contract (pro-billing-fixes.md): what Kotlin
 /// may answer. `status` answers one of the first six; `buy` also
@@ -122,6 +259,9 @@ typedef _UnlockTap = ({
   String? trial,
   DateTime? trialEnd,
   DateTime at,
+
+  /// Play build: the base plan tapped (Play's purchase doesn't say which).
+  String? plan,
 });
 
 /// Waits before asking Play again after it didn't answer.
@@ -159,12 +299,17 @@ final proPendingProvider = StateProvider<bool>((ref) => false);
 /// True while Play's last `status` answer was `unavailable` (it can't sell
 /// Pro on this phone). Before Play answers, its last answer stands
 /// ([proOfferedKey] "0"), so the Settings row and the remote door don't
-/// flash at every start where Play refuses. Never seeded for an owner:
-/// an older ZigDash wrote "0" on any refusal, an updating Play Store too.
+/// flash at every start where Play refuses. Never seeded for an owner (or,
+/// in the Play build, a stored subscriber): an older ZigDash wrote "0" on
+/// any refusal, an updating Play Store too.
 final proPlayRefusedProvider = StateProvider<bool>((ref) {
   try {
     final prefs = ref.read(sharedPreferencesProvider);
     if (prefs.getString(proOwnedKey) == '1') return false;
+    if (ref.read(proPlusBuildProvider)) {
+      migrateProKind(prefs);
+      if (storedProKind(prefs) != ProKind.none) return false;
+    }
     return prefs.getString(proOfferedKey) == '0';
   } catch (_) {
     return false;
@@ -226,6 +371,7 @@ class ProBilling extends Notifier<ProStatus> {
               'trial': tap.trial,
               'trialEnd': tap.trialEnd?.millisecondsSinceEpoch,
               'at': tap.at.millisecondsSinceEpoch,
+              'plan': ?tap.plan,
             }),
           )
           .then((_) {}, onError: (_) {}),
@@ -259,6 +405,7 @@ class ProBilling extends Notifier<ProStatus> {
               ? null
               : DateTime.fromMillisecondsSinceEpoch(end),
           at: DateTime.fromMillisecondsSinceEpoch(m['at'] as int),
+          plan: m['plan'] as String?,
         );
       } catch (_) {
         tap = null;
@@ -299,9 +446,15 @@ class ProBilling extends Notifier<ProStatus> {
         } catch (_) {}
       }
     });
+    // The Play build's one-time migration, before any billing call.
+    if (_plus) {
+      final p = _prefs;
+      if (p != null) migrateProKind(p);
+    }
     unawaited(Future.microtask(_askStatus));
     // An Unlock tap from an earlier run that expired is forgotten (3.8.6).
     unawaited(Future.microtask(_currentTap));
+    if (_plus) return _cachedPlusStatus();
     bool owned;
     try {
       owned = ref.read(sharedPreferencesProvider).getString(proOwnedKey) == '1';
@@ -309,6 +462,55 @@ class ProBilling extends Notifier<ProStatus> {
       owned = false;
     }
     return owned ? ProStatus.unlocked : ProStatus.unavailable;
+  }
+
+  /// Whether this build sells Plus ([proPlusBuildProvider]).
+  bool get _plus {
+    try {
+      return ref.read(proPlusBuildProvider);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  DateTime get _now {
+    try {
+      return ref.read(proNowProvider)();
+    } catch (_) {
+      return DateTime.now();
+    }
+  }
+
+  ProKind get _storedKind {
+    final p = _prefs;
+    return p == null ? ProKind.none : storedProKind(p);
+  }
+
+  /// Play build, before Play answers: an owner's flag is for good; a
+  /// subscriber's stands for [plusCachedFor], then reads locked until Play
+  /// answers; nothing stored hides Pro views as before.
+  ProStatus _cachedPlusStatus() {
+    final p = _prefs;
+    if (p == null) return ProStatus.unavailable;
+    return switch (storedProKind(p)) {
+      ProKind.owner => ProStatus.unlocked,
+      ProKind.plus =>
+        plusCacheHolds(p, _now) ? ProStatus.unlocked : ProStatus.locked,
+      ProKind.none => ProStatus.unavailable,
+    };
+  }
+
+  /// A stored subscriber whose [plusCachedFor] ran out without a store
+  /// answer reads locked until Play answers. Called wherever Play didn't
+  /// answer, so a wall tablet that stays open and offline runs out too.
+  /// Nothing stored is touched: Play's next answer decides.
+  void _enforcePlusLimit() {
+    if (!_plus || state != ProStatus.unlocked) return;
+    final p = _prefs;
+    if (p == null) return;
+    if (storedProKind(p) == ProKind.plus && !plusCacheHolds(p, _now)) {
+      state = ProStatus.locked;
+    }
   }
 
   bool get _pending {
@@ -319,9 +521,18 @@ class ProBilling extends Notifier<ProStatus> {
     }
   }
 
+  /// The kind Play's `plan` gave this run, once it did.
+  ProKind? _kindThisRun;
+
   /// Whether Play is still asked on resume and every [proAckCheckEvery].
+  /// In the Play build only an owner Play confirmed this run is left
+  /// alone: a subscriber is asked on every resume and every six hours, so
+  /// a lapse locks the features, and so is anyone whose `plan` is unknown.
   bool get _checking =>
-      !_ackedThisRun || state != ProStatus.unlocked || _pending;
+      !_ackedThisRun ||
+      state != ProStatus.unlocked ||
+      _pending ||
+      (_plus && _kindThisRun != ProKind.owner);
 
   /// Whether the 6-hourly check runs (for tests).
   @visibleForTesting
@@ -337,7 +548,24 @@ class ProBilling extends Notifier<ProStatus> {
       });
       return;
     }
+    // Play's own "fix your payment" message, for everyone who is not an
+    // owner; Play shows nothing when there is nothing to fix.
+    if (_plus && _kindNow != ProKind.owner) unawaited(_showMessages());
     if (_checking) unawaited(refresh());
+  }
+
+  ProKind get _kindNow {
+    try {
+      return ref.read(proKindProvider);
+    } catch (_) {
+      return _storedKind;
+    }
+  }
+
+  Future<void> _showMessages() async {
+    try {
+      await _billing.invokeMethod<Object?>('messages');
+    } catch (_) {}
   }
 
   void _check() {
@@ -370,6 +598,7 @@ class ProBilling extends Notifier<ProStatus> {
     _track(
       ProEvent(
         ProStep.restore,
+        plan: _plus && _kindNow == ProKind.owner ? 'owner' : null,
         result: switch (word) {
           'unlocked' || 'unlocked_unacked' => 'unlocked',
           'locked' => 'none',
@@ -424,8 +653,11 @@ class ProBilling extends Notifier<ProStatus> {
     _set(proAnsweredProvider, true);
     // Only `status`'s six words; anything else is no answer.
     if (!{..._confirmed, 'unavailable'}.contains(word)) word = 'error';
-    // An updating Play Store must not take Pro away.
-    if (word == 'unavailable' && _prefs?.getString(proOwnedKey) == '1') {
+    // An updating Play Store must not take Pro away, nor Plus from a
+    // stored subscriber (the 7 days below still run).
+    if (word == 'unavailable' &&
+        (_prefs?.getString(proOwnedKey) == '1' ||
+            (_plus && _storedKind != ProKind.none))) {
       word = 'error';
     }
     if (word == 'error') {
@@ -433,6 +665,7 @@ class ProBilling extends Notifier<ProStatus> {
         _retry?.cancel();
         _retry = Timer(proRetryDelays[_tries++], () => unawaited(_askStatus()));
       }
+      _enforcePlusLimit();
       return word;
     }
     _tries = 0;
@@ -479,6 +712,7 @@ class ProBilling extends Notifier<ProStatus> {
   Future<void> _applyConfirmed(String word) async {
     _set(proPlayRefusedProvider, false);
     _set(proPendingProvider, word == 'pending');
+    if (_plus) return _applyConfirmedPlus(word);
     if (word == 'unlocked' || word == 'unlocked_unacked') {
       if (word == 'unlocked') _ackedThisRun = true;
       _unlock();
@@ -494,6 +728,90 @@ class ProBilling extends Notifier<ProStatus> {
         await p.setString(proOfferedKey, '1');
         await p.remove(proOwnedKey);
       });
+    }
+  }
+
+  /// Play's `plan`: `owner`, `plus` or `none`; null when it failed, didn't
+  /// answer in time, or said something else.
+  Future<String?> _askPlan() async {
+    final raw = await proAskPlay<String>('plan');
+    return const {'owner', 'plus', 'none'}.contains(raw) ? raw : null;
+  }
+
+  /// The Play build's [_applyConfirmed] (pro-subscription.md, the App):
+  ///
+  /// | Play says | `plan` | stored |
+  /// |---|---|---|
+  /// | unlocked | owner | kind owner, [proOwnedKey] "1", for good |
+  /// | unlocked | plus | kind plus, [plusSeenAtKey] now; [proOwnedKey] removed |
+  /// | unlocked | none, failed or unanswered | nothing: open for this run, asked again |
+  /// | locked, pending | (not asked) | kind, [proOwnedKey] and [plusSeenAtKey] removed |
+  ///
+  /// The features open at once; what is stored waits for `plan`, so
+  /// [proOwnedKey] is only ever written for an owner.
+  Future<void> _applyConfirmedPlus(String word) async {
+    if (word != 'unlocked' && word != 'unlocked_unacked') {
+      final was = _storedKind;
+      state = ProStatus.locked;
+      _kindThisRun = ProKind.none;
+      _set(proKindProvider, ProKind.none);
+      // A subscriber Play no longer lists: counted once, until Plus is back.
+      final lapsed = was == ProKind.plus && word == 'locked';
+      if (lapsed) _track(const ProEvent(ProStep.lapsed));
+      await _write((p) async {
+        await p.setString(proOfferedKey, '1');
+        await p.remove(proOwnedKey);
+        await p.remove(proKindKey);
+        await p.remove(plusSeenAtKey);
+        await p.remove(plusClockMaxKey);
+        if (lapsed) await p.setString(plusLapsedKey, '1');
+      });
+      return;
+    }
+    if (word == 'unlocked') _ackedThisRun = true;
+    _unlock();
+    await _write((p) => p.setString(proOfferedKey, '1'));
+    final plan = await _askPlan();
+    // Play changed its mind meanwhile (a later answer was applied): that
+    // answer stands.
+    if (state != ProStatus.unlocked) return;
+    switch (plan) {
+      case 'owner':
+        _kindThisRun = ProKind.owner;
+        _set(proKindProvider, ProKind.owner);
+        await _write((p) async {
+          await p.setString(proOwnedKey, '1');
+          await p.setString(proKindKey, ProKind.owner.name);
+          await p.remove(plusSeenAtKey);
+          await p.remove(plusClockMaxKey);
+          await p.remove(plusLapsedKey);
+        });
+      case 'plus':
+        _kindThisRun = ProKind.plus;
+        _set(proKindProvider, ProKind.plus);
+        final p = _prefs;
+        final back = p?.getString(plusLapsedKey) == '1';
+        if (back && p != null && plusFixedCounts(p, _now)) {
+          _track(const ProEvent(ProStep.fixed));
+        }
+        final now = _now.millisecondsSinceEpoch;
+        await _write((p) async {
+          await p.setString(proKindKey, ProKind.plus.name);
+          await p.setInt(plusSeenAtKey, now);
+          await p.setInt(plusClockMaxKey, now);
+          await p.remove(proOwnedKey);
+          await p.remove(plusLapsedKey);
+        });
+      default:
+        // `plan` failed, or disagreed with `status`: the features are open
+        // for this run and nothing is stored. Asked again soon.
+        if (_tries < proRetryDelays.length) {
+          _retry?.cancel();
+          _retry = Timer(
+            proRetryDelays[_tries++],
+            () => unawaited(_askStatus()),
+          );
+        }
     }
   }
 
@@ -525,6 +843,11 @@ class ProBilling extends Notifier<ProStatus> {
           await _write((p) => p.remove(proApplePendingKey));
           await _applyConfirmed(word);
           _syncChecks();
+          // Play spoke unasked: the relay is asked about this phone's Homes
+          // now, whether or not anything changed here.
+          try {
+            ref.read(proPlayWordProvider.notifier).state++;
+          } catch (_) {}
         }
       case 'ackFailed':
         _track(
@@ -566,20 +889,45 @@ class ProBilling extends Notifier<ProStatus> {
   /// is gone (a sale ended between showing and tapping) nothing opens: the
   /// price is asked again and the screen says the sale has ended, so nobody
   /// is charged more than they were shown.
-  Future<String?> buy() async {
+  ///
+  /// Play build: [plan] is the Plus base plan tapped ([plusMonth] or
+  /// [plusYear]); Play's sheet opens with that plan's offer, and there is no
+  /// one-time price or sale to check.
+  Future<String?> buy({String? plan}) async {
     if (_buying) return 'busy';
+    final plus = _plus;
+    if (plus && plan != plusMonth && plan != plusYear) return 'unavailable';
     _setBuying(true);
     final from = ref.read(proFromProvider);
-    final shown = ref.read(proOfferProvider).valueOrNull;
+    final shown = plus ? null : ref.read(proOfferProvider).valueOrNull;
     final sale = shown?.onSale(DateTime.now()) ?? false;
     final trial = ref.read(proTrialProvider);
-    final trialWire = proTrialProp(
-      ref.read(proTrialOfferedProvider),
-      trial,
-      DateTime.now(),
-    );
+    final String? trialWire;
+    if (plus) {
+      // A local trial (started before Plus) is still told apart; else the
+      // store's own free trial, when this account may take it.
+      final local = proTrialWire(trial, DateTime.now());
+      final days = ref.read(plusOfferProvider).valueOrNull?.of(plan!)?.trialDays;
+      trialWire = local != 'none'
+          ? local
+          : days != null
+          ? 'store'
+          : 'none';
+    } else {
+      trialWire = proTrialProp(
+        ref.read(proTrialOfferedProvider),
+        trial,
+        DateTime.now(),
+      );
+    }
     _track(
-      ProEvent(ProStep.unlockTapped, from: from, sale: sale, trial: trialWire),
+      ProEvent(
+        ProStep.unlockTapped,
+        from: from,
+        sale: plus ? null : sale,
+        trial: trialWire,
+        plan: plan,
+      ),
     );
     _saveTap((
       from: from,
@@ -587,13 +935,15 @@ class ProBilling extends Notifier<ProStatus> {
       trial: trialWire,
       trialEnd: trial.end,
       at: DateTime.now(),
+      plan: plan,
     ));
     void result(String word, String? code) => _track(
       ProEvent(
         ProStep.buyResult,
         from: from,
-        sale: sale,
+        sale: plus ? null : sale,
         trial: trialWire,
+        plan: plan,
         result: word,
         code: word == 'error' || word == 'unavailable'
             ? proCodeName(code)
@@ -611,10 +961,15 @@ class ProBilling extends Notifier<ProStatus> {
     // No time limit: Play's sheet may stay open for a bank app's approval.
     unawaited(
       _billing
-          .invokeMethod<String>('buy', {
-            'offerId': shown?.offerId,
-            'priceMicros': shown?.priceMicros,
-          })
+          .invokeMethod<String>(
+            'buy',
+            plus
+                ? {'plan': plan}
+                : {
+                    'offerId': shown?.offerId,
+                    'priceMicros': shown?.priceMicros,
+                  },
+          )
           .then<Object?>(
             (raw) => raw,
             onError: (Object e) =>
@@ -665,8 +1020,9 @@ class ProBilling extends Notifier<ProStatus> {
       ProEvent(
         ProStep.unlocked,
         from: tap.from,
-        sale: tap.sale,
+        sale: tap.plan == null ? tap.sale : null,
         trial: tap.trial,
+        plan: tap.plan,
       ),
     );
     // 3.6: bought while the trial ran or within a week after it.
@@ -707,10 +1063,37 @@ final proShownProvider = Provider<bool>((ref) {
 /// while a purchase is open), which disables Unlock.
 final proPurchaseProvider = Provider<Future<String?> Function()?>((ref) {
   if (!proSold || !proLive) return null;
+  // The Play build sells no one-time Pro: Plus only ([plusPurchaseProvider]).
+  if (ref.watch(proPlusBuildProvider)) return null;
   if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
   if (ref.watch(proBuyingProvider)) return null;
   return () => ref.read(proBillingProvider.notifier).buy();
 });
+
+/// Play build: starts buying Plus's [plusMonth] or [plusYear] plan and
+/// returns the purchase's answer. Null while nothing may be bought: not the
+/// Play build, everything is held already (an owner is never asked to pay),
+/// Play hasn't said "for sale", a payment waits, or a purchase is open. A
+/// stored subscriber whose [plusCachedFor] ran out reads locked and may buy:
+/// Play itself refuses a second subscription.
+final plusPurchaseProvider = Provider<Future<String?> Function(String plan)?>((
+  ref,
+) {
+  if (!ref.watch(proPlusBuildProvider)) return null;
+  if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
+  if (ref.watch(proKindProvider) == ProKind.owner) return null;
+  if (ref.watch(proPendingProvider)) return null;
+  if (ref.watch(proBuyingProvider)) return null;
+  return (plan) => ref.read(proBillingProvider.notifier).buy(plan: plan);
+});
+
+/// Whether an Unlock button may lead to the screen that sells: one-time
+/// Pro where that is sold, Plus in the Play build.
+final proBuyableProvider = Provider<bool>(
+  (ref) => ref.watch(proPlusBuildProvider)
+      ? ref.watch(plusPurchaseProvider) != null
+      : ref.watch(proPurchaseProvider) != null,
+);
 
 /// Asks Play for [method] with [proAskLimit]; null on no answer, an error,
 /// or no Play (`offer` and `token`).
@@ -733,6 +1116,43 @@ Future<String?> proPurchaseToken() async {
   if (!proSold) return null;
   final t = await proAskPlay<String>('token');
   return (t == null || t.isEmpty) ? null : t;
+}
+
+/// A purchase token together with the product id it came from (`zigdash_pro`
+/// or `zigdash_plus`), so the relay checks the right Google Play endpoint.
+typedef ProPurchase = ({String token, String? product});
+
+/// The winning purchase (owner first, else Plus) with its product id; null
+/// outside a store build or without a purchase. On the App Store build (or a
+/// test channel that only implements `token`), falls back to [proPurchaseToken]
+/// with a null product (which the server reads as Pro).
+/// The billing channel's `purchase` answer read: null without a token; a
+/// product that is missing or empty is null (the server reads that as Pro).
+ProPurchase? proPurchaseFrom(Map<Object?, Object?>? m) {
+  final t = m?['token'];
+  if (t is! String || t.isEmpty) return null;
+  final p = m?['product'];
+  return (token: t, product: p is String && p.isNotEmpty ? p : null);
+}
+
+Future<ProPurchase?> proPurchase() async {
+  if (!proSold) return null;
+  if (proFlavor == 'play') {
+    try {
+      final m = await _billing
+          .invokeMethod<Map<Object?, Object?>>('purchase')
+          .timeout(proAskLimit);
+      return proPurchaseFrom(m);
+    } on MissingPluginException {
+      // Fall back to `token` for older test mocks that don't handle `purchase`.
+    } on PlatformException {
+      return null;
+    } on TimeoutException {
+      return null;
+    }
+  }
+  final t = await proPurchaseToken();
+  return t == null ? null : (token: t, product: null);
 }
 
 /// What Play sells Pro for right now: the price, and during a sale the
@@ -822,8 +1242,12 @@ class ProOffer {
 /// doesn't say. Asked again whenever a screen that shows it opens, and when
 /// the app comes back to the front (the screens invalidate it), so a sale
 /// line never outlives the sale.
+///
+/// The Play build sells no one-time Pro, so there is no such offer (and no
+/// one-time discount) there: Plus's is [plusOfferProvider].
 final proOfferProvider = FutureProvider.autoDispose<ProOffer?>((ref) async {
   if (!proSold || !proLive) return null;
+  if (ref.watch(proPlusBuildProvider)) return null;
   return ProOffer.fromChannel(await proAskPlay<Map<Object?, Object?>>('offer'));
 });
 
@@ -832,3 +1256,75 @@ final proOfferProvider = FutureProvider.autoDispose<ProOffer?>((ref) async {
 final proPriceProvider = FutureProvider.autoDispose<String?>(
   (ref) async => (await ref.watch(proOfferProvider.future))?.price,
 );
+
+/// One base plan of ZigDash Plus as Play sells it to this account.
+class PlusPlan {
+  const PlusPlan({required this.price, required this.period, this.trialDays});
+
+  /// As Play formats it: "€2.99".
+  final String price;
+
+  /// ISO 8601, as Play gives it: `P1M` or `P1Y`.
+  final String period;
+
+  /// The days of Play's free trial, when this account may still take it.
+  final int? trialDays;
+
+  static PlusPlan? fromChannel(Object? m) {
+    if (m is! Map) return null;
+    final price = m['price'];
+    final period = m['period'];
+    if (price is! String || price.isEmpty || period is! String) return null;
+    final days = (m['trialDays'] as num?)?.toInt();
+    return PlusPlan(
+      price: price,
+      period: period,
+      trialDays: days != null && days > 0 ? days : null,
+    );
+  }
+}
+
+/// What Play sells Plus for right now: its two base plans. A plan Play
+/// doesn't list for this account is null, and its button isn't drawn.
+class PlusOffer {
+  const PlusOffer({this.month, this.year});
+
+  final PlusPlan? month;
+  final PlusPlan? year;
+
+  PlusPlan? of(String plan) => switch (plan) {
+    plusMonth => month,
+    plusYear => year,
+    _ => null,
+  };
+
+  /// From the billing channel's answer; null when it carries no plan.
+  static PlusOffer? fromChannel(Map<Object?, Object?>? m) {
+    if (m == null) return null;
+    final month = PlusPlan.fromChannel(m[plusMonth]);
+    final year = PlusPlan.fromChannel(m[plusYear]);
+    if (month == null && year == null) return null;
+    return PlusOffer(month: month, year: year);
+  }
+}
+
+/// Play's current offer for Plus (Play build), or null where it can't be
+/// bought or Play doesn't say. Asked again when the Plus screen opens or
+/// the app comes back to the front.
+final plusOfferProvider = FutureProvider.autoDispose<PlusOffer?>((ref) async {
+  if (!ref.watch(proPlusBuildProvider)) return null;
+  if (!ref.watch(proSoldBuildProvider)) return null;
+  return PlusOffer.fromChannel(
+    await proAskPlay<Map<Object?, Object?>>('offer'),
+  );
+});
+
+/// Google Play's subscription centre for Plus: where a plan is changed,
+/// cancelled or its payment fixed.
+const plusManageUrl =
+    'https://play.google.com/store/account/subscriptions'
+    '?sku=zigdash_plus&package=com.giladtamam.zigdash';
+
+/// The published Terms of Use linked from the Plus screen and store listings.
+const plusTermsUrl =
+    'https://github.com/giladtamam/zigdash/blob/main/store/TERMS.md';

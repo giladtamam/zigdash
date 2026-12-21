@@ -9,7 +9,9 @@
 // revoked person (the same one too), any on a contact deleted in the last
 // 30 days (people.mjs's deletedLately), and the first of a person already in a
 // Home (an ownership move made them owner before they had a phone), waits for
-// approval. A Home whose ownership moved to the contact (support.mjs) approves
+// approval (but for a Home whose invite to an email address it accepts, which
+// lets it in there unless support revoked the person: invites.mjs's join).
+// A Home whose ownership moved to the contact (support.mjs) approves
 // the next phone signed in on it within 7 days for that Home only (people.mjs's
 // takePreapproved): after them, a swapped SIM on the number gets nothing.
 // A new phone left waiting in a Home is a phone_waiting notice to its owner
@@ -21,7 +23,9 @@
 //                                  home, the Home's relay phone login as Basic: an owner turning
 //                                  People on) -> {ok:true}, for unknown contacts too; 400 contact |
 //                                  email | number | devicePub | notice, 429 {retry_after}, 503 email
-//                                  is off | email failed | email busy (sms … for a number)
+//                                  is off | email failed | email busy (sms … for a number); with home
+//                                  and its valid login, 409 people_not_offered for a Home not marked
+//                                  for People (server.mjs's peopleOk): nothing counted, made or sent
 //
 // A code goes only to an expected contact: a person's, an open invite's, a pending
 // ownership move's, or any with a valid relay login of a Home that has no owner yet.
@@ -37,7 +41,9 @@
 //                                  apart), 409 device in use | device revoked, 400 contact | bad body.
 //                                  Last, the onSignedIn callbacks run: invites.mjs joins the open
 //                                  invites to the email address the code proved, unless the code
-//                                  was started with a Home's login (an owner turning People on).
+//                                  was started with a Home's login (an owner turning People on),
+//                                  which may let the phone into those Homes. pending: approved in
+//                                  none of the person's Homes after that, and none preapproved.
 //
 // Contacts: exactly one of email and number, of a kind PEOPLE_CONTACTS lets in
 // (else 400 contact). Emails: lower-cased and trimmed, then people.mjs's
@@ -508,7 +514,10 @@ export function createSignin(db, people, {
         log(`verifier: after sign-in: ${e?.name || 'error'}`);
       }
     }
-    return [200, { phone: phone.id, person: person.id, pending: !phone.approved && !moved.length }];
+    // Read again: a callback may have let the phone into a Home (an invite's join, invites.mjs).
+    const after = people.phone(phone.id);
+    const inAny = after.approved || people.homesOf(person.id).some((h) => people.phoneIn(after, h.home) === 'approved');
+    return [200, { phone: phone.id, person: person.id, pending: !inAny && !moved.length }];
   }
 
   return {
@@ -541,7 +550,7 @@ export function createSignin(db, people, {
     /** Sends [subject] and [text] to contact [c], taken already: 'sent' or 'failed' (also when its kind is off). */
     send,
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
-    async handle(req, res, { send, address, phoneOf = null, entitled = null }) {
+    async handle(req, res, { send, address, phoneOf = null, entitled = null, peopleOk = null }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
       if (route === 'GET /v1/people/notice') return send(res, 200, noticeIn(url.searchParams.get('lang')));
@@ -558,6 +567,11 @@ export function createSignin(db, people, {
       // only a Home still entitled (not an ended founder pass) counts.
       const hubHome = route.endsWith('/start') && !!phoneOf && !!entitled && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
         !!req.headers.authorization && entitled(json.home) && !!(await phoneOf(req, json.home)) ? json.home : null;
+      // An owner turning People on for a Home not marked for it is told so here, after the login
+      // was checked (nobody without it learns which Homes are marked) and before start: no limit
+      // counted, no code made, no email sent, no account left behind. A sign-in without a Home,
+      // or with a login that isn't the Home's, goes on as ever.
+      if (hubHome && peopleOk && !peopleOk(hubHome)) return send(res, 409, { error: 'people_not_offered' });
       const [status, answer] = route.endsWith('/start') ? await start(json, address, { hubHome }) : verify(json);
       return send(res, status, answer);
     },

@@ -73,7 +73,7 @@
   <li><strong>Et Zigbee-relé med potensialfri kontakt.</strong> Mitt er et "1 channel Zigbee/WiFi Tuya smart relay, dry contact NO/NC/COM" fra AliExpress, omtrent $10. Det selges i WiFi- og Zigbee-versjon: velg <strong>Zigbee</strong> (kortet har en ZT3L-modul). Det selges også for ulike forsyningsspenninger; jeg tok versjonen for <strong>AC 85–250V</strong>.</li>
   <li><strong>Potensialfri kontakt er det viktige.</strong> En potensialfri (tørr) kontakt er en enkel bryter uten egen spenning: den kobler bare COM til NO, akkurat som knappen på en fjernkontroll. Et relé som sender spenning ut på klemmene sine (den typen som er laget for å slå av og på en lampe) kan skade inngangen på portstyringen. Se etter "dry contact" og klemmer merket <strong>COM</strong>, <strong>NO</strong> og <strong>NC</strong>.</li>
   <li><strong>En Zigbee2MQTT-hub hjemme</strong> som når frem til porten. Jeg hadde allerede en (en SMLIGHT SMHUB) til resten av huset. Hvis du ikke har en, se <a href="../../hubs/">Huber</a>.</li>
-  <li><strong>ZigDash</strong> på telefonen (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> eller <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Å åpne porten hjemme er gratis. For å åpne den fra hvor som helst bruker du fjernstyringen i ZigDash Pro: et engangskjøp, uten abonnement.</li>
+  <li><strong>ZigDash</strong> på telefonen (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> eller <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Å åpne porten hjemme er gratis. For å åpne den fra hvor som helst bruker du fjernstyringen i ZigDash Plus.</li>
 </ul>
 
 <figure><img src="../../assets/gate/zigbee-relay.jpg" alt="Kretskortet til Zigbee-reléet: strømklemmer til venstre, ZT3L-Zigbee-modulen i midten, reléet og COM/NO/NC-klemmene til høyre" loading="lazy" width="675" height="900"><figcaption>Zigbee-reléet ute av kabinettet: strøm inn til venstre, ZT3L-Zigbee-modulen, paringsknappen og reléets potensialfrie klemmer til høyre.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>Trykk på <strong>Legg til fra en enhet</strong> på dashbordet og velg <strong>Port</strong>.</li>
   <li>Trykk på flisen: reléet lukkes og porten begynner å bevege seg, akkurat som med fjernkontrollen.</li>
   <li>Portens åpne-inngang forventer et kort trykk, som en knapp på fjernkontrollen; Spider lukker kontakten i 2 sekunder som standard. Mange releer med potensialfri kontakt har en <strong>impulsmodus</strong> (inching) som slår seg av selv: hvis Zigbee2MQTT viser den for reléet ditt, sett den til omtrent 2 sekunder, så blir hvert trykk på flisen ett knappetrykk. Hvis ikke, slå av flisen igjen etter et sekund eller to. En kontakt som blir stående lukket kan telle som et langt trykk, som på noen porter betyr stopp eller bli stående åpen. Scener og automatiseringer slår bare reléet på, så bruk dem til porten først når impulsmodus er på.</li>
-  <li><strong>Hvor som helst fra:</strong> med ZigDash Pro slår du på fjernstyring, og den samme flisen virker borte fra hjemmet, uten portvideresending i ruteren og uten månedsavgift. Den dekker opptil fem telefoner; <strong>Del med en annen telefon</strong> legger til familiens telefoner med én QR-kode.</li>
+  <li><strong>Hvor som helst fra:</strong> med ZigDash Plus slår du på fjernstyring, og den samme flisen virker borte fra hjemmet, uten portvideresending i ruteren. Den dekker opptil fem telefoner; <strong>Del med en annen telefon</strong> legger til familiens telefoner med én QR-kode.</li>
 </ol>
 
 <h2 id="trade">Hva du gir opp</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>Zigbee-relé + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>Kostnad</th><td>Omtrent ₪770 ny (butikkpris), pluss data-SIM</td><td>Omtrent ₪37 én gang; fjernstyring er et engangskjøp av ZigDash Pro</td></tr>
+    <tr><th>Kostnad</th><td>Omtrent ₪770 ny (butikkpris), pluss data-SIM</td><td>Omtrent ₪37 én gang; fjernstyring er en del av ZigDash Plus</td></tr>
     <tr><th>Tilkobling</th><td>Eget 4G-SIM, pluss Bluetooth for åpning nær porten: virker når huset ikke har internett</td><td>Zigbee-huben din hjemme; borte fra hjemmet trengs internett hjemme</td></tr>
     <tr><th>Måter å åpne på</th><td>App, telefonoppringing, automatisk når du kommer, Apple CarPlay og Android Auto, Siri, Google Assistent, Apple Watch</td><td>En flis i ZigDash; scener og automatiseringer også, når reléet gir impuls av seg selv (trinn 4)</td></tr>
     <tr><th>Hvem kan åpne</th><td>Opptil 50 brukere på Spider-50, administrert i PalGate-appen, hver med tilgangsplan og en valgfri «bare i nærheten»-grense; de kan også åpne ved å ringe</td><td>Telefoner du deler hjemmet med (opptil fem eksternt)</td></tr>

@@ -73,7 +73,7 @@
   <li><strong>Un relè Zigbee a contatto pulito.</strong> Il mio è un "1 channel Zigbee/WiFi Tuya smart relay, dry contact NO/NC/COM" preso su AliExpress, circa $10. Si vende in versione WiFi e in versione Zigbee: scegli <strong>Zigbee</strong> (la scheda ha un modulo ZT3L). Si vende anche per diverse tensioni di alimentazione; io ho preso quello <strong>AC 85–250V</strong>.</li>
   <li><strong>Il contatto pulito è la cosa importante.</strong> Un contatto pulito è un semplice interruttore senza tensione propria: collega solo COM a NO, esattamente come il pulsante di un telecomando. Un relè che manda tensione sui suoi morsetti (il tipo fatto per accendere una lampada) può danneggiare l'ingresso della centralina del cancello. Cerca "dry contact" e morsetti marcati <strong>COM</strong>, <strong>NO</strong> e <strong>NC</strong>.</li>
   <li><strong>Un hub Zigbee2MQTT a casa</strong> che arrivi fino al cancello. Io ne avevo già uno (uno SMLIGHT SMHUB) per il resto della casa. Se non ce l'hai, vedi <a href="../../hubs/">Hub</a>.</li>
-  <li><strong>ZigDash</strong> sul telefono (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> o <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Aprire il cancello da casa è gratis. Per aprirlo da ovunque serve il controllo remoto di ZigDash Pro: un acquisto una tantum, senza abbonamento.</li>
+  <li><strong>ZigDash</strong> sul telefono (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> o <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Aprire il cancello da casa è gratis. Per aprirlo da ovunque serve il controllo remoto di ZigDash Plus.</li>
 </ul>
 
 <figure><img src="../../assets/gate/zigbee-relay.jpg" alt="La scheda del relè Zigbee: morsetti di alimentazione a sinistra, il modulo Zigbee ZT3L al centro, il relè e i suoi morsetti COM/NO/NC a destra" loading="lazy" width="675" height="900"><figcaption>Il relè Zigbee fuori dalla sua custodia: alimentazione a sinistra, il modulo Zigbee ZT3L, il pulsante di abbinamento e i morsetti a contatto pulito del relè a destra.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>Sulla tua dashboard, tocca <strong>Aggiungi da un dispositivo</strong> e scegli <strong>Cancello</strong>.</li>
   <li>Tocca il riquadro: il relè si chiude e il cancello inizia a muoversi, proprio come con il telecomando.</li>
   <li>L'ingresso di apertura del cancello si aspetta una pressione breve, come il tasto di un telecomando; lo Spider chiude il contatto per 2 secondi di default. Molti relè a contatto pulito hanno una modalità <strong>a impulso</strong> (inching) che si spegne da sola: se Zigbee2MQTT la mostra per il tuo relè, impostala su circa 2 secondi e ogni tocco sarà una pressione. Altrimenti, spegni di nuovo il riquadro dopo un secondo o due. Un contatto che resta chiuso può contare come pressione lunga, che su alcuni cancelli vuol dire stop o restare aperto. Scene e automazioni accendono soltanto il relè, quindi usale per il cancello solo con la modalità a impulso attiva.</li>
-  <li><strong>Da ovunque:</strong> con ZigDash Pro, attiva il controllo remoto e lo stesso riquadro funziona anche fuori casa, senza aprire porte sul router e senza canone mensile. Copre fino a cinque telefoni; <strong>Condividi con un altro telefono</strong> aggiunge i telefoni della famiglia con un solo codice QR.</li>
+  <li><strong>Da ovunque:</strong> con ZigDash Plus, attiva il controllo remoto e lo stesso riquadro funziona anche fuori casa, senza aprire porte sul router. Copre fino a cinque telefoni; <strong>Condividi con un altro telefono</strong> aggiunge i telefoni della famiglia con un solo codice QR.</li>
 </ol>
 
 <h2 id="trade">A cosa rinunci</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>Relè Zigbee + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>Costo</th><td>Circa ₪770 nuovo (prezzo in negozio), più una SIM dati</td><td>Circa ₪37 una volta sola; il controllo remoto è un acquisto una tantum di ZigDash Pro</td></tr>
+    <tr><th>Costo</th><td>Circa ₪770 nuovo (prezzo in negozio), più una SIM dati</td><td>Circa ₪37 una volta sola; il controllo remoto fa parte di ZigDash Plus</td></tr>
     <tr><th>Connessione</th><td>La sua SIM 4G, più il Bluetooth per aprire vicino al cancello: funziona anche quando la casa non ha internet</td><td>Il tuo hub Zigbee a casa; fuori casa serve l'internet di casa</td></tr>
     <tr><th>Modi di aprire</th><td>App, telefonata, automaticamente all'arrivo, Apple CarPlay e Android Auto, Siri, Assistente Google, Apple Watch</td><td>Un riquadro in ZigDash; anche scene e automazioni, quando il relè fa l'impulso da solo (passo 4)</td></tr>
     <tr><th>Chi può aprire</th><td>Fino a 50 utenti sullo Spider-50, gestiti nell'app PalGate, ognuno con orari di accesso e un limite opzionale «solo da vicino»; possono aprire anche con una telefonata</td><td>I telefoni con cui condividi la casa (fino a cinque da remoto)</td></tr>

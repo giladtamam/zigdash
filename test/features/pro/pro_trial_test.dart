@@ -7,11 +7,14 @@ import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/features/history/history_service.dart';
+import 'package:zigdash/features/pro/plus_screen.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/pro/pro_trial.dart';
 import 'package:zigdash/features/pro/pro_trial_card.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
+
+import 'plus_words.dart';
 
 class _Sink implements AnalyticsSink {
   final sent = <String>[];
@@ -228,6 +231,7 @@ void main() {
       String? stored,
       bool online = true,
       DateTime? now,
+      bool? plus,
     }) async {
       SharedPreferences.setMockInitialValues({'analytics_consent': true});
       final p = await SharedPreferences.getInstance();
@@ -240,6 +244,8 @@ void main() {
             analyticsAvailableProvider.overrideWithValue(true),
             analyticsSinkProvider.overrideWithValue(sink),
             proTrialOfferedProvider.overrideWithValue(true),
+            if (plus != null) proPlusBuildProvider.overrideWithValue(plus),
+            if (plus == true) plusOfferProvider.overrideWith((_) async => null),
             proStatusProvider.overrideWithValue(ProStatus.locked),
             proPriceProvider.overrideWith((_) async => '€7.99'),
             proTrialNowProvider.overrideWithValue(
@@ -316,6 +322,61 @@ void main() {
       expect(find.textContaining('the week and month History'), findsOneWidget);
       expect(find.text('Keep Pro · €7.99'), findsOneWidget);
       expect(sink.sent, contains('pro_trial {step: ending_shown}'));
+    });
+
+    // docs/design/pro-subscription.md, Trials: where Plus is sold.
+    testWidgets('where Plus is sold: a Home that records is offered no local trial', (tester) async {
+      final (_, file) = await pump(tester, plus: true);
+      expect(find.byKey(const Key('pro-trial-card')), findsNothing);
+      expect(find.byKey(const Key('pro-trial-start')), findsNothing);
+      expect(file, [null], reason: 'nothing started, nothing written');
+    });
+
+    testWidgets('where Plus is sold: a trial that just started says so without naming Pro', (tester) async {
+      final started = ProTrial(loaded: true, start: DateTime(2026, 12, 1, 8)).toJson();
+      await pump(tester, stored: started, plus: true);
+      expect(find.byKey(const Key('pro-trial-card')), findsOneWidget);
+      expect(find.text('Your trial is on for 14 days'), findsOneWidget);
+      expectNoProWords(tester);
+    });
+
+    testWidgets('where Pro is sold: the same two cards name Pro, as before', (tester) async {
+      final started = ProTrial(loaded: true, start: DateTime(2026, 12, 1, 8)).toJson();
+      await pump(tester, stored: started);
+      expectShown(tester, 'Pro is on for 14 days');
+    });
+
+    testWidgets('where Pro is sold: the ending card names Pro, as before', (tester) async {
+      final started = ProTrial(
+        loaded: true,
+        start: DateTime(2026, 12, 1, 8),
+        startNoticeSeen: true,
+        used: const {ProTrialUse.history},
+      ).toJson();
+      await pump(tester, stored: started, now: DateTime(2026, 12, 13, 9));
+      expectShown(tester, 'Your Pro trial ends in 2 days');
+      expectShown(tester, 'new automations past three need Pro.');
+      expectShown(tester, 'Keep Pro · €7.99');
+    });
+
+    testWidgets('where Plus is sold: a trial that runs ends as promised, and its card says Keep it with Plus', (
+      tester,
+    ) async {
+      final started = ProTrial(
+        loaded: true,
+        start: DateTime(2026, 12, 1, 8),
+        startNoticeSeen: true,
+        used: const {ProTrialUse.history},
+      ).toJson();
+      await pump(tester, stored: started, now: DateTime(2026, 12, 13, 9), plus: true);
+      expect(find.text('Your trial ends in 2 days'), findsOneWidget);
+      expect(find.textContaining('new automations past three need Plus.'), findsOneWidget);
+      expect(find.text('Keep it with Plus'), findsOneWidget);
+      expectNoProWords(tester);
+      expect(find.textContaining('€7.99'), findsNothing);
+      await tester.tap(find.text('Keep it with Plus'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlusScreen), findsOneWidget);
     });
   });
 }

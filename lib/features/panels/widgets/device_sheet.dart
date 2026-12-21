@@ -12,6 +12,7 @@ import '../../devices/device_state.dart';
 import '../../gates/gate_setup_entry.dart';
 import '../../gates/gates_providers.dart';
 import '../../kiosk/kiosk.dart';
+import '../../../mqtt/providers/not_page_provider.dart';
 import '../models/panel_config.dart';
 import '../providers/panel_value_provider.dart';
 import 'device_tile_panel.dart';
@@ -124,7 +125,12 @@ class DeviceSheet extends ConsumerWidget {
           // "This relay opens a gate" (gate-press.md §3.1), outside a
           // kiosk: setup lists what blocks it (the Engine, the phone at
           // home, rules and groups) before anything changes.
-          if (ieee != null && gate == null && !ref.watch(kioskProvider).on)
+          // Not on a page home: gates stay with homes on their broker.
+          if (ieee != null &&
+              gate == null &&
+              !ref.watch(kioskProvider).on &&
+              gateRelayEndpoints(profile).isNotEmpty &&
+              notPage(ref, connectionId))
             for (final endpoint in gateRelayEndpoints(profile))
               Align(
                 alignment: AlignmentDirectional.centerStart,

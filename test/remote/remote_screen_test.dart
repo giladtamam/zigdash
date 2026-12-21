@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -24,7 +25,9 @@ import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
+import 'package:zigdash/mqtt/page_door.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/founder_ui.dart';
@@ -32,6 +35,9 @@ import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/remote/remote_phones.dart';
 import 'package:zigdash/remote/remote_screen.dart';
 import 'package:zigdash/remote/remote_setup.dart';
+import 'package:zigdash/remote/z2m_seen.dart';
+
+import '../features/pro/plus_words.dart';
 
 class _Sink implements AnalyticsSink {
   final sent = <String>[];
@@ -59,6 +65,26 @@ Connection _home({
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
 );
+
+/// A page door that is there; nothing is sent through it here.
+class _Door implements PageDoorLink {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The home's connection as "Turn off" asks it: through a page or not.
+class _DoorMgr implements MqttManager {
+  _DoorMgr(this.pageDoor);
+
+  @override
+  final PageDoorLink? pageDoor;
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 final _now = DateTime(2026, 11, 16, 12);
 final _end = DateTime(2027, 2, 14, 12);
@@ -91,7 +117,8 @@ class _Relay extends RemoteSetup {
     if (setUpThrows) throw StateError('keystore');
     await setUpGate?.future;
     final r = setUpAnswers.length > 1 ? setUpAnswers.removeAt(0) : setUpAnswers.first;
-    if (r == RemoteSetupResult.ready) login = _login;
+    // Not reached: the relay and this phone have it all the same.
+    if (r == RemoteSetupResult.ready || r == RemoteSetupResult.hubNotReached) login = _login;
     return r;
   }
 
@@ -100,7 +127,9 @@ class _Relay extends RemoteSetup {
     calls.add('redeem $code');
     if (setUpThrows) throw StateError('keystore');
     await setUpGate?.future;
-    if (redeemAnswer != FounderRedeemResult.ready) return (redeemAnswer, null);
+    if (redeemAnswer != FounderRedeemResult.ready && redeemAnswer != FounderRedeemResult.hubNotReached) {
+      return (redeemAnswer, null);
+    }
     login = _login;
     founder = _pass();
     return (redeemAnswer, _end);
@@ -114,10 +143,23 @@ class _Relay extends RemoteSetup {
   }
 
   @override
-  Future<void> turnOff(String connectionId, {bool everywhere = true}) async {
+  Future<bool> turnOff(String connectionId, {bool everywhere = true}) async {
     calls.add('turnOff everywhere=$everywhere');
     login = null;
     founder = null;
+    return hubTold;
+  }
+
+  /// Whether the hub took the off.
+  bool hubTold = true;
+
+  /// What "Reconnect hub" comes to.
+  RemoteSetupResult reconnectAnswer = RemoteSetupResult.ready;
+
+  @override
+  Future<RemoteSetupResult> reconnectHub(String connectionId) async {
+    calls.add('reconnectHub');
+    return reconnectAnswer;
   }
 }
 
@@ -318,7 +360,348 @@ void _appStoreTests() {
   }, skip: !apple);
 }
 
+/// A Home on ZigDash Plus (docs/design/pro-subscription.md): the Play build.
+void _plusTests() {
+  List<Override> plus({ProKind kind = ProKind.none}) => [
+        proPlusBuildProvider.overrideWithValue(true),
+        proKindProvider.overrideWith((ref) => kind),
+        plusOfferProvider.overrideWith((ref) async => null),
+      ];
+  const report = EngineReport(
+      version: '3.7.1', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: [], stoppedSelf: false, at: null,
+      remoteConnected: false, remoteError: 'refused');
+
+  testWidgets('a plus Home that runs: remote is on, with no pass line and no "Use Pro"', (tester) async {
+    await _page(tester,
+        pro: ProStatus.unlocked, login: _login, founder: _pass(kind: 'plus'), relay: _Relay(),
+        extra: plus(kind: ProKind.plus));
+    expect(find.text('Remote control is on'), findsOneWidget);
+    expect(find.byKey(const Key('founder-pro-line')), findsNothing);
+    expect(find.byKey(const Key('founder-use-pro')), findsNothing);
+    expect(find.byKey(const Key('remote-pass-ended')), findsNothing);
+    expect(find.byKey(const Key('remote-add-phone')), findsOneWidget);
+  });
+
+  testWidgets('its paid period passing on this phone\'s clock ends nothing: only the relay does', (tester) async {
+    await _page(tester,
+        login: _login, founder: _pass(kind: 'plus', ends: _now.subtract(const Duration(days: 40))), relay: _Relay(),
+        extra: plus());
+    expect(find.byKey(const Key('remote-pass-ended')), findsNothing);
+    expect(find.text('Remote control is on'), findsOneWidget);
+  });
+
+  testWidgets('a plus Home in its last days shows no "ends soon"', (tester) async {
+    await _page(tester,
+        login: _login, founder: _pass(kind: 'plus', ends: _now.add(const Duration(days: 2))), relay: _Relay(),
+        extra: plus());
+    expect(find.byKey(const Key('founder-pro-line')), findsNothing);
+    expect(find.byKey(const Key('founder-get-pro')), findsNothing);
+  });
+
+  testWidgets('ended: what is kept and until when, and one button, Get Plus', (tester) async {
+    await _page(tester, login: _login, founder: _pass(kind: 'plus', ended: true), report: report, extra: plus());
+    expect(find.text('Your plan ended. Everything is kept until May 15, 2027.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byKey(const Key('plan-get-plus'))).onPressed, isNotNull);
+    expect(find.descendant(of: find.byKey(const Key('plan-get-plus')), matching: find.text('Get Plus')), findsOneWidget);
+    expect(find.byKey(const Key('founder-pro-line')), findsNothing);
+    expect(find.textContaining("founder's pass"), findsNothing);
+    expect(find.byKey(const Key('remote-reconnect-hub')), findsNothing);
+    expect(find.byKey(const Key('remote-add-phone')), findsNothing);
+    expect(find.text('Remote control is on'), findsNothing);
+    expect(find.byKey(const Key('remote-off')), findsOneWidget);
+  });
+
+  testWidgets('ended, and the relay gave no end: no date is made up', (tester) async {
+    await _page(tester,
+        login: _login,
+        founder: FounderStatus(kind: 'plus', ended: true, fetchedAt: _now),
+        extra: plus());
+    expect(find.text('Your plan ended. Everything is kept for now.'), findsOneWidget);
+  });
+
+  testWidgets('Get Plus, bought: the Home comes back, with nothing set up again', (tester) async {
+    final relay = _Relay();
+    await _page(tester, login: _login, founder: _pass(kind: 'plus', ended: true), relay: relay, extra: plus());
+    await tester.tap(find.byKey(const Key('plan-get-plus')));
+    await tester.pumpAndSettle();
+    expect(find.text('ZigDash Plus'), findsWidgets);
+    expect(find.text('ZigDash Pro'), findsNothing);
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).last));
+    container.read(proKindProvider.notifier).state = ProKind.plus;
+    container.read(_pro.notifier).state = ProStatus.unlocked;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(relay.calls, ['upgrade']);
+    expect(find.text('This home is back on.'), findsOneWidget);
+    expect(find.byKey(const Key('remote-pass-ended')), findsNothing);
+  });
+
+  testWidgets('Get Plus, then back without buying: nothing moves, and nothing is remembered', (tester) async {
+    final relay = _Relay();
+    await _page(tester, login: _login, founder: _pass(kind: 'plus', ended: true), relay: relay, extra: plus());
+    await tester.tap(find.byKey(const Key('plan-get-plus')));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(relay.calls, isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(founderUpgradeKey('c1')), isNull);
+  });
+
+  testWidgets('with Plus already on this phone the tap is the yes: no screen, the Home moves', (tester) async {
+    final relay = _Relay()..upgradeAnswer = FounderUpgradeResult.taken;
+    await _page(tester,
+        pro: ProStatus.unlocked, login: _login, founder: _pass(kind: 'plus', ended: true), relay: relay,
+        extra: plus(kind: ProKind.plus));
+    // Opening the page moves nothing by itself.
+    expect(relay.calls, isEmpty);
+    await tester.tap(find.byKey(const Key('plan-get-plus')));
+    await tester.pumpAndSettle();
+    expect(relay.calls, ['upgrade']);
+    expect(find.text('Your Plus already runs another home.'), findsOneWidget);
+    expect(find.byKey(const Key('remote-pass-ended')), findsOneWidget);
+  });
+
+  testWidgets('the relay refusing for any other reason: said, and the Home stays as it was', (tester) async {
+    final relay = _Relay()..upgradeAnswer = FounderUpgradeResult.hasPlan;
+    await _page(tester,
+        pro: ProStatus.unlocked, login: _login, founder: _pass(kind: 'plus', ended: true), relay: relay,
+        extra: plus(kind: ProKind.plus));
+    await tester.tap(find.byKey(const Key('plan-get-plus')));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't bring this home back. Try again later."), findsOneWidget);
+  });
+
+  // Finding 1 of the Plus review: where Plus is sold, nothing sells Pro.
+  group('the Play build without Plus says Plus, never Pro or "one payment"', () {
+    testWidgets('the steps and the ways, before anything is bought', (tester) async {
+      await _page(tester, extra: plus());
+      expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      expect(find.byKey(const Key('remote-way-own')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('remote-steps')), matching: find.text('ZigDash Plus')), findsOneWidget);
+      expect(find.text('By the month or the year'), findsOneWidget);
+      expect(find.textContaining('Part of Plus.'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('remote-see-pro')), matching: find.text('See Plus')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 8);
+    });
+
+    testWidgets('away from home', (tester) async {
+      await _page(tester, connected: false, extra: plus());
+      expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+    });
+
+    testWidgets('with the Engine missing', (tester) async {
+      await _page(tester, phase: HubEnginePhase.notInstalled, extra: plus());
+      expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+    });
+
+    testWidgets('a sale on the one-time Pro is never drawn there', (tester) async {
+      await _page(tester,
+          offer: ProOffer(
+              price: '€4.79',
+              priceMicros: 4790000,
+              fullPriceMicros: 7990000,
+              currency: 'EUR',
+              percent: 40,
+              ends: _now.add(const Duration(days: 400))),
+          extra: plus());
+      expect(find.text('By the month or the year'), findsOneWidget);
+      expect(find.textContaining('€'), findsNothing);
+      expectNoProWords(tester, atLeast: 8);
+    });
+
+    testWidgets('the setup refused for want of a purchase', (tester) async {
+      final relay = _Relay()..setUpAnswers = [RemoteSetupResult.noPro];
+      await _page(tester, pro: ProStatus.unlocked, relay: relay, extra: plus());
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      expect(find.text('Remote control is part of Plus.'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+    });
+
+    testWidgets("a founder's pass in its last days: Plus keeps the Home", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))), founderOffered: true, extra: plus());
+      expect(find.textContaining('ZigDash Plus keeps remote control and Chat'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('founder-get-pro')), matching: find.text('Get Plus')), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets("a founder's pass that ended: Plus brings the Home back", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ends: _now.subtract(const Duration(days: 3)), ended: true), founderOffered: true,
+          extra: plus());
+      expect(find.textContaining('ZigDash Plus brings remote control and Chat back'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets('Play names an owner a moment after the start: the ended line then says Pro, as its button does',
+        (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.subtract(const Duration(days: 3)), ended: true),
+          founderOffered: true, relay: _Relay(), extra: plus());
+      expect(find.textContaining('ZigDash Plus brings remote control and Chat back'), findsOneWidget);
+      ProviderScope.containerOf(tester.element(find.byType(RemoteScreen))).read(proKindProvider.notifier).state =
+          ProKind.owner;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('ZigDash Pro brings remote control and Chat back'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('founder-use-pro')), matching: find.text('Use Pro for this Home')),
+          findsOneWidget);
+    });
+
+    testWidgets("a founder's pass that ended, with no date", (tester) async {
+      await _page(tester,
+          login: _login, founder: FounderStatus(kind: 'founder', ended: true, fetchedAt: _now), founderOffered: true,
+          extra: plus());
+      expect(find.text("Your founder's pass ended. ZigDash Plus brings remote control and Chat back, with nothing to set up again."),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets("a founder's Home that was removed: Set up with Plus", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ended: true, deleted: true), founderOffered: true, relay: _Relay(), extra: plus());
+      expect(find.descendant(of: find.byKey(const Key('remote-set-up-with-pro')), matching: find.text('Set up with Plus')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 3);
+    });
+
+    testWidgets("with Plus on this phone, a founder's Home: Use Plus for this Home, and the question says Plus",
+        (tester) async {
+      final relay = _Relay();
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))),
+          founderOffered: true, relay: relay, extra: plus(kind: ProKind.plus));
+      expect(find.descendant(of: find.byKey(const Key('founder-use-pro')), matching: find.text('Use Plus for this Home')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+      await tester.tap(find.byKey(const Key('founder-use-pro')));
+      await tester.pumpAndSettle();
+      expect(find.text('Use your Plus purchase for this Home?'), findsOneWidget);
+      expect(find.textContaining('move to your Plus purchase'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('founder-use-pro-ok')), matching: find.text('Use Plus for this Home')),
+          findsOneWidget);
+      expectNoProWords(tester, atLeast: 6);
+      await tester.tap(find.byKey(const Key('founder-use-pro-ok')));
+      await tester.pumpAndSettle();
+      expect(relay.calls, ['upgrade']);
+      expect(find.text('This home is back on.'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets('the question alone, asked by the Play build without Plus', (tester) async {
+      await tester.pumpWidget(ProviderScope(
+        overrides: plus(),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) =>
+                TextButton(onPressed: () => confirmFounderUpgrade(context), child: const Text('ask')),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('ask'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Use your Plus purchase for this Home?'), findsOneWidget);
+      expectNoProWords(tester, atLeast: 4);
+    });
+
+    testWidgets('an owner of Pro keeps reading Pro where it says what they own', (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))),
+          founderOffered: true, relay: _Relay(), extra: plus(kind: ProKind.owner));
+      expect(find.textContaining('ZigDash Pro keeps remote control and Chat'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('founder-use-pro')));
+      await tester.pumpAndSettle();
+      expect(find.text('Use your Pro purchase for this Home?'), findsOneWidget);
+    });
+
+    // The mirror: a build that sells Pro (the App Store's, foss) is untouched.
+    testWidgets('where Pro is sold, the steps and the ways say what they always said', (tester) async {
+      await _page(tester, price: null);
+      expectShown(tester, 'ZigDash Pro');
+      expectShown(tester, 'One payment, no monthly fee');
+      expectShown(tester, "Through ZigDash's encrypted relay. No VPN, nothing to open on your router. Part of Pro.");
+      expectShown(tester, 'See Pro');
+    });
+
+    testWidgets("where Pro is sold, a founder's pass in its last days names Pro", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ends: _now.add(const Duration(days: 3))), founderOffered: true);
+      expectShown(tester, 'ZigDash Pro keeps remote control and Chat, with nothing to set up again.');
+      expectShown(tester, 'Get Pro');
+    });
+
+    testWidgets("where Pro is sold, a removed founder's Home says Set up with Pro", (tester) async {
+      await _page(tester,
+          login: _login, founder: _pass(ended: true, deleted: true), founderOffered: true, relay: _Relay());
+      expectShown(tester, 'Set up with Pro');
+    });
+
+    testWidgets('where Pro is sold, an ended pass and the question name Pro', (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, founder: _pass(ends: _now.subtract(const Duration(days: 3)), ended: true),
+          founderOffered: true, relay: _Relay());
+      expectShown(tester, 'ZigDash Pro brings remote control and Chat back');
+      await tester.tap(find.byKey(const Key('founder-use-pro')));
+      await tester.pumpAndSettle();
+      expectShown(tester, 'Use your Pro purchase for this Home?');
+      expectShown(tester, 'A purchase covers one Home.');
+      expectShown(tester, 'Use Pro for this Home');
+    });
+  });
+
+  testWidgets("an owner of Pro is never asked to get Plus: the Home moves to the purchase they have", (tester) async {
+    final relay = _Relay();
+    await _page(tester,
+        pro: ProStatus.unlocked, login: _login, founder: _pass(kind: 'plus', ended: true), relay: relay,
+        extra: plus(kind: ProKind.owner));
+    expect(find.text('Get Plus'), findsNothing);
+    expect(find.descendant(of: find.byKey(const Key('plan-get-plus')), matching: find.text('Use Pro for this Home')),
+        findsOneWidget);
+    await tester.tap(find.byKey(const Key('plan-get-plus')));
+    await tester.pumpAndSettle();
+    expect(relay.calls, ['upgrade']);
+    expect(find.text('This Home now runs on your Pro purchase.'), findsOneWidget);
+  });
+
+  testWidgets('a move that was asked for and lost is tried again on the next visit', (tester) async {
+    final relay = _Relay();
+    await _page(tester,
+        pro: ProStatus.unlocked, login: _login, founder: _pass(kind: 'plus', ended: true), relay: relay,
+        prefs: {founderUpgradeKey('c1'): true},
+        secure: {'remote_founder::c1': jsonEncode(_pass(kind: 'plus', ended: true).toJson())},
+        extra: plus(kind: ProKind.plus));
+    expect(relay.calls, ['upgrade']);
+  });
+
+  testWidgets('a plus Home that runs is never moved, even with a move remembered', (tester) async {
+    final relay = _Relay();
+    await _page(tester,
+        pro: ProStatus.unlocked, login: _login, founder: _pass(kind: 'plus'), relay: relay,
+        prefs: {founderUpgradeKey('c1'): true},
+        secure: {'remote_founder::c1': jsonEncode(_pass(kind: 'plus').toJson())},
+        extra: plus(kind: ProKind.plus));
+    expect(relay.calls, isEmpty);
+  });
+
+  testWidgets('outside the Play build (a phone that joined the Home): the text, and nothing to buy', (tester) async {
+    await _page(tester,
+        login: _login,
+        founder: _pass(kind: 'plus', ended: true),
+        extra: [proPlusBuildProvider.overrideWithValue(false)]);
+    expect(find.text('Your plan ended. Everything is kept until May 15, 2027.'), findsOneWidget);
+    expect(find.byKey(const Key('plan-get-plus')), findsNothing);
+    expect(find.byKey(const Key('founder-get-pro')), findsNothing);
+  });
+}
+
 void main() {
+  group('a Home on Plus', _plusTests);
   _appStoreTests();
   group('what the page shows', () {
     RemoteState of({
@@ -758,10 +1141,11 @@ void main() {
     expect(sink.sent, ['remote {step: opened, pro: yes, open: door/unfit}']);
   });
 
-  testWidgets('a Zigbee2MQTT-page home gets its own words', (tester) async {
-    await _page(tester, home: _home(transport: ConnectionTransport.z2mPage));
-    expect(find.textContaining("Zigbee2MQTT's own page"), findsOneWidget);
-    expect(find.textContaining('Home Assistant'), findsNothing);
+  // plus-all-z2m.md §3: remote control fits a page home.
+  testWidgets('a Zigbee2MQTT-page home is offered remote control', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked, home: _home(transport: ConnectionTransport.z2mPage));
+    expect(find.byKey(const Key('remote-unfit')), findsNothing);
+    expect(find.byKey(const Key('remote-on')), findsOneWidget);
   });
 
   testWidgets('a home that got in before the fix keeps the way out', (
@@ -1320,6 +1704,176 @@ void main() {
       );
       expect(relay.calls, isEmpty);
       expect(find.byKey(const Key('founder-use-pro')), findsOneWidget);
+    });
+  });
+  // docs/design/plus-all-z2m.md §1 (the ok wait) and §3 (the screen).
+  group('page and Home Assistant homes', () {
+    Connection page() => _home(transport: ConnectionTransport.z2mPage).copyWith(port: 8080);
+    Connection ha() => _home(transport: ConnectionTransport.homeAssistant)
+        .copyWith(host: 'http://192.168.1.20:8123', port: 8123);
+    const seen = <String, Object>{haZ2mSeenKey: <String>['c1']};
+    EngineReport hub({bool? remote = false}) => EngineReport(
+        version: '4.0.0', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: const [], stoppedSelf: false, at: null,
+        remoteConnected: remote);
+    const notReached = "Couldn't reach the hub. Tap Reconnect hub.";
+
+    testWidgets('a Home Assistant home with Zigbee2MQTT seen is offered remote control', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, home: ha(), prefs: seen);
+      expect(find.byKey(const Key('remote-unfit')), findsNothing);
+      expect(find.byKey(const Key('remote-on')), findsOneWidget);
+    });
+
+    testWidgets('a Home Assistant home with none seen is not, and says so', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, home: ha());
+      expect(find.byKey(const Key('remote-unfit')), findsOneWidget);
+      expect(find.byKey(const Key('remote-on')), findsNothing);
+    });
+
+    testWidgets('Turn on, and the hub did not answer: on, with the way to reach it', (tester) async {
+      final relay = _Relay()..setUpAnswers = [RemoteSetupResult.hubNotReached];
+      final sink = await _page(tester, pro: ProStatus.unlocked, home: page(), relay: relay, report: hub(remote: null));
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      expect(find.text('Remote control is on'), findsOneWidget);
+      expect(find.text(notReached), findsOneWidget);
+      expect(find.byKey(const Key('remote-on')), findsNothing);
+      expect(find.byKey(const Key('remote-off')), findsOneWidget);
+      expect(sink.sent.last, 'remote {step: turned_on}');
+      // A second try can't run into "home in use": nothing asks again.
+      expect(relay.calls, ['setUp startOver=false']);
+    });
+
+    testWidgets("a founder's code, and the hub did not answer: on, the field cleared and closed", (tester) async {
+      final relay = _Relay()..redeemAnswer = FounderRedeemResult.hubNotReached;
+      await _page(tester, home: page(), founderOffered: true, relay: relay, report: hub(remote: null));
+      await tester.tap(find.byKey(const Key('founder-code-ask')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('founder-code')), 'ZD-7K3M-Q9AB-X2');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('founder-code-use')));
+      await tester.pumpAndSettle();
+      expect(relay.calls, ['redeem ZD-7K3M-Q9AB-X2']);
+      expect(find.text('Remote control is on'), findsOneWidget);
+      expect(find.text(notReached), findsOneWidget);
+      expect(find.byKey(const Key('founder-code')), findsNothing);
+      expect(find.byKey(const Key('founder-code-use')), findsNothing);
+      expect(find.byKey(const Key('remote-notice')), findsOneWidget);
+    });
+
+    testWidgets('Reconnect hub, and the hub did not answer: said, and it can be tapped again', (tester) async {
+      final relay = _Relay()..reconnectAnswer = RemoteSetupResult.hubNotReached;
+      await _page(tester, pro: ProStatus.unlocked, home: page(), login: _login, relay: relay, report: hub());
+      await tester.tap(find.byKey(const Key('remote-reconnect-hub')));
+      await tester.pumpAndSettle();
+      expect(find.text(notReached), findsOneWidget);
+      relay.reconnectAnswer = RemoteSetupResult.ready;
+      await tester.tap(find.byKey(const Key('remote-reconnect-hub')));
+      await tester.pumpAndSettle();
+      expect(find.text(notReached), findsNothing);
+      expect(relay.calls, ['reconnectHub', 'reconnectHub']);
+    });
+
+    testWidgets('Reconnect hub follows "at home", not "not on the relay"', (tester) async {
+      // A broker home on its own remote address: the key may not go there.
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, report: hub(), atHome: false, endpoint: MqttEndpoint.remote,
+          home: _home(remoteHost: '100.64.0.1'));
+      expect(find.byKey(const Key('remote-hub-status')), findsOneWidget);
+      expect(find.byKey(const Key('remote-reconnect-hub')), findsNothing);
+    });
+
+    testWidgets('a Home Assistant home on its https address away: Reconnect hub is there', (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, report: hub(), endpoint: MqttEndpoint.remote, prefs: seen,
+          home: ha().copyWith(remoteHost: const Value('https://ha.example.com')));
+      expect(find.byKey(const Key('remote-reconnect-hub')), findsOneWidget);
+    });
+
+    testWidgets('a Home Assistant home at home: through Home Assistant, its address as it is, '
+        'with no second port and no word of a broker', (tester) async {
+      await _page(tester, home: ha(), prefs: seen);
+      expect(find.text('At home, through Home Assistant at http://192.168.1.20:8123'), findsOneWidget);
+      expect(find.textContaining(':8123:'), findsNothing);
+      expect(find.textContaining('straight to your broker'), findsNothing);
+    });
+
+    testWidgets("a page home at home: through Zigbee2MQTT's page, host and port, no word of a broker", (tester) async {
+      await _page(tester, home: page());
+      expect(find.text("At home, through Zigbee2MQTT's page at 192.168.1.10:8080"), findsOneWidget);
+      expect(find.textContaining('straight to your broker'), findsNothing);
+    });
+
+    for (final (name, home, prefs) in [
+      ('a page home', page(), const <String, Object>{}),
+      ('a Home Assistant home', ha(), seen),
+    ]) {
+      testWidgets('$name has no "Your own address" row; the relay row stays', (tester) async {
+        await _page(tester, home: home, prefs: prefs);
+        expect(find.byKey(const Key('remote-way-own')), findsNothing);
+        // One way left: the title that counts two is gone with the row.
+        expect(find.text('Two ways to reach home from away'), findsNothing);
+        expect(find.text('Remote control'), findsWidgets);
+        expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      });
+
+      testWidgets('$name not at home: "Turn Remote on at home", with no broker named', (tester) async {
+        await _page(tester, pro: ProStatus.unlocked, home: home, prefs: prefs, atHome: false);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('remote-at-home-first'))).data,
+          'Turn Remote on at home',
+        );
+        expect(find.byKey(const Key('remote-on')), findsNothing);
+      });
+
+      testWidgets('$name: Turn on refused as not at home says the same', (tester) async {
+        final relay = _Relay()..setUpAnswers = [RemoteSetupResult.notAtHome];
+        await _page(tester, pro: ProStatus.unlocked, home: home, prefs: prefs, relay: relay, report: hub(remote: null));
+        await tester.tap(find.byKey(const Key('remote-on')));
+        await tester.pumpAndSettle();
+        expect(find.text('Turn Remote on at home'), findsOneWidget);
+        expect(find.text('Remote control is on'), findsNothing);
+      });
+    }
+
+    testWidgets('a home on its broker reads as before, away and in its own-address row', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, atHome: false);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('remote-at-home-first'))).data,
+        'Turn this on at home, connected to your broker.',
+      );
+      expect(find.byKey(const Key('remote-way-own')), findsOneWidget);
+    });
+
+    Future<void> turnOff(WidgetTester tester, {required bool viaPage, required bool told, Connection? home}) async {
+      final relay = _Relay()..hubTold = told;
+      final mgr = _DoorMgr(viaPage ? _Door() : null);
+      await _page(tester,
+          pro: ProStatus.unlocked, home: home ?? page(), login: _login, relay: relay, report: hub(remote: true),
+          extra: [mqttManagerProvider.overrideWith((ref, _) async => mgr)]);
+      // The home's connection is there, as wherever the screen is open.
+      final scope = ProviderScope.containerOf(tester.element(find.byType(RemoteScreen)));
+      await scope.read(mqttManagerProvider('c1').future);
+      await tester.tap(find.byKey(const Key('remote-off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+      await tester.pumpAndSettle();
+      expect(relay.calls, contains('turnOff everywhere=true'));
+    }
+
+    testWidgets("Turn off on a page home whose Engine did not answer: \"The hub will stop by itself\"", (tester) async {
+      await turnOff(tester, viaPage: true, told: false);
+      expect(find.text('The hub will stop by itself'), findsOneWidget);
+      expect(find.text('Remote control is on'), findsNothing);
+    });
+
+    testWidgets('Turn off on a page home whose Engine said ok: nothing more is said', (tester) async {
+      await turnOff(tester, viaPage: true, told: true);
+      expect(find.text('The hub will stop by itself'), findsNothing);
+    });
+
+    testWidgets('Turn off on a broker home that was not told reads as before', (tester) async {
+      await turnOff(tester, viaPage: false, told: false, home: _home());
+      expect(find.text('The hub will stop by itself'), findsNothing);
     });
   });
 }

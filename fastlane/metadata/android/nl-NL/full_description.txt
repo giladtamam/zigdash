@@ -12,7 +12,7 @@ HET DASHBOARD BOUWT ZICHZELF
 • Kamers en scènes, plus eigen MQTT-tegels voor al het andere op je broker.
 
 GESCHIEDENIS
-• Temperaturen, stroom en deuren over dagen, vastgelegd door ZigDash Engine op je hub, ook als je telefoon uit staat. Vandaag is gratis; 7 en 30 dagen zitten in Pro, met 14 dagen gratis proberen.
+• Temperaturen, stroom en deuren over dagen, vastgelegd door ZigDash Engine op je hub, ook als je telefoon uit staat. Vandaag is gratis; 7 en 30 dagen zitten in Plus.
 
 AUTOMATISERINGEN OP JE HUB
 • "Als de deur opengaat, gaat de ganglamp aan." ZigDash Engine voert je regels uit in Zigbee2MQTT, dus ze werken met je telefoon uit en zonder internet. Drie per huis zijn gratis.
@@ -21,7 +21,7 @@ ALARMEN
 • Lekkage, rook, een open deur of een bijna lege batterij: een melding op elke telefoon van het huis, ook als ZigDash dicht is, end-to-end versleuteld vanaf je hub.
 
 WANDTABLET
-• Een wandscherm met klok en kioskvergrendeling, gratis. Pro voegt metingen op de klok, wakker worden bij beweging, een nachtschema en alarmen toe.
+• Een wandscherm met klok en kioskvergrendeling, gratis. Plus voegt metingen op de klok, wakker worden bij beweging, een nachtschema en alarmen toe.
 
 ZONDER DE APP TE OPENEN
 • Widgets op je startscherm, snelle-instellingentegels en de apparaatbediening van Android.
@@ -30,7 +30,7 @@ HUBBACK-UP
 • Elke dag een kopie van de instellingen van Zigbee2MQTT, het Zigbee-netwerk en de apparaatnamen, bewaard op je telefoon, om een gewiste hub terug te zetten.
 
 BEDIENING OP AFSTAND
-• Bedien je huis overal via de versleutelde ZigDash-relay: één keer betalen, geen abonnement, geen port forwarding of VPN. Huizen die via Home Assistant verbinden werken onderweg overal waar je Home Assistant-adres werkt.
+• Bedien je huis overal via de versleutelde ZigDash-relay, met ZigDash Plus: geen port forwarding of VPN. Huizen die via Home Assistant verbinden werken onderweg overal waar je Home Assistant-adres werkt.
 
 HULP IN DE APP
 • Een assistent beantwoordt vragen over tegels, apparaten en automatiseringen in het Nederlands, en een mens is één tik verder.
@@ -44,6 +44,6 @@ WAT JE NODIG HEBT
 • Zigbee2MQTT, in Home Assistant, op een SMLIGHT-hub, een Raspberry Pi of in Docker. Automatiseringen en geschiedenis vragen Zigbee2MQTT 2.4 of nieuwer.
 • ZHA (de ingebouwde Zigbee van Home Assistant) wordt niet ondersteund.
 
-ZigDash Pro is één betaling: geschiedenis over dagen, onbeperkte automatiseringen, de wandtablet-extra's en bediening op afstand. Wat vandaag gratis is, blijft gratis.
+ZigDash Plus is een maand- of jaarabonnement met 7 dagen gratis proberen: geschiedenis over dagen, onbeperkte automatiseringen, de wandtablet-extra's en bediening op afstand. Wat vandaag gratis is, blijft gratis. Heb je Pro al gekocht? Je houdt alles.
 
 In het Nederlands, Duits, Engels, Frans, Hebreeuws, Italiaans, Noors, Pools, Portugees, Russisch, Spaans, Tsjechisch en Zweeds.

@@ -13,6 +13,7 @@ import '../pro/pro.dart';
 import '../pro/pro_trial.dart';
 import '../pro/pro_screen.dart';
 import '../history/app_history_recorder.dart';
+import '../../mqtt/providers/not_page_provider.dart';
 import '../dashboards/wall_sensors.dart';
 import '../devices/device_profile.dart';
 import '../devices/devices_providers.dart';
@@ -147,7 +148,7 @@ class WallDisplaySheet extends ConsumerWidget {
                             WallIdleShow.readings,
                             proOpen
                                 ? l10n.wallIdleShowReadings
-                                : '${l10n.wallIdleShowReadings} · ${l10n.proBadge}',
+                                : '${l10n.wallIdleShowReadings} · ${(plusSoldIn(context) ? l10n.plusBadge : l10n.proBadge)}',
                           ),
                         (WallIdleShow.black, l10n.wallIdleShowBlack),
                       ])
@@ -184,15 +185,18 @@ class WallDisplaySheet extends ConsumerWidget {
           if (ref.watch(proLockedProvider)) const _ProNote(),
           // History without Node-RED (2.9.1): a wall tablet that stays open
           // is the natural recorder.
-          SwitchListTile(
-            secondary: const Icon(Icons.timeline),
-            title: Text(l10n.wallRecordHistory),
-            subtitle: Text(l10n.wallRecordHistorySubtitle),
-            value: ref.watch(historyRecordHereProvider(connectionId)),
-            onChanged: (on) => ref
-                .read(historyRecordHereProvider(connectionId).notifier)
-                .set(on),
-          ),
+          // Not through Zigbee2MQTT's page: this device has no broker to
+          // record to there (the hub records).
+          if (notPage(ref, connectionId))
+            SwitchListTile(
+              secondary: const Icon(Icons.timeline),
+              title: Text(l10n.wallRecordHistory),
+              subtitle: Text(l10n.wallRecordHistorySubtitle),
+              value: ref.watch(historyRecordHereProvider(connectionId)),
+              onChanged: (on) => ref
+                  .read(historyRecordHereProvider(connectionId).notifier)
+                  .set(on),
+            ),
           const Divider(height: 24),
           SwitchListTile(
             secondary: const Icon(Icons.lock_outline),
@@ -408,10 +412,10 @@ class _ProNote extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final buy = ref.watch(proPurchaseProvider);
+    final buy = ref.watch(proBuyableProvider) ? true : null;
     return ListTile(
       leading: const Icon(Icons.workspace_premium_outlined),
-      title: Text(l10n.wallProNote),
+      title: Text(plusSoldIn(context) ? l10n.plusWallNote : l10n.wallProNote),
       trailing: TextButton(
         onPressed: buy == null
             ? null
@@ -470,7 +474,7 @@ class _MotionSection extends ConsumerWidget {
     };
     final title = open
         ? l10n.wallMotionTitle
-        : '${l10n.wallMotionTitle} · ${l10n.proBadge}';
+        : '${l10n.wallMotionTitle} · ${(plusSoldIn(context) ? l10n.plusBadge : l10n.proBadge)}';
     return ListTile(
       leading: const Icon(Icons.directions_walk),
       enabled: open,
@@ -524,7 +528,7 @@ class _AlarmsSection extends ConsumerWidget {
           title: Text(
             open
                 ? l10n.wallAlarmsTitle
-                : '${l10n.wallAlarmsTitle} · ${l10n.proBadge}',
+                : '${l10n.wallAlarmsTitle} · ${(plusSoldIn(context) ? l10n.plusBadge : l10n.proBadge)}',
           ),
           subtitle: Text(l10n.wallAlarmsSubtitle),
           value: open && alarms.on,
@@ -575,7 +579,7 @@ class _NightSection extends ConsumerWidget {
           title: Text(
             open
                 ? l10n.wallNightTitle
-                : '${l10n.wallNightTitle} · ${l10n.proBadge}',
+                : '${l10n.wallNightTitle} · ${(plusSoldIn(context) ? l10n.plusBadge : l10n.proBadge)}',
           ),
           subtitle: Text(l10n.wallNightSubtitle),
           value: open && night.on,

@@ -46,7 +46,11 @@
 // build. It stays dormant, subscribed to zigdash/chat/clients/+ only, until a
 // Chat client is linked; see the top of that part.
 //
-// This file is BUILT from hub/src/engine.js and hub/src/chat.js by hub/build.mjs. Edit the sources.
+// The page door (docs/design/plus-all-z2m.md §1): hub/src/door.js, appended last,
+// serves a home that is connected through Zigbee2MQTT's page. This file only
+// tells it what passes (doorSee).
+//
+// This file is BUILT from hub/src/engine.js, gates.js, people.js, chat.js and door.js by hub/build.mjs. Edit the sources.
 //
 // Safety: Zigbee2MQTT has no crash guard, so every callback and timer here is wrapped.
 // After three caught errors within an hour the engine stops running rules (a flag file
@@ -54,7 +58,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.15.0';
+const ENGINE_VERSION = '3.20.0';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
@@ -372,6 +376,7 @@ class ZigDashEngine {
     } catch (_) {}
     // 3.1.7: an away phone sees the Engine's state and last runs too.
     const topic = `${ROOT}/${PREFIX}/${sub}`;
+    this.doorSee(topic, payload);
     if (remoteMirrored(topic)) {
       this.mirrored.set(topic, String(payload));
       this.remoteForward(topic, String(payload));
@@ -412,6 +417,12 @@ class ZigDashEngine {
     if (typeof this.publishGates === 'function') this.publishGates(true, true);
     this.publishState();
   }
+
+  /**
+   * A row of the page door's list passed (hub/src/door.js replaces this: it
+   * keeps the row for the next hello and tells the pages that are open).
+   */
+  doorSee(_topic, _payload) {}
 
   publishRecent() { this.publish('recent', JSON.stringify(this.recent), true); }
 
@@ -473,7 +484,10 @@ class ZigDashEngine {
       try { await this.mqtt.unsubscribe(filter); } catch (_) {}
     }
     for (const [name, def] of Object.entries(FLOWS)) {
-      if (this.flowState[name].active) this.publishFull(def.heartbeat, 'offline', true, true);
+      if (this.flowState[name].active) {
+        this.publishFull(def.heartbeat, 'offline', true, true);
+        this.doorSee(def.heartbeat, 'offline');
+      }
     }
     this.stopRemote();
     this.publish('state', '', true);
@@ -489,6 +503,8 @@ class ZigDashEngine {
         !this.mirrored.has(data.topic)) {
       this.mirrored.set(data.topic, String(data.message));
       this.remoteForward(data.topic, String(data.message));
+      // The last runs from before a restart are in the page door's snapshot too.
+      if (data.topic === `${ROOT}/${PREFIX}/recent`) this.doorSee(data.topic, data.message);
       return;
     }
     this.flowInput(data.topic, data.message);
@@ -504,6 +520,7 @@ class ZigDashEngine {
         else this.mirrored.delete(data.topic);
         this.remoteForward(data.topic, String(data.message || ''));
       }
+      this.doorSee(data.topic, data.message);
       if (!data.message) {
         this.rules.delete(id);
         delete this.unknown[id];
@@ -514,6 +531,7 @@ class ZigDashEngine {
       }
       this.publishState();
     } else if (sub === 'meta') {
+      this.doorSee(data.topic, data.message);
       this.meta = data.message ? JSON.parse(data.message) : {};
     } else if (sub === 'control') {
       const cmd = data.message ? JSON.parse(data.message).cmd : null;
@@ -599,8 +617,15 @@ class ZigDashEngine {
 
   /** A message on zigdash/<flow>/...: a flow input, or a heartbeat from a Node-RED copy. */
   flowInput(topic, message) {
+    if (topic === `${ROOT}/history/config`) this.doorSee(topic, message);
     for (const [name, def] of Object.entries(FLOWS)) {
       if (topic === def.heartbeat) {
+        // The page door: another recorder's beat. Never the retained copy
+        // from before this start, nor our own beat coming back (flowPublish
+        // told the door already).
+        const f = this.flowState[name];
+        const now = Date.now();
+        if (now - f.startedAt >= OWN_ECHO_MS && !(f.active && now - f.ownAt < OWN_ECHO_MS)) this.doorSee(topic, message);
         this.onHeartbeat(name, message);
         continue;
       }
@@ -667,7 +692,10 @@ class ZigDashEngine {
     const f = this.flowState[flowName];
     if (!f.active || !m || typeof m.topic !== 'string') return;
     const heartbeat = m.topic === FLOWS[flowName].heartbeat;
-    if (heartbeat) f.ownAt = Date.now();
+    if (heartbeat) {
+      f.ownAt = Date.now();
+      this.doorSee(m.topic, m.payload);
+    }
     this.publishFull(m.topic, m.payload === undefined ? '' : m.payload, m.retain === true || m.retain === 'true', heartbeat);
   }
 

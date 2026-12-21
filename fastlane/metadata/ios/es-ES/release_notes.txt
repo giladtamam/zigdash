@@ -1,7 +1,6 @@
-• Mapa de red: mira cómo llegan tus dispositivos Zigbee al hub, quién habla a través de quién y qué enlaces son débiles (Dispositivos › ⋯ › Mapa de red). Compártelo como imagen con el botón de compartir de arriba. Funciona con Zigbee2MQTT, directamente o a través de Home Assistant.
-• Puertas: un nuevo interruptor «Pulsar con un toque» en la página de la puerta, para una puerta sin sensor que abre, para y cierra con el mismo botón. Desactivado por defecto; cada teléfono elige por sí mismo.
-• Puertas: un botón Zigbee SONOFF SNZB-01P ya puede pulsar una puerta, como respaldo de tu teléfono. Añádelo en casa en Ajustes de la puerta › Botones. El historial muestra qué botón pulsó.
-• People está ahora en la página de cada puerta: toca el nombre de la puerta en su mosaico y luego People para invitar a alguien, aprobar un teléfono nuevo o ver quién puede abrir tus puertas.
-• People para casas más grandes: la búsqueda encuentra personas, invitaciones y enlaces por nombre, y «12» encuentra los pisos 12 y 112, así que pon el piso primero, como «12 Dana». La lista sigue siendo rápida con 200 personas, y el paso del código tiene «Enviar un código nuevo».
-• ¿Has cerrado sesión en este teléfono? Ajustes › Acceso a puertas te vuelve a conectar. Y si aún no se puede compartir ninguna de tus puertas, Invitar te dice ahora qué arreglar en lugar de enviar una invitación que no abre ninguna puerta.
-• Si compartes datos de uso anónimos, ZigDash ahora también cuenta cuándo se abre la página de un dispositivo, solo con el tipo de dispositivo, nunca cuál.
+• People es más sencillo: al aceptar una invitación por correo, ese teléfono entra al momento.
+• Un teléfono que espera aprobación vuelve a comprobarlo solo y tiene el botón «Comprobar de nuevo».
+• «Invitar» comprueba primero que se pueda compartir alguna de tus puertas.
+• La configuración de la puerta te avisa antes de que un cambio haga que una puerta deje de abrirse con People. Cambiar el nombre de una puerta o añadir un botón ya no lo provoca.
+• «Añadir a un panel» está ahora en la página de la puerta, en Ajustes de la puerta.
+• VoiceOver encuentra cada cosa en su sitio, también en el iPad y con el iPhone en horizontal.

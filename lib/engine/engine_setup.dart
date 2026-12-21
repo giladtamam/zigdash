@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 
 import '../core/router/routes.dart';
 import '../core/analytics/analytics.dart';
+import '../mqtt/page_door.dart';
+import '../mqtt/providers/mqtt_manager_provider.dart' show mqttManagerProvider;
+import 'automation.dart' show Automation;
 import 'engine_installer.dart';
 import 'engine_providers.dart';
 import 'engine_status.dart';
@@ -34,13 +37,16 @@ enum EngineSetup {
 ///
 /// 3.6.2: [onChecked] runs once the hub answered; [abandoned] is asked
 /// after the hub check (the user chose this phone meanwhile, or left);
-/// [failedWhy] hears why it failed; rules waiting for the Engine are
+/// [failedWhy] hears why it failed ([installedNoDoor] too when, on a page
+/// home, the install was answered and its door did not open); rules waiting
+/// for the Engine are
 /// asked about before the install ([confirmWaitingRules]).
 Future<EngineSetup> ensureEngine(BuildContext context, WidgetRef ref, String connectionId,
     {EngineFrom from = EngineFrom.automations,
     VoidCallback? onChecked,
     bool Function()? abandoned,
-    void Function(EngineWhy why)? failedWhy}) async {
+    void Function(EngineWhy why)? failedWhy,
+    VoidCallback? installedNoDoor}) async {
   final rules = WaitingRulesWatch(ref, connectionId);
   try {
     final check = await checkEngine(ref, connectionId);
@@ -54,20 +60,39 @@ Future<EngineSetup> ensureEngine(BuildContext context, WidgetRef ref, String con
       return EngineSetup.failed;
     }
     if (view.installed) return EngineSetup.ready;
-    if (view.phase != HubEnginePhase.notInstalled) {
+    // A page home's Engine from before the page door is updated directly.
+    final update = view.phase == HubEnginePhase.needsUpdate;
+    if (view.phase != HubEnginePhase.notInstalled && !update) {
       if (context.mounted) context.go(Routes.homeAutomations(connectionId));
       return EngineSetup.needsUser;
     }
-    final waiting = await rules.rules();
-    if (!context.mounted || !await confirmWaitingRules(context, ref, connectionId, waiting)) {
-      return EngineSetup.cancelled;
+    if (!update) {
+      // On a page home the rules can't be read before the Engine is there:
+      // nothing to ask about, and no 2 s wait for it. A home not known to
+      // be one keeps the wait.
+      // Asked of the connection the hub check just used: nothing is opened
+      // or read for it.
+      final manager = mqttManagerProvider(connectionId);
+      final viaPage = ref.exists(manager) && (ref.read(manager).valueOrNull?.config.viaZ2mPage ?? false);
+      final waiting = viaPage ? const <Automation>[] : await rules.rules();
+      if (!context.mounted || !await confirmWaitingRules(context, ref, connectionId, waiting)) {
+        return EngineSetup.cancelled;
+      }
     }
     if (!context.mounted) return EngineSetup.cancelled;
     ref.read(analyticsProvider).track(EngineEvent(EngineStep.installTapped, z2m: view.hub?.version, from: from));
     try {
       final installer = await ref.read(engineInstallerProvider(connectionId).future);
       final source = await ref.read(engineSourceProvider.future);
-      final (answer, _) = await installer.install(source);
+      var (answer, _) = await installer.install(source);
+      // On a page home the Engine is there only once its door is open.
+      final door = installer.pageDoor;
+      if (answer == HubAnswer.ok && door != null && await pageDoorSettled(door) != PageDoorState.open) {
+        answer = HubAnswer.noAnswer;
+        // Counted as no answer, but not the same to the caller: the save
+        // was taken, and the Engine that is there has no door.
+        installedNoDoor?.call();
+      }
       if (!context.mounted) return answer == HubAnswer.ok ? EngineSetup.ready : EngineSetup.failed;
       ref.read(analyticsProvider).track(EngineEvent(
           answer == HubAnswer.ok ? EngineStep.installed : EngineStep.failed,

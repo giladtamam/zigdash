@@ -274,7 +274,7 @@ class _ShortcutAppBridgeState extends ConsumerState<ShortcutAppBridge> {
   /// after a newer one (a gate would be back in the widgets).
   Future<void> _shareIos() async {
     final l10n = _l10n;
-    if (l10n == null) return;
+    if (l10n == null || !mounted) return;
     if (_sharingIos) {
       _shareIosAgain = true;
       return;

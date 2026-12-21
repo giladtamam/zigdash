@@ -236,13 +236,19 @@ EOF
 # as connected), and the People key is loaded. Unlike presence_check, a failed
 # docker exec, or an answer that isn't the expected JSON, fails it. Defined
 # here, run after (g). Its reason is left in $why.
+# ZigDash Plus (docs/design/pro-subscription.md): while `plus` is true the plan
+# key must be loaded, and last_plan_sweep_ok (ms: the last hourly sweep in which
+# Google Play answered for every plan that was due) must be less than 24 hours
+# old. The verifier's log window here is 6 minutes, so this is the only check of
+# the sweep. With PLUS=off (`plus` false), or a verifier from before Plus (no
+# such fields), nothing of it is checked.
 verifier_check() {
   if ! json=$(timeout 20 docker exec "$verifier" node cli.mjs health check --json 2>/dev/null); then
     why="Its health check could not be run (docker exec $verifier node cli.mjs health check)."
     return 1
   fi
   why=$(printf '%s' "$json" | timeout 20 python3 -c '
-import json, re, sys
+import json, re, sys, time
 NAMES = {
     "admin": "the broker admin client (new Homes and phones)",
     "svc": "the People relay client (gate presses)",
@@ -262,6 +268,15 @@ down = [] if d["db"] else ["its database does not answer"]
 down += ["%s is not connected to the broker" % NAMES.get(k, "MQTT client " + k) for k, v in mqtt.items() if not v]
 if not d["people_key"]:
     down.append("the People key is not loaded")
+if d.get("plus") is True:
+    if d.get("plan_key") is not True:
+        down.append("the plan key is not loaded (PLAN_KEY_FILE): every Plus request answers 503 and no plan is checked")
+    swept = d.get("last_plan_sweep_ok")
+    age = time.time() - swept / 1000 if type(swept) in (int, float) else None
+    if age is None:
+        down.append("it does not say when the Plus plans were last checked with Google Play")
+    elif age > 24 * 3600:
+        down.append("Google Play has not answered for every Plus plan in a sweep for %d hours: renewals and ended plans are not read, and a plus Home is switched off 3 days after its paid end (docker logs, lines with: sweep: the plan of Home)" % (age // 3600))
 if d["ok"] and not down:
     sys.exit(0)
 text = "; ".join(down) or "its health check says not ok"
