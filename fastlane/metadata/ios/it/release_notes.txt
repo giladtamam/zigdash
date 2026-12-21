@@ -1,7 +1,6 @@
-• Mappa della rete: guarda come i tuoi dispositivi Zigbee raggiungono l'hub, chi comunica attraverso chi e quali collegamenti sono deboli (Dispositivi › ⋯ › Mappa della rete). Condividila come immagine con il pulsante di condivisione in alto. Funziona con Zigbee2MQTT, direttamente o tramite Home Assistant.
-• Cancelli: un nuovo interruttore «Premi con un tocco» nella pagina del cancello, per un cancello senza sensore che si apre, si ferma e si chiude con lo stesso pulsante. Disattivato per impostazione predefinita; ogni telefono sceglie per sé.
-• Cancelli: un pulsante Zigbee SONOFF SNZB-01P ora può premere un cancello, come riserva del telefono. Aggiungilo a casa in Impostazioni del cancello › Pulsanti. La cronologia mostra quale pulsante ha premuto.
-• People ora è nella pagina di ogni cancello: tocca il nome del cancello sul suo riquadro, poi People, per invitare qualcuno, approvare un nuovo telefono o vedere chi può aprire i tuoi cancelli.
-• People per case più grandi: la ricerca trova persone, inviti e link per nome, e «12» trova gli appartamenti 12 e 112, quindi metti l'appartamento per primo, come «12 Dana». L'elenco resta veloce anche con 200 persone, e il passaggio del codice ha «Invia un nuovo codice».
-• Disconnesso su questo telefono? Impostazioni › Accesso ai cancelli ti fa accedere di nuovo. E se nessuno dei tuoi cancelli può ancora essere condiviso, Invita ora ti dice cosa sistemare invece di inviare un invito che non apre nessun cancello.
-• Se condividi dati di utilizzo anonimi, ZigDash ora conta anche quando si apre la pagina di un dispositivo, solo con il tipo di dispositivo, mai quale.
+• People è più semplice: accettando un invito via email, quel telefono entra subito.
+• Un telefono in attesa di approvazione ricontrolla da solo e ha il pulsante «Controlla di nuovo».
+• «Invita» controlla prima che almeno uno dei tuoi cancelli si possa condividere.
+• La configurazione del cancello ti avvisa prima che una modifica impedisca al cancello di aprirsi con People. Rinominare un cancello o aggiungere un pulsante non lo impedisce più.
+• «Aggiungi a una dashboard» ora è nella pagina del cancello, in Impostazioni del cancello.
+• VoiceOver trova ogni cosa al suo posto, anche su iPad e con l'iPhone in orizzontale.

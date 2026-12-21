@@ -1,0 +1,6 @@
+• People made simpler: accepting an email invite now lets that phone in at once.
+• A phone waiting for approval checks again by itself, and has a "Check again" button.
+• "Invite" first checks that one of your gates can be shared.
+• Gate setup warns you before a change stops a gate from opening for People. Renaming a gate or adding a button no longer stops it.
+• "Add to a dashboard" is now on the gate's page, in Gate settings.
+• VoiceOver finds everything in its place, also on an iPad and when the iPhone is held sideways.

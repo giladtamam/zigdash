@@ -25,6 +25,7 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		BA0E139461386D75F09C5575 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2312619B6B9B2A60AE085703 /* PrivacyInfo.xcprivacy */; };
+		BA0E139461386D75F09C5576 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2312619B6B9B2A60AE085704 /* PrivacyInfo.xcprivacy */; };
 		BAB9BE371BFD01CA1E6D0DE5 /* ZigDashWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A09016305B8CEC341EB76E10 /* ZigDashWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5474E6B5982A2266E38287A /* ProBilling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35291AF8B9EBAD0AD6ECE4B /* ProBilling.swift */; };
 		F6239BB0560FD9D77BC3AA6B /* ServiceFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 840F6466C32E3C09788810DE /* ServiceFinder.swift */; };
@@ -82,6 +83,7 @@
 		1AD38A7C047940C5792814DF /* Debug-foss.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Debug-foss.xcconfig"; path = "Flutter/Debug-foss.xcconfig"; sourceTree = "<group>"; };
 		216FBD64E5AED98E2FA32981 /* MiniMqtt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MiniMqtt.swift; sourceTree = "<group>"; };
 		2312619B6B9B2A60AE085703 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		2312619B6B9B2A60AE085704 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		25E41F37ECAEF40EEB870853 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
 		2690130EE9B5880C49BDC8B8 /* Pods-RunnerTests.release-foss.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release-foss.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release-foss.xcconfig"; sourceTree = "<group>"; };
 		27DD432037C945CAA72E66BE /* Pods-Runner.profile-appstore.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile-appstore.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile-appstore.xcconfig"; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 				81A6B916C6F3F0AE304014C8 /* DeviceWidget.swift */,
 				1031C35274CF11342AF98AA5 /* Info.plist */,
 				84C894DCA45FBF4745030442 /* ZigDashWidgets.entitlements */,
+				2312619B6B9B2A60AE085704 /* PrivacyInfo.xcprivacy */,
 			);
 			name = ZigDashWidgets;
 			path = ZigDashWidgets;
@@ -426,6 +429,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BA0E139461386D75F09C5576 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

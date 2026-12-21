@@ -53,6 +53,11 @@ final class AppChannel {
       // ios_widgets.dart: the widgets' data and the direct Homes' passwords.
       WidgetStore.defaults.set(args?["data"] as? String, forKey: WidgetStore.dataKey)
       WidgetStore.setPasswords((args?["passwords"] as? [String: String]) ?? [:])
+      // Builds up to 162 were signed without the App Group, so their copy is
+      // in the app's own preferences, where a deleted home would stay.
+      let own = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Preferences/\(WidgetStore.group).plist")
+      try? FileManager.default.removeItem(at: own)
       WidgetCenter.shared.reloadAllTimelines()
       result(nil)
     case "findServices":

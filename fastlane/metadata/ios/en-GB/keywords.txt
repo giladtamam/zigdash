@@ -1,0 +1,1 @@
+mqtt,z2m,hub,dashboard,switch,plug,remote,lamp,controller,control,gateway,thermostat,bulb,smart,home
