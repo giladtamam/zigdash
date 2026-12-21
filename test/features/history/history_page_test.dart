@@ -145,6 +145,7 @@ Future<_Rig> _pump(
   Widget home, {
   void Function(FakeZ2mPage page)? hub,
   String? source,
+  bool sourceFails = false,
   Map<String, Object> prefs = const {},
   List<Override> more = const [],
   MqttManager Function(FakeZ2mPage page)? manager,
@@ -179,7 +180,9 @@ Future<_Rig> _pump(
         mqttManagerProvider.overrideWith((ref, _) async => mgr),
         homeBaseTopicProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
         automationsProvider.overrideWith((ref, _) => Stream.value(const <Automation>[])),
-        engineSourceProvider.overrideWith((ref) async => source ?? doorEngineSource('4.0.0')),
+        engineSourceProvider.overrideWith(
+          (ref) async => sourceFails ? throw StateError('no source') : source ?? doorEngineSource('4.0.0'),
+        ),
         proTrialNowProvider.overrideWithValue(() => _now),
         // A build where the local trial is offered (Play, before Plus).
         proTrialOfferedProvider.overrideWithValue(true),
@@ -442,6 +445,44 @@ void main() {
       await tester.tap(find.text('Set up on the hub'));
       await _settle(tester, rounds: 9);
       expect(rig.page.engine, isNotNull);
+    });
+
+    _test("set up, and the save is never answered: \"Couldn't reach the hub. Try again.\", the set-up stays", (
+      tester,
+    ) async {
+      final rig = await _pump(tester, _sheet, hub: (page) => page.answersSave = false);
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      await tester.tap(find.text('Set up on the hub'));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 1);
+      }
+      // The page stayed connected, with no door (no Engine).
+      expect(rig.mgr.isConnected, isTrue);
+      expect(rig.mgr.doorState, PageDoorState.noDoor);
+      expect(rig.page.engine, isNull);
+      expect(find.byKey(const Key('history-needs-broker')), findsNothing);
+      expect(find.text('Set up on the hub'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.bySubtype<FilledButton>()).onPressed, isNotNull);
+      expect(_marked(tester), isNull);
+      expect(rig.sink.sent.where((e) => e.startsWith('history_setup')).single, contains('failed'));
+    });
+
+    _test('set up, and Zigbee2MQTT refuses the save: the broker text, no set-up button', (tester) async {
+      final rig = await _pump(tester, _sheet, hub: (page) => page.refusesSave = true);
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      await tester.tap(find.text('Set up on the hub'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 1);
+      }
+      expect(rig.page.engine, isNull);
+      expect(find.byKey(const Key('history-needs-broker')), findsOneWidget);
+      expect(find.text('Set up on the hub'), findsNothing);
+      expect(find.text("Couldn't reach the hub. Try again."), findsNothing);
+      expect(_marked(tester), isNull);
     });
 
     _test('set up, and the Engine installed has no door: the broker text, History not marked on', (
@@ -732,6 +773,66 @@ void main() {
       await tester.tap(find.byKey(const Key('history-on-turn-on')));
       await _settle(tester, rounds: 9);
       expect(rig.page.engine, isNotNull);
+    });
+
+    _test('add-ons allowed from the card: no 2 s wait for rules before the restart', (tester) async {
+      final rig = await _pump(
+        tester,
+        _card,
+        hub: (page) => page
+          ..externalJs = false
+          ..refresh(),
+      );
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('history-on-turn-on')));
+      await tester.pump(const Duration(seconds: 3));
+      await _settle(tester);
+      // The card was built just now: its rules watch is as young as the tap.
+      await tester.tap(find.byKey(const Key('history-on-allow')));
+      await _settle(tester, rounds: 9);
+      expect(rig.page.received.map((f) => f.$1), contains('bridge/request/options'));
+    });
+
+    _test('a day asked and given back before the page was reached: connecting reads nothing', (tester) async {
+      late FakeZ2mPage thePage;
+      final rig = await _pump(
+        tester,
+        const SizedBox(),
+        hub: (page) {
+          thePage = page;
+          _recording(page);
+          page.broker[_dayTopic(_now)] = _record(21);
+        },
+        // Not connected yet: a view opens and gives up first.
+        manager: (page) => page.manager(id: _id),
+      );
+      expect(rig.mgr.isConnected, isFalse);
+      expect(rig.mgr.pageDoor, isNull);
+      final sub = rig.mgr.subscribe(_dayTopic(_now)).listen((_) {});
+      unawaited(sub.cancel());
+      rig.mgr.unsubscribe(_dayTopic(_now));
+      // Inside the 3 s a left subscription is otherwise kept for.
+      unawaited(rig.mgr.connect());
+      await tester.pump();
+      await _settle(tester);
+      expect(rig.mgr.isConnected, isTrue);
+      expect(rig.mgr.doorState, PageDoorState.open);
+      expect(thePage.gets, isEmpty);
+    });
+
+    _test("the install throws before it is sent: \"Couldn't reach the hub. Try again.\", not the broker text", (
+      tester,
+    ) async {
+      final rig = await _pump(tester, _card, sourceFails: true);
+      await _turnOn(tester);
+      expect(rig.mgr.isConnected, isTrue);
+      expect(rig.mgr.doorState, PageDoorState.noDoor);
+      expect(rig.page.engine, isNull);
+      expect(find.text("Couldn't reach the hub. Try again."), findsOneWidget);
+      expect(find.byKey(const Key('history-on-broker')), findsNothing);
+      expect(find.byKey(const Key('history-on-turn-on')), findsOneWidget);
+      expect(_marked(tester), isNull);
     });
 
     _test("the save is never answered: \"Couldn't reach the hub. Try again.\", not the broker text", (tester) async {

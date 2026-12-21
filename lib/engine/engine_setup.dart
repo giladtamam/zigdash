@@ -37,13 +37,16 @@ enum EngineSetup {
 ///
 /// 3.6.2: [onChecked] runs once the hub answered; [abandoned] is asked
 /// after the hub check (the user chose this phone meanwhile, or left);
-/// [failedWhy] hears why it failed; rules waiting for the Engine are
+/// [failedWhy] hears why it failed ([installedNoDoor] too when, on a page
+/// home, the install was answered and its door did not open); rules waiting
+/// for the Engine are
 /// asked about before the install ([confirmWaitingRules]).
 Future<EngineSetup> ensureEngine(BuildContext context, WidgetRef ref, String connectionId,
     {EngineFrom from = EngineFrom.automations,
     VoidCallback? onChecked,
     bool Function()? abandoned,
-    void Function(EngineWhy why)? failedWhy}) async {
+    void Function(EngineWhy why)? failedWhy,
+    VoidCallback? installedNoDoor}) async {
   final rules = WaitingRulesWatch(ref, connectionId);
   try {
     final check = await checkEngine(ref, connectionId);
@@ -86,6 +89,9 @@ Future<EngineSetup> ensureEngine(BuildContext context, WidgetRef ref, String con
       final door = installer.pageDoor;
       if (answer == HubAnswer.ok && door != null && await pageDoorSettled(door) != PageDoorState.open) {
         answer = HubAnswer.noAnswer;
+        // Counted as no answer, but not the same to the caller: the save
+        // was taken, and the Engine that is there has no door.
+        installedNoDoor?.call();
       }
       if (!context.mounted) return answer == HubAnswer.ok ? EngineSetup.ready : EngineSetup.failed;
       ref.read(analyticsProvider).track(EngineEvent(
