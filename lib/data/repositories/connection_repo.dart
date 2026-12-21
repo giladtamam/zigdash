@@ -174,9 +174,14 @@ final connectionsStreamProvider = StreamProvider<List<Connection>>((ref) {
   return ref.watch(connectionRepoProvider).watchAll();
 });
 
+/// One stored home. Read again whenever the stored homes change: an edited
+/// home (its address, or broker instead of Zigbee2MQTT's page) used to stay
+/// as it was first read until ZigDash restarted, and so did everything that
+/// follows its connection type, the remote door among them.
 final connectionByIdProvider = FutureProvider.family<Connection?, String>((
   ref,
   id,
 ) {
+  ref.watch(connectionsStreamProvider);
   return ref.watch(connectionRepoProvider).getById(id);
 });
