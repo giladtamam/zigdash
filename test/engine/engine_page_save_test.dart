@@ -278,6 +278,29 @@ void main() {
       await _end(tester, rig);
     });
 
+    testWidgets('the socket closes after the install, before the door answers: "didn\'t answer", '
+        'never "need your MQTT broker"', (tester) async {
+      // The new Engine is on the hub and its hello is out when the page's
+      // socket drops: that says nothing about the Engine.
+      final rig = await _pump(tester, _editor, hub: (p) => p.onEngine = (e) => e.answersHello = false);
+      await _makeAndSave(tester);
+      await tester.tap(find.byKey(const Key('engine-sheet-install')));
+      await _settle(tester);
+      expect(rig.page.extensions, contains(engineExtensionName));
+      expect(rig.mgr.doorState, PageDoorState.waiting);
+      expect(find.byKey(const Key('engine-sheet-close')), findsNothing);
+      rig.page.dropClients();
+      await _settle(tester, rounds: 3);
+      expect(find.textContaining("Zigbee2MQTT didn't answer"), findsOneWidget);
+      expect(find.text('Automations need your MQTT broker'), findsNothing);
+      expect(find.textContaining(_savedNotRunning), findsNothing);
+      await tester.tap(find.byKey(const Key('engine-sheet-close')));
+      await tester.pumpAndSettle();
+      expect(rig.onBroker, isEmpty);
+      expect(find.byKey(const Key('auto-save')), findsOneWidget);
+      await _end(tester, rig);
+    });
+
     testWidgets('a save that never gets its ok frees the sheet within 5 s', (tester) async {
       final rig = await _pump(tester, _editor, hub: (p) => p.onEngine = (e) => e.answersOk = false);
       await _makeAndSave(tester);
