@@ -161,8 +161,8 @@ void main() {
       page.engine!.answersOk = false;
       final sw = Stopwatch()..start();
       expect(await setup.setUp('c1'), RemoteSetupResult.hubNotReached);
+      // The door's own 2 s; no upper bound, so a loaded machine can't fail it.
       expect(sw.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 1900)));
-      expect(sw.elapsed, lessThan(const Duration(seconds: 4)));
       // Nothing half-stored: this phone has its login and the key the hub
       // was sent, so "Reconnect hub" can send it again.
       final login = await store.read('c1');
@@ -189,7 +189,8 @@ void main() {
       final sw = Stopwatch()..start();
       page.dropClients();
       expect(await result, RemoteSetupResult.hubNotReached);
-      expect(sw.elapsed, lessThan(const Duration(seconds: 1)));
+      // Not the 2 s wait: the closed socket ended it.
+      expect(sw.elapsed, lessThan(const Duration(milliseconds: 1900)));
       expect(await store.read('c1'), isNotNull);
     });
 

@@ -167,13 +167,26 @@ class MqttManager {
     _homeProbeSoon = [for (final d in homeProbeSoon) Timer(d, _probeHome)];
   }
 
+  /// Whether a TCP answer from the home's own address means "at home". A
+  /// broker's does, as ever. A Home Assistant or Zigbee2MQTT-page address
+  /// that is not a home address (Nabu Casa, a tunnel) answers TCP from
+  /// anywhere, also while it refuses the sign-in: such a home would leave
+  /// the relay at every probe and land on it again.
+  bool get _homeOnlyAtHome {
+    if (!config.notBroker) return true;
+    final at = homeTcpAddress(config);
+    return at != null && isHomeAddress(at.host);
+  }
+
   Future<void> _probeHome() async {
     final probe = _homeProbe;
     if (probe == null) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
-    // A Home Assistant address that doesn't parse is never probed.
+    // A Home Assistant address that doesn't parse is never probed, nor one
+    // that answers from anywhere ([_homeOnlyAtHome]).
     final at = homeTcpAddress(config);
-    if (at == null || !await probe(at.host, at.port)) return;
+    if (at == null || !_homeOnlyAtHome) return;
+    if (!await probe(at.host, at.port)) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
     _log('home answers: leaving the relay');
     _dropDeadConnection();
@@ -716,7 +729,9 @@ class MqttManager {
     }());
     Timer? gate;
     if (relay != null && ladder.isNotEmpty) {
-      if (_relayAtOnce(_attemptNetwork)) {
+      // On mobile data the home's own address can't answer, unless it is
+      // one that answers from anywhere: that one keeps its head start.
+      if (_relayAtOnce(_attemptNetwork) && _homeOnlyAtHome) {
         startRelay();
       } else {
         var tcpUp = false;

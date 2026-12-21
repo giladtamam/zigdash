@@ -95,7 +95,7 @@ class HomeSettingsScreen extends ConsumerWidget {
               ),
               // 3.4.4: not for a home the relay can't serve, unless a
               // remote login is stored here: then it is the way to remove it.
-              if (ref.watch(remoteFitsProvider(home.id)) ||
+              if (remoteFits(home, ref.watch(haZ2mSeenProvider)) ||
                   ref.watch(remoteHomeProvider(home.id)).valueOrNull != null)
                 ListTile(
                   key: const Key('home-remote'),

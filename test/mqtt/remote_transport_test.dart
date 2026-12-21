@@ -18,20 +18,26 @@ import 'package:zigdash/mqtt/relay_link.dart';
 import 'package:zigdash/remote/remote_home.dart';
 
 class _Client extends mc.MqttClient {
-  _Client(this.host, {required this.ok}) : super.withPort(host, 'id', 1883);
+  _Client(this.host, {required this.ok, this.after = Duration.zero}) : super.withPort(host, 'id', 1883);
 
   final String host;
   final bool ok;
+
+  /// How long the connect takes.
+  final Duration after;
   final _status = mc.MqttClientConnectionStatus();
   bool disconnectCalled = false;
 
   @override
-  Future<mc.MqttClientConnectionStatus?> connect([String? u, String? p]) =>
-      Future.sync(() {
-        if (!ok) throw Exception('connection refused');
-        _status.state = mc.MqttConnectionState.connected;
-        return _status;
-      });
+  Future<mc.MqttClientConnectionStatus?> connect([String? u, String? p]) {
+    mc.MqttClientConnectionStatus answer() {
+      if (!ok) throw Exception('connection refused');
+      _status.state = mc.MqttConnectionState.connected;
+      return _status;
+    }
+
+    return after == Duration.zero ? Future.sync(answer) : Future.delayed(after, answer);
+  }
 
   @override
   mc.MqttClientConnectionStatus? get connectionStatus => _status;
@@ -75,11 +81,16 @@ class _RelayClient extends _Client implements RelayLink {
 
 final _login = RemoteHome(homeId: 'h', url: 'wss://r/mqtt', username: 'u', password: 'p', key: Uint8List(32));
 
-BrokerConfig _cfg(ConnectionTransport transport, String host, {int port = 8080}) => BrokerConfig(
+BrokerConfig _cfg(
+  ConnectionTransport transport,
+  String host, {
+  int port = 8080,
+  MqttProtocol protocol = MqttProtocol.ws,
+}) => BrokerConfig(
   id: 'conn-1',
   host: host,
   port: port,
-  protocol: MqttProtocol.ws,
+  protocol: protocol,
   transport: transport,
   relay: _login,
 );
@@ -87,13 +98,16 @@ BrokerConfig _cfg(ConnectionTransport transport, String host, {int port = 8080})
 /// Clients as they are asked for: the home's own address answers when
 /// [home], the relay always.
 class _Fleet {
-  _Fleet({required this.home});
+  _Fleet({required this.home, this.homeTakes = Duration.zero});
   bool home;
+
+  /// How long the home's own address takes to answer.
+  final Duration homeTakes;
   final made = <_Client>[];
 
   mc.MqttClient call(BrokerConfig c, String id, {String? host}) {
     final h = host ?? c.host;
-    final client = h == relayCandidateHost ? _RelayClient(h) : _Client(h, ok: home);
+    final client = h == relayCandidateHost ? _RelayClient(h) : _Client(h, ok: home, after: homeTakes);
     made.add(client);
     return client;
   }
@@ -193,6 +207,106 @@ void main() {
         expect(probed, ['192.168.1.10:8080']);
         m.dispose();
         async.flushMicrotasks();
+      });
+    });
+  });
+
+  // An address that answers TCP from anywhere (Nabu Casa, a tunnel, a page
+  // behind a public name) says nothing about being at home.
+  group('a home whose own address answers from anywhere', () {
+    for (final (name, config) in [
+      ('Home Assistant over https', _cfg(ConnectionTransport.homeAssistant, 'https://ha.example.com')),
+      ('a page over wss', _cfg(ConnectionTransport.z2mPage, 'z2m.example.com', protocol: MqttProtocol.wss)),
+    ]) {
+      test('$name, on mobile data: its slower sign-in is not raced by the relay', () {
+        fakeAsync((async) {
+          final fleet = _Fleet(home: true, homeTakes: const Duration(seconds: 3));
+          final m = MqttManager(
+            config: config,
+            password: '',
+            clientFactory: fleet.call,
+            homeProbe: (h, p) async => true,
+          );
+          m.noteNetwork(NetworkKind.mobile);
+          m.connect();
+          async.elapse(const Duration(seconds: 4));
+          expect(m.activeEndpoint, MqttEndpoint.local);
+          expect([for (final c in fleet.made) c.host], [config.host]);
+          m.dispose();
+          async.flushMicrotasks();
+        });
+      });
+
+      test('$name, refusing the sign-in: the relay after it, and no leaving the relay every minute', () {
+        fakeAsync((async) {
+          var probes = 0;
+          final fleet = _Fleet(home: false);
+          final m = MqttManager(
+            config: config,
+            password: '',
+            clientFactory: fleet.call,
+            homeProbe: (h, p) async {
+              probes++;
+              return true; // TCP answers, as it does from anywhere
+            },
+          );
+          m.noteNetwork(NetworkKind.mobile);
+          m.connect();
+          async.elapse(const Duration(seconds: 2));
+          expect(m.activeEndpoint, MqttEndpoint.relay);
+          final made = fleet.made.length;
+          final relay = fleet.made.last;
+          probes = 0;
+          async.elapse(const Duration(minutes: 5));
+          expect(probes, 0);
+          expect(relay.disconnectCalled, isFalse);
+          expect(fleet.made, hasLength(made));
+          expect(m.activeEndpoint, MqttEndpoint.relay);
+          m.dispose();
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    test('a Home Assistant home at a home address, on mobile data: the relay at once, as a broker home', () {
+      fakeAsync((async) {
+        final fleet = _Fleet(home: true, homeTakes: const Duration(seconds: 3));
+        final m = MqttManager(
+          config: _cfg(ConnectionTransport.homeAssistant, 'http://192.168.1.20:8123'),
+          password: '',
+          clientFactory: fleet.call,
+          homeProbe: (h, p) async => false,
+        );
+        m.noteNetwork(NetworkKind.mobile);
+        m.connect();
+        async.flushMicrotasks();
+        expect(m.activeEndpoint, MqttEndpoint.relay);
+        m.dispose();
+        async.elapse(const Duration(seconds: 4));
+      });
+    });
+
+    test('a broker on a public name is raced and probed as it always was', () {
+      fakeAsync((async) {
+        var probes = 0;
+        final fleet = _Fleet(home: true, homeTakes: const Duration(seconds: 3));
+        final m = MqttManager(
+          config: _cfg(ConnectionTransport.mqtt, 'mqtt.example.com', port: 1883, protocol: MqttProtocol.tcp),
+          password: '',
+          clientFactory: fleet.call,
+          homeProbe: (h, p) async {
+            probes++;
+            return false;
+          },
+        );
+        m.noteNetwork(NetworkKind.mobile);
+        m.connect();
+        async.flushMicrotasks();
+        expect(m.activeEndpoint, MqttEndpoint.relay, reason: 'at once on mobile data');
+        async.elapse(const Duration(seconds: 61));
+        expect(probes, greaterThan(0), reason: 'asked whether home answers');
+        m.dispose();
+        async.elapse(const Duration(seconds: 4));
       });
     });
   });

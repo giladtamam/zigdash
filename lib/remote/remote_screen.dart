@@ -25,6 +25,7 @@ import 'founder.dart';
 import 'founder_ui.dart';
 import 'remote_phones.dart';
 import 'remote_setup.dart';
+import 'z2m_seen.dart';
 
 /// Step 1 of remote control, ZigDash Engine on the hub, as far as this
 /// phone can tell right now.
@@ -442,7 +443,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
     // The yes was for one setup: once this phone has a login (set up, a
     // founder's code, or restored), a later setup asks again.
     if (on) _startOver = false;
-    final fits = home != null && ref.watch(remoteFitsProvider(id));
+    final fits = home != null && remoteFits(home, ref.watch(haZ2mSeenProvider));
 
     // A home that can't use the relay: say so, and keep the way out for
     // one that got in before 3.4.4.

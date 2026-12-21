@@ -6,7 +6,8 @@ import '../../core/l10n/l10n_ext.dart';
 import '../../core/review/review_prompt_controller.dart';
 import '../../data/database/tables/connections.dart';
 import '../../data/repositories/connection_repo.dart';
-import '../../remote/remote_setup.dart' show remoteFitsProvider, remoteHomeProvider;
+import '../../remote/remote_setup.dart' show remoteFits, remoteHomeProvider;
+import '../../remote/z2m_seen.dart';
 import '../onboarding/demo_service.dart' show isDemoConnection;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
@@ -52,7 +53,7 @@ final saleCardLineProvider = Provider.autoDispose.family<SaleCardLine?, String>(
     if (!paired.hasValue || paired.value != null) return null;
     // Remote control where it fits; a Home Assistant home with no
     // Zigbee2MQTT seen (ZHA) keeps its own line.
-    if (ref.watch(remoteFitsProvider(connectionId))) return SaleCardLine.remote;
+    if (remoteFits(home, ref.watch(haZ2mSeenProvider))) return SaleCardLine.remote;
     return transportOf(home.transport) == ConnectionTransport.homeAssistant
         ? SaleCardLine.homeAssistant
         : null;
