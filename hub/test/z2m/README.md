@@ -39,3 +39,12 @@ The mock sends one frame per gesture, nothing while the button is held, on relea
 - double-click timing;
 - a real restart;
 - range from the car.
+
+# The page and the page door (docs/design/plus-all-z2m.md, stages 0 and 1)
+
+`run.sh` also builds two tests from Zigbee2MQTT's own `test/extensions/frontend.test.ts` setup (that version's mocks of the web socket and the broker; the `frontend` extension, `mqtt.ts` and the event bus are the real ones):
+
+- `zigdash-page.body.ts` (6 cases, no Engine): what the page's socket carries. A frame on `zigdash/in` reaches extensions and is not published; a frame announced on the event bus under `bridge/` reaches the page and never the broker, the log or the replay.
+- `zigdash-door.body.ts` (7 cases, the built Engine in `external_extensions/`): hello, its cache and the ack; a removed rule and a retained `recent` from before a restart; an out frame causes no relay upload, no flow input and no second frame; `remote/set` never reaches `mqtt.publish` or a line above debug; a broker row is published once with `skipReceive` off and `skipLog` on, answered on its echo, and a later broker write is still heard; a stopped broker answers `err`; unknown topics and 64 KB. The mock broker is taught to hand back what Zigbee2MQTT is subscribed to, as a broker does.
+
+`door-get.broker.js` (8 cases) is the door's History get against a **real broker**: it starts two Mosquittos on 127.0.0.1 (ports 18931 open, 18932 with a login) in a temp folder and uses the `mqtt` module of the Zigbee2MQTT clone. Real time, about 7 s. It is skipped when `mosquitto` is not installed, and it is not part of CI's `hub/test/*.test.js`. The same door on a fake Zigbee2MQTT, which CI does run: `hub/test/door.test.js`.

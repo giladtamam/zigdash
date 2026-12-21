@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs zigdash-button.test.ts (a virtual SONOFF SNZB-01P) inside the real
-# Zigbee2MQTT, on its own test mocks. See README.md.
+# Runs zigdash-button.test.ts (a virtual SONOFF SNZB-01P), the page proof and
+# the page door inside the real Zigbee2MQTT, on its own test mocks, and the
+# door's History get against a real local Mosquitto. See README.md.
 #
 #   hub/test/z2m/run.sh                 # Zigbee2MQTT 2.13.0 (the hubs) and 2.14.4
 #   hub/test/z2m/run.sh 2.13.0          # one version
@@ -42,4 +43,12 @@ for tag in "${tags[@]}"; do
   (cd "$dir" && ZIGDASH_ENGINE="$repo/hub/zigdash-engine.js" ZIGDASH_FIXTURES="$fixtures" \
     env -u NODE_OPTIONS -u ZIGBEE2MQTT_DATA pnpm exec vitest run --config ./test/vitest.config.mts test/zigdash/)
   fixtures="" # the first version's capture is the app's
+  # The door's History get against a real broker (two Mosquittos on 127.0.0.1), with the
+  # mqtt.js this Zigbee2MQTT ships. Skipped where Mosquitto is not installed.
+  if command -v mosquitto >/dev/null && command -v mosquitto_passwd >/dev/null; then
+    (cd "$repo" && ZIGDASH_ENGINE="$repo/hub/zigdash-engine.js" ZIGDASH_MQTT="$dir/node_modules/mqtt" \
+      env -u NODE_OPTIONS -u ZIGBEE2MQTT_DATA node --test --test-timeout=30000 hub/test/z2m/door-get.broker.js)
+  else
+    echo "-- no mosquitto on the PATH: door-get.broker.js skipped"
+  fi
 done
