@@ -1,6 +1,6 @@
 # ZigDash — Privacy Policy
 
-**Effective date:** 21 December 2026 (ZigDash Plus, a subscription in the Google Play version, takes the place of the one-time ZigDash Pro for new buyers; for a subscriber's Home with Remote control the relay keeps the Google Play purchase token, encrypted, to ask Google Play whether the plan is still paid; replaces the policy of 15 December 2026)
+**Effective date:** 21 December 2026 (ZigDash Plus, a subscription in the Google Play version, takes the place of the one-time ZigDash Pro for new buyers; for a subscriber's Home with Remote control the relay keeps the Google Play purchase token, encrypted, to ask Google Play whether the plan is still paid; from 3.20, a Home reached through Zigbee2MQTT's page or through Home Assistant can turn Remote control on too; replaces the policy of 15 December 2026)
 
 ZigDash ("the app") is a client for controlling [Zigbee2MQTT](https://www.zigbee2mqtt.io/)
 devices through MQTT brokers that **you** configure. This policy explains what
