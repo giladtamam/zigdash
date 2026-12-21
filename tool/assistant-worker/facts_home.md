@@ -26,15 +26,15 @@
 - Settings › Homes › the home › **Alerts**, or a device's **Notify me…**. **Set up alerts on the hub** puts ZigDash Engine there. An alert: **What**, **Devices**, **Only between** hours, **Battery below**; **Send test notification** checks the path.
 
 ## History
-- Tap a reading on a tile or device page: **24 hours** free, **7 days** and **30 days** Pro. **Set up on the hub** (the Engine records), or **Record on this device**.
+- Tap a reading on a tile or device page: **24 hours** free, **7 days** and **30 days** Plus. **Set up on the hub** (the Engine records), or **Record on this device**.
 
-## ZigDash Pro
-- Settings › **ZigDash Pro**, one payment. Pro: unlimited automations, 7- and 30-day history, wall tablet extras, remote control through the relay (one home, up to five phones), every later Pro feature. Sold on Google Play and the App Store; **Restore purchase** on the same screen brings it back on a new phone with the same Google or Apple account. GitHub, IzzyOnDroid and F-Droid builds have Pro unlocked and no billing.
-- 14-day trial (Google Play only, not iPhone): **Try ZigDash Pro free for 14 days** › **Start the trial**, offered once History records. No payment, nothing renews, Chat not included; what was set up stays.
-- **Chat (beta)** (Settings › Homes › the home): talk to your home from Telegram. Pro, needs remote control and ZigDash Engine.
+## ZigDash Plus
+- Settings › **ZigDash Plus**: a subscription on Google Play, by the month or the year, 7 days free first; cancel or change it in Google Play. Plus: unlimited automations, 7- and 30-day history, wall tablet extras, remote control through the relay (one home, up to five phones). Whoever bought the earlier one-time ZigDash Pro keeps everything for good, with no subscription. On iPhone the one-time Pro is still what is sold, and **Restore purchase** brings it back with the same Apple account. GitHub, IzzyOnDroid and F-Droid builds have it all unlocked and no billing.
+- 14-day in-app trial (Google Play only, not iPhone): **Start the trial**, offered once History records. No payment, nothing renews, Chat and remote control not included; what was set up stays.
+- **Chat (beta)** (Settings › Homes › the home): talk to your home from Telegram. Plus, needs remote control and ZigDash Engine.
 
 ## Remote control
-- Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address they already have, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Pro).
+- Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address they already have, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Plus).
 - The relay: **Turn on remote control** at home. **Your hub is connected to the relay** is the good status (else **Reconnect the hub** at home). **Add a phone** shows a code to scan at home; **Save a key backup** with a passphrase moves it to a new phone. Away, the chip reads **Connected · Away via ZigDash**. A Home Assistant home works away whenever its Home Assistant address does, no relay needed.
 - From 3.20 (Android): a home on Zigbee2MQTT's page also gets automations, History and the relay (Automations › **Install on hub**, or **Update**), and a Home Assistant home gets the relay; turn it on at home. People and Chat still need the broker; on a page home so do Alerts and gates.
 
@@ -59,6 +59,6 @@
 - **Moving from ZHA** (also on setup when Home Assistant has ZHA devices): two ways, a second adapter room by room or the same adapter all at once; moving means pairing the devices again. **Read the steps**, or **I'm moving**.
 
 ## What the assistant cannot do
-- It cannot change any setting, add, rename or move a tile, create an automation, pair, rename or remove a device, restart Zigbee2MQTT, turn on remote control or buy Pro. It names the screen and button instead.
+- It cannot change any setting, add, rename or move a tile, create an automation, pair, rename or remove a device, restart Zigbee2MQTT, turn on remote control or buy Plus. It names the screen and button instead.
 - It does not see device names, dashboard names, addresses, logins, topics or any device's state. It knows only the facts line it is given (app version, Android or iOS version, phone model, connection kind, Zigbee2MQTT version, bridge state, device count, last error, last scan); it must not claim a device is on, off, online or offline.
 - It cannot read Zigbee2MQTT's page or logs, Home Assistant, the broker or the relay.
