@@ -5717,6 +5717,16 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'Hjemme, via Zigbee2MQTT-siden på $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'Hjemme, via Home Assistant på $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Borte, via din egen adresse $address';
   }
@@ -7793,4 +7803,41 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get plusTerms => 'Bruksvilkår';
+
+  @override
+  String get engineUpdateTitle => 'Oppdater ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Oppdater';
+
+  @override
+  String get remoteStepEngineUpdate => 'Oppdater Engine';
+
+  @override
+  String get remoteNeedsBroker => 'Her trenger fjernstyring MQTT-megleren din';
+
+  @override
+  String get alertsNeedBroker => 'Varsler trenger MQTT-megleren din';
+
+  @override
+  String get historyNeedsBroker => 'Historikk trenger MQTT-megleren din';
+
+  @override
+  String get remoteHubNotReached =>
+      'Nådde ikke huben. Trykk på Koble til huben igjen.';
+
+  @override
+  String get remoteOnAtHome => 'Slå på fjernstyring hjemme';
+
+  @override
+  String get remoteOffHubLater => 'Huben stopper av seg selv';
+
+  @override
+  String get historyLoadFailed => 'Kunne ikke laste historikken';
+
+  @override
+  String get historyHubNotReached => 'Nådde ikke huben. Prøv igjen.';
+
+  @override
+  String get historyAway => 'Historikken vises når du er hjemme';
 }

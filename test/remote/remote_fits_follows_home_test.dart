@@ -20,10 +20,12 @@ class _MemSecure implements SecureStore {
 
 // Found on a test phone, 2026-12-21: a home moved from Zigbee2MQTT's page to
 // its broker showed no remote door until ZigDash was closed and opened. The
-// stored home was read once and kept.
+// stored home was read once and kept. Since plus-all-z2m.md §3 a page home fits
+// by itself, so the home that doesn't fit at first is a Home Assistant one
+// with no Zigbee2MQTT seen.
 
 void main() {
-  test('a home edited from the page to its broker fits remote control without a restart', () async {
+  test('a home edited from Home Assistant to its broker fits remote control without a restart', () async {
     final db = AppDatabase.test(NativeDatabase.memory());
     addTearDown(db.close);
     final repo = ConnectionRepo(ConnectionDao(db), _MemSecure());
@@ -32,7 +34,7 @@ void main() {
 
     final id = await repo.create(
       name: 'My Home', host: '192.168.1.5', port: 8080,
-      protocol: MqttProtocol.tcp, transport: ConnectionTransport.z2mPage,
+      protocol: MqttProtocol.tcp, transport: ConnectionTransport.homeAssistant,
     );
     // Held for the whole test, as the dashboard holds it.
     final fits = <bool>[];

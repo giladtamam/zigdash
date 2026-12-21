@@ -378,6 +378,14 @@ class HomeGatesFollower {
     }
   }
 
+  /// The subscription was refused: no list can come, so nothing is waited
+  /// for (docs/design/plus-all-z2m.md §2b). Answers from the cache; the
+  /// burst is not complete.
+  void refused() {
+    if (_disposed) return;
+    _settle();
+  }
+
   void _onMessage(MqttRxMessage m) {
     final raw = GateTopics.ieeeOf(m.topic);
     if (_disposed || raw == null) return;

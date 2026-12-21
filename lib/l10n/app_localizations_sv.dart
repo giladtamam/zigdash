@@ -5723,6 +5723,16 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'Hemma, via Zigbee2MQTT-sidan på $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'Hemma, via Home Assistant på $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Borta, via din egen adress $address';
   }
@@ -7803,4 +7813,41 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get plusTerms => 'Användarvillkor';
+
+  @override
+  String get engineUpdateTitle => 'Uppdatera ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Uppdatera';
+
+  @override
+  String get remoteStepEngineUpdate => 'Uppdatera Engine';
+
+  @override
+  String get remoteNeedsBroker => 'Här behöver fjärrstyrning din MQTT-broker';
+
+  @override
+  String get alertsNeedBroker => 'Larm behöver din MQTT-broker';
+
+  @override
+  String get historyNeedsBroker => 'Historik behöver din MQTT-broker';
+
+  @override
+  String get remoteHubNotReached =>
+      'Kunde inte nå hubben. Tryck på Anslut hubben igen.';
+
+  @override
+  String get remoteOnAtHome => 'Slå på fjärrstyrning hemma';
+
+  @override
+  String get remoteOffHubLater => 'Hubben slutar av sig själv';
+
+  @override
+  String get historyLoadFailed => 'Kunde inte läsa in historiken';
+
+  @override
+  String get historyHubNotReached => 'Kunde inte nå hubben. Försök igen.';
+
+  @override
+  String get historyAway => 'Historiken visas när du är hemma';
 }

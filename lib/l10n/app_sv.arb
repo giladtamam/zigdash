@@ -1726,6 +1726,8 @@
   "haWhereOwnDomainHelp": "Adressen du öppnar Home Assistant med hemifrån, till exempel ha.example.com. Med en Cloudflare-tunnel är det värdnamnet du angav för Home Assistant i Cloudflare. Den fungerar överallt.",
   "remoteNowTitle": "Så når den här telefonen hemmet",
   "remoteNowHome": "Hemma, direkt till din broker på {address}",
+  "remoteNowHomePage": "Hemma, via Zigbee2MQTT-sidan på {address}",
+  "remoteNowHomeHa": "Hemma, via Home Assistant på {address}",
   "remoteNowOwn": "Borta, via din egen adress {address}",
   "remoteNowRelay": "Borta, via ZigDash relä",
   "remoteNowOffline": "Inte ansluten till ditt hem just nu",
@@ -2305,5 +2307,17 @@
   "plusTrialEndingTitle": "Din provperiod slutar om 2 dagar",
   "plusTrialAfterEnd": "Efteråt finns allt du ställt in kvar; vecko- och månadsvyerna och nya automationer utöver tre kräver Plus.",
   "plusChatFailPurchase": "Google Play bekräftar inget köp av ZigDash Plus för det här hemmet.",
-  "plusTerms": "Användarvillkor"
+  "plusTerms": "Användarvillkor",
+  "engineUpdateTitle": "Uppdatera ZigDash Engine",
+  "engineUpdateButton": "Uppdatera",
+  "remoteStepEngineUpdate": "Uppdatera Engine",
+  "remoteNeedsBroker": "Här behöver fjärrstyrning din MQTT-broker",
+  "alertsNeedBroker": "Larm behöver din MQTT-broker",
+  "historyNeedsBroker": "Historik behöver din MQTT-broker",
+  "remoteHubNotReached": "Kunde inte nå hubben. Tryck på Anslut hubben igen.",
+  "remoteOnAtHome": "Slå på fjärrstyrning hemma",
+  "remoteOffHubLater": "Hubben slutar av sig själv",
+  "historyLoadFailed": "Kunde inte läsa in historiken",
+  "historyHubNotReached": "Kunde inte nå hubben. Försök igen.",
+  "historyAway": "Historiken visas när du är hemma"
 }

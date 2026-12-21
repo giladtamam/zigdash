@@ -188,17 +188,27 @@ class HomeGateGuard {
     final follower = _follower!;
     final mgr = _mgr!;
     _listKnown = false;
+    var refused = false;
     try {
       await mgr.subscribedOn(GateTopics.gatesFilter).timeout(_cap);
       _acked = mgr.connectionGeneration == gen;
-    } catch (_) {
-      // The cap, or the broker refused: answer from the cache, confirm
-      // nothing.
+    } on TimeoutException {
+      // The cap: answer from the cache, confirm nothing.
       _acked = false;
+    } catch (_) {
+      // Refused (a page home has no gate list, a broker's ACL): the same,
+      // and no quiet time for copies that can't come, so a tap isn't
+      // delayed.
+      _acked = false;
+      refused = true;
     }
-    follower
-      ..quiet = _quietFor(mgr, _lanQuiet)
-      ..subscribed();
+    if (refused) {
+      follower.refused();
+    } else {
+      follower
+        ..quiet = _quietFor(mgr, _lanQuiet)
+        ..subscribed();
+    }
     await follower.settled;
     if (_generation == gen) _listKnown = true;
     if (!_listEnded.isClosed) _listEnded.add(null);

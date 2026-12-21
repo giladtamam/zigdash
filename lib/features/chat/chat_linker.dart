@@ -303,7 +303,7 @@ final chatRowStateProvider = Provider.autoDispose.family<ChatRowState, String>((
   final deleted = founder?.deleted ?? false;
   ChatRowState of(bool engineInstalled) => chatRowStateOf(
         offered: ref.watch(chatOfferedProvider),
-        fits: ref.watch(remoteFitsProvider(connectionId)),
+        fits: ref.watch(peopleFitsProvider(connectionId)),
         pro: ref.watch(proStatusProvider),
         remoteOn: !deleted && ref.watch(remoteHomeProvider(connectionId)).valueOrNull != null,
         engineInstalled: engineInstalled,

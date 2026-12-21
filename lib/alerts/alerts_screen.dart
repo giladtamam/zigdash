@@ -11,6 +11,7 @@ import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
 import '../features/devices/devices_providers.dart';
 import '../l10n/app_localizations.dart';
+import '../mqtt/providers/not_page_provider.dart';
 import 'alert_push.dart';
 import 'alerts_config.dart';
 import 'alerts_providers.dart';
@@ -88,6 +89,38 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // Before anything is watched. Not known yet which home this is (opened
+    // by a link before the homes are read): nothing is offered and nothing
+    // is subscribed.
+    if (pageNotKnown(ref, _id)) {
+      return Scaffold(appBar: AppBar(title: Text(l10n.alertsTitle)));
+    }
+    // A page home gets one line and the way to its broker's details, not
+    // the set-up button.
+    if (!notPage(ref, _id)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.alertsTitle)),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.alertsNeedBroker,
+                key: const Key('alerts-need-broker'),
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => context.push('/connections/$_id/edit'),
+                icon: const Icon(Icons.settings_ethernet),
+                label: Text(l10n.engineNeedsBrokerButton),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final config = ref.watch(alertsConfigProvider(_id)).valueOrNull;
     final online = ref.watch(alertsBridgeOnlineProvider(_id)).valueOrNull;
     final recent = ref.watch(recentAlertsProvider(_id)).valueOrNull ?? const [];

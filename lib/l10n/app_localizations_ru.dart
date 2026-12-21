@@ -5724,6 +5724,16 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'Дома, через страницу Zigbee2MQTT по адресу $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'Дома, через Home Assistant по адресу $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Вне дома, через ваш собственный адрес $address';
   }
@@ -7821,4 +7831,43 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get plusTerms => 'Условия использования';
+
+  @override
+  String get engineUpdateTitle => 'Обновить ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Обновить';
+
+  @override
+  String get remoteStepEngineUpdate => 'Обновить Engine';
+
+  @override
+  String get remoteNeedsBroker =>
+      'Здесь удалённому управлению нужен ваш MQTT-брокер';
+
+  @override
+  String get alertsNeedBroker => 'Тревогам нужен ваш MQTT-брокер';
+
+  @override
+  String get historyNeedsBroker => 'Истории нужен ваш MQTT-брокер';
+
+  @override
+  String get remoteHubNotReached =>
+      'Не удалось связаться с хабом. Нажмите «Переподключить хаб».';
+
+  @override
+  String get remoteOnAtHome => 'Включите удалённое управление дома';
+
+  @override
+  String get remoteOffHubLater => 'Хаб остановится сам';
+
+  @override
+  String get historyLoadFailed => 'Не удалось загрузить историю';
+
+  @override
+  String get historyHubNotReached =>
+      'Не удалось связаться с хабом. Попробуйте снова.';
+
+  @override
+  String get historyAway => 'История видна, когда вы дома';
 }

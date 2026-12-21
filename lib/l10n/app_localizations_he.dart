@@ -5649,6 +5649,16 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'בבית, דרך דף ה-Zigbee2MQTT בכתובת $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'בבית, דרך Home Assistant בכתובת $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'מחוץ לבית, דרך הכתובת שלכם $address';
   }
@@ -7699,4 +7709,41 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get plusTerms => 'תנאי שימוש';
+
+  @override
+  String get engineUpdateTitle => 'עדכון ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'עדכון';
+
+  @override
+  String get remoteStepEngineUpdate => 'עדכון ה-Engine';
+
+  @override
+  String get remoteNeedsBroker => 'כאן שליטה מרחוק צריכה את ברוקר ה-MQTT שלכם';
+
+  @override
+  String get alertsNeedBroker => 'התראות צריכות את ברוקר ה-MQTT שלכם';
+
+  @override
+  String get historyNeedsBroker => 'היסטוריה צריכה את ברוקר ה-MQTT שלכם';
+
+  @override
+  String get remoteHubNotReached =>
+      'לא הצלחנו להגיע לרכזת. הקישו על חיבור הרכזת מחדש.';
+
+  @override
+  String get remoteOnAtHome => 'הפעילו שליטה מרחוק בבית';
+
+  @override
+  String get remoteOffHubLater => 'הרכזת תפסיק בעצמה';
+
+  @override
+  String get historyLoadFailed => 'לא הצלחנו לטעון את ההיסטוריה';
+
+  @override
+  String get historyHubNotReached => 'לא הצלחנו להגיע לרכזת. נסו שוב.';
+
+  @override
+  String get historyAway => 'ההיסטוריה מוצגת כשאתם בבית';
 }

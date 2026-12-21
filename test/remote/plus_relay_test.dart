@@ -8,6 +8,9 @@ import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/features/chat/chat_api.dart';
 import 'package:zigdash/features/pro/pro.dart' show ProKind, proStore;
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/page_door.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/remote/founder.dart';
@@ -32,6 +35,13 @@ class _Mgr implements MqttManager {
   @override
   void publishRaw(String topic, String payload, {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
       published.add((topic, payload));
+
+  @override
+  BrokerConfig get config =>
+      const BrokerConfig(id: 'c1', host: '192.168.1.10', port: 1883, protocol: MqttProtocol.tcp);
+
+  @override
+  PageDoorLink? get pageDoor => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

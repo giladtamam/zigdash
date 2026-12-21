@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
 import '../../remote/founder.dart' show remoteSoldForProvider;
-import '../../remote/remote_setup.dart' show remoteFitsProvider, remoteHomeProvider;
+import '../../remote/remote_setup.dart' show peopleFitsProvider, remoteHomeProvider;
 import '../gates/gates_providers.dart' show homeGatesNow;
+import '../settings/providers/settings_controller.dart'
+    show sharedPreferencesProvider;
 import 'people_account.dart' show peopleSessionProvider;
 import 'people_client.dart' show PeopleSession;
 import 'people_homes.dart';
@@ -66,7 +68,7 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
     if (widget.fromPeople) return false;
     // Remote control says on before it asks whether it is sold, so a phone
     // where Play can't sell Pro still gets here, with no gate row.
-    if (!ref.watch(remoteSoldForProvider(id)) || !ref.watch(remoteFitsProvider(id))) return false;
+    if (!ref.watch(remoteSoldForProvider(id)) || !ref.watch(peopleFitsProvider(id))) return false;
     final session = ref.watch(peopleSessionProvider);
     // One that can't be read counts as signed out.
     if (session is AsyncError) return false;
@@ -83,7 +85,16 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
   Widget build(BuildContext context) {
     final id = widget.connectionId;
     final l10n = context.l10n;
-    if (!ref.watch(peopleOnProvider(id))) {
+    // Asked before People's state is watched: on a home People can't work
+    // for (Zigbee2MQTT's page, Home Assistant) nothing subscribes, and only
+    // what this phone keeps says whether there is something to turn off.
+    // False while the stored home is being read too: nothing is offered
+    // or subscribed before it is known.
+    final fits = ref.watch(peopleFitsProvider(id));
+    final on = fits
+        ? ref.watch(peopleOnProvider(id))
+        : peopleOnKept(ref.watch(sharedPreferencesProvider), id);
+    if (!on) {
       final waiting = ref.watch(peopleDropWaitingProvider(id)).valueOrNull ?? false;
       if (!waiting) return const SizedBox.shrink();
       return ListTile(

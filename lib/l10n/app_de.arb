@@ -1726,6 +1726,8 @@
   "haWhereOwnDomainHelp": "Die Adresse, mit der du Home Assistant unterwegs öffnest, z. B. ha.example.com. Bei einem Cloudflare-Tunnel ist es der Hostname, den du in Cloudflare für Home Assistant festgelegt hast. Sie funktioniert überall.",
   "remoteNowTitle": "So erreicht dieses Telefon Ihr Zuhause",
   "remoteNowHome": "Zu Hause, direkt mit Ihrem Broker unter {address}",
+  "remoteNowHomePage": "Zu Hause, über die Zigbee2MQTT-Seite unter {address}",
+  "remoteNowHomeHa": "Zu Hause, über Home Assistant unter {address}",
   "remoteNowOwn": "Unterwegs, über Ihre eigene Adresse {address}",
   "remoteNowRelay": "Unterwegs, über das ZigDash-Relay",
   "remoteNowOffline": "Gerade nicht mit Ihrem Zuhause verbunden",
@@ -2305,5 +2307,17 @@
   "plusTrialEndingTitle": "Dein Test endet in 2 Tagen",
   "plusTrialAfterEnd": "Danach bleibt alles, was du eingerichtet hast; Wochen- und Monatsansicht und neue Automationen ab der vierten brauchen Plus.",
   "plusChatFailPurchase": "Google Play bestätigt keinen Kauf von ZigDash Plus für dieses Zuhause.",
-  "plusTerms": "Nutzungsbedingungen"
+  "plusTerms": "Nutzungsbedingungen",
+  "engineUpdateTitle": "ZigDash Engine aktualisieren",
+  "engineUpdateButton": "Aktualisieren",
+  "remoteStepEngineUpdate": "Engine aktualisieren",
+  "remoteNeedsBroker": "Die Fernsteuerung braucht hier deinen MQTT-Broker",
+  "alertsNeedBroker": "Alarme brauchen deinen MQTT-Broker",
+  "historyNeedsBroker": "Der Verlauf braucht deinen MQTT-Broker",
+  "remoteHubNotReached": "Hub nicht erreicht. Tippe auf „Hub neu verbinden“.",
+  "remoteOnAtHome": "Fernsteuerung zu Hause einschalten",
+  "remoteOffHubLater": "Der Hub hört von selbst auf",
+  "historyLoadFailed": "Verlauf konnte nicht geladen werden",
+  "historyHubNotReached": "Hub nicht erreicht. Versuche es erneut.",
+  "historyAway": "Der Verlauf erscheint, wenn du zu Hause bist"
 }

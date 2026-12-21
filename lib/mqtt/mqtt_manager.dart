@@ -10,9 +10,11 @@ import 'broker_config.dart';
 import 'client_factory.dart';
 import 'endpoint.dart';
 import 'connection_failure.dart';
+import 'home_address.dart';
 import 'hub_clock.dart';
 import 'mqtt_status.dart';
 import 'net_switch.dart';
+import 'page_door.dart';
 import 'relay_link.dart';
 import 'topic_matcher.dart';
 
@@ -48,6 +50,12 @@ class _SubEntry {
 
   /// The connection whose SUBACK for [pattern] last arrived; -1: none.
   int ackedGeneration = -1;
+
+  /// The connection that refused [pattern]; -1: none. Remembered, so
+  /// whoever asks after the refusal hears it at once instead of sitting
+  /// out its limit (docs/design/plus-all-z2m.md §1). An acknowledgement
+  /// clears it.
+  int failedGeneration = -1;
 
   /// Waiting for the next SUBACK ([MqttManager.subscribedOn]).
   final ackWaiters = <Completer<void>>[];
@@ -159,11 +167,26 @@ class MqttManager {
     _homeProbeSoon = [for (final d in homeProbeSoon) Timer(d, _probeHome)];
   }
 
+  /// Whether a TCP answer from the home's own address means "at home". A
+  /// broker's does, as ever. A Home Assistant or Zigbee2MQTT-page address
+  /// that is not a home address (Nabu Casa, a tunnel) answers TCP from
+  /// anywhere, also while it refuses the sign-in: such a home would leave
+  /// the relay at every probe and land on it again.
+  bool get _homeOnlyAtHome {
+    if (!config.notBroker) return true;
+    final at = homeTcpAddress(config);
+    return at != null && isHomeAddress(at.host);
+  }
+
   Future<void> _probeHome() async {
     final probe = _homeProbe;
     if (probe == null) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
-    if (!await probe(config.host, config.port)) return;
+    // A Home Assistant address that doesn't parse is never probed, nor one
+    // that answers from anywhere ([_homeOnlyAtHome]).
+    final at = homeTcpAddress(config);
+    if (at == null || !_homeOnlyAtHome) return;
+    if (!await probe(at.host, at.port)) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
     _log('home answers: leaving the relay');
     _dropDeadConnection();
@@ -220,6 +243,46 @@ class MqttManager {
     final RelayLink link => link,
     _ => null,
   };
+
+  /// The page door, while the connection in use is Zigbee2MQTT's page
+  /// (never through the relay, where a page home has no door).
+  PageDoorLink? get pageDoor => switch (_client) {
+    final PageDoorLink link => link,
+    _ => null,
+  };
+
+  /// The door of whichever page connection is current: waiting before the
+  /// first one, and again with every new one. A manager that never
+  /// connects through a page stays waiting; ask [pageDoor] first.
+  PageDoorState get doorState => _door.value;
+  Stream<PageDoorState> get doorState$ => _door.stream;
+  final _door = BehaviorSubject<PageDoorState>.seeded(
+    PageDoorState.waiting,
+    sync: true,
+  );
+  StreamSubscription<PageDoorState>? _doorSub;
+
+  void _followDoor(mc.MqttClient client) {
+    _doorSub?.cancel();
+    _doorSub = null;
+    if (client case final PageDoorLink link) {
+      _onDoor(link.doorState);
+      // Followed until the next connection replaces it: a socket that
+      // closes ends as no door, which releases whoever waits on it.
+      _doorSub = link.doorState$.listen(_onDoor);
+    }
+  }
+
+  void _onDoor(PageDoorState state) {
+    if (state == PageDoorState.waiting) {
+      // A new hello: what the last one refused is asked again, so a caller
+      // meanwhile waits for the answer.
+      for (final e in _subs.values) {
+        if (PageDoorTopics.sendsOut(e.pattern)) e.failedGeneration = -1;
+      }
+    }
+    if (!_disposed && !_door.isClosed && _door.value != state) _door.add(state);
+  }
 
   mc.MqttClient? _client;
   StreamSubscription<List<mc.MqttReceivedMessage<mc.MqttMessage>>>? _updatesSub;
@@ -578,6 +641,7 @@ class MqttManager {
       final e = _subs[topic];
       if (e == null) return;
       e.ackedGeneration = connectionGeneration;
+      e.failedGeneration = -1;
       for (final w in e.ackWaiters) {
         if (!w.isCompleted) w.complete();
       }
@@ -588,6 +652,10 @@ class MqttManager {
       if (!identical(client, _client)) return;
       final e = _subs[topic];
       if (e == null) return;
+      e.failedGeneration = connectionGeneration;
+      // An earlier acknowledgement on this connection no longer stands (a
+      // page door that went away).
+      e.ackedGeneration = -1;
       for (final w in e.ackWaiters) {
         if (!w.isCompleted) {
           w.completeError(StateError('subscription to $topic refused'));
@@ -607,6 +675,7 @@ class MqttManager {
     _updatesSub = client.updates?.listen(
       (events) => _onUpdates(events, connectionGeneration),
     );
+    _followDoor(client);
     _subscribeSentAt.clear();
     for (final pattern in _subs.keys) {
       client.subscribe(pattern, mc.MqttQos.atLeastOnce);
@@ -660,13 +729,16 @@ class MqttManager {
     }());
     Timer? gate;
     if (relay != null && ladder.isNotEmpty) {
-      if (_relayAtOnce(_attemptNetwork)) {
+      // On mobile data the home's own address can't answer, unless it is
+      // one that answers from anywhere: that one keeps its head start.
+      if (_relayAtOnce(_attemptNetwork) && _homeOnlyAtHome) {
         startRelay();
       } else {
         var tcpUp = false;
         final probe = _homeProbe;
-        if (probe != null) {
-          unawaited(probe(config.host, config.port).then((up) => tcpUp = up));
+        final at = homeTcpAddress(config);
+        if (probe != null && at != null) {
+          unawaited(probe(at.host, at.port).then((up) => tcpUp = up));
         }
         gate = Timer(const Duration(milliseconds: relayGateMs), () {
           if (!tcpUp) startRelay();
@@ -1012,8 +1084,11 @@ class MqttManager {
       final silence = tapSilence;
       if (silence == null) {
         // The keep-alive rule. A Zigbee2MQTT page has no keep-alive, so
-        // its silence says nothing about the socket.
-        if (config.viaZ2mPage || !_isStale()) return true;
+        // its silence says nothing about the socket; through the relay a
+        // page home is checked like any other.
+        final page =
+            config.viaZ2mPage && activeEndpoint != MqttEndpoint.relay;
+        if (page || !_isStale()) return true;
       } else if (!_isStale(silence)) {
         return true;
       } else if (_canProbe) {
@@ -1244,6 +1319,7 @@ class MqttManager {
     _hubClock?.dispose();
     _hungTimer?.cancel();
     _ackSub?.cancel();
+    unawaited(_doorSub?.cancel());
     for (final w in _connectedWaiters) {
       if (!w.isCompleted) w.complete(false);
     }
@@ -1261,6 +1337,7 @@ class MqttManager {
     }
     _subs.clear();
     await _endpoint.close();
+    await _door.close();
     await _status.close();
     await _commandsSent.close();
     await _messages.close();
@@ -1275,8 +1352,37 @@ class MqttManager {
       // subscription and replay the last value from the subject.
       pending.release!.cancel();
       pending.release = null;
+      // Unless this connection refused it: then it is asked again.
+      if (pending.failedGeneration == _connectionGeneration) {
+        pending.failedGeneration = -1;
+        final client = _client;
+        if (client?.connectionStatus?.state ==
+            mc.MqttConnectionState.connected) {
+          try {
+            client!.subscribe(pattern, mc.MqttQos.atLeastOnce);
+            _subscribeSentAt[pattern] = _now();
+          } catch (_) {}
+        }
+      }
     }
     var entry = _subs[pattern];
+    if (entry != null &&
+        entry.refs > 0 &&
+        entry.failedGeneration == _connectionGeneration &&
+        pageDoor != null &&
+        PageDoorTopics.isHistoryRecord(pattern)) {
+      // Over the page a day of History is read once, by a get: one whose
+      // get failed and is still held by another view is asked again for
+      // whoever comes now, instead of answering with the old refusal.
+      final client = _client;
+      if (client?.connectionStatus?.state == mc.MqttConnectionState.connected) {
+        entry.failedGeneration = -1;
+        try {
+          client!.subscribe(pattern, mc.MqttQos.atLeastOnce);
+          _subscribeSentAt[pattern] = _now();
+        } catch (_) {}
+      }
+    }
     if (entry == null) {
       // In the map before the SUBSCRIBE: the relay acknowledges it at once,
       // inside client.subscribe, and the SUBACK must find its entry.
@@ -1316,6 +1422,11 @@ class MqttManager {
     if (isConnected && e.ackedGeneration == _connectionGeneration) {
       return Future<void>.value();
     }
+    if (isConnected && e.failedGeneration == _connectionGeneration) {
+      return Future<void>.error(
+        StateError('subscription to $pattern refused'),
+      );
+    }
     final c = Completer<void>();
     e.ackWaiters.add(c);
     return c.future;
@@ -1338,7 +1449,7 @@ class MqttManager {
     e.refs--;
     if (e.refs > 0) return;
     e.release?.cancel();
-    e.release = Timer(releaseGrace, () {
+    void drop() {
       if (_subs[pattern] != e || e.refs > 0) return;
       final client = _client;
       if (client?.connectionStatus?.state == mc.MqttConnectionState.connected) {
@@ -1348,7 +1459,20 @@ class MqttManager {
       e.ackWaiters.clear();
       _subs.remove(pattern);
       _subscribeSentAt.remove(pattern);
-    });
+    }
+
+    // Nothing to keep warm: a refused subscription, and on a page home a
+    // day of History (read once by a get), go at once, so the next
+    // subscribe asks again (docs/design/plus-all-z2m.md §2b). Asked of the
+    // home, not of the connection: a view that gave up while the page was
+    // away must leave nothing for the reconnect to read.
+    if (e.failedGeneration == _connectionGeneration ||
+        (config.viaZ2mPage && PageDoorTopics.isHistoryRecord(pattern))) {
+      e.release = null;
+      drop();
+      return;
+    }
+    e.release = Timer(releaseGrace, drop);
   }
 
   /// Sends UNSUBSCRIBE with the QoS 1 flag the spec requires.

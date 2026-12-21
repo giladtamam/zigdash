@@ -1643,6 +1643,8 @@
   "haWhereOwnDomainHelp": "Adresa, kterou Home Assistant otevíráte mimo domov, např. ha.example.com. S tunelem Cloudflare je to název hostitele nastavený pro Home Assistant v Cloudflare. Funguje odkudkoli.",
   "remoteNowTitle": "Jak se tento telefon dostane domů",
   "remoteNowHome": "Doma, přímo k brokeru na {address}",
+  "remoteNowHomePage": "Doma, přes stránku Zigbee2MQTT na adrese {address}",
+  "remoteNowHomeHa": "Doma, přes Home Assistant na adrese {address}",
   "remoteNowOwn": "Mimo domov, přes vlastní adresu {address}",
   "remoteNowRelay": "Mimo domov, přes relé ZigDash",
   "remoteNowOffline": "Právě teď bez připojení k domovu",
@@ -2222,5 +2224,17 @@
   "plusTrialEndingTitle": "Zkušební doba končí za 2 dny",
   "plusTrialAfterEnd": "Potom vše, co jste nastavili, zůstane; týdenní a měsíční pohled a nové automatizace nad tři potřebují Plus.",
   "plusChatFailPurchase": "Google Play nepotvrzuje nákup ZigDash Plus pro tento domov.",
-  "plusTerms": "Podmínky použití"
+  "plusTerms": "Podmínky použití",
+  "engineUpdateTitle": "Aktualizovat ZigDash Engine",
+  "engineUpdateButton": "Aktualizovat",
+  "remoteStepEngineUpdate": "Aktualizovat Engine",
+  "remoteNeedsBroker": "Dálkové ovládání tady potřebuje váš MQTT broker",
+  "alertsNeedBroker": "Upozornění potřebují váš MQTT broker",
+  "historyNeedsBroker": "Historie potřebuje váš MQTT broker",
+  "remoteHubNotReached": "Hub je nedostupný. Klepněte na Znovu připojit hub.",
+  "remoteOnAtHome": "Zapněte dálkové ovládání doma",
+  "remoteOffHubLater": "Hub přestane sám",
+  "historyLoadFailed": "Historii se nepodařilo načíst",
+  "historyHubNotReached": "Hub je nedostupný. Zkuste to znovu.",
+  "historyAway": "Historie se zobrazuje, když jste doma"
 }

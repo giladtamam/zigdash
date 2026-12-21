@@ -86,6 +86,7 @@ Future<List<Uri>> _pump(
         proSoldBuildProvider.overrideWithValue(true),
         proAnsweredProvider.overrideWith((ref) => answered),
         proRemoteLineProvider.overrideWithValue(true),
+        proPeopleLineProvider.overrideWithValue(true),
         proTrialOfferedProvider.overrideWithValue(true),
         proTrialStoreProvider.overrideWithValue(
           ProTrialStore(read: () async => null, write: (_) async {}),

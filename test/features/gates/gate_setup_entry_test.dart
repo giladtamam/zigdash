@@ -28,6 +28,8 @@ import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
 import 'fake_hub.dart';
 
+import '../../stored_home.dart';
+
 Map<String, Object?> _switch(String type, {String? ep}) => {
   'type': type,
   'features': [
@@ -380,6 +382,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          storedHome(),
           sharedPreferencesProvider.overrideWithValue(prefs),
           mqttManagerProvider.overrideWith((ref, _) async => hub),
           connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
@@ -509,6 +512,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            storedHome(),
             sharedPreferencesProvider.overrideWithValue(prefs),
             mqttManagerProvider.overrideWith((ref, _) async => hub),
             connectionsStreamProvider.overrideWith((ref) => Stream.value([])),
@@ -647,6 +651,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            storedHome(),
             sharedPreferencesProvider.overrideWithValue(prefs),
             mqttManagerProvider.overrideWith((ref, _) async => hub),
             connectionsStreamProvider.overrideWith((ref) => Stream.value([])),

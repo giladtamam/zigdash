@@ -16,7 +16,7 @@ import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/founder.dart' show remoteSoldForProvider;
 import 'package:zigdash/remote/remote_home.dart';
-import 'package:zigdash/remote/remote_setup.dart' show atHomeProvider, remoteFitsProvider, remoteHomeProvider;
+import 'package:zigdash/remote/remote_setup.dart' show atHomeProvider, peopleFitsProvider, remoteHomeProvider;
 
 import '../gates/fake_hub.dart';
 
@@ -183,7 +183,7 @@ void main() {
       mqttManagerProvider.overrideWith((ref, _) async => hub),
       peopleClientProvider.overrideWithValue(verifier),
       remoteSoldForProvider.overrideWith((ref, _) => true),
-      remoteFitsProvider.overrideWith((ref, _) => true),
+      peopleFitsProvider.overrideWith((ref, _) => true),
       remoteHomeProvider.overrideWith((ref, _) async => _login),
       atHomeProvider.overrideWith((ref, _) => false),
       peopleSessionProvider.overrideWith((ref) async => const PeopleSession(phone: '00112233aabbccdd', person: 'p1')),

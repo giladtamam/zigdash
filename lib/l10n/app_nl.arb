@@ -1726,6 +1726,8 @@
   "haWhereOwnDomainHelp": "Het adres waarmee je Home Assistant buiten de deur opent, zoals ha.example.com. Met een Cloudflare-tunnel is het de hostnaam die je in Cloudflare voor Home Assistant hebt ingesteld. Het werkt overal.",
   "remoteNowTitle": "Hoe deze telefoon thuis bereikt",
   "remoteNowHome": "Thuis, rechtstreeks met je broker op {address}",
+  "remoteNowHomePage": "Thuis, via de Zigbee2MQTT-pagina op {address}",
+  "remoteNowHomeHa": "Thuis, via Home Assistant op {address}",
   "remoteNowOwn": "Onderweg, via je eigen adres {address}",
   "remoteNowRelay": "Onderweg, via de relay van ZigDash",
   "remoteNowOffline": "Nu niet verbonden met je huis",
@@ -2305,5 +2307,17 @@
   "plusTrialEndingTitle": "Je proef eindigt over 2 dagen",
   "plusTrialAfterEnd": "Daarna blijft alles wat je instelde; de week- en maandweergave en nieuwe automatiseringen na de derde vragen Plus.",
   "plusChatFailPurchase": "Google Play bevestigt geen aankoop van ZigDash Plus voor dit huis.",
-  "plusTerms": "Gebruiksvoorwaarden"
+  "plusTerms": "Gebruiksvoorwaarden",
+  "engineUpdateTitle": "ZigDash Engine bijwerken",
+  "engineUpdateButton": "Bijwerken",
+  "remoteStepEngineUpdate": "Engine bijwerken",
+  "remoteNeedsBroker": "Bediening op afstand heeft hier je MQTT-broker nodig",
+  "alertsNeedBroker": "Alarmen hebben je MQTT-broker nodig",
+  "historyNeedsBroker": "Geschiedenis heeft je MQTT-broker nodig",
+  "remoteHubNotReached": "Hub niet bereikt. Tik op Hub opnieuw verbinden.",
+  "remoteOnAtHome": "Zet bediening op afstand thuis aan",
+  "remoteOffHubLater": "De hub stopt vanzelf",
+  "historyLoadFailed": "Geschiedenis kon niet worden geladen",
+  "historyHubNotReached": "Hub niet bereikt. Probeer het opnieuw.",
+  "historyAway": "Geschiedenis is te zien als je thuis bent"
 }

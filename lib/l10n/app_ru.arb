@@ -1721,6 +1721,8 @@
   "haWhereOwnDomainHelp": "Адрес, по которому вы открываете Home Assistant вне дома, например ha.example.com. С туннелем Cloudflare это имя хоста, заданное для Home Assistant в Cloudflare. Работает откуда угодно.",
   "remoteNowTitle": "Как этот телефон связывается с домом",
   "remoteNowHome": "Дома, напрямую с брокером по адресу {address}",
+  "remoteNowHomePage": "Дома, через страницу Zigbee2MQTT по адресу {address}",
+  "remoteNowHomeHa": "Дома, через Home Assistant по адресу {address}",
   "remoteNowOwn": "Вне дома, через ваш собственный адрес {address}",
   "remoteNowRelay": "Вне дома, через ретранслятор ZigDash",
   "remoteNowOffline": "Сейчас нет связи с домом",
@@ -2300,5 +2302,17 @@
   "plusTrialEndingTitle": "Пробный период закончится через 2 дня",
   "plusTrialAfterEnd": "После него всё настроенное останется; виды за неделю и месяц и новые автоматизации сверх трёх требуют Plus.",
   "plusChatFailPurchase": "Google Play не подтверждает покупку ZigDash Plus для этого дома.",
-  "plusTerms": "Условия использования"
+  "plusTerms": "Условия использования",
+  "engineUpdateTitle": "Обновить ZigDash Engine",
+  "engineUpdateButton": "Обновить",
+  "remoteStepEngineUpdate": "Обновить Engine",
+  "remoteNeedsBroker": "Здесь удалённому управлению нужен ваш MQTT-брокер",
+  "alertsNeedBroker": "Тревогам нужен ваш MQTT-брокер",
+  "historyNeedsBroker": "Истории нужен ваш MQTT-брокер",
+  "remoteHubNotReached": "Не удалось связаться с хабом. Нажмите «Переподключить хаб».",
+  "remoteOnAtHome": "Включите удалённое управление дома",
+  "remoteOffHubLater": "Хаб остановится сам",
+  "historyLoadFailed": "Не удалось загрузить историю",
+  "historyHubNotReached": "Не удалось связаться с хабом. Попробуйте снова.",
+  "historyAway": "История видна, когда вы дома"
 }

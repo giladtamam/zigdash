@@ -12,7 +12,7 @@ import '../data/database/tables/connections.dart';
 import '../data/repositories/connection_repo.dart';
 import '../features/onboarding/demo_service.dart' show isDemoConnection;
 import '../features/pro/pro.dart';
-import '../mqtt/endpoint.dart';
+import '../mqtt/home_address.dart';
 import '../mqtt/mqtt_manager.dart';
 import '../mqtt/mqtt_status.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
@@ -20,6 +20,7 @@ import 'founder.dart';
 import 'relay_wire.dart';
 import 'remote_home.dart';
 import 'remote_seal.dart';
+import 'z2m_seen.dart';
 
 /// The relay's API (`relay/verifier`). A test build points elsewhere with
 /// `--dart-define=ZIGDASH_RELAY_API=http://<host>:8787`.
@@ -41,6 +42,11 @@ enum RemoteSetupResult {
   /// 409 `home_in_use`: this purchase's Home already has a phone. Nothing
   /// was changed; the person is asked before it is started over.
   homeInUse,
+
+  /// Remote control is on at the relay and on this phone, and ZigDash
+  /// Engine didn't say it took its login (a home on Zigbee2MQTT's page,
+  /// docs/design/plus-all-z2m.md §1): "Reconnect hub" sends it again.
+  hubNotReached,
 }
 
 /// What the relay said to a founder's code (founders-pass.md, the wire
@@ -66,6 +72,10 @@ enum FounderRedeemResult {
   notAtHome,
   unreachable,
   refused,
+
+  /// As [RemoteSetupResult.hubNotReached]: the pass is in, the hub wasn't
+  /// heard taking its login.
+  hubNotReached,
 }
 
 /// What the relay said to moving a founder's Home to a Pro purchase
@@ -208,7 +218,7 @@ class RemoteSetup {
   /// (remote-setup-fix.md).
   Future<RemoteSetupResult> setUp(String connectionId, {bool startOver = false}) async {
     final mgr = await _managerOf(connectionId);
-    if (!mgr.isConnected || mgr.activeEndpoint == MqttEndpoint.relay) return RemoteSetupResult.notAtHome;
+    if (!_mayHandOver(mgr)) return RemoteSetupResult.notAtHome;
     final bought = await _askPurchase(connectionId);
     if (bought == null) return RemoteSetupResult.noPro;
     final (status, body) = await _call(
@@ -239,11 +249,34 @@ class RemoteSetup {
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
     await _keepAnswer(connectionId, body, bought.token);
-    mgr.publishRaw(engineRemoteTopic, jsonEncode({
+    final told = await _handOver(mgr, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
-    }), qos: mc.MqttQos.atLeastOnce);
-    return RemoteSetupResult.ready;
+    }));
+    return told ? RemoteSetupResult.ready : RemoteSetupResult.hubNotReached;
+  }
+
+  /// Connected, and over a connection the Home's key may cross
+  /// ([handOverAllowed]).
+  static bool _mayHandOver(MqttManager mgr) =>
+      mgr.isConnected && handOverAllowed(mgr.config, mgr.activeEndpoint);
+
+  /// Hands a login with the Home's key to the hub, after the relay was
+  /// asked: the connection is looked at again, since it can have dropped
+  /// or moved to the relay meanwhile, where the key must not go (and where
+  /// a page home has no door). False then, as when the hub didn't answer.
+  static Future<bool> _handOver(MqttManager mgr, String payload) async =>
+      _mayHandOver(mgr) && await _tellHub(mgr, payload);
+
+  /// Hands [payload] to ZigDash Engine on [engineRemoteTopic]. On a page
+  /// connection it goes through the door and the Engine's `ok` is waited
+  /// for (2 s): the caller drops the connection right after. Elsewhere the
+  /// broker has it (QoS 1). False when the page's Engine didn't answer.
+  static Future<bool> _tellHub(MqttManager mgr, String payload) async {
+    final door = mgr.pageDoor;
+    if (door != null) return door.send(engineRemoteTopic, payload);
+    mgr.publishRaw(engineRemoteTopic, payload, qos: mc.MqttQos.atLeastOnce);
+    return true;
   }
 
   /// Keeps the `{kind, expires_at}` the relay answered a purchase with
@@ -273,13 +306,13 @@ class RemoteSetup {
   /// [FounderRedeemResult.ready], the day the pass ends.
   Future<(FounderRedeemResult, DateTime?)> redeem(String connectionId, String code) async {
     final r = await _redeem(connectionId, code);
-    if (r != FounderRedeemResult.ready) return (r, null);
+    if (r != FounderRedeemResult.ready && r != FounderRedeemResult.hubNotReached) return (r, null);
     return (r, (await _store.readFounder(connectionId))?.expiresAt);
   }
 
   Future<FounderRedeemResult> _redeem(String connectionId, String code) async {
     final mgr = await _managerOf(connectionId);
-    if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) return FounderRedeemResult.notAtHome;
+    if (!_mayHandOver(mgr)) return FounderRedeemResult.notAtHome;
     var nonce = await _store.readRedeemNonce(connectionId);
     if (nonce == null) {
       nonce = _nonce();
@@ -316,12 +349,13 @@ class RemoteSetup {
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
     await _store.writeFounder(connectionId, FounderStatus.fromRelay({...body!, 'kind': 'founder'}, _now()));
-    mgr.publishRaw(engineRemoteTopic, jsonEncode({
+    final told = await _handOver(mgr, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
-    }), qos: mc.MqttQos.atLeastOnce);
+    }));
+    // The relay said yes: the nonce goes, heard by the hub or not.
     await _store.deleteRedeemNonce(connectionId);
-    return FounderRedeemResult.ready;
+    return told ? FounderRedeemResult.ready : FounderRedeemResult.hubNotReached;
   }
 
   /// Asks the relay what the Home is (`GET /v1/homes/<id>`) and keeps the
@@ -521,17 +555,17 @@ class RemoteSetup {
     final home = await _store.read(connectionId);
     if (home == null) return RemoteSetupResult.refused;
     final mgr = await _managerOf(connectionId);
-    if (!mgr.isConnected || mgr.activeEndpoint != MqttEndpoint.local) return RemoteSetupResult.notAtHome;
+    if (!_mayHandOver(mgr)) return RemoteSetupResult.notAtHome;
     final (status, body) = await _call('POST', '/v1/homes/${home.homeId}/hub', auth: home);
     await _noteRefusal(connectionId, status, body);
     if (status == 0) return RemoteSetupResult.unreachable;
     final hub = body?['hub'] as Map?;
     if (status != 200 || hub == null) return RemoteSetupResult.refused;
-    mgr.publishRaw(engineRemoteTopic, jsonEncode({
+    final told = await _handOver(mgr, jsonEncode({
       'url': hub['url'], 'homeId': home.homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(home.key),
-    }), qos: mc.MqttQos.atLeastOnce);
-    return RemoteSetupResult.ready;
+    }));
+    return told ? RemoteSetupResult.ready : RemoteSetupResult.hubNotReached;
   }
 
   /// A ticket for ZigDash Chat (chat-linking.md §2): the relay checks this
@@ -575,16 +609,26 @@ class RemoteSetup {
 
   /// Removes this phone from the relay and forgets the Home's login here;
   /// with [everywhere], also tells ZigDash Engine on the hub to disconnect.
-  Future<void> turnOff(String connectionId, {bool everywhere = true}) async {
+  /// The relay and this phone always finish. Whether the hub was told:
+  /// false when not connected, or when the Engine on Zigbee2MQTT's page
+  /// didn't answer; true when nothing was to be told.
+  Future<bool> turnOff(String connectionId, {bool everywhere = true}) async {
     final home = await _store.read(connectionId);
     if (home != null) {
       await _call('DELETE', '/v1/homes/${home.homeId}/phones/${home.username}', auth: home);
     }
+    var told = true;
     if (everywhere) {
-      final mgr = await _managerOf(connectionId);
-      if (mgr.isConnected) mgr.publishRaw(engineRemoteTopic, jsonEncode({'off': true}), qos: mc.MqttQos.atLeastOnce);
+      try {
+        final mgr = await _managerOf(connectionId);
+        told = mgr.isConnected && await _tellHub(mgr, jsonEncode({'off': true}));
+      } finally {
+        await _store.delete(connectionId);
+      }
+      return told;
     }
     await _store.delete(connectionId);
+    return told;
   }
 }
 
@@ -605,13 +649,36 @@ final remoteSoldProvider = Provider.autoDispose<bool>(
   (ref) => ref.watch(proShownProvider),
 );
 
-/// Whether remote control can work for [home] at all (3.4.4): a real home
-/// connected to its own broker. A home carried by Home Assistant or by
-/// Zigbee2MQTT's page never uses the relay (`endpointCandidates`), so
-/// offering it remote control would sell something that can't work.
-bool remoteFits(Connection home) =>
+/// Whether remote control can work for [home] at all
+/// (docs/design/plus-all-z2m.md §3): a real home connected to its own
+/// broker or through Zigbee2MQTT's page, and a Home Assistant home once
+/// Zigbee2MQTT has been seen on it ([z2mSeen], [haZ2mSeenProvider]'s
+/// homes). A Home Assistant home on its own Zigbee (ZHA) has no hub for
+/// ZigDash Engine, so offering it remote control would sell something
+/// that can't work.
+bool remoteFits(Connection home, Set<String> z2mSeen) {
+  if (isDemoConnection(home.host)) return false;
+  return switch (transportOf(home.transport)) {
+    ConnectionTransport.mqtt || ConnectionTransport.z2mPage => true,
+    ConnectionTransport.homeAssistant => z2mSeen.contains(home.id),
+  };
+}
+
+/// Whether People, gates' sharing and Chat can work for [home]: a real home
+/// connected to its own broker (docs/design/plus-all-z2m.md, Scope). They
+/// stay there when remote control reaches the other homes.
+bool peopleFits(Connection home) =>
     !isDemoConnection(home.host) &&
     transportOf(home.transport) == ConnectionTransport.mqtt;
+
+/// [peopleFits] for a stored home; false while it loads or when it's gone.
+final peopleFitsProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  connectionId,
+) {
+  final home = ref.watch(connectionByIdProvider(connectionId)).valueOrNull;
+  return home != null && peopleFits(home);
+});
 
 /// [remoteFits] for a stored home; false while it loads or when it's gone.
 final remoteFitsProvider = Provider.autoDispose.family<bool, String>((
@@ -619,12 +686,13 @@ final remoteFitsProvider = Provider.autoDispose.family<bool, String>((
   connectionId,
 ) {
   final home = ref.watch(connectionByIdProvider(connectionId)).valueOrNull;
-  return home != null && remoteFits(home);
+  return home != null && remoteFits(home, ref.watch(haZ2mSeenProvider));
 });
 
 /// Whether this phone is at [connectionId]'s home right now: connected
-/// straight to the broker on the home network, where remote control can be
-/// turned on (not through the relay, nor the home's own remote address).
+/// over a connection the Home's key may be handed to the hub on
+/// ([handOverAllowed]), where remote control can be turned on. Never
+/// through the relay; for a home on its broker, never its remote address.
 final atHomeProvider = Provider.autoDispose.family<bool, String>((
   ref,
   connectionId,
@@ -632,5 +700,6 @@ final atHomeProvider = Provider.autoDispose.family<bool, String>((
   final status = ref.watch(connectionStatusProvider(connectionId)).valueOrNull;
   final mgr = ref.watch(mqttManagerProvider(connectionId)).valueOrNull;
   return status == MqttStatus.connected &&
-      mgr?.activeEndpoint == MqttEndpoint.local;
+      mgr != null &&
+      handOverAllowed(mgr.config, mgr.activeEndpoint);
 });

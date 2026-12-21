@@ -5740,6 +5740,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'Em casa, pela página do Zigbee2MQTT em $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'Em casa, pelo Home Assistant em $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Fora de casa, pelo seu próprio endereço $address';
   }
@@ -7832,4 +7842,43 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get plusTerms => 'Termos de utilização';
+
+  @override
+  String get engineUpdateTitle => 'Atualizar ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Atualizar';
+
+  @override
+  String get remoteStepEngineUpdate => 'Atualizar o Engine';
+
+  @override
+  String get remoteNeedsBroker =>
+      'Aqui o controle remoto precisa do seu broker MQTT';
+
+  @override
+  String get alertsNeedBroker => 'Os alertas precisam do seu broker MQTT';
+
+  @override
+  String get historyNeedsBroker => 'O histórico precisa do seu broker MQTT';
+
+  @override
+  String get remoteHubNotReached =>
+      'Não foi possível contactar o hub. Toque em Reconectar o hub.';
+
+  @override
+  String get remoteOnAtHome => 'Ative o controle remoto em casa';
+
+  @override
+  String get remoteOffHubLater => 'O hub vai parar sozinho';
+
+  @override
+  String get historyLoadFailed => 'Não foi possível carregar o histórico';
+
+  @override
+  String get historyHubNotReached =>
+      'Não foi possível contactar o hub. Tente de novo.';
+
+  @override
+  String get historyAway => 'O histórico aparece quando você está em casa';
 }

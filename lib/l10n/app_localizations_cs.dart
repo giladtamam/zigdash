@@ -5721,6 +5721,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'Doma, přes stránku Zigbee2MQTT na adrese $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'Doma, přes Home Assistant na adrese $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Mimo domov, přes vlastní adresu $address';
   }
@@ -7807,4 +7817,42 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get plusTerms => 'Podmínky použití';
+
+  @override
+  String get engineUpdateTitle => 'Aktualizovat ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Aktualizovat';
+
+  @override
+  String get remoteStepEngineUpdate => 'Aktualizovat Engine';
+
+  @override
+  String get remoteNeedsBroker =>
+      'Dálkové ovládání tady potřebuje váš MQTT broker';
+
+  @override
+  String get alertsNeedBroker => 'Upozornění potřebují váš MQTT broker';
+
+  @override
+  String get historyNeedsBroker => 'Historie potřebuje váš MQTT broker';
+
+  @override
+  String get remoteHubNotReached =>
+      'Hub je nedostupný. Klepněte na Znovu připojit hub.';
+
+  @override
+  String get remoteOnAtHome => 'Zapněte dálkové ovládání doma';
+
+  @override
+  String get remoteOffHubLater => 'Hub přestane sám';
+
+  @override
+  String get historyLoadFailed => 'Historii se nepodařilo načíst';
+
+  @override
+  String get historyHubNotReached => 'Hub je nedostupný. Zkuste to znovu.';
+
+  @override
+  String get historyAway => 'Historie se zobrazuje, když jste doma';
 }

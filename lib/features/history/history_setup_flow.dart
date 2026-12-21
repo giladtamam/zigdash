@@ -8,7 +8,12 @@ import '../../engine/engine_providers.dart';
 import '../../engine/engine_sheet.dart' show WaitingRulesWatch;
 import '../../engine/engine_setup.dart';
 import '../../engine/engine_status.dart';
-import '../../engine/engine_installer.dart' show EngineInstaller, HubAnswer;
+import '../../engine/engine_installer.dart'
+    show EngineInstaller, HubAnswer, pageDoorSettled;
+import '../../mqtt/endpoint.dart';
+import '../../mqtt/mqtt_manager.dart';
+import '../../mqtt/page_door.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import '../pro/pro_trial.dart' show ProTrialFrom, proTrialProvider;
@@ -83,8 +88,13 @@ enum HistoryOn {
   /// Zigbee2MQTT blocks add-ons: the card asks first, in its own words.
   needsConsent,
 
-  /// Through Zigbee2MQTT's page there is no broker: ask for it.
+  /// A Home reached through Zigbee2MQTT's page whose hub can't run the
+  /// Engine, or whose Engine can't serve the page: ask for the broker.
   needsBroker,
+
+  /// A Home reached through Zigbee2MQTT's page whose connection dropped
+  /// under the set-up: nothing was turned on; try again.
+  failed,
 
   /// The Engine can't go on this hub (too old, refused, no answer): this
   /// phone can record instead, while ZigDash is open.
@@ -95,9 +105,11 @@ enum HistoryOn {
   cancelled,
 }
 
-/// The recorder for [connectionId], by how the Home is connected: an MQTT
-/// broker or Home Assistant (which carries MQTT) get the Engine; a Home
-/// reached through Zigbee2MQTT's page needs a broker first.
+/// The recorder for [connectionId]: ZigDash Engine on the hub, however
+/// the Home is connected. Where the hub can't run it, a Home on its broker
+/// or Home Assistant is offered this phone instead; a Home reached through
+/// Zigbee2MQTT's page is asked for its broker (this phone's recorder
+/// writes topics the page does not carry; docs/design/plus-all-z2m.md §2).
 ///
 /// 3.6.2: the hub check waits up to 20 s; [onChecked] runs when it ends,
 /// [abandoned] is asked then (this phone was chosen meanwhile, or the card
@@ -112,8 +124,12 @@ Future<HistoryOn> turnOnHistory(
 }) async {
   final home = await ref.read(connectionRepoProvider).getById(connectionId);
   if (abandoned?.call() ?? false) return HistoryOn.cancelled;
-  if (transportOf(home?.transport) == ConnectionTransport.z2mPage) {
-    return HistoryOn.needsBroker;
+  final page = transportOf(home?.transport) == ConnectionTransport.z2mPage;
+  // Away, through the relay, a page home has no door and the relay carries
+  // no History: nothing is tried, marked or said (the card is not shown
+  // there).
+  if (page && _manager(ref, connectionId)?.activeEndpoint == MqttEndpoint.relay) {
+    return HistoryOn.cancelled;
   }
   final rules = WaitingRulesWatch(ref, connectionId);
   try {
@@ -133,13 +149,17 @@ Future<HistoryOn> turnOnHistory(
       // "Not now" to add-ons on this phone is kept: this phone instead.
       case HubEnginePhase.needsConsent when view!.declined:
         _track(ref, HistorySetupResult.failed, from, why: EngineWhy.blocked);
-        return HistoryOn.phoneInstead;
+        return page ? HistoryOn.needsBroker : HistoryOn.phoneInstead;
       case HubEnginePhase.needsConsent:
         return HistoryOn.needsConsent;
       case HubEnginePhase.needsBroker:
         return HistoryOn.needsBroker;
-      case HubEnginePhase.notInstalled:
-        final waiting = await rules.rules();
+      // An Engine from before the page door is updated like one that is
+      // not there.
+      case HubEnginePhase.notInstalled || HubEnginePhase.needsUpdate:
+        // On a page home the rules can't be read before the Engine is
+        // there: nothing to ask about, and no 2 s wait for it.
+        final waiting = page ? const <Automation>[] : await rules.rules();
         if (abandoned?.call() ?? false) return HistoryOn.cancelled;
         final go = await beforeInstall?.call(waiting) ?? true;
         if (!go || (abandoned?.call() ?? false)) return HistoryOn.cancelled;
@@ -160,7 +180,12 @@ Future<HistoryOn> turnOnHistory(
         );
       default:
         _track(ref, HistorySetupResult.failed, from, why: engineWhy(check));
-        return HistoryOn.phoneInstead;
+        if (!page) return HistoryOn.phoneInstead;
+        // A hub that never said, or one reached from away: not a hub that
+        // can't.
+        return view == null || view.away
+            ? HistoryOn.failed
+            : HistoryOn.needsBroker;
     }
   } finally {
     rules.close();
@@ -175,6 +200,7 @@ Future<HistoryOn> installThenPublish(
   required HistorySetupFrom from,
   String? z2m,
 }) async {
+  final page = await _pageHome(ref, connectionId);
   try {
     final (answer, _) = await installEngineOn(
       ref,
@@ -184,11 +210,28 @@ Future<HistoryOn> installThenPublish(
     );
     if (answer != HubAnswer.ok) {
       _track(ref, HistorySetupResult.failed, from, why: installWhy(answer));
-      return HistoryOn.phoneInstead;
+      if (!page) return HistoryOn.phoneInstead;
+      // Only Zigbee2MQTT's own "no" means this hub can't: a save that was
+      // never answered was not reached, and is tried again.
+      return answer == HubAnswer.refused
+          ? HistoryOn.needsBroker
+          : HistoryOn.failed;
     }
   } catch (_) {
     _track(ref, HistorySetupResult.failed, from, why: EngineWhy.other);
-    return HistoryOn.phoneInstead;
+    // Thrown before the install was answered: not reached, tried again.
+    return page ? HistoryOn.failed : HistoryOn.phoneInstead;
+  }
+  // On a page home the Engine is there only once its door is open
+  // (docs/design/plus-all-z2m.md §2b): nothing is published, marked or
+  // said before that.
+  if (page) {
+    final mgr = _manager(ref, connectionId);
+    final door = mgr?.pageDoor;
+    if (door == null || await pageDoorSettled(door) != PageDoorState.open) {
+      _track(ref, HistorySetupResult.failed, from, why: EngineWhy.noAnswer);
+      return _pageFailure(mgr);
+    }
   }
   return _publish(ref, connectionId, from, HistorySetupResult.installed);
 }
@@ -210,11 +253,48 @@ Future<HistoryOn> _publish(
   HistorySetupFrom from,
   HistorySetupResult result,
 ) async {
-  await ref.read(historyServiceProvider).publishConfig(connectionId);
+  final page = await _pageHome(ref, connectionId);
+  final ok = await ref.read(historyServiceProvider).publishConfig(connectionId);
+  // On a page home the answer is the Engine's, through the page door:
+  // History is on only once its config is on the broker. On every other
+  // Home a false means "not connected just now" and HistorySync publishes
+  // again, as before.
+  if (page) {
+    final mgr = _manager(ref, connectionId);
+    if (!ok || mgr?.pageDoor == null) {
+      _track(ref, HistorySetupResult.failed, from, why: EngineWhy.noAnswer);
+      return _pageFailure(mgr);
+    }
+  }
   _track(ref, result, from);
   await markHistoryTurnedOn(ref, from);
   return HistoryOn.on;
 }
+
+/// Whether the stored Home is reached through Zigbee2MQTT's page.
+Future<bool> _pageHome(WidgetRef ref, String connectionId) async {
+  final home = await ref.read(connectionRepoProvider).getById(connectionId);
+  return transportOf(home?.transport) == ConnectionTransport.z2mPage;
+}
+
+/// The Home's live connection, when there is one: asked only where the
+/// page door stands.
+MqttManager? _manager(WidgetRef ref, String connectionId) {
+  final provider = mqttManagerProvider(connectionId);
+  if (!ref.exists(provider)) return null;
+  return ref.read(provider).valueOrNull;
+}
+
+/// After a step failed on a page home: "try again", unless the page is
+/// connected and its door said no (no Engine that serves it).
+bool pageHistoryRetry(MqttManager mgr) =>
+    !(mgr.isConnected &&
+        mgr.pageDoor != null &&
+        mgr.doorState == PageDoorState.noDoor);
+
+HistoryOn _pageFailure(MqttManager? mgr) => mgr == null || pageHistoryRetry(mgr)
+    ? HistoryOn.failed
+    : HistoryOn.needsBroker;
 
 /// This install turned History on itself: the 14-day trial starts when a
 /// recorder first reports online (pro_trial.dart).

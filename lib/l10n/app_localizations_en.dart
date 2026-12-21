@@ -5714,6 +5714,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'At home, through Zigbee2MQTT\'s page at $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'At home, through Home Assistant at $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Away, through your own address $address';
   }
@@ -7784,4 +7794,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plusTerms => 'Terms of use';
+
+  @override
+  String get engineUpdateTitle => 'Update ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Update';
+
+  @override
+  String get remoteStepEngineUpdate => 'Update the Engine';
+
+  @override
+  String get remoteNeedsBroker => 'Remote needs your MQTT broker here';
+
+  @override
+  String get alertsNeedBroker => 'Alerts need your MQTT broker';
+
+  @override
+  String get historyNeedsBroker => 'History needs your MQTT broker';
+
+  @override
+  String get remoteHubNotReached =>
+      'Couldn\'t reach the hub. Tap Reconnect hub.';
+
+  @override
+  String get remoteOnAtHome => 'Turn Remote on at home';
+
+  @override
+  String get remoteOffHubLater => 'The hub will stop by itself';
+
+  @override
+  String get historyLoadFailed => 'Couldn\'t load history';
+
+  @override
+  String get historyHubNotReached => 'Couldn\'t reach the hub. Try again.';
+
+  @override
+  String get historyAway => 'History shows when you\'re at home';
 }

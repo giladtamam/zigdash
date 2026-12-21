@@ -9960,6 +9960,18 @@ abstract class AppLocalizations {
   /// **'At home, straight to your broker at {address}'**
   String remoteNowHome(String address);
 
+  /// No description provided for @remoteNowHomePage.
+  ///
+  /// In en, this message translates to:
+  /// **'At home, through Zigbee2MQTT\'s page at {address}'**
+  String remoteNowHomePage(String address);
+
+  /// No description provided for @remoteNowHomeHa.
+  ///
+  /// In en, this message translates to:
+  /// **'At home, through Home Assistant at {address}'**
+  String remoteNowHomeHa(String address);
+
   /// No description provided for @remoteNowOwn.
   ///
   /// In en, this message translates to:
@@ -13433,6 +13445,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Terms of use'**
   String get plusTerms;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update ZigDash Engine'**
+  String get engineUpdateTitle;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get engineUpdateButton;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Engine'**
+  String get remoteStepEngineUpdate;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Remote needs your MQTT broker here'**
+  String get remoteNeedsBroker;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts need your MQTT broker'**
+  String get alertsNeedBroker;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'History needs your MQTT broker'**
+  String get historyNeedsBroker;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the hub. Tap Reconnect hub.'**
+  String get remoteHubNotReached;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Remote on at home'**
+  String get remoteOnAtHome;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'The hub will stop by itself'**
+  String get remoteOffHubLater;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load history'**
+  String get historyLoadFailed;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the hub. Try again.'**
+  String get historyHubNotReached;
+
+  /// History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4).
+  ///
+  /// In en, this message translates to:
+  /// **'History shows when you\'re at home'**
+  String get historyAway;
 }
 
 class _AppLocalizationsDelegate

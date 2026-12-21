@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/data/database/database.dart';
@@ -78,6 +79,10 @@ Connection _home(String host, {ConnectionTransport? transport}) => Connection(
 
 const _hub = HubInfo(version: '2.14.0', externalJsAllowed: true);
 const _title = 'See your home over days';
+const _tooOld = EngineView(
+  phase: HubEnginePhase.tooOld,
+  hub: HubInfo(version: '1.40.0', externalJsAllowed: true),
+);
 
 class _Rig {
   _Rig(this.prefs, this.sink, this.link, this.history, this.mgr);
@@ -87,6 +92,10 @@ class _Rig {
   final _History history;
   final RecordingManager mgr;
 }
+
+const _card = Scaffold(
+  body: SingleChildScrollView(child: HistoryOnCard(connectionId: 'c1')),
+);
 
 Future<_Rig> _pump(
   WidgetTester tester, {
@@ -104,6 +113,7 @@ Future<_Rig> _pump(
   Stream<EngineView> Function()? views,
   Connection Function()? currentHome,
   MqttManager? hubManager,
+  GoRouter? router,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final p = await SharedPreferences.getInstance();
@@ -158,13 +168,17 @@ Future<_Rig> _pump(
               AutomationsRepo((_) async => mgr, p, timeZone: () async => 'UTC'),
         ),
       ],
-      child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
-          body: SingleChildScrollView(child: HistoryOnCard(connectionId: 'c1')),
-        ),
-      ),
+      child: router != null
+          ? MaterialApp.router(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            )
+          : MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: _card,
+            ),
     ),
   );
   await tester.pump();
@@ -312,14 +326,50 @@ void main() {
     expect(find.textContaining('This device records history'), findsOneWidget);
   });
 
-  testWidgets('Zigbee2MQTT page: asks for the broker, no phone fallback', (
+  // Stage 4 (docs/design/plus-all-z2m.md §2): a page home gets the Engine
+  // like any other (history_page_test.dart); only where the hub can't run
+  // it is the broker asked for, never this phone.
+  testWidgets('Zigbee2MQTT page, hub too old: asks for the broker, no phone fallback', (
     tester,
   ) async {
-    await _pump(tester, transport: ConnectionTransport.z2mPage);
+    await _pump(tester, transport: ConnectionTransport.z2mPage, view: _tooOld);
     await tester.tap(find.byKey(const Key('history-on-turn-on')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('history-on-broker')), findsOneWidget);
     expect(find.byKey(const Key('history-on-phone')), findsNothing);
+  });
+
+  // docs/design/plus-all-z2m.md §2b: the Automations screen no longer asks
+  // a page home for its broker, so the card leads to the form itself.
+  testWidgets('Zigbee2MQTT page: "Add broker details" opens the connection form', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => _card),
+        GoRoute(
+          path: '/connections/:id/edit',
+          builder: (_, state) => Text('form of ${state.pathParameters['id']}'),
+        ),
+        GoRoute(
+          path: '/connections/:id/automations',
+          builder: (_, _) => const Text('automations'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await _pump(
+      tester,
+      transport: ConnectionTransport.z2mPage,
+      router: router,
+      view: _tooOld,
+    );
+    await tester.tap(find.byKey(const Key('history-on-turn-on')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('history-on-broker')));
+    await tester.pumpAndSettle();
+    expect(find.text('form of c1'), findsOneWidget);
+    expect(find.text('automations'), findsNothing);
   });
 
   testWidgets('3.8.6: a broker added meanwhile brings the offer back', (
@@ -330,6 +380,7 @@ void main() {
       tester,
       transport: ConnectionTransport.z2mPage,
       currentHome: () => home,
+      view: _tooOld,
     );
     await tester.tap(find.byKey(const Key('history-on-turn-on')));
     await tester.pumpAndSettle();

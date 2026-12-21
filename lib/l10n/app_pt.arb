@@ -1687,6 +1687,8 @@
   "haWhereOwnDomainHelp": "O endereço com que abre o Home Assistant fora de casa, como ha.example.com. Com um túnel Cloudflare, é o nome de anfitrião definido para o Home Assistant na Cloudflare. Funciona em qualquer lugar.",
   "remoteNowTitle": "Como este celular chega a casa",
   "remoteNowHome": "Em casa, direto no seu broker em {address}",
+  "remoteNowHomePage": "Em casa, pela página do Zigbee2MQTT em {address}",
+  "remoteNowHomeHa": "Em casa, pelo Home Assistant em {address}",
   "remoteNowOwn": "Fora de casa, pelo seu próprio endereço {address}",
   "remoteNowRelay": "Fora de casa, pelo relay do ZigDash",
   "remoteNowOffline": "Sem conexão com a sua casa agora",
@@ -2266,5 +2268,17 @@
   "plusTrialEndingTitle": "Seu teste termina em 2 dias",
   "plusTrialAfterEnd": "Depois, tudo o que você configurou fica; as vistas de semana e mês e as novas automações acima de três precisam do Plus.",
   "plusChatFailPurchase": "O Google Play não confirma uma compra do ZigDash Plus para esta casa.",
-  "plusTerms": "Termos de utilização"
+  "plusTerms": "Termos de utilização",
+  "engineUpdateTitle": "Atualizar ZigDash Engine",
+  "engineUpdateButton": "Atualizar",
+  "remoteStepEngineUpdate": "Atualizar o Engine",
+  "remoteNeedsBroker": "Aqui o controle remoto precisa do seu broker MQTT",
+  "alertsNeedBroker": "Os alertas precisam do seu broker MQTT",
+  "historyNeedsBroker": "O histórico precisa do seu broker MQTT",
+  "remoteHubNotReached": "Não foi possível contactar o hub. Toque em Reconectar o hub.",
+  "remoteOnAtHome": "Ative o controle remoto em casa",
+  "remoteOffHubLater": "O hub vai parar sozinho",
+  "historyLoadFailed": "Não foi possível carregar o histórico",
+  "historyHubNotReached": "Não foi possível contactar o hub. Tente de novo.",
+  "historyAway": "O histórico aparece quando você está em casa"
 }

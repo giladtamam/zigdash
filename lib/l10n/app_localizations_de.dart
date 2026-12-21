@@ -5754,6 +5754,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'Zu Hause, über die Zigbee2MQTT-Seite unter $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'Zu Hause, über Home Assistant unter $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Unterwegs, über Ihre eigene Adresse $address';
   }
@@ -7862,4 +7872,42 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get plusTerms => 'Nutzungsbedingungen';
+
+  @override
+  String get engineUpdateTitle => 'ZigDash Engine aktualisieren';
+
+  @override
+  String get engineUpdateButton => 'Aktualisieren';
+
+  @override
+  String get remoteStepEngineUpdate => 'Engine aktualisieren';
+
+  @override
+  String get remoteNeedsBroker =>
+      'Die Fernsteuerung braucht hier deinen MQTT-Broker';
+
+  @override
+  String get alertsNeedBroker => 'Alarme brauchen deinen MQTT-Broker';
+
+  @override
+  String get historyNeedsBroker => 'Der Verlauf braucht deinen MQTT-Broker';
+
+  @override
+  String get remoteHubNotReached =>
+      'Hub nicht erreicht. Tippe auf „Hub neu verbinden“.';
+
+  @override
+  String get remoteOnAtHome => 'Fernsteuerung zu Hause einschalten';
+
+  @override
+  String get remoteOffHubLater => 'Der Hub hört von selbst auf';
+
+  @override
+  String get historyLoadFailed => 'Verlauf konnte nicht geladen werden';
+
+  @override
+  String get historyHubNotReached => 'Hub nicht erreicht. Versuche es erneut.';
+
+  @override
+  String get historyAway => 'Der Verlauf erscheint, wenn du zu Hause bist';
 }
