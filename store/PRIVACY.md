@@ -835,8 +835,8 @@ you turn it on:
   through Home Assistant, can turn Remote control on too, and then uses the
   relay in the same way. At home, your phone keeps talking to that page or
   to Home Assistant directly. The Home's key and the hub's relay login are
-  handed to ZigDash Engine only at home, over that local connection, never
-  through the relay.
+  handed to ZigDash Engine over that direct connection only: at home, or at
+  your own encrypted (HTTPS) address. They never pass through the relay.
 - **Encrypted end to end.** Your hub and your phones seal every device state
   and every command with a key made on your phone (AES-256-GCM). The key is
   kept only on your hub and your phones, never on the relay. Device and topic
