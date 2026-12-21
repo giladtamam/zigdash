@@ -7,6 +7,7 @@ import '../../data/repositories/connection_repo.dart';
 import '../../l10n/app_localizations.dart';
 import '../../remote/remote_setup.dart' show remoteFits;
 import '../onboarding/demo_service.dart' show isDemoConnection;
+import 'plus_screen.dart';
 import 'pro.dart';
 import 'pro_trial.dart';
 import 'pro_trial_card.dart' show proTrialDaysLeftText;
@@ -22,9 +23,14 @@ Future<void> openPro(BuildContext context, {required ProFrom from}) {
   // "The sale has ended" belongs to the visit in which the tap found it
   // gone, not to every later one.
   scope.read(proSaleEndedProvider.notifier).state = false;
-  return Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => ProScreen(from: from)));
+  // The Play build sells ZigDash Plus (docs/design/pro-subscription.md):
+  // every door that led to the Pro screen leads to the Plus screen there.
+  final plus = scope.read(proPlusBuildProvider);
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => plus ? PlusScreen(from: from) : ProScreen(from: from),
+    ),
+  );
 }
 
 /// Whether the Pro screen may promise remote control on this phone (3.4.4):

@@ -211,7 +211,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
       _busy = false;
       _error = switch (r) {
         RemoteSetupResult.ready => null,
-        RemoteSetupResult.noPro => l10n.remoteNeedsPro,
+        RemoteSetupResult.noPro => plusSoldIn(context) ? l10n.plusRemoteNeeds : l10n.remoteNeedsPro,
         RemoteSetupResult.notAtHome => l10n.remoteNotAtHome,
         RemoteSetupResult.unreachable => l10n.remoteUnreachable,
         RemoteSetupResult.refused || RemoteSetupResult.homeInUse => l10n.remoteRefused,
@@ -527,17 +527,16 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
             FilledButton(
               key: const Key('remote-set-up-with-pro'),
               onPressed: _busy ? null : _setUpAgain,
-              child: Text(l10n.founderSetUpWithPro),
+              child: Text(ref.watch(plusWordsProvider) ? l10n.plusSetUp : l10n.founderSetUpWithPro),
             ),
           ] else if (state == RemoteState.passEnded) ...[
             // Reconnect hub and Phones are gone: the relay refuses both
             // until the Home moves to Pro.
-            FounderProLine(
+            endedHomeLine(
+              context,
               key: const Key('remote-pass-ended'),
               connectionId: id,
-              text: founder?.expiresAt == null
-                  ? l10n.founderEndedNoDate
-                  : l10n.founderEnded(founderDate(context, founder!.expiresAt!)),
+              status: founder,
               from: _proFrom,
             ),
             const SizedBox(height: 8),
@@ -555,12 +554,18 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
             ],
             // 7 days before the end, or Pro bought elsewhere: the date and
             // the way on.
-            if (founder != null && founder.activeAt(now) && (founder.endsSoonAt(now) || pro) && founder.expiresAt != null) ...[
+            // A founder's pass only: a plus Home renews, and never shows
+            // "ends soon" or "Use Pro".
+            if (founder != null &&
+                founder.founder &&
+                founder.activeAt(now) &&
+                (founder.endsSoonAt(now) || pro) &&
+                founder.expiresAt != null) ...[
               FounderProLine(
                 key: const Key('remote-founder-line'),
                 connectionId: id,
                 text: founder.endsSoonAt(now)
-                    ? l10n.founderEndsOn(founderDate(context, founder.expiresAt!))
+                    ? founderEndsOnText(l10n, founderDate(context, founder.expiresAt!), plus: ref.watch(plusWordsProvider))
                     : l10n.founderCodeDone(founderDate(context, founder.expiresAt!)),
                 from: _proFrom,
               ),
@@ -735,7 +740,13 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
           FilledButton(
             key: const Key('remote-see-pro'),
             onPressed: _seePro,
-            child: Text(price == null ? l10n.autoCeilingSeePro : l10n.remoteSeePro(price)),
+            child: Text(
+              plusSoldIn(context)
+                  ? l10n.plusSee
+                  : price == null
+                  ? l10n.autoCeilingSeePro
+                  : l10n.remoteSeePro(price),
+            ),
           ),
         ];
       case RemoteState.noEngine:
@@ -850,13 +861,13 @@ class _Now extends StatelessWidget {
 
 /// The free way and the Pro way to reach the home from away, side by side:
 /// nothing free moves behind Pro, and the page says so.
-class _Ways extends StatelessWidget {
+class _Ways extends ConsumerWidget {
   const _Ways({required this.home});
 
   final Connection home;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final own = home.remoteHost?.trim() ?? '';
@@ -879,7 +890,7 @@ class _Ways extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.public),
           title: Text(l10n.remoteTitle),
-          subtitle: Text(l10n.remoteWayRelayBody),
+          subtitle: Text(ref.watch(plusWordsProvider) ? l10n.plusWayRelayBody : l10n.remoteWayRelayBody),
         ),
       ],
     );
@@ -901,6 +912,7 @@ class _Steps extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final plus = ref.watch(plusWordsProvider);
     final offer = ref.watch(proOfferProvider).valueOrNull;
     final sale = !pro && offer != null && offer.onSale(DateTime.now())
         ? proSaleLine(context, l10n, offer)
@@ -963,10 +975,15 @@ class _Steps extends ConsumerWidget {
           },
           done: engine == RemoteEngineStep.installed,
         ),
+        // Where Plus is sold, step 2 is Plus (an owner of Pro reads "Pro").
         step(
           2,
-          l10n.proTitle,
-          pro ? l10n.remoteStepDone : sale ?? l10n.remoteStepProNeeded,
+          plus ? l10n.plusTitle : l10n.proTitle,
+          pro
+              ? l10n.remoteStepDone
+              : plus
+              ? l10n.plusStepNeeded
+              : sale ?? l10n.remoteStepProNeeded,
           done: pro,
         ),
         step(

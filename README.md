@@ -46,8 +46,8 @@ MQTT.
   a scene, and turn them off again after a while. ZigDash Engine runs them
   inside Zigbee2MQTT on your hub, installed from the app in one tap, so they
   work with your phone off and the internet down. Three per home free,
-  unlimited with Pro.
-- **Remote control** — with Pro, reach your home from anywhere through
+  unlimited with ZigDash Plus.
+- **Remote control** — with ZigDash Plus, reach your home from anywhere through
   ZigDash's relay. Your hub and your phones encrypt everything end to end, so
   the relay can't read your devices or what they do. Add the household's
   phones with a QR code. No port forwarding, no VPN, no account.
@@ -77,8 +77,9 @@ MQTT.
 - **Wall tablet extras** — readings under the clock, waking the screen when
   a Zigbee motion sensor sees someone, a night schedule, and alarms that
   fill the screen with a sound on a leak, smoke, gas or CO report. Part of
-  ZigDash Pro on Google Play (a one-time purchase, with 7- and 30-day
-  history); the GitHub and F-Droid builds have everything.
+  ZigDash Plus on Google Play (a subscription, by the month or the year,
+  with 7- and 30-day history; whoever bought the one-time Pro keeps it);
+  the GitHub and F-Droid builds have everything.
 - **Private** — no ads, no account. Anonymous usage data you can turn off at
   any time; builds without an analytics key (F-Droid, your own) send nothing at all.
   Data lives on your device and your broker; with Remote control, the relay

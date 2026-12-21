@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
@@ -273,6 +274,164 @@ void main() {
         throwsA(isA<ChatException>().having((e) => e.why, 'why', ChatFail.passEnded)));
   });
 
+  group('People only on prepared hubs (people-prepared-hubs.md)', () {
+    test('people goes round: kept, read back, and copied unless told otherwise', () {
+      final s = FounderStatus(kind: 'plus', expiresAt: _end, people: true, fetchedAt: _now);
+      final back = FounderStatus.fromJson(jsonDecode(jsonEncode(s.toJson())))!;
+      expect([back.people, back.plus, back.fetchedAt], [true, true, _now.toLocal()]);
+      expect(FounderStatus.fromJson(FounderStatus(fetchedAt: _now).toJson())!.people, isFalse);
+      expect(s.copyWith(ended: true).people, isTrue, reason: 'an end does not wipe it');
+      final off = s.copyWith(people: false);
+      expect([off.people, off.fetchedAt, off.kind], [false, _now, 'plus']);
+      expect(FounderStatus(fetchedAt: _now).copyWith(people: true).people, isTrue);
+    });
+
+    test('the relay\'s status carries it, and only `true` counts', () async {
+      await store.write('c1', _login);
+      answers['GET /v1/homes/h0me1d'] = [(200, {'kind': null, 'expires_at': null, 'ended': false, 'people': true})];
+      expect((await setup.founderStatus('c1'))!.people, isTrue);
+      expect((await store.readFounder('c1'))!.people, isTrue);
+      for (final said in [false, null, 1, 'true']) {
+        answers['GET /v1/homes/h0me1d'] = [(200, {'kind': null, 'people': said})];
+        expect((await setup.founderStatus('c1'))!.people, isFalse, reason: '$said');
+      }
+      answers['GET /v1/homes/h0me1d'] = [(200, {'kind': null})];
+      expect((await setup.founderStatus('c1'))!.people, isFalse, reason: 'a server from before the field');
+      expect((await store.readFounder('c1'))!.people, isFalse);
+    });
+
+    test('a founder\'s code and a purchase\'s answer carry it too', () async {
+      answers['POST /v1/homes'] = [(200, {..._admitted(), 'people': true})];
+      expect((await setup.redeem('c1', 'ABCD-EFGH')).$1, FounderRedeemResult.ready);
+      final s = (await store.readFounder('c1'))!;
+      expect([s.founder, s.people], [true, true]);
+    });
+
+    test('a status kept by a build from before people counts as old, and still says what the Home is', () {
+      final old = FounderStatus.fromJson({
+        'kind': 'plus',
+        'expires_at': _end.millisecondsSinceEpoch,
+        'ended': true,
+        'deleted': false,
+        'payment_issue': false,
+        'fetched_at': _now.millisecondsSinceEpoch,
+      })!;
+      expect([old.plus, old.ended, old.people], [true, true, false]);
+      expect(founderStatusFresh(old, _now), isFalse);
+      // Kept again, it has the key and its own date.
+      expect(founderStatusFresh(FounderStatus.fromJson(old.copyWith(fetchedAt: _now).toJson())!, _now), isTrue);
+    });
+
+    test('a deleted Home is never kept as one People is offered for; an ended one keeps the mark', () async {
+      await store.write('c1', _login);
+      await store.writeFounder('c1', FounderStatus(kind: 'plus', expiresAt: _end, people: true, fetchedAt: _now));
+      answers['POST /v1/homes/h0me1d/phones'] = [(402, {'error': 'plan_ended'})];
+      expect(await setup.newPhone('c1'), isNull);
+      var s = (await store.readFounder('c1'))!;
+      expect([s.ended, s.deleted, s.people], [true, false, true]);
+
+      answers['GET /v1/homes/h0me1d'] = [(410, {'error': 'deleted'})];
+      expect((await setup.founderStatus('c1'))!.people, isFalse);
+      s = (await store.readFounder('c1'))!;
+      expect([s.deleted, s.people], [true, false]);
+    });
+
+    group('the kept status and the relay', () {
+      late DateTime clock;
+      late ProviderContainer c;
+
+      setUp(() async {
+        clock = _now;
+        await store.write('c1', _login);
+        c = ProviderContainer(overrides: [
+          remoteHomeStoreProvider.overrideWithValue(store),
+          remoteSetupProvider.overrideWithValue(setup),
+          founderNowProvider.overrideWithValue(() => clock),
+        ]);
+        addTearDown(c.dispose);
+      });
+
+      Future<FounderStatus?> shown() async {
+        final sub = c.listen(founderStatusProvider('c1'), (_, _) {});
+        addTearDown(sub.close);
+        return c.read(founderStatusProvider('c1').future);
+      }
+
+      const marked = {'kind': null, 'expires_at': null, 'ended': false, 'people': true};
+
+      test('under a day old it stands, and the relay is not asked', () async {
+        await store.writeFounder('c1', FounderStatus(fetchedAt: _now.subtract(const Duration(hours: 23))));
+        expect((await shown())!.people, isFalse);
+        expect(seen, isEmpty);
+      });
+
+      test('dated after this phone\'s clock it counts as old: the relay is asked', () async {
+        await store.writeFounder('c1', FounderStatus(fetchedAt: _now.add(const Duration(days: 400))));
+        answers['GET /v1/homes/h0me1d'] = [(200, marked)];
+        expect((await shown())!.people, isTrue);
+        expect(seen, hasLength(1));
+        expect((await store.readFounder('c1'))!.fetchedAt, _now.toLocal());
+      });
+
+      test('one kept before people is asked for again at the first chance', () async {
+        await const FlutterSecureStorage().write(
+          key: 'remote_founder::c1',
+          value: jsonEncode({'kind': null, 'expires_at': null, 'ended': false, 'deleted': false, 'fetched_at': _now.millisecondsSinceEpoch}),
+        );
+        answers['GET /v1/homes/h0me1d'] = [(200, marked)];
+        expect((await shown())!.people, isTrue);
+        expect(seen, hasLength(1));
+      });
+
+      test('People is offered only on the relay\'s word', () async {
+        final sub = c.listen(peopleOfferedProvider('c1'), (_, _) {});
+        addTearDown(sub.close);
+        expect(sub.read(), isFalse, reason: 'not while it loads');
+        answers['GET /v1/homes/h0me1d'] = [(200, marked)];
+        await c.read(founderStatusProvider('c1').future);
+        expect(sub.read(), isTrue);
+      });
+
+      test('nothing kept and no answer: not offered', () async {
+        final sub = c.listen(peopleOfferedProvider('c1'), (_, _) {});
+        addTearDown(sub.close);
+        answers['GET /v1/homes/h0me1d'] = [(503, null)];
+        expect(await c.read(founderStatusProvider('c1').future), isNull);
+        expect(sub.read(), isFalse);
+      });
+
+      test('asking now: an answer is shown at once', () async {
+        await store.writeFounder('c1', FounderStatus(fetchedAt: _now));
+        expect((await shown())!.people, isFalse);
+        answers['GET /v1/homes/h0me1d'] = [(200, marked)];
+        await c.read(founderRefreshProvider)('c1');
+        expect((await c.read(founderStatusProvider('c1').future))!.people, isTrue);
+        expect(seen, hasLength(1), reason: 'what was just kept is shown, not asked for twice');
+      });
+
+      test('asking now with no answer: one request, and what is shown is not read again', () async {
+        // Old, so reading it again would ask the relay a second time.
+        await store.writeFounder('c1', FounderStatus(fetchedAt: _now.subtract(const Duration(days: 2))));
+        answers['GET /v1/homes/h0me1d'] = [(503, null)];
+        expect((await shown())!.people, isFalse);
+        expect(seen, hasLength(1));
+        var reads = 0;
+        c.listen(founderStatusProvider('c1'), (_, _) => reads++);
+        await c.read(founderRefreshProvider)('c1');
+        await c.pump();
+        await c.read(founderStatusProvider('c1').future);
+        expect(seen, hasLength(2), reason: 'the ask itself, and no other');
+        expect(reads, 0);
+      });
+
+      test('asking now without a remote login asks nothing', () async {
+        await store.delete('c1');
+        await c.read(founderRefreshProvider)('c1');
+        expect(seen, isEmpty);
+      });
+    });
+  });
+
   group('upgrade', () {
     late SharedPreferences prefs;
     late FounderUpgrader upgrader;
@@ -298,6 +457,15 @@ void main() {
       expect([s.founder, s.endedAt(_now)], [false, false]);
       expect((await store.read('c1'))!.username, _login.username);
       expect(upgrader.wanted('c1'), isFalse);
+    });
+
+    test('an answer that names no kind, with the relay silent after it: the kept People mark is carried', () async {
+      await store.writeFounder('c1', FounderStatus(kind: 'founder', expiresAt: _end, ended: true, people: true, fetchedAt: _now));
+      answers['POST /v1/homes/h0me1d/upgrade'] = [(200, <String, Object?>{})];
+      answers['GET /v1/homes/h0me1d'] = [(503, null)];
+      expect(await upgrader.run('c1'), FounderUpgradeResult.done);
+      final s = (await store.readFounder('c1'))!;
+      expect([s.founder, s.endedAt(_now), s.people], [false, false, true]);
     });
 
     test('retried on network errors only, and still wanted after', () async {

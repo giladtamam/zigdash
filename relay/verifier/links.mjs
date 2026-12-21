@@ -78,6 +78,7 @@ const TEXT = {
     left: (n) => (n === 1 ? '1 press left' : `${n} presses left`),
     works: (n, unit) => (unit ? `Works for ${n} more ${unit}${n === 1 ? '' : 's'}` : 'Works for less than a minute'),
     gone: 'This link no longer works',
+    plan_ended: 'This home’s plan has ended. Tell the owner.',
     ok: 'Opening',
     may_be_open: 'The gate seems open',
     again: 'Try again in a moment',
@@ -88,6 +89,7 @@ const TEXT = {
     left: (n) => (n === 1 ? 'נותרה לחיצה אחת' : `נותרו ${n} לחיצות`),
     works: (n, unit) => (unit ? `בתוקף עוד ${HE_UNITS[unit][Math.min(n, 3) - 1].replace('#', n)}` : 'בתוקף עוד פחות מדקה'),
     gone: 'הקישור הזה כבר לא פעיל',
+    plan_ended: 'התוכנית של הבית הזה הסתיימה. עדכנו את בעל הבית.',
     ok: 'פותח',
     may_be_open: 'נראה שהשער פתוח',
     again: 'נסו שוב בעוד רגע',
@@ -150,7 +152,7 @@ export function pageLang(acceptLanguage) {
  * and [press] (createPress's). [now] is the clock svc's lastPong is kept in;
  * [notices] createNotices's, or null.
  */
-export function createLinks(db, people, svc, press, { now = Date.now, base = LINK_BASE, notices = null } = {}) {
+export function createLinks(db, people, svc, press, { now = Date.now, base = LINK_BASE, notices = null, planEnded = () => false } = {}) {
   db.exec(`
     create table if not exists people_links (id text primary key, home text, gate text, gate_name text, label text,
       hash text unique, creator text, created integer, expires_at integer, presses integer, used integer default 0,
@@ -219,6 +221,8 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
       '</style></head><body>' + body + '</body></html>');
   }
   const gonePage = (res, lang) => html(res, 410, lang, `<h1>${esc(TEXT[lang].gone)}</h1>`);
+  /** A live link of a plus Home whose plan ended: it may work again, so it isn't "gone"; nothing is pressed or used. */
+  const endedPage = (res, lang) => html(res, 402, lang, `<h1>${esc(TEXT[lang].plan_ended)}</h1>`);
   const busyPage = (res, lang, wait) => html(res, 429, lang, `<p class="result">${esc(TEXT[lang].again)}</p>`, { 'Retry-After': String(wait) });
 
   /** The link's page with a fresh nonce for its button; [result] the last press's line. */
@@ -256,6 +260,7 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
     if (wait) return busyPage(res, lang, wait);
     const link = linkOf(token);
     if (!isLive(link)) return gonePage(res, lang);
+    if (planEnded(link.home)) return endedPage(res, lang);
     const nonce = new URLSearchParams(raw.toString()).get('nonce') ?? '';
     // Single use: taken here whether or not a press follows.
     const taken = nonce.length <= 64 &&
@@ -339,7 +344,8 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
         const wait = overLimit(`page:${key}`, PAGES_PER_HOUR);
         if (wait) return busyPage(res, lang, wait);
         const link = linkOf(page);
-        return isLive(link) ? linkPage(res, 200, lang, page, link) : gonePage(res, lang);
+        if (!isLive(link)) return gonePage(res, lang);
+        return planEnded(link.home) ? endedPage(res, lang) : linkPage(res, 200, lang, page, link);
       }
 
       const linkId = /^\/v1\/people\/links\/([0-9a-f]{16})$/.exec(path)?.[1];
@@ -382,6 +388,8 @@ export function createLinks(db, people, svc, press, { now = Date.now, base = LIN
       if (!owner(home)) return send(res, 403, { error: 'not the owner' });
 
       if (req.method === 'POST') {
+        // A plus Home whose plan ended makes no new links; listing and revoking still work.
+        if (planEnded(home)) return send(res, 402, { error: 'plan_ended' });
         const [status, answer] = busy() ?? await create(signed, home, json);
         return send(res, status, answer);
       }

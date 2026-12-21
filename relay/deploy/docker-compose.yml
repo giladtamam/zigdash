@@ -62,6 +62,14 @@ services:
       # people-email-key: the Resend API key for sign-in codes, invites and move warnings.
       PEOPLE_EMAIL_KEY_FILE: /secrets/people-email-key
       PEOPLE_CONTACTS: ${PEOPLE_CONTACTS:-email}
+      # ZigDash Plus (docs/design/pro-subscription.md):
+      # plan-key: 32 random bytes in hex or base64, mode 600 (or 400), owned by uid 1000
+      # (node), seals subscription purchase tokens at rest; keep it for good.
+      # Missing with PLUS=on: every Plus request answers 503 and health check alerts.
+      PLAN_KEY_FILE: /secrets/plan-key
+      PLAY_PLUS_PRODUCT: ${PLAY_PLUS_PRODUCT:-zigdash_plus}
+      # Set PLUS=off to pause Plus without dropping existing plus Homes.
+      PLUS: ${PLUS:-on}
     volumes:
       - ./verifier-data:/data
       - ./secrets:/secrets:ro

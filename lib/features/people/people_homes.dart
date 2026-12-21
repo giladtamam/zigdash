@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../remote/relay_wire.dart';
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
 import 'people_client.dart';
@@ -54,6 +55,7 @@ class PeopleHome {
     this.gates = const [],
     this.pending = false,
     this.offline = false,
+    this.planEnded = false,
   });
 
   final String home;
@@ -65,6 +67,11 @@ class PeopleHome {
   final bool pending;
   final bool offline;
 
+  /// The Home's plan has ended (docs/design/pro-subscription.md): the
+  /// verifier says so instead of "offline", so an invited person is told
+  /// the truth. Nothing can be pressed until the owner brings it back.
+  final bool planEnded;
+
   PeopleHome copyWith({bool? pending}) => PeopleHome(
         home: home,
         role: role,
@@ -72,6 +79,7 @@ class PeopleHome {
         gates: gates,
         pending: pending ?? this.pending,
         offline: offline,
+        planEnded: planEnded,
       );
 
   Map<String, Object?> toJson() => {
@@ -81,6 +89,7 @@ class PeopleHome {
         'gates': [for (final g in gates) g.toJson()],
         if (pending) 'pending': true,
         if (offline) 'offline': true,
+        if (planEnded) RelayField.planEnded: true,
       };
 
   static PeopleHome? fromJson(Object? j) {
@@ -98,6 +107,7 @@ class PeopleHome {
       ],
       pending: j['pending'] == true,
       offline: j['offline'] == true,
+      planEnded: j[RelayField.planEnded] == true,
     );
   }
 }

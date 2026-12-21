@@ -25,6 +25,7 @@ import '../../../alerts/alert_push.dart' show AlertPush;
 import '../../devices/devices_providers.dart';
 import '../../hub_backup/hub_backup_providers.dart';
 import '../../network_map/network_map_providers.dart';
+import '../../pro/pro.dart' show plusWordsProvider;
 import '../../network_map/network_map_share.dart' show clearSharedPictures;
 import '../../gates/gate_store.dart' show forgetHomeGates;
 import '../../gates/gates_providers.dart'
@@ -99,7 +100,11 @@ class HomeSettingsScreen extends ConsumerWidget {
                   key: const Key('home-remote'),
                   leading: const Icon(Icons.public),
                   title: Text(l10n.remoteTitle),
-                  subtitle: Text(l10n.remoteSettingsSubtitle),
+                  subtitle: Text(
+                    ref.watch(plusWordsProvider)
+                        ? l10n.plusRemoteSettingsSubtitle
+                        : l10n.remoteSettingsSubtitle,
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push(Routes.homeRemote(home.id)),
                 ),

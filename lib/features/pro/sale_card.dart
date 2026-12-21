@@ -39,6 +39,8 @@ enum SaleCardLine { remote, homeAssistant }
 /// phone paired without Pro already has remote control.
 final saleCardLineProvider = Provider.autoDispose.family<SaleCardLine?, String>(
   (ref, connectionId) {
+    // The Play build sells Plus only: no one-time sale, so no card.
+    if (ref.watch(proPlusBuildProvider)) return null;
     if (ref.watch(proStatusProvider) != ProStatus.locked) return null;
     // A payment waiting in Play: nothing to sell.
     if (ref.watch(proPendingProvider)) return null;

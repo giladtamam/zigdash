@@ -96,7 +96,7 @@ test('health check against a real broker', { skip }, async (t) => {
   const env = {
     VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1', MQTT_URL: url, ADMIN_USER: 'admin', ADMIN_PASSWORD: adminPw,
     HUB_URL: url, PHONE_URL: url, DB: path.join(dir, 'verifier.db'), SWEEP_MS: '0', PEOPLE_KEY_FILE: keyFile,
-    ADMIN_SOCKET: path.join(dir, 'admin.sock'),
+    ADMIN_SOCKET: path.join(dir, 'admin.sock'), PLAN_KEY_FILE: keyFile,
   };
   const logged = [];
   const DOWN = 1500; // the 30 s, shortened
@@ -106,6 +106,9 @@ test('health check against a real broker', { skip }, async (t) => {
   await v.svc.ready();
   await v.presence.ready();
 
+  /** The check's answer without its time of the last plan sweep (a number: set when the database was made, then by each sweep). */
+  const timeless = ({ last_plan_sweep_ok: swept, ...r }) => { assert.equal(typeof swept, 'number'); return r; };
+  const UP = { ok: true, db: true, mqtt: { admin: true, svc: true, presence: true }, people_key: true, plus: true, plan_key: true };
   /** The command as cli.mjs sends it over the admin socket. */
   const check = async () => {
     const [status, answer] = await v.command({ op: 'health check', args: {}, by: 'monitor' });
@@ -121,7 +124,7 @@ test('health check against a real broker', { skip }, async (t) => {
   await t.test('it reports the database, each MQTT client and the key', async () => {
     await until('every client connected', async () => (await check()).ok);
     await sleep(DOWN + 300); // past the time a client that never connected still counts as up
-    assert.deepEqual(await check(), { ok: true, db: true, mqtt: { admin: true, svc: true, presence: true }, people_key: true });
+    assert.deepEqual(timeless(await check()), UP);
   });
 
   await t.test('cli.mjs health check: --json is the one line the monitor reads; the text without it', async () => {
@@ -137,11 +140,11 @@ test('health check against a real broker', { skip }, async (t) => {
     assert.equal(json.status, 0, json.stderr);
     assert.match(json.stdout, /^\{.*\}\n$/, 'exactly one line');
     const r = JSON.parse(json.stdout);
-    assert.deepEqual(Object.keys(r), ['ok', 'db', 'mqtt', 'people_key']);
-    assert.deepEqual(r, { ok: true, db: true, mqtt: { admin: true, svc: true, presence: true }, people_key: true });
+    assert.deepEqual(Object.keys(r), ['ok', 'db', 'mqtt', 'people_key', 'plus', 'plan_key', 'last_plan_sweep_ok']);
+    assert.deepEqual(timeless(r), UP);
     const text = await cli('health', 'check');
     assert.equal(text.status, 0, text.stderr);
-    assert.equal(text.stdout, 'ok\ndatabase: ok\nmqtt admin: connected\nmqtt svc: connected\nmqtt presence: connected\nPeople key: loaded\n');
+    assert.match(text.stdout, /^ok\ndatabase: ok\nmqtt admin: connected\nmqtt svc: connected\nmqtt presence: connected\nPeople key: loaded\nPlan key: loaded\nPlans last swept with Play answering: \d{4}-\d\d-\d\d \d\d:\d\d\n$/);
     assert.equal(audits('health check'), 0);
   });
 
@@ -171,7 +174,7 @@ test('health check against a real broker', { skip }, async (t) => {
     proxy.mode = 'refuse';
     cut();
     await sleep(100);
-    assert.deepEqual(await check(), { ok: true, db: true, mqtt: { admin: true, svc: true, presence: true }, people_key: true }, 'a short loss counts as up');
+    assert.deepEqual(timeless(await check()), UP, 'a short loss counts as up');
     await until('every client down', async () => {
       const r = await check();
       return !r.ok && !r.mqtt.admin && !r.mqtt.svc && !r.mqtt.presence && r.db && r.people_key;
@@ -201,5 +204,7 @@ test('health check without the People key: no svc client kept, and not ok', { sk
   await v.presence.ready();
   for (const end = Date.now() + 8000; Date.now() < end && !v.presence.status().connected; await sleep(40));
   await sleep(DOWN + 200); // past the time a client that never connected still counts as up
-  assert.deepEqual(v.ops['health check'](), { ok: false, db: true, mqtt: { admin: true, presence: true }, people_key: false });
+  const { last_plan_sweep_ok: swept, ...r } = v.ops['health check']();
+  assert.equal(typeof swept, 'number');
+  assert.deepEqual(r, { ok: false, db: true, mqtt: { admin: true, presence: true }, people_key: false, plus: true, plan_key: false });
 });

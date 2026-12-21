@@ -6840,6 +6840,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get peopleOwned => 'У этого дома уже есть владелец.';
 
   @override
+  String get peopleNotOffered => 'Пока People настраивает установщик.';
+
+  @override
   String get peopleTurningOn => 'Включение People…';
 
   @override
@@ -7644,4 +7647,178 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get proPlayUnreachableIos => 'Не удалось связаться с App Store.';
+
+  @override
+  String get plusTitle => 'ZigDash Plus';
+
+  @override
+  String get plusBadge => 'Plus';
+
+  @override
+  String get plusIntro =>
+      'ZigDash бесплатен и с открытым кодом, его делает один человек. Plus поддерживает работу приложения и его серверов.';
+
+  @override
+  String get plusGetRemote =>
+      'Удалённое управление откуда угодно через ретранслятор ZigDash';
+
+  @override
+  String get plusGetChat => 'Чат';
+
+  @override
+  String plusMonthPrice(String price) {
+    return '$price в месяц';
+  }
+
+  @override
+  String plusYearPrice(String price) {
+    return '$price в год';
+  }
+
+  @override
+  String plusTrialThenMonth(int days, String price) {
+    return 'Бесплатно $days дн., затем $price в месяц';
+  }
+
+  @override
+  String plusTrialThenYear(int days, String price) {
+    return 'Бесплатно $days дн., затем $price в год';
+  }
+
+  @override
+  String get plusRenews => 'Продлевается, пока вы не отмените.';
+
+  @override
+  String get plusManage => 'Управлять в Google Play';
+
+  @override
+  String get plusAfterChange =>
+      'После изменения в Google Play откройте ZigDash один раз.';
+
+  @override
+  String get plusOwner => 'У вас есть всё, навсегда.';
+
+  @override
+  String get plusOn => 'ZigDash Plus включён.';
+
+  @override
+  String get plusAbout =>
+      'Удалённое управление, более длинная история и другое';
+
+  @override
+  String get plusPending =>
+      'Ваш платёж ожидает в Google Play. Plus включится, когда он пройдёт.';
+
+  @override
+  String get plusCantSell =>
+      'Google Play сейчас не может продать Plus на этом телефоне.';
+
+  @override
+  String get plusTrialKeep => 'Оставить с Plus';
+
+  @override
+  String plusEnded(String date) {
+    return 'Ваш план закончился. Всё хранится до $date.';
+  }
+
+  @override
+  String get plusEndedNoDate => 'Ваш план закончился. Пока всё хранится.';
+
+  @override
+  String get plusGet => 'Получить Plus';
+
+  @override
+  String get plusSee => 'Посмотреть Plus';
+
+  @override
+  String get plusPaymentFailed => 'Ваш платёж не прошёл.';
+
+  @override
+  String get plusFixInPlay => 'Исправить в Google Play';
+
+  @override
+  String get peoplePlanEnded =>
+      'План этого дома закончился. Сообщите владельцу.';
+
+  @override
+  String get plusHomeBack => 'Этот дом снова работает.';
+
+  @override
+  String get plusHomeTaken => 'Ваш Plus уже используется для другого дома.';
+
+  @override
+  String get plusHomeFailed => 'Не удалось вернуть этот дом. Попробуйте позже.';
+
+  @override
+  String get plusHistoryLocked =>
+      'Более длинная история входит в ZigDash Plus.';
+
+  @override
+  String get plusWallNote =>
+      'Показания на часах, пробуждение по движению, ночное расписание и тревоги входят в ZigDash Plus.';
+
+  @override
+  String get plusAutoCeilingBody =>
+      'ZigDash бесплатен и с открытым кодом, его делает один человек. Plus даёт неограниченные автоматизации, историю за 7 и 30 дней и дополнения для настенного планшета. Ваши автоматизации продолжат работать при любом выборе.';
+
+  @override
+  String get plusRemoteNeeds => 'Удалённое управление входит в Plus.';
+
+  @override
+  String get plusChatRowNo => 'Входит в ZigDash Plus';
+
+  @override
+  String get plusStepNeeded => 'Помесячно или на год';
+
+  @override
+  String get plusWayRelayBody =>
+      'Через зашифрованный ретранслятор ZigDash. Без VPN, на роутере ничего открывать не нужно. Входит в Plus.';
+
+  @override
+  String get plusRemoteSettingsSubtitle =>
+      'Управляйте этим домом откуда угодно, с Plus';
+
+  @override
+  String get plusSetUp => 'Настроить с Plus';
+
+  @override
+  String plusFounderEndsOn(String date) {
+    return 'Пропуск основателя заканчивается $date. С ZigDash Plus удалённое управление и Chat останутся, ничего не нужно настраивать заново.';
+  }
+
+  @override
+  String plusFounderEnded(String date) {
+    return 'Пропуск основателя закончился $date. ZigDash Plus вернёт удалённое управление и Chat, ничего не нужно настраивать заново.';
+  }
+
+  @override
+  String get plusFounderEndedNoDate =>
+      'Пропуск основателя закончился. ZigDash Plus вернёт удалённое управление и Chat, ничего не нужно настраивать заново.';
+
+  @override
+  String get plusUseTitle => 'Использовать покупку Plus для этого дома?';
+
+  @override
+  String get plusUseBody =>
+      'Удалённое управление и Chat этого дома перейдут на вашу покупку Plus: те же телефоны и привязки Chat, ничего не нужно настраивать заново. Одна покупка — один дом.';
+
+  @override
+  String get plusUse => 'Использовать Plus для этого дома';
+
+  @override
+  String get plusTrialStartedTitle => 'Пробный период включён на 14 дней';
+
+  @override
+  String get plusTrialEndingTitle => 'Пробный период закончится через 2 дня';
+
+  @override
+  String get plusTrialAfterEnd =>
+      'После него всё настроенное останется; виды за неделю и месяц и новые автоматизации сверх трёх требуют Plus.';
+
+  @override
+  String get plusChatFailPurchase =>
+      'Google Play не подтверждает покупку ZigDash Plus для этого дома.';
+
+  @override
+  String get plusTerms => 'Условия использования';
 }

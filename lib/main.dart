@@ -31,6 +31,7 @@ import 'features/people/people_account.dart' show peopleAccountProvider;
 import 'features/people/people_client.dart' show peopleClientProvider;
 import 'features/people/people_homes.dart' show peopleHomesProvider;
 import 'features/people/people_push.dart' show peoplePushProvider;
+import 'features/pro/pro.dart' show migrateProKind, proFlavor;
 import 'features/settings/providers/settings_controller.dart';
 
 Future<void> main([List<String> args = const []]) async {
@@ -55,6 +56,9 @@ Future<void> main([List<String> args = const []]) async {
     await clearKeychainOfOldInstall(prefs);
   }
   await forgetZigGateView(prefs);
+  // The Play build's one-time migration (pro-subscription.md): an owned
+  // Pro from before Plus is an owner, before any billing call.
+  if (proFlavor == 'play') migrateProKind(prefs);
   // Before anything reads this phone's ids (a restored backup's are
   // another phone's): awaited in full, a small file read on the usual
   // start, so nothing reads an id it is about to renew.

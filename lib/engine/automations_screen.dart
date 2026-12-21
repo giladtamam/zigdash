@@ -8,6 +8,7 @@ import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
 import '../features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import '../l10n/app_localizations.dart';
+import '../features/pro/pro.dart' show plusSoldIn;
 import '../features/pro/pro_screen.dart';
 import '../core/analytics/analytics.dart';
 import '../alerts/alerts_hint_card.dart';
@@ -901,9 +902,9 @@ class _ProCeilingSheet extends StatelessWidget {
           children: [
             Text(l10n.autoCeilingTitle(freeAutomations), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(l10n.autoCeilingBody),
+            Text(plusSoldIn(context) ? l10n.plusAutoCeilingBody : l10n.autoCeilingBody),
             const SizedBox(height: 16),
-            FilledButton(key: const Key('auto-ceiling-pro'), onPressed: onPro, child: Text(l10n.autoCeilingSeePro)),
+            FilledButton(key: const Key('auto-ceiling-pro'), onPressed: onPro, child: Text(plusSoldIn(context) ? l10n.plusSee : l10n.autoCeilingSeePro)),
           ],
         ),
       ),

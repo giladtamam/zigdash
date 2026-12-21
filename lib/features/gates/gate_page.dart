@@ -30,6 +30,13 @@ import '../people/people_gate_row.dart';
 import '../people/people_hub.dart' show peopleBrokerOpenProvider, peopleOnProvider;
 import '../people/people_on_screen.dart';
 import '../panels/screens/add_tile_screen.dart' show showAddDeviceSheet;
+import '../../remote/founder.dart'
+    show
+        FounderStore,
+        founderNowProvider,
+        founderRefreshProvider,
+        founderStatusFor;
+import '../../remote/remote_home.dart' show remoteHomeStoreProvider;
 import '../../remote/remote_setup.dart' show atHomeProvider;
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
@@ -78,6 +85,26 @@ class _GatePageState extends ConsumerState<GatePage> {
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
+    unawaited(_askPeopleAgain());
+  }
+
+  /// An installer may have set the hub up since the relay was last asked:
+  /// a kept status that says "no People", over an hour old, is asked for
+  /// again, once (docs/design/people-prepared-hubs.md). Under an hour it
+  /// stands; over a day the status is asked for anyway. A store that can't
+  /// be read changes nothing.
+  Future<void> _askPeopleAgain() async {
+    final id = widget.connectionId;
+    final store = ref.read(remoteHomeStoreProvider);
+    final refresh = ref.read(founderRefreshProvider);
+    final now = ref.read(founderNowProvider)();
+    try {
+      final kept = await store.readFounder(id);
+      if (kept == null || kept.people || kept.deleted) return;
+      final age = now.difference(kept.fetchedAt);
+      if (age < const Duration(hours: 1) || age >= founderStatusFor) return;
+      await refresh(id);
+    } catch (_) {}
   }
 
   @override
@@ -255,57 +282,64 @@ class _GatePageState extends ConsumerState<GatePage> {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
-              // Why it can't be reached, said on the page (never the tile);
-              // what to do about it is behind the gear.
-              _Hero(
-                controls: controls,
-                status: cause != null
-                    ? gateCauseText(cause, l10n)
-                    : _status(controls),
-              ),
-              if (brokerOpen) ...[
-                const SizedBox(height: 12),
-                _Card(
-                  children: [
-                    ListTile(
-                      key: const Key('gate-people-broker-open'),
-                      leading: Icon(
-                        Icons.warning_amber_rounded,
-                        color: Theme.of(context).colorScheme.error,
+          // A pull asks the relay about the Home at once: People shows up
+          // right after an installer set the hub up.
+          child: RefreshIndicator(
+            onRefresh: () =>
+                ref.read(founderRefreshProvider)(widget.connectionId),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                // Why it can't be reached, said on the page (never the tile);
+                // what to do about it is behind the gear.
+                _Hero(
+                  controls: controls,
+                  status: cause != null
+                      ? gateCauseText(cause, l10n)
+                      : _status(controls),
+                ),
+                if (brokerOpen) ...[
+                  const SizedBox(height: 12),
+                  _Card(
+                    children: [
+                      ListTile(
+                        key: const Key('gate-people-broker-open'),
+                        leading: Icon(
+                          Icons.warning_amber_rounded,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        title: Text(l10n.peopleBrokerWarning),
+                        onTap: () => _openBrokerGuide(brokerAtHome),
                       ),
-                      title: Text(l10n.peopleBrokerWarning),
-                      onTap: () => _openBrokerGuide(brokerAtHome),
-                    ),
-                  ],
-                ),
-              ],
-              if (rows.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _Card(
-                  children: [
-                    for (final (i, row) in rows.indexed) ...[
-                      if (i > 0) const Divider(height: 1),
-                      row,
                     ],
-                  ],
-                ),
-              ],
-              // An Engine without the log: no row (why is behind the gear).
-              if (history.kind == GateHistoryKind.history) ...[
-                const SizedBox(height: 12),
-                GateHistoryCard(
-                  history,
-                  today: _opensToday(entry.ieee, hasSensor: gate?.sensor != null),
-                  now: ref.watch(gateNowProvider)(),
-                  onOpen: () => context.push(
-                    Routes.homeGateHistory(widget.connectionId, entry.ieee),
                   ),
-                ),
+                ],
+                if (rows.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _Card(
+                    children: [
+                      for (final (i, row) in rows.indexed) ...[
+                        if (i > 0) const Divider(height: 1),
+                        row,
+                      ],
+                    ],
+                  ),
+                ],
+                // An Engine without the log: no row (why is behind the gear).
+                if (history.kind == GateHistoryKind.history) ...[
+                  const SizedBox(height: 12),
+                  GateHistoryCard(
+                    history,
+                    today: _opensToday(entry.ieee, hasSensor: gate?.sensor != null),
+                    now: ref.watch(gateNowProvider)(),
+                    onOpen: () => context.push(
+                      Routes.homeGateHistory(widget.connectionId, entry.ieee),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

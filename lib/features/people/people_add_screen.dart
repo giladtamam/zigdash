@@ -74,6 +74,7 @@ class _PeopleAddScreenState extends ConsumerState<PeopleAddScreen> {
         PeopleInvited.later => l10n.peopleTryLater,
         PeopleInvited.sendDown => l10n.peopleInviteSendDown,
         PeopleInvited.unreachable => l10n.peopleUnreachable,
+        PeopleInvited.planEnded => l10n.plusEndedNoDate,
         _ => l10n.peopleRefused,
       };
     });

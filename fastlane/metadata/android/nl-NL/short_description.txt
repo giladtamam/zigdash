@@ -1,1 +1,1 @@
-Snel Zigbee2MQTT-dashboard. Bedien je huis overal, zonder maandelijkse kosten.
+Snel Zigbee2MQTT-dashboard. Bedien je huis overal.

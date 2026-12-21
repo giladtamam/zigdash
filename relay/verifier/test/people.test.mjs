@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { offerPeople } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { EMAIL_RE, contact, contactKey, contactsOf, maskContact, normaliseEmail, signedText } from '../people.mjs';
 
@@ -32,6 +33,7 @@ test('ZigGate people', async (t) => {
   const login = { username: `phone-${home}-abcdef`, password: crypto.randomBytes(24).toString('base64url') };
   const salt = crypto.randomBytes(16);
   v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, 'x', clock);
+  offerPeople(v, home);
   v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
     .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
   const basic = (c) => ({ Authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}` });
@@ -283,6 +285,7 @@ test('ZigGate people', async (t) => {
     const theirLogin = { username: `phone-${theirs}-abcdef`, password: crypto.randomBytes(24).toString('base64url') };
     const s = crypto.randomBytes(16);
     v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(theirs, 'y', clock);
+    offerPeople(v, theirs);
     v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
       .run(theirLogin.username, theirs, `${s.toString('hex')}:${crypto.scryptSync(theirLogin.password, s, 32).toString('hex')}`, clock);
     const body = JSON.stringify({ home: theirs });

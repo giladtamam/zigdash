@@ -17,6 +17,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../alerts/alert_event.dart';
 import '../settings/providers/settings_controller.dart'
     show sharedPreferencesProvider;
+import '../../remote/relay_wire.dart';
 import '../../remote/remote_home.dart';
 import '../../remote/remote_setup.dart' show relayApi;
 import '../gates/gate_phone.dart' show gatePhoneModelKey;
@@ -119,7 +120,22 @@ class PeopleNotice {
   final String version;
 }
 
-enum PeopleStart { sent, badEmail, badNumber, tooMany, sendDown, unreachable, refused }
+/// The verifier's 409 for a turn-on on a Home People isn't offered for.
+const peopleNotOfferedError = 'people_not_offered';
+
+enum PeopleStart {
+  sent,
+  badEmail,
+  badNumber,
+  tooMany,
+  sendDown,
+  unreachable,
+  refused,
+
+  /// 409 people_not_offered: People isn't offered for the Home whose login
+  /// came with the sign-in (docs/design/people-prepared-hubs.md).
+  notOffered,
+}
 
 enum PeopleVerify { signedIn, wrongCode, deviceTaken, revoked, unreachable, refused }
 
@@ -132,6 +148,9 @@ enum PeopleCall {
 
   /// 409 owned: the Home has an owner.
   owned,
+
+  /// 409 people_not_offered: People isn't offered for the Home.
+  notOffered,
 
   /// 403: not the Home's owner.
   notOwner,
@@ -165,6 +184,10 @@ enum PeoplePress {
   /// The press may have gone out unconfirmed: "Couldn't confirm, check the gate".
   notPressed,
   offline,
+
+  /// `why: plan_ended`: the Home's plan has ended; only its owner can
+  /// bring it back.
+  planEnded,
 
   /// 429: one press per 3 s, 30 an hour.
   tooMany,
@@ -206,6 +229,9 @@ enum PeopleInvited {
 
   /// 503: the invite can't be sent now (email or SMS off, busy or failed).
   sendDown,
+
+  /// 402 `plan_ended`: the Home's plan has ended; no new invites.
+  planEnded,
   unreachable,
   refused,
 }
@@ -368,6 +394,9 @@ enum PeopleLinkMade {
 
   /// 503 offline: the hub can't be heard.
   offline,
+
+  /// 402 `plan_ended`: the Home's plan has ended; no new links.
+  planEnded,
 
   /// 409 too many: the Home has 20 live links.
   tooManyLive,
@@ -622,6 +651,7 @@ class PeopleClient {
       0 => PeopleStart.unreachable,
       400 when body?['error'] == 'email' => PeopleStart.badEmail,
       400 when body?['error'] == 'number' => PeopleStart.badNumber,
+      409 when body?['error'] == peopleNotOfferedError => PeopleStart.notOffered,
       429 => PeopleStart.tooMany,
       // 503 email is off | email busy | email failed (or sms …).
       503 => PeopleStart.sendDown,
@@ -753,6 +783,7 @@ class PeopleClient {
         0 => PeopleCall.unreachable,
         >= 500 when error != 'people key missing' => PeopleCall.unreachable,
         409 when error == 'owned' => PeopleCall.owned,
+        409 when error == peopleNotOfferedError => PeopleCall.notOffered,
         401 || 403 when error == 'pending' => PeopleCall.pending,
         403 => PeopleCall.notOwner,
         410 => PeopleCall.gone,
@@ -840,6 +871,7 @@ class PeopleClient {
       PeopleCall.unreachable when error is String && (error.startsWith('email') || error.startsWith('sms')) =>
         PeopleInvited.sendDown,
       PeopleCall.unreachable => PeopleInvited.unreachable,
+      PeopleCall.refused when error == RelayError.planEnded => PeopleInvited.planEnded,
       PeopleCall.refused when error == 'name' => PeopleInvited.badName,
       PeopleCall.refused when error == 'email' => PeopleInvited.badEmail,
       PeopleCall.refused when error == 'number' => PeopleInvited.badNumber,
@@ -933,6 +965,7 @@ class PeopleClient {
       PeopleCall.ok when url is String && _linkUrlRe.hasMatch(url) => (PeopleLinkMade.made, url),
       PeopleCall.notOwner when error == 'not a gate for people' => (PeopleLinkMade.notPeopleGate, null),
       PeopleCall.unreachable when error == 'offline' => (PeopleLinkMade.offline, null),
+      PeopleCall.refused when error == RelayError.planEnded => (PeopleLinkMade.planEnded, null),
       PeopleCall.unreachable => (PeopleLinkMade.unreachable, null),
       PeopleCall.refused when error == 'too many' => (PeopleLinkMade.tooManyLive, null),
       PeopleCall.refused when error == 'label' => (PeopleLinkMade.badLabel, null),
@@ -965,6 +998,7 @@ class PeopleClient {
         'not_people' => PeoplePress.notPeople,
         'not_pressed' => PeoplePress.notPressed,
         'offline' => PeoplePress.offline,
+        RelayError.planEnded => PeoplePress.planEnded,
         _ => PeoplePress.refused,
       };
     }
@@ -973,6 +1007,7 @@ class PeopleClient {
       PeopleCall.pending => PeoplePress.pending,
       PeopleCall.unreachable => PeoplePress.unreachable,
       PeopleCall.notOwner when json?['error'] == 'not a gate for people' => PeoplePress.notPeople,
+      PeopleCall.refused when json?['error'] == RelayError.planEnded => PeoplePress.planEnded,
       _ => PeoplePress.refused,
     };
   }

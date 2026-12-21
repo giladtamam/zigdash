@@ -1,1 +1,1 @@
-Rask Zigbee2MQTT-dashbord. Styr hjemmet fra hvor som helst, uten månedsavgift.
+Rask Zigbee2MQTT-dashbord. Styr hjemmet fra hvor som helst.

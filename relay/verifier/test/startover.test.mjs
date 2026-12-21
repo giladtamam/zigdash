@@ -90,7 +90,9 @@ test('a second setup for a purchase', { skip }, async (t) => {
     const r = await setUp('test-pro-OLD');
     assert.equal(r.status, 200);
     assert.equal(r.body.homeId, h.home);
-    assert.deepEqual(Object.keys(r.body).sort(), ['homeId', 'hub', 'phone']);
+    // kind and expires_at since Plus (docs/design/pro-subscription.md, R5): null for a purchase of Pro; an old app ignores them.
+    assert.deepEqual(Object.keys(r.body).sort(), ['expires_at', 'homeId', 'hub', 'kind', 'phone']);
+    assert.deepEqual([r.body.kind, r.body.expires_at], [null, null]);
     assert.equal(await canConnect(h.hub), false, 'the hub got a new login, as before');
     assert.ok(await canConnect(r.body.hub));
     assert.ok(await canConnect(h.logins[0]), 'the first phone is still a phone');

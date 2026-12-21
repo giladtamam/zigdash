@@ -14,13 +14,27 @@
 // offline is alerted. `homes status` and `health check` are the commands not
 // kept in the audit log (the monitor runs them every five minutes); --json is
 // what the monitor reads.
-//   ... homes install <home id>
-//   ... homes uninstall <home id>
-//   ... homes status [--json]
+//   ... homes install <home id>           also marks the Home for People
+//   ... homes uninstall <home id>         the mark for People stays
+//   ... homes status [--json]             installed Homes only, each with its mark
+//
+// People only on prepared hubs (docs/design/people-prepared-hubs.md): People can
+// be turned on only for a Home that is marked. The list only reads and is not
+// kept in the audit log; on and off are.
+//   ... homes people [--json]             every Home that is marked, has People on or has an owner
+//   ... homes people <home id> on|off     the mark by hand; off turns nothing off
 //
 // The verifier's private deep check (health.mjs): the database, each MQTT
-// client it keeps, and the People key.
+// client it keeps, the People key, the plan key and the last plan sweep.
 //   ... health check [--json]
+//
+// ZigDash Plus (docs/design/pro-subscription.md): the plans of plus Homes. A
+// token is never shown, only the start of its hash.
+//   ... plans list
+//   ... plans show <home id>
+//   ... plans extend <home id> <days>     on until then whatever Play says; 0 takes it back
+//   ... plans check <home id>             asks Play now
+//   ... plans fake <token> <state|clear>  VERIFY=fake only: what the fake Play says about a token
 //
 // ZigGate people, for the installer (support.mjs):
 //   ... people show <email|number|person id>
@@ -52,7 +66,12 @@ const USAGE = `usage: node cli.mjs passes new --count N [--days 90] [--redeem-by
        node cli.mjs homes delete <home id>
        node cli.mjs homes install|uninstall <home id>
        node cli.mjs homes status [--json]
+       node cli.mjs homes people [--json]
+       node cli.mjs homes people <home id> on|off
        node cli.mjs health check [--json]
+       node cli.mjs plans list
+       node cli.mjs plans show|check <home id>
+       node cli.mjs plans extend <home id> <days>
        node cli.mjs people show <email|number|person id>
        node cli.mjs people revoke <person|phone|email|number>
        node cli.mjs people delete <person|email|number>
@@ -83,7 +102,7 @@ export function endOfDay(text) {
   return t;
 }
 
-/** The command to send for argv: {op, args}; `homes status --json` and `health check --json` also carry json: true (for the printing, not sent). */
+/** The command to send for argv: {op, args}; `homes status --json`, `homes people --json` and `health check --json` also carry json: true (for the printing, not sent). */
 export function commandOf(argv) {
   const { words, flags } = parseArgs(argv);
   const [group, verb, target] = words;
@@ -98,6 +117,23 @@ export function commandOf(argv) {
     case 'passes reissue': return { op, args: { home: need(), redeem_by: by } };
     case 'homes delete': case 'homes install': case 'homes uninstall': return { op, args: { home: need() } };
     case 'homes status': case 'health check': return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
+    case 'homes people': {
+      // No Home word at all: the list. With one: on or off, nothing else. An empty one (an
+      // unset shell variable) is a mistake, not the list.
+      if (target === undefined) return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
+      if (!target || (words[3] !== 'on' && words[3] !== 'off')) throw new Error(USAGE);
+      return { op, args: { home: target, people: words[3] } };
+    }
+    case 'plans list': return { op, args: {} };
+    case 'plans show': case 'plans check': return { op, args: { home: need() } };
+    case 'plans extend': {
+      if (!/^\d+$/.test(String(words[3] ?? ''))) throw new Error(USAGE);
+      return { op, args: { home: need(), days: Number(words[3]) } };
+    }
+    case 'plans fake': {
+      if (!words[3]) throw new Error(USAGE);
+      return { op, args: { token: need(), state: words[3] } };
+    }
     case 'people show': case 'people revoke': case 'people delete': return { op, args: { who: need() } };
     case 'people move-owner': {
       if (!words[3]) throw new Error(USAGE);
@@ -134,6 +170,7 @@ export function ask(socketPath, command) {
   });
 }
 
+const yesNo = (b) => (b ? 'yes' : 'no');
 const day = (t) => (t == null ? '-' : new Date(t).toISOString().slice(0, 16).replace('T', ' '));
 
 /** Rows under [head], in columns. */
@@ -188,14 +225,33 @@ export function format(op, r) {
   if (op === 'homes status') {
     const client = r.connected ? `presence client connected since ${day(r.connected_since)} UTC` : 'presence client NOT connected: the states below may be old';
     if (!r.homes.length) return `${client}\nno installed Homes`;
-    return `${client}\n${table(['home', 'state', 'since'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at)]))}`;
+    // A verifier before the mark answers no `people`.
+    return `${client}\n${table(['home', 'state', 'since', 'people'], r.homes.map((h) => [h.home, h.state || 'unknown', day(h.changed_at), h.people === undefined ? '-' : yesNo(h.people)]))}`;
   }
+  if (op === 'homes people') {
+    const rows = r.homes || [r];
+    if (!rows.length) return 'no Home is marked for People, has People on or has an owner';
+    return table(['home', 'people may be turned on', 'people on', 'installed'], rows.map((h) => [h.home, yesNo(h.people_ok), yesNo(h.people_on), yesNo(h.installed)]));
+  }
+  if (op === 'plans list' || op === 'plans show' || op === 'plans extend' || op === 'plans check') {
+    const rows = op === 'plans list' ? r.plans : [r];
+    if (!rows.length) return 'no plans';
+    return table(['home', 'state', 'on', 'plan ends', 'on until', 'extended to', 'asked Play', 'token', 'replaced'], rows.map((p) => [
+      p.home, p.state || '-', p.on ? 'yes' : p.disabled_at ? 'no, off' : 'no', day(p.ends), day(p.on_until), day(p.extend_until), day(p.checked_at), p.token, p.replaced || '-',
+    ]));
+  }
+  if (op === 'plans fake') return `${r.token}: ${r.state}`;
   if (op === 'health check') {
     return [
       r.ok ? 'ok' : 'NOT ok',
       `database: ${r.db ? 'ok' : 'NOT answering'}`,
       ...Object.entries(r.mqtt).map(([name, up]) => `mqtt ${name}: ${up ? 'connected' : 'NOT connected (30 s or more)'}`),
       `People key: ${r.people_key ? 'loaded' : 'NOT loaded'}`,
+      // A verifier before Plus answers neither.
+      ...(r.plus === false ? ['Plus: off (PLUS=off)'] : r.plus === true ? [
+        `Plan key: ${r.plan_key ? 'loaded' : 'NOT loaded'}`,
+        `Plans last swept with Play answering: ${day(r.last_plan_sweep_ok)}`,
+      ] : []),
     ].join('\n');
   }
   if (op === 'homes delete') {

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../remote/relay_wire.dart';
 import '../../remote/remote_setup.dart';
 
 /// The chat service (tool/zigdash-chat). A test build points elsewhere with
@@ -131,7 +132,9 @@ ChatFail _failOf(int status, Object? body) {
       return ChatFail.ticket;
     case 'too_many':
       return ChatFail.tooMany;
-    case 'pass_ended':
+    // A plus Home whose plan ended is refused the same way: links can be
+    // listed and removed, not made (pro-subscription.md).
+    case RelayError.passEnded || RelayError.planEnded:
       return ChatFail.passEnded;
     // The same code works again.
     case 'try_again':

@@ -73,7 +73,7 @@
   <li><strong>ממסר Zigbee עם מגע יבש.</strong> שלי הוא "1 Channel Zigbee/WiFi Tuya Smart Relay, Dry Contact NO/NC/COM" מ-AliExpress, בערך 10 דולר. הוא נמכר בגרסת WiFi ובגרסת Zigbee: בחרו <strong>Zigbee</strong> (על הכרטיס יש מודול ZT3L). הוא נמכר גם למתחי הזנה שונים; אני לקחתי את גרסת <strong>AC 85–250V</strong>.</li>
   <li><strong>מגע יבש זה החלק החשוב.</strong> מגע יבש הוא מתג פשוט בלי מתח משלו: הוא רק מחבר את COM ל-NO, בדיוק כמו הכפתור בשלט. ממסר שמוציא מתח על המהדקים שלו (כמו אלה שמיועדים להדלקת מנורה) עלול להזיק לכניסה של הבקר. חפשו "dry contact" ומהדקים שמסומנים <strong>COM</strong>, <strong>NO</strong> ו-<strong>NC</strong>.</li>
   <li><strong>רכזת Zigbee2MQTT בבית</strong> שמגיעה עד השער. לי כבר הייתה אחת (SMLIGHT SMHUB) לשאר הבית. אם אין לכם, ראו <a href="../../hubs/">רכזות</a>.</li>
-  <li><strong>ZigDash</strong> בטלפון (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate-he">Google Play</a> או <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). פתיחת השער בבית בחינם. פתיחה מכל מקום משתמשת בשליטה מרחוק של ZigDash Pro: רכישה חד-פעמית, בלי מנוי.</li>
+  <li><strong>ZigDash</strong> בטלפון (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate-he">Google Play</a> או <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). פתיחת השער בבית בחינם. פתיחה מכל מקום משתמשת בשליטה מרחוק של ZigDash Plus.</li>
 </ul>
 
 <figure><img src="../../assets/gate/zigbee-relay.jpg" alt="כרטיס ממסר ה-Zigbee: מהדקי ההזנה משמאל, מודול ה-Zigbee ZT3L באמצע, הממסר ומהדקי COM/NO/NC מימין" loading="lazy" width="675" height="900"><figcaption>ממסר ה-Zigbee מחוץ לקופסה: הזנה משמאל, מודול ה-Zigbee ZT3L, כפתור הצימוד, ומהדקי המגע היבש של הממסר מימין.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>בלוח הבקרה, הקישו על <strong>הוספה מהתקן</strong> ובחרו <strong>שער</strong>.</li>
   <li>הקישו על האריח: הממסר נסגר והשער מתחיל לזוז, כמו עם השלט.</li>
   <li>כניסת הפתיחה של השער מצפה ללחיצה קצרה, כמו כפתור בשלט; הספיידר סוגר את המגע שלו ל-2 שניות כברירת מחדל. להרבה ממסרי מגע יבש יש <strong>מצב פולס</strong> (inching) שנכבה מעצמו: אם Zigbee2MQTT מציג אותו לממסר שלכם, הגדירו בערך 2 שניות, וכל הקשה תהיה לחיצה אחת. אם לא, כבו את האריח שוב אחרי שנייה או שתיים. מגע שנשאר סגור עלול להיחשב כלחיצה ארוכה, ובחלק מהשערים זה אומר עצירה או שהשער נשאר פתוח. תרחישים ואוטומציות רק מדליקים את הממסר, אז השתמשו בהם לשער רק אחרי שמצב הפולס פועל.</li>
-  <li><strong>מכל מקום:</strong> עם ZigDash Pro, הפעילו שליטה מרחוק, ואותו אריח עובד גם מחוץ לבית, בלי לפתוח פורט בנתב ובלי תשלום חודשי. זה עובד עם עד חמישה טלפונים; <strong>שיתוף עם טלפון נוסף</strong> מוסיף את הטלפונים של המשפחה בקוד QR אחד.</li>
+  <li><strong>מכל מקום:</strong> עם ZigDash Plus, הפעילו שליטה מרחוק, ואותו אריח עובד גם מחוץ לבית, בלי לפתוח פורט בנתב. זה עובד עם עד חמישה טלפונים; <strong>שיתוף עם טלפון נוסף</strong> מוסיף את הטלפונים של המשפחה בקוד QR אחד.</li>
 </ol>
 
 <h2 id="trade">על מה מוותרים</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>ממסר Zigbee + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>עלות</th><td>כ-770 ₪ חדש (מחיר בחנות), ועוד SIM לגלישה</td><td>כ-37 ₪ פעם אחת; שליטה מרחוק היא רכישה חד-פעמית של ZigDash Pro</td></tr>
+    <tr><th>עלות</th><td>כ-770 ₪ חדש (מחיר בחנות), ועוד SIM לגלישה</td><td>כ-37 ₪ פעם אחת; שליטה מרחוק היא חלק מ-ZigDash Plus</td></tr>
     <tr><th>חיבור</th><td>כרטיס SIM של 4G משלו, ועוד Bluetooth לפתיחה ליד השער: עובד גם כשאין אינטרנט בבית</td><td>רכזת ה-Zigbee שלכם בבית; מחוץ לבית צריך את האינטרנט של הבית</td></tr>
     <tr><th>דרכי פתיחה</th><td>אפליקציה, שיחת טלפון, אוטומטית כשמגיעים, Apple CarPlay, Android Auto, Siri, Google Assistant, Apple Watch</td><td>אריח ב-ZigDash; גם תרחישים ואוטומציות, אחרי שהממסר עושה פולס לבד (שלב 4)</td></tr>
     <tr><th>מי יכול לפתוח</th><td>עד 50 משתמשים ב-Spider-50, שמנוהלים באפליקציית פלגייט, לכל אחד לוח זמנים לגישה ואפשרות להגביל ל"מקרוב בלבד"; הם יכולים לפתוח גם בשיחת טלפון</td><td>הטלפונים שאיתם שיתפתם את הבית (עד חמישה מרחוק)</td></tr>

@@ -126,6 +126,28 @@ dynsec 15 clients and 7 roles.
 To actually restore: see the header of `deploy/backup-db.sh`; restore the
 database only when a migration broke it (a restore loses Homes made since).
 
+## ZigDash Plus (docs/design/pro-subscription.md)
+
+A Home of a Play subscription (`kind = 'plus'`). The verifier keeps the
+purchase token sealed, asks Google Play about it in the sweep (hourly near
+its end, then daily, then weekly), switches the Home off when the plan ends
+and on again when it is back.
+
+1. The plan key, once, before the first deploy with Plus (mode 600, uid 1000;
+   not in the database or its backups; keep a copy offline for good: without
+   it no stored token can be read, and every Plus request answers 503):
+   `openssl rand -base64 32 | sudo install -m 600 -o 1000 -g 1000 /dev/stdin deploy/secrets/plan-key`
+2. Compose sets `PLAN_KEY_FILE`, `PLAY_PLUS_PRODUCT` and `PLUS`. `PLUS=off`
+   pauses Plus: nothing new is admitted, and every plus Home stays as it is.
+3. The owner's commands, from `deploy/`:
+
+   | command | what it does |
+   | --- | --- |
+   | `docker compose exec verifier node cli.mjs plans list` | every plus Home with its state and paid-until date |
+   | `... plans show <home id>` | one Home's plan |
+   | `... plans check <home id>` | asks Google Play now |
+   | `... plans extend <home id> <days>` | on until then whatever Play says; 0 takes it back |
+
 ## Founders' passes (docs/design/founders-pass.md)
 
 Remote control and Chat for one Home, for 90 days from the day its code is
@@ -191,9 +213,11 @@ recorded.
 
 | command | what it does |
 | --- | --- |
-| `docker compose exec verifier node cli.mjs homes install <home id>` | adds the Home (an existing one; again changes nothing); kept in the audit log |
-| `... homes uninstall <home id>` | removes it (the day the installer's service for the Home ends); kept in the audit log |
-| `... homes status [--json]` | the installed Homes: online, offline or unknown, and since when. Not kept in the audit log (the monitor runs it every 5 minutes) |
+| `docker compose exec verifier node cli.mjs homes install <home id>` | adds the Home (an existing one; again changes nothing) and marks it for People (also when it was added before); kept in the audit log |
+| `... homes uninstall <home id>` | removes it (the day the installer's service for the Home ends); its mark for People stays; kept in the audit log |
+| `... homes status [--json]` | the installed Homes: online, offline or unknown, since when, and `people` (whether People may be turned on for it). Not kept in the audit log (the monitor runs it every 5 minutes) |
+| `... homes people [--json]` | every Home that is marked for People, has People on or has an owner: `{home, people_ok, people_on, installed}`. A Home listed with both `people_ok` and `people_on` false has an owner who can't turn People on (again) until it is marked. Only reads; not kept in the audit log |
+| `... homes people <home id> on\|off` | sets or clears the mark by hand; kept in the audit log. An empty id is refused. `off` turns nothing off: a Home with People on keeps running. But once the mark is cleared, a Start over (also the new pairing after a hub is replaced) ends People for that Home, as its owner turning it off does, and it can't be turned on again until the Home is marked. Restoring a backup on the same hub changes nothing |
 
 What is stored: one row per installed Home in `installed_homes` (the Home's id,
 when it was added, its hub's last state and when that changed); no history. The
@@ -203,6 +227,26 @@ of its own (`zigdash-presence`: it may read `homes/+/hub` and nothing else, and
 publish nowhere; made at start, with or without `PEOPLE_KEY_FILE`). `unknown`
 means the hub has no presence on the relay (Remote control off, or nothing seen
 since the verifier last connected).
+
+### People only on prepared hubs (docs/design/people-prepared-hubs.md)
+
+People can be turned on only for a Home that is marked (`homes.people_ok = 1`):
+one the installer added with `homes install`, one that had People on, had an
+owner (People was turned on for it once: a Start over turns People off and
+keeps the owner) or was installed when the column was added (marked once, at
+that start), or one marked with `homes people <home id> on`. For any other Home the three requests that
+turn People on (`POST /v1/people/owner`, `POST /v1/people/service`, and
+`POST /v1/people/signin/start` with the Home and its phone login) answer
+`409 {"error":"people_not_offered"}`, after the signature, the login and the plan
+were checked; no code is made or sent. Turning People off, the Engine's key and
+everything an invited person does never ask. A Home's status (`POST /v1/homes`,
+`/plan`, `/upgrade`, `GET /v1/homes/<id>`) carries `people: true` for a marked
+Home and no `people` key otherwise.
+
+After a rollback to an image from before the column: a Home installed or turned
+on meanwhile is not marked at the next deploy (the backfill runs only when the
+column is added). `homes people` lists it with `people_ok: false`; mark it with
+`homes people <home id> on`.
 
 The alert (`deploy/monitor.sh`, check g): one Telegram message with the first 6
 characters of the Home's id when its hub has been offline for more than 30

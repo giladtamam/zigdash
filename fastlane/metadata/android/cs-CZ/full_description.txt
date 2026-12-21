@@ -12,7 +12,7 @@ DASHBOARD SE SESTAVÍ SÁM
 • Místnosti a scény, k tomu vlastní MQTT dlaždice pro cokoli dalšího na brokeru.
 
 HISTORIE
-• Teploty, spotřeba a dveře v průběhu dní, zaznamenané ZigDash Engine na vašem hubu, i když je telefon vypnutý. Dnešek je zdarma; 7 a 30 dní je v Pro, se 14denní zkouškou zdarma.
+• Teploty, spotřeba a dveře v průběhu dní, zaznamenané ZigDash Engine na vašem hubu, i když je telefon vypnutý. Dnešek je zdarma; 7 a 30 dní je v Plus.
 
 AUTOMATIZACE NA HUBU
 • „Když se otevřou dveře, rozsviť chodbu." ZigDash Engine spouští vaše pravidla uvnitř Zigbee2MQTT, takže fungují s vypnutým telefonem i bez internetu. Tři na domácnost jsou zdarma.
@@ -21,7 +21,7 @@ UPOZORNĚNÍ
 • Únik vody, kouř, otevřené dveře nebo slabá baterie: oznámení na každém telefonu domácnosti, i když je ZigDash zavřený, šifrované end-to-end z vašeho hubu.
 
 TABLET NA ZDI
-• Nástěnný displej s hodinami a zámkem kiosku, zdarma. Pro přidává měření na hodinách, probuzení pohybem, noční plán a alarmy.
+• Nástěnný displej s hodinami a zámkem kiosku, zdarma. Plus přidává měření na hodinách, probuzení pohybem, noční plán a alarmy.
 
 BEZ OTEVÍRÁNÍ APLIKACE
 • Widgety na domovské obrazovce, dlaždice Rychlého nastavení a ovládání zařízení v Androidu.
@@ -30,7 +30,7 @@ ZÁLOHA HUBU
 • Každý den kopie nastavení Zigbee2MQTT, sítě Zigbee a názvů zařízení, uložená v telefonu, aby šel resetovaný hub obnovit.
 
 VZDÁLENÉ OVLÁDÁNÍ
-• Ovládejte domácnost odkudkoli přes šifrované relé ZigDash: jedna platba, žádné předplatné, žádné přesměrování portů ani VPN. Domácnosti připojené přes Home Assistant fungují mimo domov všude, kde funguje vaše adresa Home Assistant.
+• Ovládejte domácnost odkudkoli přes šifrované relé ZigDash, se ZigDash Plus: žádné přesměrování portů ani VPN. Domácnosti připojené přes Home Assistant fungují mimo domov všude, kde funguje vaše adresa Home Assistant.
 
 POMOC V APLIKACI
 • Asistent odpovídá česky na otázky o dlaždicích, zařízeních a automatizacích a člověk je jedno klepnutí daleko.
@@ -44,6 +44,6 @@ CO POTŘEBUJETE
 • Zigbee2MQTT, v Home Assistant, na hubu SMLIGHT, Raspberry Pi nebo v Dockeru. Automatizace a historie potřebují Zigbee2MQTT 2.4 nebo novější.
 • ZHA (vestavěné Zigbee v Home Assistant) není podporováno.
 
-ZigDash Pro je jedna platba: historie za více dní, neomezené automatizace, doplňky tabletu na zdi a vzdálené ovládání. Vše, co je dnes zdarma, zdarma zůstane.
+ZigDash Plus je měsíční nebo roční předplatné se 7denní zkouškou zdarma: historie za více dní, neomezené automatizace, doplňky tabletu na zdi a vzdálené ovládání. Vše, co je dnes zdarma, zdarma zůstane. Už máte koupené Pro? Vše vám zůstává.
 
 Česky, anglicky, francouzsky, hebrejsky, holandsky, italsky, německy, norsky, polsky, portugalsky, rusky, španělsky a švédsky.

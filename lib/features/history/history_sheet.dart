@@ -592,7 +592,7 @@ class _LockedSample extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  l10n.historyLocked,
+                  plusSoldIn(context) ? l10n.plusHistoryLocked : l10n.historyLocked,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium,
                 ),
@@ -616,7 +616,7 @@ class _UnlockButton extends ConsumerWidget {
     // Kiosk guests (a child at the wall tablet) never reach Play's
     // purchase sheet: the sample stays, Unlock goes.
     if (ref.watch(kioskProvider).on) return const SizedBox.shrink();
-    final buy = ref.watch(proPurchaseProvider);
+    final buy = ref.watch(proBuyableProvider) ? true : null;
     return FilledButton(
       onPressed: buy == null
           ? null

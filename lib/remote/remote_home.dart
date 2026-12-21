@@ -57,6 +57,7 @@ class RemoteHome {
 const _remotePrefix = 'remote_home::';
 const _founderPrefix = 'remote_founder::';
 const _noncePrefix = 'remote_redeem_nonce::';
+const _planSentPrefix = 'remote_plan_sent::';
 
 /// Remote homes by connection id, in secure storage.
 class RemoteHomeStore {
@@ -82,7 +83,19 @@ class RemoteHomeStore {
     await _storage.delete(key: '$_remotePrefix$connectionId');
     await _storage.delete(key: '$_founderPrefix$connectionId');
     await _storage.delete(key: '$_noncePrefix$connectionId');
+    await _storage.delete(key: '$_planSentPrefix$connectionId');
   }
+
+  /// The hash of the Plus purchase token this phone itself last bound the
+  /// Home with (docs/design/pro-subscription.md): only a phone that has one
+  /// ever posts the Home's plan by itself. A phone that joined by QR code
+  /// has none. Never the token itself.
+  Future<String?> readPlanSent(String connectionId) => _storage.read(key: '$_planSentPrefix$connectionId');
+
+  Future<void> writePlanSent(String connectionId, String tokenHash) =>
+      _storage.write(key: '$_planSentPrefix$connectionId', value: tokenHash);
+
+  Future<void> deletePlanSent(String connectionId) => _storage.delete(key: '$_planSentPrefix$connectionId');
 
   /// The founder status (founder.dart) as the relay last gave it.
   Future<Map<String, Object?>?> readFounderJson(String connectionId) async {

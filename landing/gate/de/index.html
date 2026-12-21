@@ -73,7 +73,7 @@
   <li><strong>Ein Zigbee-Relais mit potentialfreiem Kontakt.</strong> Meines ist ein "1 channel Zigbee/WiFi Tuya smart relay, dry contact NO/NC/COM" von AliExpress, etwa $10. Es wird als WLAN- und als Zigbee-Version verkauft: Nimm <strong>Zigbee</strong> (die Platine hat ein ZT3L-Modul). Es gibt es auch für verschiedene Versorgungsspannungen; ich habe die Version <strong>AC 85–250V</strong> genommen.</li>
   <li><strong>Der potentialfreie Kontakt ist das Wichtige.</strong> Ein potentialfreier Kontakt ist ein einfacher Schalter ohne eigene Spannung: Er verbindet nur COM mit NO, genau wie die Taste einer Fernbedienung. Ein Relais, das Spannung auf seine Klemmen gibt (die Sorte, die zum Schalten einer Lampe gedacht ist), kann den Eingang der Torsteuerung beschädigen. Achte auf "dry contact" und Klemmen mit der Beschriftung <strong>COM</strong>, <strong>NO</strong> und <strong>NC</strong>.</li>
   <li><strong>Einen Zigbee2MQTT-Hub zu Hause</strong>, der bis zum Tor reicht. Ich hatte schon einen (einen SMLIGHT SMHUB) für den Rest des Hauses. Wenn du keinen hast, sieh dir <a href="../../hubs/">Hubs</a> an.</li>
-  <li><strong>ZigDash</strong> auf deinem Handy (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> oder <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Das Tor zu Hause zu öffnen ist kostenlos. Von überall öffnest du es mit der Fernsteuerung von ZigDash Pro: ein einmaliger Kauf, kein Abo.</li>
+  <li><strong>ZigDash</strong> auf deinem Handy (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> oder <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Das Tor zu Hause zu öffnen ist kostenlos. Von überall öffnest du es mit der Fernsteuerung von ZigDash Plus.</li>
 </ul>
 
 <figure><img src="../../assets/gate/zigbee-relay.jpg" alt="Die Platine des Zigbee-Relais: Versorgungsklemmen links, das ZT3L-Zigbee-Modul in der Mitte, das Relais und seine COM/NO/NC-Klemmen rechts" loading="lazy" width="675" height="900"><figcaption>Das Zigbee-Relais ohne Gehäuse: links die Versorgung, das ZT3L-Zigbee-Modul, die Pairing-Taste und rechts die potentialfreien Klemmen des Relais.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>Tippe auf deinem Dashboard auf <strong>Von einem Gerät hinzufügen</strong> und wähle <strong>Tor</strong>.</li>
   <li>Tippe auf die Kachel: Das Relais schließt und das Tor setzt sich in Bewegung, genau wie mit der Fernbedienung.</li>
   <li>Der Öffnen-Eingang des Tors erwartet einen kurzen Druck, wie eine Taste der Fernbedienung; der Spider schließt seinen Kontakt standardmäßig für 2 Sekunden. Viele potentialfreie Relais haben einen <strong>Tipp-/Impulsmodus</strong> (inching), der von selbst wieder ausschaltet: Wenn Zigbee2MQTT ihn für dein Relais anzeigt, stelle etwa 2 Sekunden ein, dann ist jedes Tippen ein Druck. Wenn nicht, schalte die Kachel nach ein, zwei Sekunden wieder aus. Ein Kontakt, der geschlossen bleibt, kann als langer Druck zählen, und das heißt bei manchen Toren Stopp oder Offenbleiben. Szenen und Automationen schalten das Relais nur ein; nutze sie fürs Tor also erst mit eingeschaltetem Impulsmodus.</li>
-  <li><strong>Von überall:</strong> Mit ZigDash Pro schaltest du die Fernsteuerung ein, und dieselbe Kachel funktioniert auch unterwegs, ohne offenen Port am Router und ohne monatliche Gebühr. Sie funktioniert auf bis zu fünf Handys; <strong>Mit einem anderen Handy teilen</strong> fügt die Handys der Familie mit einem QR-Code hinzu.</li>
+  <li><strong>Von überall:</strong> Mit ZigDash Plus schaltest du die Fernsteuerung ein, und dieselbe Kachel funktioniert auch unterwegs, ohne offenen Port am Router. Sie funktioniert auf bis zu fünf Handys; <strong>Mit einem anderen Handy teilen</strong> fügt die Handys der Familie mit einem QR-Code hinzu.</li>
 </ol>
 
 <h2 id="trade">Worauf du verzichtest</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>Zigbee-Relais + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>Kosten</th><td>Etwa ₪770 neu (Ladenpreis), plus Daten-SIM</td><td>Etwa ₪37 einmalig; die Fernsteuerung ist ein einmaliger Kauf von ZigDash Pro</td></tr>
+    <tr><th>Kosten</th><td>Etwa ₪770 neu (Ladenpreis), plus Daten-SIM</td><td>Etwa ₪37 einmalig; die Fernsteuerung gehört zu ZigDash Plus</td></tr>
     <tr><th>Verbindung</th><td>Eigene 4G-SIM, dazu Bluetooth zum Öffnen in der Nähe des Tors: funktioniert auch, wenn das Haus kein Internet hat</td><td>Dein Zigbee-Hub zu Hause; unterwegs ist das Internet zu Hause nötig</td></tr>
     <tr><th>Öffnen per</th><td>App, Anruf, automatisch beim Ankommen, Apple CarPlay und Android Auto, Siri, Google Assistant, Apple Watch</td><td>Kachel in ZigDash; Szenen und Automationen auch, sobald das Relais von selbst pulst (Schritt 4)</td></tr>
     <tr><th>Wer öffnen kann</th><td>Bis zu 50 Nutzer beim Spider-50, verwaltet in der PalGate-App, jeweils mit Zugangszeitplan und optional „nur in der Nähe“; sie können auch per Anruf öffnen</td><td>Handys, mit denen du das Zuhause teilst (bis zu fünf aus der Ferne)</td></tr>

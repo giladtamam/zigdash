@@ -30,6 +30,7 @@ import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/connection_failure.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/remote/remote_setup.dart' show remoteFitsProvider, remoteSoldProvider;
 import 'package:zigdash/remote/remote_seal.dart';
@@ -129,9 +130,13 @@ class _Verifier extends PeopleClient {
     return PeopleVerify.signedIn;
   }
 
+  /// Set: the owner claim waits for it.
+  Completer<void>? ownerHold;
+
   @override
   Future<PeopleCall> claimOwner(RemoteHome login) async {
     calls.add('owner ${login.homeId}');
+    await ownerHold?.future;
     return owner;
   }
 
@@ -1121,6 +1126,128 @@ void main() {
     expect(find.text('This home already has an owner.'), findsOneWidget);
     expect(sets, isEmpty);
     expect(verifier.calls.where((c) => c.startsWith('engine')), isEmpty);
+  });
+
+  // docs/design/people-prepared-hubs.md: the server's 409 people_not_offered.
+  group('a home People isn\'t offered for: one line, and only Back', () {
+    const line = 'People is set up by an installer for now.';
+
+    /// The dead end: the line, nothing to type or tap, nothing at the hub.
+    Future<void> deadEnd(WidgetTester tester) async {
+      expect(find.byKey(const Key('people-not-offered')), findsOneWidget);
+      expect(find.text(line), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(TextButton), findsNothing);
+      expect(find.byKey(const Key('people-error')), findsNothing);
+      expect(find.byKey(const Key('people-retry')), findsNothing);
+      expect(find.byKey(const Key('people-busy')), findsNothing);
+      expect(find.text('This home already has an owner.'), findsNothing);
+      expect(sets, isEmpty);
+      expect(verifier.calls.where((c) => c.startsWith('engine')), isEmpty);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('open'), findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+    }
+
+    testWidgets('refused at the owner claim', (tester) async {
+      verifier.owner = PeopleCall.notOffered;
+      await open(tester);
+      await signIn(tester);
+      expect(verifier.calls.where((c) => c.startsWith('service')), isEmpty);
+      await deadEnd(tester);
+    });
+
+    testWidgets('refused at the service key', (tester) async {
+      verifier.service = PeopleCall.notOffered;
+      await open(tester);
+      await signIn(tester);
+      await deadEnd(tester);
+    });
+
+    testWidgets('refused before a code is sent', (tester) async {
+      verifier.start = PeopleStart.notOffered;
+      await open(tester);
+      await tester.tap(find.byKey(const Key('people-agree')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('people-email')), 'noa@gmail.com');
+      await tester.tap(find.byKey(const Key('people-send-code')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('people-code')), findsNothing);
+      expect(verifier.calls.where((c) => c.startsWith('verify') || c.startsWith('owner')), isEmpty);
+      await deadEnd(tester);
+    });
+
+    testWidgets('signed in already, refused at Continue', (tester) async {
+      verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
+      verifier.owner = PeopleCall.notOffered;
+      await open(tester);
+      await tester.tap(find.byKey(const Key('people-continue')));
+      await tester.pumpAndSettle();
+      await deadEnd(tester);
+    });
+
+    testWidgets('a kept status that said People is offered is corrected, its date left, and shown at once', (tester) async {
+      final fetched = DateTime.now().subtract(const Duration(minutes: 5));
+      final store = RemoteHomeStore(const FlutterSecureStorage());
+      await store.writeFounder('c1', FounderStatus(kind: 'plus', expiresAt: DateTime(2027, 6), people: true, fetchedAt: fetched));
+      verifier.owner = PeopleCall.notOffered;
+      await open(tester);
+      // The gate page under the steps shows its row by this.
+      final c = ProviderScope.containerOf(tester.element(find.byType(PeopleOnScreen)));
+      final offered = c.listen(peopleOfferedProvider('c1'), (_, _) {});
+      addTearDown(offered.close);
+      await tester.pumpAndSettle();
+      expect(offered.read(), isTrue);
+      await signIn(tester);
+      expect(find.text(line), findsOneWidget);
+      final kept = (await store.readFounder('c1'))!;
+      expect([kept.people, kept.plus, kept.expiresAt], [false, true, DateTime(2027, 6)]);
+      expect(kept.fetchedAt.millisecondsSinceEpoch, fetched.millisecondsSinceEpoch);
+      expect(offered.read(), isFalse);
+    });
+
+    testWidgets('the screen left while the claim is on its way: the refusal still corrects the kept status', (tester) async {
+      final store = RemoteHomeStore(const FlutterSecureStorage());
+      await store.writeFounder('c1', FounderStatus(people: true, fetchedAt: DateTime.now().subtract(const Duration(minutes: 5))));
+      verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
+      verifier.owner = PeopleCall.notOffered;
+      verifier.ownerHold = Completer<void>();
+      await open(tester);
+      final c = ProviderScope.containerOf(tester.element(find.byType(PeopleOnScreen)));
+      final offered = c.listen(peopleOfferedProvider('c1'), (_, _) {});
+      addTearDown(offered.close);
+      await tester.pump();
+      await tester.pump();
+      expect(offered.read(), isTrue);
+      await tester.tap(find.byKey(const Key('people-continue')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(verifier.calls.last, 'owner ${_login.homeId}');
+      // Back while the server is asked.
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect((await store.readFounder('c1'))!.people, isTrue);
+      verifier.ownerHold!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect((await store.readFounder('c1'))!.people, isFalse);
+      expect(offered.read(), isFalse, reason: 'the gate page hears of it');
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('with no status kept, none is made up', (tester) async {
+      verifier.service = PeopleCall.notOffered;
+      await open(tester);
+      await signIn(tester);
+      expect(find.text(line), findsOneWidget);
+      expect(await RemoteHomeStore(const FlutterSecureStorage()).readFounder('c1'), isNull);
+      expect(await const FlutterSecureStorage().read(key: 'remote_founder::c1'), isNull);
+    });
   });
 
   testWidgets('the owner\'s phone not approved yet: said as such, not as another owner', (tester) async {

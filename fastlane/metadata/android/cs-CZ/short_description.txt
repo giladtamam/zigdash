@@ -1,1 +1,1 @@
-Rychlý panel pro Zigbee2MQTT. Ovládejte domov odkudkoli, bez předplatného.
+Rychlý panel pro Zigbee2MQTT. Ovládejte domov odkudkoli.
