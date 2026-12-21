@@ -12,7 +12,6 @@ import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
 import 'package:zigdash/features/people/people_hub.dart';
-import 'package:zigdash/features/people/people_off.dart';
 import 'package:zigdash/features/people/people_row.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
