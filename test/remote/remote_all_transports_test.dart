@@ -100,10 +100,14 @@ void main() {
   late MqttManager mgr;
   late RemoteSetup setup;
 
+  /// Runs while the relay's HTTP call is being answered.
+  void Function()? onCall;
+
   setUpAll(() => HttpOverrides.global = null);
 
   setUp(() async {
     calls = [];
+    onCall = null;
     answers = {
       'POST /v1/homes': (200, _admitted()),
       'POST /v1/homes/h0me1d/hub': (200, {'hub': {'url': 'mqtts://relay.example:8883', 'username': 'hub-h0me1d', 'password': 'hubpw2'}}),
@@ -114,6 +118,7 @@ void main() {
       await utf8.decoder.bind(req).join();
       final call = '${req.method} ${req.uri.path}';
       calls.add(call);
+      onCall?.call();
       final (status, json) = answers[call] ?? (404, {'error': 'no such route'});
       req.response.statusCode = status;
       req.response.headers.contentType = ContentType.json;
@@ -276,6 +281,62 @@ void main() {
       expect(await setup.reconnectHub('c1'), RemoteSetupResult.notAtHome);
       expect(calls, isEmpty);
       expect(relay.published, isEmpty);
+    });
+  });
+
+  group('the connection moves to the relay while the relay is asked', () {
+    for (final transport in [ConnectionTransport.z2mPage, ConnectionTransport.mqtt]) {
+      _Mgr moving() {
+        final m = _Mgr(_cfg(transport, '192.168.1.5', protocol: MqttProtocol.tcp), MqttEndpoint.local);
+        onCall = () => m.endpoint = MqttEndpoint.relay;
+        return m;
+      }
+
+      test('setUp ($transport): the login is not handed over, and it is not "ready"', () async {
+        final m = moving();
+        mgr = m;
+        expect(await setup.setUp('c1'), RemoteSetupResult.hubNotReached);
+        expect(calls, ['POST /v1/homes']);
+        expect(m.published, isEmpty);
+        // Kept, so "Reconnect the hub" at home sends it.
+        expect(await store.read('c1'), isNotNull);
+      });
+
+      test('reconnectHub ($transport): the same', () async {
+        final m = moving();
+        mgr = m;
+        await paired();
+        expect(await setup.reconnectHub('c1'), RemoteSetupResult.hubNotReached);
+        expect(calls, ['POST /v1/homes/h0me1d/hub']);
+        expect(m.published, isEmpty);
+      });
+
+      test("a founder's code ($transport): the same", () async {
+        final m = moving();
+        mgr = m;
+        answers['POST /v1/homes'] = (200, {..._admitted(), 'kind': 'founder', 'expires_at': DateTime.utc(2027, 2, 14).millisecondsSinceEpoch});
+        final (r, _) = await setup.redeem('c1', 'ZD-7K3M-Q9AB-X2');
+        expect(r, FounderRedeemResult.hubNotReached);
+        expect(m.published, isEmpty);
+      });
+    }
+
+    test('a connection that dropped meanwhile: not "ready" either', () async {
+      final m = _Mgr(_cfg(ConnectionTransport.z2mPage, '192.168.1.5'), MqttEndpoint.local);
+      onCall = () => m.connected = false;
+      mgr = m;
+      await paired();
+      expect(await setup.reconnectHub('c1'), RemoteSetupResult.hubNotReached);
+      expect(m.published, isEmpty);
+    });
+
+    test('turnOff is not held back: away, the hub is told through the relay', () async {
+      final m = _Mgr(_cfg(ConnectionTransport.z2mPage, '192.168.1.5'), MqttEndpoint.local);
+      onCall = () => m.endpoint = MqttEndpoint.relay;
+      mgr = m;
+      await paired();
+      expect(await setup.turnOff('c1'), isTrue);
+      expect(m.published, [(_remoteSet, '{"off":true}')]);
     });
   });
 
