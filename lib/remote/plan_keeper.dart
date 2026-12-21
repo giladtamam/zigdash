@@ -299,6 +299,13 @@ class PlanKeeper {
     await _prefs.remove(planLaterKey(id));
     await _prefs.setString(planTriedKey(id), '${r.name}:$hash');
     await _prefs.setInt(planCheckedKey(id), now);
+    if (r == PlanPostResult.purchaseHasHome && await _store.readPlanSent(id) == hash) {
+      // The token this phone once bound the Home with runs another Home
+      // now, so this Home is on someone else's plan: no longer this
+      // phone's to post for (or to be told about a payment), until it is
+      // bound from the Remote screen again.
+      await _store.deletePlanSent(id);
+    }
     if (r == PlanPostResult.homeIsOwner || r == PlanPostResult.homeIsFounder) {
       // The Home is one of today's Pro or a founder's pass: its stored kind
       // follows the relay, and this phone never posts for it again.

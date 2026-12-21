@@ -741,6 +741,19 @@ void main() {
       expect(fixed, 1);
     });
 
+    test("the Home's own token now runs another Home: one post, then this Home is no longer this phone's", () async {
+      await bound(token: purchase!, issue: true);
+      answers[_get] = [(200, _plus(issue: true))];
+      answers[_plan] = [(409, {'error': 'purchase_has_home'})];
+      expect(await keeper.run(), {'c1': PlanKept.refused});
+      expect(await store.readPlanSent('c1'), isNull);
+      for (var m = 2; m <= 60; m += 2) {
+        now = _t0.add(Duration(minutes: m));
+        expect(await keeper.run(), {'c1': PlanKept.notMine});
+      }
+      expect(paths(), [_get, _plan]);
+    });
+
     test('on the way to Google Play every wait is forgotten', () async {
       await prefs.setInt(planCheckedKey('c1'), 1);
       await prefs.setInt(planRetriesKey('c2'), 4);
