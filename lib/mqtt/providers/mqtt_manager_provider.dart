@@ -151,7 +151,15 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
   // moment the flag is set.
   if (manager.config.viaHomeAssistant &&
       !ref.read(haZ2mSeenProvider.notifier).has(connectionId)) {
-    _watchForZ2m(ref, manager, connectionId);
+    ref.onDispose(
+      watchForZ2m(
+        manager,
+        // Older homes keep a custom base topic on their first dashboard.
+        base: () => homeBaseTopicFrom(ref.read, connectionId),
+        onSeen: () =>
+            unawaited(ref.read(haZ2mSeenProvider.notifier).add(connectionId)),
+      ),
+    );
   }
 
   return manager;
@@ -160,12 +168,17 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
 /// Where Zigbee2MQTT's own base topic is not known.
 const _defaultBase = 'zigbee2mqtt';
 
-/// Marks a Home Assistant home as one with Zigbee2MQTT at the first
-/// `bridge/info` that is Zigbee2MQTT's: asked once, on the home's first
-/// connection that is not the relay's, and dropped on the hit and with the
-/// manager. A cleared (empty) payload, or a value saved from an earlier
-/// session, doesn't count.
-void _watchForZ2m(Ref ref, MqttManager manager, String connectionId) {
+/// Tells [onSeen], once, at the first `bridge/info` on [manager] that is
+/// Zigbee2MQTT's: asked once, on the first connection that is not the
+/// relay's, under [base] (the default when it gives none). A cleared
+/// (empty) payload, one with no version, or a value saved from an earlier
+/// session doesn't count. Returns what stops it: called on the hit and
+/// when the manager goes.
+void Function() watchForZ2m(
+  MqttManager manager, {
+  required Future<String?> Function() base,
+  required void Function() onSeen,
+}) {
   StreamSubscription<MqttStatus>? status;
   StreamSubscription<MqttRxMessage>? info;
   var asked = false;
@@ -176,24 +189,23 @@ void _watchForZ2m(Ref ref, MqttManager manager, String connectionId) {
     info?.cancel();
   }
 
-  ref.onDispose(stop);
   status = manager.status$.listen((s) async {
     if (over || asked || s != MqttStatus.connected) return;
     if (manager.activeEndpoint == MqttEndpoint.relay) return;
     asked = true;
-    // Older homes keep a custom base topic on their first dashboard.
-    final base =
-        await homeBaseTopicFrom(ref.read, connectionId) ?? _defaultBase;
+    final topic = '${await base() ?? _defaultBase}/bridge/info';
     if (over) return;
-    info = manager.subscribe('$base/bridge/info').listen((m) {
+    info = manager.subscribe(topic).listen((m) {
       if (over || m.connectionGeneration < 0 || m.payload.isEmpty) return;
       if (manager.activeEndpoint == MqttEndpoint.relay) return;
       final hub = HubInfo.decode(m.payload);
       if (hub == null || hub.version.isEmpty) return;
       stop();
-      unawaited(ref.read(haZ2mSeenProvider.notifier).add(connectionId));
+      manager.unsubscribe(topic);
+      onSeen();
     });
   });
+  return stop;
 }
 
 /// Live status stream for a given connection. While the manager future is

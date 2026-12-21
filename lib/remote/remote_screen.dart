@@ -920,7 +920,9 @@ class _Ways extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.remoteWaysTitle, style: theme.textTheme.titleMedium),
+        // "Two ways": only where both are offered.
+        if (ownWay)
+          Text(l10n.remoteWaysTitle, style: theme.textTheme.titleMedium),
         if (ownWay)
         ListTile(
           key: const Key('remote-way-own'),

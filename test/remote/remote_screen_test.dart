@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -24,7 +25,9 @@ import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
+import 'package:zigdash/mqtt/page_door.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/founder_ui.dart';
@@ -32,6 +35,7 @@ import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/remote/remote_phones.dart';
 import 'package:zigdash/remote/remote_screen.dart';
 import 'package:zigdash/remote/remote_setup.dart';
+import 'package:zigdash/remote/z2m_seen.dart';
 
 import '../features/pro/plus_words.dart';
 
@@ -61,6 +65,26 @@ Connection _home({
   createdAt: DateTime(2026),
   updatedAt: DateTime(2026),
 );
+
+/// A page door that is there; nothing is sent through it here.
+class _Door implements PageDoorLink {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The home's connection as "Turn off" asks it: through a page or not.
+class _DoorMgr implements MqttManager {
+  _DoorMgr(this.pageDoor);
+
+  @override
+  final PageDoorLink? pageDoor;
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 final _now = DateTime(2026, 11, 16, 12);
 final _end = DateTime(2027, 2, 14, 12);
@@ -93,7 +117,8 @@ class _Relay extends RemoteSetup {
     if (setUpThrows) throw StateError('keystore');
     await setUpGate?.future;
     final r = setUpAnswers.length > 1 ? setUpAnswers.removeAt(0) : setUpAnswers.first;
-    if (r == RemoteSetupResult.ready) login = _login;
+    // Not reached: the relay and this phone have it all the same.
+    if (r == RemoteSetupResult.ready || r == RemoteSetupResult.hubNotReached) login = _login;
     return r;
   }
 
@@ -102,7 +127,9 @@ class _Relay extends RemoteSetup {
     calls.add('redeem $code');
     if (setUpThrows) throw StateError('keystore');
     await setUpGate?.future;
-    if (redeemAnswer != FounderRedeemResult.ready) return (redeemAnswer, null);
+    if (redeemAnswer != FounderRedeemResult.ready && redeemAnswer != FounderRedeemResult.hubNotReached) {
+      return (redeemAnswer, null);
+    }
     login = _login;
     founder = _pass();
     return (redeemAnswer, _end);
@@ -125,6 +152,15 @@ class _Relay extends RemoteSetup {
 
   /// Whether the hub took the off.
   bool hubTold = true;
+
+  /// What "Reconnect hub" comes to.
+  RemoteSetupResult reconnectAnswer = RemoteSetupResult.ready;
+
+  @override
+  Future<RemoteSetupResult> reconnectHub(String connectionId) async {
+    calls.add('reconnectHub');
+    return reconnectAnswer;
+  }
 }
 
 /// The verifier's People routes, as remote off uses them.
@@ -1668,6 +1704,173 @@ void main() {
       );
       expect(relay.calls, isEmpty);
       expect(find.byKey(const Key('founder-use-pro')), findsOneWidget);
+    });
+  });
+  // docs/design/plus-all-z2m.md §1 (the ok wait) and §3 (the screen).
+  group('page and Home Assistant homes', () {
+    Connection page() => _home(transport: ConnectionTransport.z2mPage).copyWith(port: 8080);
+    Connection ha() => _home(transport: ConnectionTransport.homeAssistant)
+        .copyWith(host: 'http://192.168.1.20:8123', port: 8123);
+    const seen = <String, Object>{haZ2mSeenKey: <String>['c1']};
+    EngineReport hub({bool? remote = false}) => EngineReport(
+        version: '4.0.0', runningOn: 'hub', rulesLoaded: 0, rulesUnknown: const [], stoppedSelf: false, at: null,
+        remoteConnected: remote);
+    const notReached = "Couldn't reach the hub. Tap Reconnect hub.";
+
+    testWidgets('a Home Assistant home with Zigbee2MQTT seen is offered remote control', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, home: ha(), prefs: seen);
+      expect(find.byKey(const Key('remote-unfit')), findsNothing);
+      expect(find.byKey(const Key('remote-on')), findsOneWidget);
+    });
+
+    testWidgets('a Home Assistant home with none seen is not, and says so', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, home: ha());
+      expect(find.byKey(const Key('remote-unfit')), findsOneWidget);
+      expect(find.byKey(const Key('remote-on')), findsNothing);
+    });
+
+    testWidgets('Turn on, and the hub did not answer: on, with the way to reach it', (tester) async {
+      final relay = _Relay()..setUpAnswers = [RemoteSetupResult.hubNotReached];
+      final sink = await _page(tester, pro: ProStatus.unlocked, home: page(), relay: relay, report: hub(remote: null));
+      await tester.tap(find.byKey(const Key('remote-on')));
+      await tester.pumpAndSettle();
+      expect(find.text('Remote control is on'), findsOneWidget);
+      expect(find.text(notReached), findsOneWidget);
+      expect(find.byKey(const Key('remote-on')), findsNothing);
+      expect(find.byKey(const Key('remote-off')), findsOneWidget);
+      expect(sink.sent.last, 'remote {step: turned_on}');
+      // A second try can't run into "home in use": nothing asks again.
+      expect(relay.calls, ['setUp startOver=false']);
+    });
+
+    testWidgets("a founder's code, and the hub did not answer: on, the field cleared and closed", (tester) async {
+      final relay = _Relay()..redeemAnswer = FounderRedeemResult.hubNotReached;
+      await _page(tester, home: page(), founderOffered: true, relay: relay, report: hub(remote: null));
+      await tester.tap(find.byKey(const Key('founder-code-ask')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('founder-code')), 'ZD-7K3M-Q9AB-X2');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('founder-code-use')));
+      await tester.pumpAndSettle();
+      expect(relay.calls, ['redeem ZD-7K3M-Q9AB-X2']);
+      expect(find.text('Remote control is on'), findsOneWidget);
+      expect(find.text(notReached), findsOneWidget);
+      expect(find.byKey(const Key('founder-code')), findsNothing);
+      expect(find.byKey(const Key('founder-code-use')), findsNothing);
+      expect(find.byKey(const Key('remote-notice')), findsOneWidget);
+    });
+
+    testWidgets('Reconnect hub, and the hub did not answer: said, and it can be tapped again', (tester) async {
+      final relay = _Relay()..reconnectAnswer = RemoteSetupResult.hubNotReached;
+      await _page(tester, pro: ProStatus.unlocked, home: page(), login: _login, relay: relay, report: hub());
+      await tester.tap(find.byKey(const Key('remote-reconnect-hub')));
+      await tester.pumpAndSettle();
+      expect(find.text(notReached), findsOneWidget);
+      relay.reconnectAnswer = RemoteSetupResult.ready;
+      await tester.tap(find.byKey(const Key('remote-reconnect-hub')));
+      await tester.pumpAndSettle();
+      expect(find.text(notReached), findsNothing);
+      expect(relay.calls, ['reconnectHub', 'reconnectHub']);
+    });
+
+    testWidgets('Reconnect hub follows "at home", not "not on the relay"', (tester) async {
+      // A broker home on its own remote address: the key may not go there.
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, report: hub(), atHome: false, endpoint: MqttEndpoint.remote,
+          home: _home(remoteHost: '100.64.0.1'));
+      expect(find.byKey(const Key('remote-hub-status')), findsOneWidget);
+      expect(find.byKey(const Key('remote-reconnect-hub')), findsNothing);
+    });
+
+    testWidgets('a Home Assistant home on its https address away: Reconnect hub is there', (tester) async {
+      await _page(tester,
+          pro: ProStatus.unlocked, login: _login, report: hub(), endpoint: MqttEndpoint.remote, prefs: seen,
+          home: ha().copyWith(remoteHost: const Value('https://ha.example.com')));
+      expect(find.byKey(const Key('remote-reconnect-hub')), findsOneWidget);
+    });
+
+    testWidgets('a Home Assistant address is printed as it is, with no second port', (tester) async {
+      await _page(tester, home: ha(), prefs: seen);
+      expect(find.text('At home, straight to your broker at http://192.168.1.20:8123'), findsOneWidget);
+      expect(find.textContaining(':8123:'), findsNothing);
+    });
+
+    testWidgets('a page home keeps host and port', (tester) async {
+      await _page(tester, home: page());
+      expect(find.text('At home, straight to your broker at 192.168.1.10:8080'), findsOneWidget);
+    });
+
+    for (final (name, home, prefs) in [
+      ('a page home', page(), const <String, Object>{}),
+      ('a Home Assistant home', ha(), seen),
+    ]) {
+      testWidgets('$name has no "Your own address" row; the relay row stays', (tester) async {
+        await _page(tester, home: home, prefs: prefs);
+        expect(find.byKey(const Key('remote-way-own')), findsNothing);
+        // One way left: the title that counts two is gone with the row.
+        expect(find.text('Two ways to reach home from away'), findsNothing);
+        expect(find.text('Remote control'), findsWidgets);
+        expect(find.byKey(const Key('remote-steps')), findsOneWidget);
+      });
+
+      testWidgets('$name not at home: "Turn Remote on at home", with no broker named', (tester) async {
+        await _page(tester, pro: ProStatus.unlocked, home: home, prefs: prefs, atHome: false);
+        expect(
+          tester.widget<Text>(find.byKey(const Key('remote-at-home-first'))).data,
+          'Turn Remote on at home',
+        );
+        expect(find.byKey(const Key('remote-on')), findsNothing);
+      });
+
+      testWidgets('$name: Turn on refused as not at home says the same', (tester) async {
+        final relay = _Relay()..setUpAnswers = [RemoteSetupResult.notAtHome];
+        await _page(tester, pro: ProStatus.unlocked, home: home, prefs: prefs, relay: relay, report: hub(remote: null));
+        await tester.tap(find.byKey(const Key('remote-on')));
+        await tester.pumpAndSettle();
+        expect(find.text('Turn Remote on at home'), findsOneWidget);
+        expect(find.text('Remote control is on'), findsNothing);
+      });
+    }
+
+    testWidgets('a home on its broker reads as before, away and in its own-address row', (tester) async {
+      await _page(tester, pro: ProStatus.unlocked, atHome: false);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('remote-at-home-first'))).data,
+        'Turn this on at home, connected to your broker.',
+      );
+      expect(find.byKey(const Key('remote-way-own')), findsOneWidget);
+    });
+
+    Future<void> turnOff(WidgetTester tester, {required bool viaPage, required bool told, Connection? home}) async {
+      final relay = _Relay()..hubTold = told;
+      final mgr = _DoorMgr(viaPage ? _Door() : null);
+      await _page(tester,
+          pro: ProStatus.unlocked, home: home ?? page(), login: _login, relay: relay, report: hub(remote: true),
+          extra: [mqttManagerProvider.overrideWith((ref, _) async => mgr)]);
+      // The home's connection is there, as wherever the screen is open.
+      final scope = ProviderScope.containerOf(tester.element(find.byType(RemoteScreen)));
+      await scope.read(mqttManagerProvider('c1').future);
+      await tester.tap(find.byKey(const Key('remote-off')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Turn off remote control'));
+      await tester.pumpAndSettle();
+      expect(relay.calls, contains('turnOff everywhere=true'));
+    }
+
+    testWidgets("Turn off on a page home whose Engine did not answer: \"The hub will stop by itself\"", (tester) async {
+      await turnOff(tester, viaPage: true, told: false);
+      expect(find.text('The hub will stop by itself'), findsOneWidget);
+      expect(find.text('Remote control is on'), findsNothing);
+    });
+
+    testWidgets('Turn off on a page home whose Engine said ok: nothing more is said', (tester) async {
+      await turnOff(tester, viaPage: true, told: true);
+      expect(find.text('The hub will stop by itself'), findsNothing);
+    });
+
+    testWidgets('Turn off on a broker home that was not told reads as before', (tester) async {
+      await turnOff(tester, viaPage: false, told: false, home: _home());
+      expect(find.text('The hub will stop by itself'), findsNothing);
     });
   });
 }
