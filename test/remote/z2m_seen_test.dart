@@ -28,6 +28,8 @@ import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/remote_setup.dart';
 import 'package:zigdash/remote/z2m_seen.dart';
 
+import '../mqtt/fake_z2m_page.dart';
+
 class _MemSecure implements SecureStore {
   final m = <String, String>{};
   @override
@@ -274,6 +276,53 @@ void main() {
       expect(mgr.topics[topic]!.hasListener, isFalse);
       expect(mgr.statuses.hasListener, isFalse);
       expect(seen, 0);
+    });
+
+    test('stopped before an answer, and again after one: the topic is given back once', () async {
+      watch();
+      mgr.connected(MqttEndpoint.local);
+      await pumpEventQueue();
+      stop();
+      stop();
+      expect(mgr.unsubscribed, [topic]);
+
+      watch();
+      mgr.connected(MqttEndpoint.local);
+      await pumpEventQueue();
+      mgr.say(topic, _info);
+      stop();
+      expect(seen, 1);
+      expect(mgr.unsubscribed, [topic]);
+    });
+
+    test('stopped before it ever connected: nothing to give back', () async {
+      watch();
+      stop();
+      expect(mgr.subscribed, isEmpty);
+      expect(mgr.unsubscribed, isEmpty);
+    });
+
+    // The manager counts who holds a topic: giving this one back must not
+    // take Zigbee2MQTT's info from the home's other listeners.
+    test("on a real connection: the home's other listeners keep the topic after it is given back", () async {
+      final page = FakeZ2mPage();
+      final real = page.manager(id: 'ha1');
+      addTearDown(real.dispose);
+      final got = <String>[];
+      final other = real.subscribe(topic).listen((m) => got.add(m.payload));
+      addTearDown(other.cancel);
+      var hits = 0;
+      final end = watchForZ2m(real, base: () async => null, onSeen: () => hits++);
+      await real.connect();
+      await pumpEventQueue();
+      expect(hits, 1, reason: "the page's own bridge/info");
+      end();
+      got.clear();
+      page.publish('bridge/info', {'version': '2.14.5', 'config': <String, Object?>{}});
+      await pumpEventQueue();
+      expect(got, hasLength(1));
+      expect(got.single, contains('2.14.5'));
+      expect(hits, 1);
     });
 
     test('stopped while the base topic is still being read: never subscribes', () async {

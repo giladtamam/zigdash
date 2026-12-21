@@ -292,7 +292,9 @@ class _AutomationsScreenState extends ConsumerState<AutomationsScreen> {
   /// The consent buttons: rules waiting for the Engine are asked about
   /// first, as before any install.
   Future<void> _consentTapped() async {
-    final rules = await _rules.rules();
+    // On a page home the rules can't be read before the Engine is there:
+    // no switches, and no 2 s wait for them.
+    final rules = _viaPage ? const <Automation>[] : await _rules.rules();
     if (!mounted || !await confirmWaitingRules(context, ref, widget.connectionId, rules) || !mounted) return;
     await _consent();
   }

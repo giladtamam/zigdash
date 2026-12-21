@@ -385,6 +385,26 @@ void main() {
       await _end(tester, rig);
     });
 
+    testWidgets('consent: the restart is asked at once, with no 2 s wait for rules that cannot be read here', (tester) async {
+      final rig = await _pump(tester, _screen, hub: (p) => p..externalJs = false..refresh());
+      List<String> asked() => [for (final (topic, _) in rig.page.received) topic];
+      expect(asked(), isNot(contains('bridge/request/options')));
+      await tester.ensureVisible(find.byKey(const Key('engine-consent')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('engine-consent')));
+      // Well inside the 2 s the rules' switches wait on a broker home.
+      await _settle(tester, rounds: 3);
+      expect(find.byType(BottomSheet), findsNothing, reason: 'no switches for rules');
+      expect(asked(), contains('bridge/request/options'));
+      for (var i = 0; i < 12; i++) {
+        await _settle(tester, rounds: 3);
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await _settle(tester);
+      expect(rig.page.externalJs, isTrue);
+      await _end(tester, rig);
+    });
+
     testWidgets('an Engine from before the door: Update, one button; updated, it runs', (tester) async {
       final rig = await _pump(tester, _screen, hub: (p) => p.install(oldEngineSource('3.19.0')));
       await tester.pump(const Duration(seconds: 6));
