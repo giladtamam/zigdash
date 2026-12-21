@@ -18,6 +18,7 @@ import 'fake_z2m_page.dart';
 const _state = 'zigdash/automations/state';
 const _rule = 'zigdash/automations/rules/r1';
 const _rules = 'zigdash/automations/rules/+';
+const _meta = 'zigdash/automations/meta';
 
 /// A page whose Engine has the door.
 FakeZ2mPage _withEngine(FakeAsync async, {String version = '4.0.0'}) {
@@ -540,6 +541,225 @@ void main() {
         );
         async.flushMicrotasks();
         expect(ok, isFalse);
+        mgr.dispose();
+      });
+    });
+  });
+
+  // Where the Engine's door (hub/src/door.js) and the app were built apart:
+  // each pinned here on the fake page, and against the real Engine in
+  // page_door_real_z2m_test.dart.
+  group('the two halves agree', () {
+    test('automations/meta is on the way out: acknowledged, in the snapshot and live', () {
+      fakeAsync((async) {
+        final page = _withEngine(async);
+        page.brokerWrite(_meta, '{"timezone":"Europe/Berlin"}');
+        final mgr = _connect(async, page);
+        final seen = <MqttRxMessage>[];
+        mgr.subscribe(_meta).listen(seen.add);
+        expect(_asked(async, mgr, _meta), 'acked');
+        expect(seen.single.retained, isTrue);
+        page.brokerWrite(_meta, '{"timezone":"UTC"}');
+        async.flushMicrotasks();
+        expect(seen.last.payload, '{"timezone":"UTC"}');
+        expect(seen.last.retained, isFalse);
+        mgr.dispose();
+      });
+    });
+
+    test("the list is the Engine's: rule ids, days of History, nothing wider", () {
+      expect(PageDoorTopics.takesIn('zigdash/automations/rules/mjx3k2_a-B9'), isTrue);
+      for (final bad in ['a.b', 'a b', 'a/b', '+', '#', '', 'é']) {
+        expect(PageDoorTopics.takesIn('zigdash/automations/rules/$bad'), isFalse, reason: bad);
+      }
+      expect(PageDoorTopics.sendsOut(_rules), isTrue);
+      expect(PageDoorTopics.sendsOut('zigdash/automations/rules/r1'), isTrue);
+      expect(PageDoorTopics.sendsOut('zigdash/automations/rules/#'), isFalse);
+      expect(PageDoorTopics.sendsOut('zigdash/automations/rules/a.b'), isFalse);
+      expect(PageDoorTopics.sendsOut('zigdash/automations/#'), isFalse);
+      expect(PageDoorTopics.sendsOut('zigdash/remote/set'), isFalse);
+      expect(PageDoorTopics.sendsOut('zigdash/automations/control'), isFalse);
+      expect(PageDoorTopics.takesIn('zigdash/automations/state'), isFalse);
+      expect(PageDoorTopics.takesIn('zigdash/history/bridge/state'), isFalse);
+
+      expect(PageDoorTopics.isHistoryRecord('zigdash/history/0x01/temperature/2026-12-21'), isTrue);
+      for (final not in [
+        'zigdash/history/config',
+        'zigdash/history/bridge/state',
+        'zigdash/history/bridge/x/2026-12-21',
+        'zigdash/history/tally/0x01/2026-12-21',
+        'zigdash/history/tally/0x01/energy/2026-12-21',
+        'zigdash/history/0x01/temperature',
+        'zigdash/history/0x01/temperature/today',
+        'zigdash/history/0x01/temperature/2026-12-21/x',
+        'zigdash/history/+/temperature/2026-12-21',
+        'zigdash/history/0x01/+/2026-12-21',
+        'zigdash/history/#',
+      ]) {
+        expect(PageDoorTopics.isHistoryRecord(not), isFalse, reason: not);
+      }
+    });
+
+    test('a frame id is 8 characters, well inside the 64 the Engine takes', () {
+      fakeAsync((async) {
+        final page = _withEngine(async);
+        final mgr = _connect(async, page);
+        mgr.pageDoor!.send(_rule, '{"name":"x"}', retain: true);
+        async.flushMicrotasks();
+        final ids = [for (final f in page.engine!.handled) '${f['id']}'];
+        expect(ids, hasLength(2));
+        expect(ids.every((id) => RegExp(r'^[0-9a-f]{8}$').hasMatch(id)), isTrue);
+        mgr.dispose();
+      });
+    });
+
+    test('every err the Engine has is a no, at once: topic, broker, size, frame, and one not known yet', () {
+      fakeAsync((async) {
+        for (final err in ['topic', 'broker', 'size', 'frame', 'later']) {
+          final sent = <Map<String, Object?>>[];
+          final door = PageDoor(sendIn: sent.add, deliver: (_, _, _) {}, acked: (_) {}, refused: (_) {});
+          door.socketOpened();
+          door.onOut({'id': sent.single['id'], 'ack': 1, 'engine': '4.0.0'});
+          bool? ok;
+          door.send(_rule, '{}', retain: true).then((v) => ok = v);
+          door.onOut({'id': sent.last['id'], 'err': err});
+          async.flushMicrotasks();
+          expect(ok, isFalse, reason: err);
+          door.socketClosed();
+        }
+      });
+    });
+
+    test('a broker row that is not a JSON object is refused by the Engine, and nothing is kept', () {
+      fakeAsync((async) {
+        final page = _withEngine(async);
+        final mgr = _connect(async, page);
+        for (final p in ['[1]', '7', '"text"', '{not json']) {
+          bool? ok;
+          mgr.pageDoor!.send(_rule, p, retain: true).then((v) => ok = v);
+          async.flushMicrotasks();
+          expect(ok, isFalse, reason: p);
+        }
+        expect(page.broker.containsKey(_rule), isFalse);
+        mgr.dispose();
+      });
+    });
+
+    test('remote/set the Engine cannot read: false at once, not after 2 s', () {
+      fakeAsync((async) {
+        final page = _withEngine(async);
+        final mgr = _connect(async, page);
+        bool? ok;
+        mgr.pageDoor!.send(PageDoorTopics.remoteSet, '{not json').then((v) => ok = v);
+        async.flushMicrotasks();
+        expect(ok, isFalse);
+        expect(page.engine!.remoteSets, isEmpty);
+        // One it can read is ok, whatever it holds.
+        mgr.pageDoor!.send(PageDoorTopics.remoteSet, '{"off":true}').then((v) => ok = v);
+        async.flushMicrotasks();
+        expect(ok, isTrue);
+        mgr.dispose();
+      });
+    });
+
+    test("a late ok (the row's echo takes 2.9 s): the live frames come first, then true", () {
+      fakeAsync((async) {
+        final page = _withEngine(async)..echoTakes = const Duration(milliseconds: 2900);
+        final mgr = _connect(async, page);
+        final seen = <MqttRxMessage>[];
+        mgr.subscribe(_rules).listen(seen.add);
+        async.flushMicrotasks();
+        bool? ok;
+        mgr.pageDoor!.send(_rule, '{"name":"x"}', retain: true).then((v) => ok = v);
+        async.elapse(const Duration(milliseconds: 2800));
+        expect(ok, isNull);
+        expect(seen, isEmpty);
+        expect(page.broker.containsKey(_rule), isFalse);
+        async.elapse(const Duration(milliseconds: 200));
+        expect(ok, isTrue);
+        expect(seen.single.payload, '{"name":"x"}');
+        expect(seen.single.retained, isFalse);
+        mgr.dispose();
+      });
+    });
+
+    test('a broker that never hands the row back: the Engine says no after 3 s, before the 5 s', () {
+      fakeAsync((async) {
+        final page = _withEngine(async)..brokerEchoes = false;
+        final mgr = _connect(async, page);
+        bool? ok;
+        mgr.pageDoor!.send(_rule, '{"name":"x"}', retain: true).then((v) => ok = v);
+        async.elapse(const Duration(milliseconds: 2900));
+        expect(ok, isNull);
+        async.elapse(const Duration(milliseconds: 200));
+        expect(ok, isFalse);
+        mgr.dispose();
+      });
+    });
+
+    test("someone else's extension saved or removed: the door comes back by itself", () {
+      fakeAsync((async) {
+        final page = _withEngine(async);
+        final mgr = _connect(async, page);
+        mgr.subscribe(_state);
+        final doors = <PageDoorState>[];
+        mgr.doorState$.listen(doors.add);
+        async.flushMicrotasks();
+        doors.clear();
+        void request(String what, Map<String, Object?> body) => mgr.publishRaw(
+          'zigbee2mqtt/bridge/request/extension/$what',
+          jsonEncode({...body, 'transaction': 't-$what'}),
+        );
+        // Zigbee2MQTT's answer does not name the extension.
+        request('save', {'name': 'other.js', 'code': '// not ours'});
+        async.flushMicrotasks();
+        expect(doors, [PageDoorState.waiting, PageDoorState.open]);
+        doors.clear();
+        request('remove', {'name': 'other.js'});
+        async.flushMicrotasks();
+        expect(doors, [PageDoorState.noDoor, PageDoorState.open]);
+        expect(_asked(async, mgr, _state), 'acked');
+        // The Engine itself removed: no door, and it stays so.
+        doors.clear();
+        request('remove', {'name': engineExtensionName});
+        async.flushMicrotasks();
+        expect(doors, [PageDoorState.noDoor]);
+        expect(_asked(async, mgr, _state), 'refused');
+        async.elapse(const Duration(seconds: 6));
+        expect(doors, [PageDoorState.noDoor]);
+        expect(_asked(async, mgr, _state), 'refused');
+        mgr.dispose();
+      });
+    });
+
+    test('a thin snapshot right after an install: the kept rules follow as live frames', () {
+      fakeAsync((async) {
+        final page = FakeZ2mPage(now: () => async.getClock(DateTime(2026)).now())
+          ..keptRowsTake = const Duration(milliseconds: 200);
+        page.broker[_rule] = '{"name":"lamp"}';
+        page.broker['zigdash/automations/rules/r2'] = '{"name":"fan"}';
+        final mgr = _connect(async, page);
+        final rules = <MqttRxMessage>[];
+        final states = <MqttRxMessage>[];
+        mgr.subscribe(_rules).listen(rules.add);
+        mgr.subscribe(_state).listen(states.add);
+        async.elapse(const Duration(seconds: 6));
+        expect(mgr.doorState, PageDoorState.noDoor);
+        mgr.publishRaw(
+          'zigbee2mqtt/bridge/request/extension/save',
+          jsonEncode({'name': engineExtensionName, 'code': doorEngineSource('4.0.0'), 'transaction': 't1'}),
+        );
+        async.flushMicrotasks();
+        // Open already, with the Engine's own report and no rule yet.
+        expect(mgr.doorState, PageDoorState.open);
+        expect(_asked(async, mgr, _rules), 'acked');
+        expect(rules, isEmpty);
+        expect(EngineReport.decode(states.last.payload)!.rulesLoaded, 0);
+        async.elapse(const Duration(milliseconds: 250));
+        expect(rules.map((m) => m.topic), [_rule, 'zigdash/automations/rules/r2']);
+        expect(rules.every((m) => !m.retained), isTrue);
+        expect(mgr.liveUnder('zigdash/automations/rules/'), hasLength(2));
+        expect(EngineReport.decode(states.last.payload)!.rulesLoaded, 2);
         mgr.dispose();
       });
     });

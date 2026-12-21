@@ -20,7 +20,7 @@ const DAY = 'zigdash/history/0x00124b0000000001/temperature/2026-12-20';
 const DAY2 = 'zigdash/history/0x00124b0000000001/temperature/2026-12-21';
 
 /** A fake Zigbee2MQTT whose broker echoes what is published with skipReceive off, as a real one does. */
-function fakeZ2m({ connected = true, echo = true, mqttSettings = {} } = {}) {
+function fakeZ2m({ connected = true, echo = true, mqttSettings = {}, EngineClass = Engine } = {}) {
   for (const f of fs.readdirSync(process.env.ZIGBEE2MQTT_DATA)) fs.rmSync(path.join(process.env.ZIGBEE2MQTT_DATA, f), { force: true });
   fs.writeFileSync(path.join(process.env.ZIGBEE2MQTT_DATA, 'zigdash-gates.json'), JSON.stringify({ v: 1, gates: {}, removed: {}, pin: null }));
   const listeners = { mqtt: [], entity: [], published: [] };
@@ -51,7 +51,7 @@ function fakeZ2m({ connected = true, echo = true, mqttSettings = {} } = {}) {
   const settings = { get: () => ({ mqtt: { base_topic: BASE, server: 'mqtt://127.0.0.1:1', ...mqttSettings } }) };
   const logger = {};
   for (const level of ['info', 'warning', 'error', 'debug']) logger[level] = (m) => z.logged.push(`${level}: ${m}`);
-  z.engine = new Engine({ resolveEntity: () => undefined }, mqtt, {}, null, eventBus, null, null, null, settings, logger);
+  z.engine = new EngineClass({ resolveEntity: () => undefined }, mqtt, {}, null, eventBus, null, null, null, settings, logger);
   z.engine.mqttConnect = () => { throw new Error('no broker in this test'); };
   z.mqttIn = (topic, message) => listeners.mqtt.forEach((cb) => cb({ topic, message }));
   z.z2mPublished = (topic, payload) => listeners.published.forEach((cb) => cb({ topic, payload, options: { meta: {} } }));
@@ -256,10 +256,12 @@ test('remote/set: to the handler in this process, never published or logged abov
   z.frame({ id: 'bbbbbbbb', t: 'zigdash/remote/set', p: '{"off":true}', r: false });
   assert.deepEqual(z.answers('bbbbbbbb'), [{ id: 'bbbbbbbb', ok: 1 }]);
   assert.equal(z.engine.remote, null);
-  // A handler that throws: no ok, and not one of the Engine's three errors.
+  // A handler that throws: never ok, an err at once (the app waits 2 s for nothing
+  // otherwise), and not one of the Engine's three errors. The answer quotes nothing.
   z.logged.length = 0;
+  z.out.length = 0;
   z.frame({ id: 'cccccccc', t: 'zigdash/remote/set', p: '{not json S3CRET', r: false });
-  assert.deepEqual(z.answers('cccccccc'), []);
+  assert.deepEqual(z.out, [{ id: 'cccccccc', err: 'frame' }]);
   assert.equal(z.engine.crashTimes.length, 0);
   assert.deepEqual(z.logged.filter((l) => !l.startsWith('debug:')), []);
   await z.engine.stop();
@@ -327,6 +329,38 @@ test('a home on its broker: the door adds no publish and no subscribe', async (t
   assert.ok(!z.subscribed.some((s) => s.includes('zigdash/in') || s.includes('zigdash/out') || s.startsWith(BASE)));
   assert.ok(!z.published.some((p) => p.topic.includes('zigdash/in') || p.topic.includes('zigdash/out') || p.topic.startsWith(BASE)));
   assert.ok(z.published.every((p) => p.options.skipLog === undefined), 'only door rows set skipLog');
+  await z.engine.stop();
+});
+
+// "Old and new together" (plus-all-z2m.md): the Engine of ZigDash 3.19.0, the last
+// release without the door, taken from git. Skipped where the tag is not fetched.
+test('an Engine from before the door hears a page frame and does nothing: no answer, no publish, no error', async (t) => {
+  const { spawnSync } = require('child_process');
+  const old = spawnSync('git', ['show', 'v3.19.0:hub/zigdash-engine.js'], { cwd: __dirname, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  if (old.status !== 0 || !old.stdout) return t.skip('no v3.19.0 in this checkout');
+  assert.ok(!old.stdout.includes('zigdash/in'), 'the old Engine has no door');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zigdash-old-engine-')), 'zigdash-engine.js');
+  fs.writeFileSync(file, old.stdout);
+  const z = fakeZ2m({ EngineClass: require(file) });
+  await z.engine.start();
+  z.mqttIn('zigdash/automations/rules/r1', RULE);
+  const before = z.published.length;
+  z.logged.length = 0;
+  // What the new app sends on a page home: its hello, a save, a remote/set, a get.
+  z.frame({ id: 'aaaaaaaa', hello: 1 });
+  z.frame({ id: 'bbbbbbbb', t: 'zigdash/automations/rules/r2', p: RULE, r: true });
+  z.frame({ id: 'cccccccc', t: 'zigdash/remote/set', p: '{"off":true}', r: false });
+  z.frame({ id: 'dddddddd', get: [DAY] });
+  await tick();
+  assert.deepEqual(z.out, [], 'nothing on the out topic: the app waits its 5 s and shows Update');
+  assert.equal(z.published.length, before, 'nothing published');
+  assert.equal(z.engine.rules.size, 1, 'the rule it had still runs; the frame added none');
+  assert.equal(z.engine.crashTimes.length, 0);
+  assert.equal(z.engine.stoppedSelf, false);
+  assert.deepEqual(z.logged.filter((l) => !l.startsWith('debug:')), []);
+  // And a phone on the broker still works with it.
+  z.mqttIn('zigdash/automations/rules/r2', RULE);
+  assert.equal(z.engine.rules.size, 2);
   await z.engine.stop();
 });
 

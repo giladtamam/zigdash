@@ -48,3 +48,17 @@ The mock sends one frame per gesture, nothing while the button is held, on relea
 - `zigdash-door.body.ts` (7 cases, the built Engine in `external_extensions/`): hello, its cache and the ack; a removed rule and a retained `recent` from before a restart; an out frame causes no relay upload, no flow input and no second frame; `remote/set` never reaches `mqtt.publish` or a line above debug; a broker row is published once with `skipReceive` off and `skipLog` on, answered on its echo, and a later broker write is still heard; a stopped broker answers `err`; unknown topics and 64 KB. The mock broker is taught to hand back what Zigbee2MQTT is subscribed to, as a broker does.
 
 `door-get.broker.js` (8 cases) is the door's History get against a **real broker**: it starts two Mosquittos on 127.0.0.1 (ports 18931 open, 18932 with a login) in a temp folder and uses the `mqtt` module of the Zigbee2MQTT clone. Real time, about 7 s. It is skipped when `mosquitto` is not installed, and it is not part of CI's `hub/test/*.test.js`. The same door on a fake Zigbee2MQTT, which CI does run: `hub/test/door.test.js`.
+
+# The app against the real page (stages 1 and 2 together)
+
+`zigdash-serve.test.ts` is not run by `run.sh`. It starts the real Zigbee2MQTT with its real `frontend` extension on a 127.0.0.1 port (a real web socket, real timers, real mqtt.js to a real Mosquitto) and the built Engine in `external_extensions/`, and serves until it is told to stop. Only the radio, the data folder and the logger are Zigbee2MQTT's test mocks. The app's own page client talks to it:
+
+```bash
+hub/test/z2m/run.sh    # once: the clones and their node_modules
+env -u NODE_OPTIONS node hub/build.mjs
+env -u NODE_OPTIONS tool/flutter test --no-pub test/mqtt/page_door_real_z2m_test.dart
+```
+
+The Dart test starts Mosquitto and Zigbee2MQTT itself (free ports, a temp folder), on 2.13.0 and on 2.14.4, about 8 s each, and stops them. 9 cases a version: connect, hello and snapshot (with a rule a phone on the broker wrote); a first automation saved (a retained row on the broker, `ok` after its live frame); delete; `remote/set` (never on the broker; one the Engine cannot read ends at once); an oversized frame and the Engine's other refusals; two clients at once; someone else's extension saved and removed (the door comes back by itself); the Engine removed and installed again (`noDoor` → rehello → `open`, the rules back); the Engine of ZigDash 3.19.0 (no door: "Update", nothing else breaks, the update opens the door). It is part of the plain `flutter test`, and skips every case where a clone, `node` or `mosquitto` is missing (CI), or with `ZIGDASH_NO_Z2M_E2E=1`. A run that is killed leaves its Mosquitto behind (`pkill -f zigdash-e2e`); its Zigbee2MQTT ends by itself after 4 minutes.
+
+What it found is pinned for CI on the fake page (`test/mqtt/fake_z2m_page.dart`, kept equal to `hub/src/door.js`) in `test/mqtt/page_door_test.dart`, "the two halves agree".

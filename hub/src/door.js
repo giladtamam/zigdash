@@ -200,14 +200,18 @@ ZigDashEngine.prototype.doorHello = function (id) {
 
 /**
  * The process row (zigdash/remote/set): straight to the Engine's handler,
- * never published. `ok` follows the handler; none when it throws.
+ * never published. `ok` follows the handler; when it throws the answer is
+ * `err: frame`, so the app does not sit out its 2 s. `ok` says the handler
+ * returned, not that Remote runs: a login with a field missing is dropped
+ * without an error, as on a broker home.
  */
 ZigDashEngine.prototype.doorProcess = function (id, topic, payload) {
   try {
     doorBase.onMqtt.call(this, { topic, message: payload });
   } catch (e) {
-    // The error's text can quote the payload: not logged.
+    // The error's text can quote the payload: not logged, not sent back.
     this.log('debug', `door: ${topic}: refused`);
+    this.doorOut({ id, err: 'frame' });
     return;
   }
   this.doorOut({ id, ok: 1 });

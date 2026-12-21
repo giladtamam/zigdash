@@ -57,6 +57,23 @@ class FakeZ2mPage {
   /// Zigbee2MQTT's link to the broker is up.
   bool brokerUp = true;
 
+  /// How long the broker takes to hand a row the Engine published back to
+  /// it (the echo its `ok` waits for). Zero: within the same turn; on a
+  /// real hub a few milliseconds, and the Engine waits up to 3 s.
+  Duration echoTakes = Duration.zero;
+
+  /// The broker hands back what the Engine publishes (false: it takes the
+  /// publish and nothing returns, which the Engine answers `err: broker`
+  /// after 3 s).
+  bool brokerEchoes = true;
+
+  /// How long after an Engine starts the broker's kept rows reach it. Zero:
+  /// before any frame of a client is handled, so a hello gets them all. On
+  /// a real hub a hello sent right after an install can beat them: the
+  /// snapshot then holds only the Engine's own report, and the rows follow
+  /// as live frames.
+  Duration keptRowsTake = Duration.zero;
+
   /// Saved extensions, by name.
   final extensions = <String, String>{};
 
@@ -201,7 +218,11 @@ class FakeZ2mPage {
     } else {
       broker[topic] = payload;
     }
-    engine?.onBroker(topic, payload);
+    try {
+      engine?.onBroker(topic, payload);
+    } catch (_) {
+      // Counted by the Engine's guard.
+    }
   }
 
   void _onFrame(FakePageClient from, String topic, Object? payload) {
@@ -315,8 +336,11 @@ class FakePageClient implements PageSocket {
   }
 }
 
-/// ZigDash Engine as the page sees it: the door (§1) for an Engine that
-/// has one, silence on `zigdash/in` for one that doesn't.
+/// ZigDash Engine as the page sees it: the door of hub/src/door.js for an
+/// Engine that has one, silence on `zigdash/in` for one that doesn't. Kept
+/// equal to door.js (proved against the real one by
+/// page_door_real_z2m_test.dart). Simpler than the real Engine in one
+/// place: every rule that is a JSON object counts as loaded.
 class FakeEngine {
   FakeEngine(this._page, this.code)
     : version = bundledEngineVersion(code) ?? '0.0.0',
@@ -332,7 +356,12 @@ class FakeEngine {
   bool stoppedSelf = false;
   var _running = false;
 
-  /// In frames are answered `ok` (false: never, a hub that went quiet).
+  /// The History flow records here (its beat is `online`, and `offline` is
+  /// said at stop).
+  bool historyActive = false;
+
+  /// In frames are answered (false: never, not even `err`: a Zigbee2MQTT
+  /// that hangs. A working Engine always answers an in frame).
   bool answersOk = true;
 
   /// Hellos are answered.
@@ -347,28 +376,71 @@ class FakeEngine {
   /// The last payload of each snapshot row.
   final doorCache = <String, String>{};
 
+  /// The rules the Engine holds.
+  final _loaded = <String>{};
+
+  /// Broker rows waiting to come back: (id, topic, payload).
+  final _echoes = <({String id, String topic, String payload, Timer timer})>[];
+  final _timers = <Timer>[];
+
   static const _state = 'zigdash/automations/state';
   static const _rules = 'zigdash/automations/rules/';
+  static const _echoWait = Duration(seconds: 3);
+  static const _getMax = 64;
 
+  /// The Engine's own report at once; the broker's kept rows follow with
+  /// its subscribe, each through the handler (a live frame for each).
   void start() {
     _running = true;
-    for (final e in _page.broker.entries.toList()) {
-      if (_snapshotRow(e.key)) doorCache[e.key] = e.value;
-    }
     heartbeat();
+    void kept() {
+      if (!_running) return;
+      for (final e in _page.broker.entries.toList()) {
+        // The Engine's last report from before this start is not a row.
+        if (e.key == _state) continue;
+        // Nor the recorder's beat from before it.
+        if (e.key == 'zigdash/history/bridge/state') continue;
+        if (_snapshotRow(e.key) || e.key == 'zigdash/automations/control') {
+          try {
+            onBroker(e.key, e.value);
+          } catch (_) {
+            // Counted by the Engine's guard; the next row still comes.
+          }
+        }
+      }
+    }
+
+    if (_page.keptRowsTake == Duration.zero) {
+      scheduleMicrotask(kept);
+    } else {
+      _timers.add(Timer(_page.keptRowsTake, kept));
+    }
   }
 
-  /// At stop the Engine says its recorder is offline and clears its report,
-  /// both as live frames.
+  /// At stop the Engine says its recorder is offline (when it records) and
+  /// clears its report, both as live frames. Nothing waiting is answered.
   void stop() {
     if (!_running) return;
-    _live('zigdash/history/bridge/state', 'offline');
+    for (final e in _echoes) {
+      e.timer.cancel();
+    }
+    _echoes.clear();
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _timers.clear();
+    if (historyActive) _live('zigdash/history/bridge/state', 'offline');
+    _page.broker.remove(_state);
     _live(_state, '');
     _running = false;
     doorCache.clear();
+    _loaded.clear();
   }
 
   static final _ruleTopic = RegExp(r'^zigdash/automations/rules/[A-Za-z0-9_-]+$');
+  static final _dayTopic = RegExp(
+    r'^zigdash/history/(?!bridge/|tally/)[^/+#\u0000]+/[^/+#\u0000]+/\d{4}-\d{2}-\d{2}$',
+  );
 
   static bool _isObject(String text) {
     try {
@@ -386,15 +458,19 @@ class FakeEngine {
       topic == 'zigdash/history/config' ||
       topic == 'zigdash/history/bridge/state';
 
-  bool _inRow(String topic) =>
-      _ruleTopic.hasMatch(topic) ||
-      topic == 'zigdash/automations/meta' ||
-      topic == 'zigdash/automations/control' ||
-      topic == 'zigdash/remote/set' ||
-      topic == 'zigdash/history/config';
+  /// 'B': published on the broker; 'P': to the handler only; null: refused.
+  String? _inRow(String topic) {
+    if (_ruleTopic.hasMatch(topic)) return 'B';
+    return switch (topic) {
+      'zigdash/automations/meta' ||
+      'zigdash/automations/control' ||
+      'zigdash/history/config' => 'B',
+      'zigdash/remote/set' => 'P',
+      _ => null,
+    };
+  }
 
-  int get rulesLoaded =>
-      _page.broker.keys.where((t) => t.startsWith(_rules)).length;
+  int get rulesLoaded => _loaded.length;
 
   /// The Engine's report, every 30 s on a real hub.
   void heartbeat() {
@@ -425,18 +501,51 @@ class FakeEngine {
     _out({'t': topic, 'p': payload, 'r': false});
   }
 
-  /// A message that came back from the broker to the Engine's handler.
+  /// A message that came from the broker to the Engine's handler. Throws
+  /// where the real handler does: a rule, meta or control that is not JSON.
   void onBroker(String topic, String payload) {
     if (!_running) return;
-    if (topic == 'zigdash/automations/control') {
+    // A row this Engine published through the door, coming back: answered
+    // once the handler has run, `err` when it threw.
+    final at = _echoes.indexWhere((e) => e.topic == topic && e.payload == payload);
+    if (at >= 0) {
+      final echo = _echoes.removeAt(at);
+      echo.timer.cancel();
       try {
-        if ((jsonDecode(payload) as Map)['cmd'] == 'start') stoppedSelf = false;
-      } catch (_) {}
+        _handle(topic, payload);
+      } catch (_) {
+        if (answersOk) _out({'id': echo.id, 'err': 'frame'});
+        rethrow;
+      }
+      if (answersOk) _out({'id': echo.id, 'ok': 1});
+      return;
+    }
+    _handle(topic, payload);
+  }
+
+  void _handle(String topic, String payload) {
+    if (topic == 'zigdash/automations/control') {
+      final cmd = payload.isEmpty ? null : (jsonDecode(payload) as Map)['cmd'];
+      if (cmd == 'start') {
+        stoppedSelf = false;
+        heartbeat();
+      }
+      return;
+    }
+    if (topic.startsWith(_rules)) {
+      _live(topic, payload);
+      final id = topic.substring(_rules.length);
+      if (payload.isEmpty) {
+        _loaded.remove(id);
+      } else {
+        jsonDecode(payload);
+        _loaded.add(id);
+      }
       heartbeat();
       return;
     }
     _live(topic, payload);
-    if (topic.startsWith(_rules)) heartbeat();
+    if (topic == 'zigdash/automations/meta' && payload.isNotEmpty) jsonDecode(payload);
   }
 
   void onIn(Map<String, Object?> frame) {
@@ -453,49 +562,83 @@ class FakeEngine {
       _out({'id': id, 'ack': 1, 'engine': version});
       return;
     }
+    if (frame.containsKey('get')) return _get(id, frame['get']);
+    void answer(Map<String, Object?> a) {
+      if (answersOk) _out({'id': id, ...a});
+    }
+
     final topic = frame['t'];
     final payload = frame['p'];
-    if (!frame.containsKey('t')) {
-      _out({'id': id, 'err': 'frame'});
-      return;
-    }
-    if (topic is! String || !_inRow(topic)) {
-      _out({'id': id, 'err': 'topic'});
-      return;
-    }
-    if (payload is! String) {
-      _out({'id': id, 'err': 'frame'});
-      return;
-    }
-    if (utf8.encode(payload).length > 64 * 1024) {
-      _out({'id': id, 'err': 'size'});
-      return;
-    }
-    if (topic == 'zigdash/remote/set') {
-      // `ok` even when the config lacks fields.
+    if (!frame.containsKey('t')) return answer({'err': 'frame'});
+    final row = topic is String ? _inRow(topic) : null;
+    if (topic is! String || row == null) return answer({'err': 'topic'});
+    if (payload is! String) return answer({'err': 'frame'});
+    if (utf8.encode(payload).length > 64 * 1024) return answer({'err': 'size'});
+    if (row == 'P') {
+      // Straight to the handler, never published. `ok` even when the login
+      // lacks fields; `err` when the handler cannot read it.
+      try {
+        if (payload.isNotEmpty) jsonDecode(payload);
+      } catch (_) {
+        return answer({'err': 'frame'});
+      }
       remoteSets.add(payload);
-      if (answersOk) _out({'id': id, 'ok': 1});
-      return;
+      return answer({'ok': 1});
     }
     // Every broker row is a JSON object, or empty for a delete.
-    if (payload.isNotEmpty && !_isObject(payload)) {
-      _out({'id': id, 'err': 'frame'});
-      return;
-    }
-    if (!_page.brokerUp) {
-      _out({'id': id, 'err': 'broker'});
-      return;
-    }
+    if (payload.isNotEmpty && !_isObject(payload)) return answer({'err': 'frame'});
+    if (!_page.brokerUp) return answer({'err': 'broker'});
     // Published at the real topic, heard back through Zigbee2MQTT's own
-    // subscription (the echo), then answered.
-    if (frame['r'] == true) {
-      if (payload.isEmpty) {
-        _page.broker.remove(topic);
-      } else {
-        _page.broker[topic] = payload;
+    // subscription (the echo), then answered; `err: broker` when it has not
+    // come back in 3 s.
+    late final ({String id, String topic, String payload, Timer timer}) echo;
+    echo = (
+      id: id,
+      topic: topic,
+      payload: payload,
+      timer: Timer(_echoWait, () {
+        if (_echoes.remove(echo)) answer({'err': 'broker'});
+      }),
+    );
+    _echoes.add(echo);
+    if (!_page.brokerEchoes) return;
+    void back() {
+      if (!_running || !_echoes.contains(echo)) return;
+      if (frame['r'] == true) {
+        if (payload.isEmpty) {
+          _page.broker.remove(topic);
+        } else {
+          _page.broker[topic] = payload;
+        }
+      }
+      try {
+        onBroker(topic, payload);
+      } catch (_) {
+        // Counted by the Engine's guard.
       }
     }
-    onBroker(topic, payload);
-    if (answersOk) _out({'id': id, 'ok': 1});
+
+    if (_page.echoTakes == Duration.zero) {
+      back();
+    } else {
+      _timers.add(Timer(_page.echoTakes, back));
+    }
+  }
+
+  /// History's get: the kept day records of the asked topics, then `done`.
+  void _get(String id, Object? topics) {
+    void answer(Map<String, Object?> a) {
+      if (answersOk) _out({'id': id, ...a});
+    }
+
+    if (topics is! List || topics.isEmpty) return answer({'err': 'frame'});
+    if (topics.length > _getMax) return answer({'err': 'size'});
+    if (topics.any((t) => t is! String || !_dayTopic.hasMatch(t))) return answer({'err': 'topic'});
+    if (!_page.brokerUp) return answer({'err': 'broker'});
+    for (final t in topics.cast<String>().toSet()) {
+      final record = _page.broker[t];
+      if (record != null && answersOk) _out({'t': t, 'p': record, 'r': true, 'id': id});
+    }
+    answer({'done': 1});
   }
 }
