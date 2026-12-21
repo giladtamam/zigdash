@@ -1,0 +1,439 @@
+// A stand-in for Zigbee2MQTT's page (lib/extension/frontend.ts) with a
+// bridge, an extension slot for ZigDash Engine and a broker behind it, for
+// the page-door tests (docs/design/plus-all-z2m.md, stage 2).
+//
+// As the real page does (hub/test/z2m/zigdash-page.body.ts):
+//  - at connect it replays every kept message under the base topic, before
+//    it handles a frame from that client;
+//  - a frame `{topic, payload}` is handled as a message on `<base>/<topic>`
+//    by the bridge and the extensions, and is never published;
+//  - everything published under `<base>/` reaches every page client as
+//    `{topic (without the base), payload (parsed JSON)}`;
+//  - the Engine's out frames are announced on `<base>/bridge/zigdash/out`:
+//    to every client, never kept, never on the broker.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/mqtt_manager.dart';
+import 'package:zigdash/mqtt/z2m_frontend_client.dart';
+import 'package:zigdash/data/database/tables/connections.dart';
+
+/// An Engine that knows the page door, as the test's source text.
+String doorEngineSource(String version) =>
+    "const ENGINE_VERSION = '$version';\n// PAGE-DOOR\n";
+
+/// An Engine from before the door.
+String oldEngineSource(String version) => "const ENGINE_VERSION = '$version';\n";
+
+class FakeZ2mPage {
+  FakeZ2mPage({
+    this.base = 'zigbee2mqtt',
+    this.version = '2.14.4',
+    this.externalJs = true,
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now {
+    _boot();
+  }
+
+  final String base;
+  String version;
+  bool externalJs;
+  final DateTime Function() now;
+
+  /// Zigbee2MQTT's kept messages under the base topic, without the base.
+  final kept = <String, Object?>{};
+
+  /// The home's broker: retained messages by full topic.
+  final broker = <String, String>{};
+
+  /// Zigbee2MQTT's link to the broker is up.
+  bool brokerUp = true;
+
+  /// Saved extensions, by name.
+  final extensions = <String, String>{};
+
+  /// The loaded Engine, when one is saved and add-ons are allowed.
+  FakeEngine? engine;
+
+  /// The page takes connections (false while Zigbee2MQTT restarts).
+  bool up = true;
+
+  /// A restart says `offline` before it closes the sockets. The real one
+  /// does, but the page often closes before it is read.
+  bool offlineBeforeRestart = false;
+
+  /// How long a restart keeps the page away.
+  Duration restartTakes = const Duration(seconds: 2);
+
+  /// An extension save is answered (false: never, as when add-ons are
+  /// blocked).
+  bool answersSave = true;
+
+  final clients = <FakePageClient>[];
+
+  /// Every frame the page got from any client: (topic, payload).
+  final received = <(String, Object?)>[];
+
+  void _boot() {
+    kept['bridge/state'] = {'state': 'online'};
+    kept['bridge/info'] = _info();
+    if (externalJs) {
+      kept['bridge/extensions'] = _extensionList();
+    } else {
+      kept.remove('bridge/extensions');
+    }
+    kept['bridge/devices'] = <Object?>[];
+    engine = null;
+    final code = extensions[engineExtensionName];
+    if (externalJs && code != null) engine = FakeEngine(this, code)..start();
+  }
+
+  Map<String, Object?> _info() => {
+    'version': version,
+    'config': {
+      'mqtt': {'base_topic': base},
+      'advanced': {'enable_external_js': externalJs},
+    },
+  };
+
+  List<Object?> _extensionList() => [
+    for (final e in extensions.entries) {'name': e.key, 'code': e.value},
+  ];
+
+  /// The app's side of a new page socket.
+  Future<PageSocket> connect(Uri uri) async {
+    if (!up) throw const SocketException('connection refused');
+    final client = FakePageClient._(this);
+    clients.add(client);
+    for (final e in kept.entries.toList()) {
+      client._toApp(e.key, e.value);
+    }
+    return client;
+  }
+
+  /// The same page behind a real WebSocket on the loopback.
+  Future<HttpServer> serve() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      if (req.uri.path != '/api' ||
+          !WebSocketTransformer.isUpgradeRequest(req)) {
+        req.response.statusCode = 404;
+        await req.response.close();
+        return;
+      }
+      final ws = await WebSocketTransformer.upgrade(req);
+      final client = await connect(req.uri) as FakePageClient;
+      client.frames.listen((f) => ws.add(f as String), onDone: ws.close);
+      ws.listen((f) => client.add(f as String), onDone: client.close);
+    });
+    return server;
+  }
+
+  /// A manager for a page home on this page.
+  MqttManager manager({String id = 'page-home', DateTime Function()? clock}) =>
+      MqttManager(
+        config: BrokerConfig(
+          id: id,
+          host: 'hub.test',
+          port: 8080,
+          protocol: MqttProtocol.ws,
+          transport: ConnectionTransport.z2mPage,
+        ),
+        password: '',
+        clientIdOverride: 'zd-test',
+        now: clock ?? now,
+        clientFactory: (config, clientId, {host}) => Z2mFrontendClient(
+          Uri(scheme: 'ws', host: 'hub.test', port: 8080, path: '/api'),
+          clientId,
+          connector: connect,
+        ),
+        watchCert: (mc.MqttClient _, BrokerConfig _, void Function() _) {},
+      );
+
+  /// Published by Zigbee2MQTT under its base topic: every client gets it.
+  void publish(String topic, Object? payload, {bool retain = false}) {
+    if (retain) kept[topic] = payload;
+    for (final c in clients.toList()) {
+      c._toApp(topic, payload);
+    }
+  }
+
+  /// Announced on the event bus only (the Engine's out frames): every
+  /// client, never kept.
+  void announce(String topic, Object? payload) {
+    for (final c in clients.toList()) {
+      c._toApp(topic, payload);
+    }
+  }
+
+  /// Someone writes to the home's broker directly (a phone on the broker).
+  void brokerWrite(String topic, String payload) {
+    if (payload.isEmpty) {
+      broker.remove(topic);
+    } else {
+      broker[topic] = payload;
+    }
+    engine?.onBroker(topic, payload);
+  }
+
+  void _onFrame(FakePageClient from, String topic, Object? payload) {
+    received.add((topic, payload));
+    final body = payload is Map ? payload.cast<String, Object?>() : null;
+    final tx = body?['transaction'];
+    void respond(String name, {String? error}) => publish(
+      'bridge/response/$name',
+      {
+        'data': <String, Object?>{},
+        'status': error == null ? 'ok' : 'error',
+        if (error != null) 'error': error,
+        if (tx != null) 'transaction': tx,
+      },
+    );
+    switch (topic) {
+      case 'bridge/request/extension/save':
+        if (!answersSave || !externalJs) return;
+        extensions['${body!['name']}'] = '${body['code']}';
+        if (body['name'] == engineExtensionName) {
+          engine?.stop();
+          engine = FakeEngine(this, '${body['code']}')..start();
+        }
+        publish('bridge/extensions', _extensionList(), retain: true);
+        respond('extension/save');
+      case 'bridge/request/extension/remove':
+        extensions.remove('${body!['name']}');
+        if (body['name'] == engineExtensionName) {
+          engine?.stop();
+          engine = null;
+        }
+        publish('bridge/extensions', _extensionList(), retain: true);
+        respond('extension/remove');
+      case 'bridge/request/options':
+        final advanced = ((body!['options'] as Map?)?['advanced'] as Map?);
+        if (advanced?['enable_external_js'] == true) externalJs = true;
+        kept['bridge/info'] = _info();
+        respond('options');
+      case 'bridge/request/restart':
+        respond('restart');
+        restart();
+      case 'bridge/request/health_check':
+        respond('health_check');
+      case 'zigdash/in':
+        engine?.onIn(body ?? const {});
+    }
+  }
+
+  /// Zigbee2MQTT restarts: every socket closes, and the page is back after
+  /// [restartTakes].
+  void restart() {
+    if (offlineBeforeRestart) publish('bridge/state', {'state': 'offline'});
+    up = false;
+    engine?.stop();
+    engine = null;
+    dropClients();
+    Timer(restartTakes, () {
+      up = true;
+      _boot();
+    });
+  }
+
+  /// Every socket closes (a network blip); the page stays up.
+  void dropClients() {
+    for (final c in clients.toList()) {
+      c._closeFromPage();
+    }
+    clients.clear();
+  }
+}
+
+class FakePageClient implements PageSocket {
+  FakePageClient._(this._page);
+  final FakeZ2mPage _page;
+  final _frames = StreamController<Object?>();
+  var _open = true;
+
+  @override
+  Stream<Object?> get frames => _frames.stream;
+
+  @override
+  int? closeCode;
+
+  void _toApp(String topic, Object? payload) {
+    if (_open) _frames.add(jsonEncode({'topic': topic, 'payload': payload}));
+  }
+
+  /// A frame from the app: handled after what the page already sent.
+  @override
+  void add(String text) {
+    if (!_open) return;
+    scheduleMicrotask(() {
+      if (!_open) return;
+      final frame = (jsonDecode(text) as Map).cast<String, Object?>();
+      _page._onFrame(this, '${frame['topic']}', frame['payload']);
+    });
+  }
+
+  @override
+  Future<void> close() async {
+    if (!_open) return;
+    _open = false;
+    _page.clients.remove(this);
+    unawaited(_frames.close());
+  }
+
+  void _closeFromPage() {
+    if (!_open) return;
+    _open = false;
+    unawaited(_frames.close());
+  }
+}
+
+/// ZigDash Engine as the page sees it: the door (§1) for an Engine that
+/// has one, silence on `zigdash/in` for one that doesn't.
+class FakeEngine {
+  FakeEngine(this._page, this.code)
+    : version = bundledEngineVersion(code) ?? '0.0.0',
+      door = code.contains('PAGE-DOOR');
+
+  final FakeZ2mPage _page;
+  final String code;
+  final String version;
+
+  /// This Engine answers on the page.
+  final bool door;
+
+  bool stoppedSelf = false;
+  var _running = false;
+
+  /// In frames are answered `ok` (false: never, a hub that went quiet).
+  bool answersOk = true;
+
+  /// Hellos are answered.
+  bool answersHello = true;
+
+  /// What `zigdash/remote/set` brought, never published.
+  final remoteSets = <String>[];
+
+  /// Every in frame the Engine handled.
+  final handled = <Map<String, Object?>>[];
+
+  /// The last payload of each snapshot row.
+  final doorCache = <String, String>{};
+
+  static const _state = 'zigdash/automations/state';
+  static const _rules = 'zigdash/automations/rules/';
+
+  void start() {
+    _running = true;
+    for (final e in _page.broker.entries.toList()) {
+      if (_snapshotRow(e.key)) doorCache[e.key] = e.value;
+    }
+    heartbeat();
+  }
+
+  void stop() => _running = false;
+
+  bool _snapshotRow(String topic) =>
+      topic.startsWith(_rules) ||
+      topic == _state ||
+      topic == 'zigdash/automations/recent' ||
+      topic == 'zigdash/history/config' ||
+      topic == 'zigdash/history/bridge/state';
+
+  bool _inRow(String topic) =>
+      topic.startsWith(_rules) ||
+      topic == 'zigdash/automations/meta' ||
+      topic == 'zigdash/automations/control' ||
+      topic == 'zigdash/remote/set' ||
+      topic == 'zigdash/history/config';
+
+  int get rulesLoaded =>
+      _page.broker.keys.where((t) => t.startsWith(_rules)).length;
+
+  /// The Engine's report, every 30 s on a real hub.
+  void heartbeat() {
+    if (!_running) return;
+    final report = jsonEncode({
+      'engine': version,
+      'running_on': 'hub',
+      'rules_loaded': rulesLoaded,
+      'rules_unknown': <String>[],
+      'stopped_self': stoppedSelf,
+      'at': _page.now().toUtc().toIso8601String(),
+    });
+    _page.broker[_state] = report;
+    _live(_state, report);
+  }
+
+  void _out(Map<String, Object?> frame) {
+    if (door) _page.announce('bridge/zigdash/out', frame);
+  }
+
+  void _live(String topic, String payload) {
+    if (!_snapshotRow(topic)) return;
+    if (payload.isEmpty) {
+      doorCache.remove(topic);
+    } else {
+      doorCache[topic] = payload;
+    }
+    _out({'t': topic, 'p': payload, 'r': false});
+  }
+
+  /// A message that came back from the broker to the Engine's handler.
+  void onBroker(String topic, String payload) {
+    if (!_running) return;
+    if (topic == 'zigdash/automations/control') {
+      try {
+        if ((jsonDecode(payload) as Map)['cmd'] == 'start') stoppedSelf = false;
+      } catch (_) {}
+      heartbeat();
+      return;
+    }
+    _live(topic, payload);
+    if (topic.startsWith(_rules)) heartbeat();
+  }
+
+  void onIn(Map<String, Object?> frame) {
+    if (!_running || !door) return;
+    handled.add(frame);
+    final id = frame['id'];
+    if (frame['hello'] == 1) {
+      if (!answersHello) return;
+      for (final e in doorCache.entries.toList()) {
+        _out({'t': e.key, 'p': e.value, 'r': true, 'id': id});
+      }
+      _out({'id': id, 'ack': 1, 'engine': version});
+      return;
+    }
+    final topic = frame['t'];
+    final payload = frame['p'];
+    if (topic is! String || payload is! String || !_inRow(topic)) {
+      _out({'id': id, 'err': 'topic'});
+      return;
+    }
+    if (topic == 'zigdash/remote/set') {
+      remoteSets.add(payload);
+      if (answersOk) _out({'id': id, 'ok': 1});
+      return;
+    }
+    if (!_page.brokerUp) {
+      _out({'id': id, 'err': 'broker'});
+      return;
+    }
+    // Published at the real topic, heard back through Zigbee2MQTT's own
+    // subscription (the echo), then answered.
+    if (frame['r'] == true) {
+      if (payload.isEmpty) {
+        _page.broker.remove(topic);
+      } else {
+        _page.broker[topic] = payload;
+      }
+    }
+    onBroker(topic, payload);
+    if (answersOk) _out({'id': id, 'ok': 1});
+  }
+}
