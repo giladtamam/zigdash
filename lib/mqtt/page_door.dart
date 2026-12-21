@@ -52,19 +52,35 @@ abstract interface class PageDoorLink {
 }
 
 /// The door's list (§1): everything else under `zigdash/` is refused.
+/// Kept equal to the Engine's (`doorRow` and `DOOR_DAY_RE` in
+/// hub/src/door.js): what this list refuses is never sent, what it takes
+/// the Engine takes.
+///
+/// The Engine answers an in frame `{"id", "ok": 1}` or `{"id", "err"}`,
+/// where err is `topic` (off the list), `broker` (the home's broker did
+/// not take it), `size` (over 64 KB) or `frame` (anything else: a broker
+/// row that is not a JSON object or empty, a handler that threw). To the
+/// app every err is the same "no". A frame's id is 1 to 64 characters.
 abstract final class PageDoorTopics {
   /// Without the base topic: the page adds it.
   static const inFrame = 'zigdash/in';
   static const outFrame = 'bridge/zigdash/out';
 
   static const _rules = 'zigdash/automations/rules/';
-  static const _history = 'zigdash/history/';
   static const remoteSet = 'zigdash/remote/set';
+
+  /// A rule's topic: its id is one level of letters, digits, `_` and `-`.
+  static final _rule = RegExp(r'^zigdash/automations/rules/[A-Za-z0-9_-]+$');
+
+  /// One reading's day, `zigdash/history/<ieee>/<attr>/<date>`: an exact
+  /// topic, never the recorder's own (`bridge/…`, `tally/…`).
+  static final _day = RegExp(
+    r'^zigdash/history/(?!bridge/|tally/)[^/+#\u0000]+/[^/+#\u0000]+/\d{4}-\d{2}-\d{2}$',
+  );
 
   /// The Engine takes [topic] from the page.
   static bool takesIn(String topic) {
-    if (topic.contains('+') || topic.contains('#')) return false;
-    if (topic.startsWith(_rules)) return _oneLevel(topic, _rules);
+    if (_rule.hasMatch(topic)) return true;
     return const {
       'zigdash/automations/meta',
       'zigdash/automations/control',
@@ -73,12 +89,12 @@ abstract final class PageDoorTopics {
     }.contains(topic);
   }
 
-  /// The Engine sends [filter]'s topics to the page (snapshot and live).
+  /// The Engine sends [filter]'s topics to the page (snapshot and live):
+  /// one of its exact topics, or every rule (`…/rules/+`).
   static bool sendsOut(String filter) {
-    if (filter.contains('#')) return false;
-    if (filter.startsWith(_rules)) return _oneLevel(filter, _rules);
-    if (filter.contains('+')) return false;
+    if (filter == '$_rules+' || _rule.hasMatch(filter)) return true;
     return const {
+      'zigdash/automations/meta',
       'zigdash/automations/state',
       'zigdash/automations/recent',
       'zigdash/history/config',
@@ -86,17 +102,8 @@ abstract final class PageDoorTopics {
     }.contains(filter);
   }
 
-  /// A day of one reading's History, `zigdash/history/<ieee>/<attr>/<date>`
-  /// (or a filter over them): read by a get, never subscribed.
-  static bool isHistoryRecord(String filter) =>
-      filter.startsWith(_history) &&
-      filter != 'zigdash/history/config' &&
-      filter != 'zigdash/history/bridge/state';
-
-  static bool _oneLevel(String topic, String prefix) {
-    final rest = topic.substring(prefix.length);
-    return rest.isNotEmpty && !rest.contains('/');
-  }
+  /// A day of one reading's History: read by a get, never subscribed.
+  static bool isHistoryRecord(String topic) => _day.hasMatch(topic);
 }
 
 /// The door's state machine for one page socket: the hello, the snapshot,
