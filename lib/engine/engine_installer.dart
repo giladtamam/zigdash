@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../mqtt/page_door.dart';
 import 'engine_status.dart';
 
 /// What the installer needs from a Home's broker connection, so it is
@@ -17,6 +18,29 @@ abstract interface class HubLink {
   /// sent after it can't be missed; false when it is refused or doesn't
   /// come in time (docs/design/automation-reliability.md 1.4).
   Future<bool> ready(String topic);
+}
+
+/// What a [HubLink] over a live connection also knows, for a Home reached
+/// through Zigbee2MQTT's page (docs/design/plus-all-z2m.md §2b).
+abstract interface class PageHubLink {
+  /// The page door while the connection in use is the page; else null.
+  PageDoorLink? get pageDoor;
+
+  /// Moves with every new connection.
+  int get generation;
+}
+
+/// How long [pageDoorSettled] waits; the door itself gives up after 5 s.
+const pageDoorWithin = Duration(seconds: 8);
+
+/// After an install on a page home: [door] once it has left waiting (open,
+/// or no door: also when the socket closed, or nothing came in
+/// [pageDoorWithin]). Nothing waits without an end.
+Future<PageDoorState> pageDoorSettled(PageDoorLink door) async {
+  if (door.doorState != PageDoorState.waiting) return door.doorState;
+  return door.doorState$
+      .firstWhere((s) => s != PageDoorState.waiting, orElse: () => PageDoorState.noDoor)
+      .timeout(pageDoorWithin, onTimeout: () => PageDoorState.noDoor);
 }
 
 /// How a Zigbee2MQTT request ended.
@@ -54,7 +78,18 @@ class EngineInstaller {
   EngineInstaller(this._link,
       {required this.base,
       this.answerWithin = const Duration(seconds: 10),
-      this.saveWithin = const Duration(seconds: 30)});
+      this.saveWithin = const Duration(seconds: 30),
+      this.onInstalled});
+
+  /// Told when [install] answered ok: this app run saved the Engine.
+  final void Function()? onInstalled;
+
+  /// The page door, on a Home connected through the page right now.
+  PageDoorLink? get pageDoor => switch (_link) {
+        final PageHubLink page => page.pageDoor,
+        _ => null,
+      };
+
 
   final HubLink _link;
   final String base;
@@ -102,9 +137,19 @@ class EngineInstaller {
     }
   }
 
-  /// Saves (installs or updates) the Engine.
-  Future<(HubAnswer, String?)> install(String source) =>
-      request('extension/save', {'name': engineExtensionName, 'code': source}, within: saveWithin);
+  /// Saves (installs or updates) the Engine. On a page home the client
+  /// says hello again by itself when the save is answered; a door that is
+  /// still shut after it is asked here.
+  Future<(HubAnswer, String?)> install(String source) async {
+    final answer =
+        await request('extension/save', {'name': engineExtensionName, 'code': source}, within: saveWithin);
+    if (answer.$1 == HubAnswer.ok) {
+      onInstalled?.call();
+      final door = pageDoor;
+      if (door != null && door.doorState == PageDoorState.noDoor) door.rehello();
+    }
+    return answer;
+  }
 
   Future<(HubAnswer, String?)> remove() =>
       request('extension/remove', {'name': engineExtensionName});
@@ -121,14 +166,32 @@ class EngineInstaller {
     final back = Completer<void>();
     var wentOffline = false;
     final stateTopic = '$base/bridge/state';
+    // On a page home Zigbee2MQTT closes the socket right after "offline",
+    // which often is not read: a dropped socket after the restart request
+    // (the connection's generation moved) counts as "went offline".
+    final PageHubLink? page = switch (_link) {
+      final PageHubLink p when p.pageDoor != null => p,
+      _ => null,
+    };
+    int? askedOn;
+    bool dropped() => page != null && askedOn != null && page.generation != askedOn;
     final sub = _link.listen(stateTopic).listen((raw) {
       final online = raw.contains('online');
-      if (!online) wentOffline = true;
+      if (!online || dropped()) wentOffline = true;
       if (online && wentOffline && !back.isCompleted) back.complete();
     });
+    // And the wait ends at an info that allows extensions, too.
+    final infoSub = page == null
+        ? null
+        : _link.listen('$base/bridge/info').listen((raw) {
+            if (dropped() && (HubInfo.decode(raw)?.externalJsAllowed ?? false) && !back.isCompleted) {
+              back.complete();
+            }
+          });
     try {
       // Subscribed before the restart, or its offline/online is missed.
       if (!await _readyFor(stateTopic)) return HubAnswer.noAnswer;
+      askedOn = page?.generation;
       _link.publish('$base/bridge/request/restart', '{}');
       await back.future.timeout(backWithin);
       return HubAnswer.ok;
@@ -136,6 +199,7 @@ class EngineInstaller {
       return HubAnswer.noAnswer;
     } finally {
       await sub.cancel();
+      await infoSub?.cancel();
     }
   }
 

@@ -2369,5 +2369,11 @@
   "plusTrialEndingTitle": "הניסיון מסתיים בעוד יומיים",
   "plusTrialAfterEnd": "אחרי שהוא מסתיים, כל מה שהגדרתם נשאר; תצוגות השבוע והחודש ואוטומציות חדשות מעבר לשלוש דורשות Plus.",
   "plusChatFailPurchase": "Google Play לא מאשר רכישה של ZigDash Plus לבית הזה.",
-  "plusTerms": "תנאי שימוש"
+  "plusTerms": "תנאי שימוש",
+  "engineUpdateTitle": "Update ZigDash Engine",
+  "engineUpdateButton": "Update",
+  "remoteStepEngineUpdate": "Update the Engine",
+  "remoteNeedsBroker": "Remote needs your MQTT broker here",
+  "alertsNeedBroker": "Alerts need your MQTT broker",
+  "historyNeedsBroker": "History needs your MQTT broker"
 }

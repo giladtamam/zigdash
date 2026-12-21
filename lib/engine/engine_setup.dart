@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/router/routes.dart';
 import '../core/analytics/analytics.dart';
+import '../mqtt/page_door.dart';
 import 'engine_installer.dart';
 import 'engine_providers.dart';
 import 'engine_status.dart';
@@ -54,20 +55,29 @@ Future<EngineSetup> ensureEngine(BuildContext context, WidgetRef ref, String con
       return EngineSetup.failed;
     }
     if (view.installed) return EngineSetup.ready;
-    if (view.phase != HubEnginePhase.notInstalled) {
+    // A page home's Engine from before the page door is updated directly.
+    final update = view.phase == HubEnginePhase.needsUpdate;
+    if (view.phase != HubEnginePhase.notInstalled && !update) {
       if (context.mounted) context.go(Routes.homeAutomations(connectionId));
       return EngineSetup.needsUser;
     }
-    final waiting = await rules.rules();
-    if (!context.mounted || !await confirmWaitingRules(context, ref, connectionId, waiting)) {
-      return EngineSetup.cancelled;
+    if (!update) {
+      final waiting = await rules.rules();
+      if (!context.mounted || !await confirmWaitingRules(context, ref, connectionId, waiting)) {
+        return EngineSetup.cancelled;
+      }
     }
     if (!context.mounted) return EngineSetup.cancelled;
     ref.read(analyticsProvider).track(EngineEvent(EngineStep.installTapped, z2m: view.hub?.version, from: from));
     try {
       final installer = await ref.read(engineInstallerProvider(connectionId).future);
       final source = await ref.read(engineSourceProvider.future);
-      final (answer, _) = await installer.install(source);
+      var (answer, _) = await installer.install(source);
+      // On a page home the Engine is there only once its door is open.
+      final door = installer.pageDoor;
+      if (answer == HubAnswer.ok && door != null && await pageDoorSettled(door) != PageDoorState.open) {
+        answer = HubAnswer.noAnswer;
+      }
       if (!context.mounted) return answer == HubAnswer.ok ? EngineSetup.ready : EngineSetup.failed;
       ref.read(analyticsProvider).track(EngineEvent(
           answer == HubAnswer.ok ? EngineStep.installed : EngineStep.failed,

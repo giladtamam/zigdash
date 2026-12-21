@@ -13433,6 +13433,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Terms of use'**
   String get plusTerms;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update ZigDash Engine'**
+  String get engineUpdateTitle;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get engineUpdateButton;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Update the Engine'**
+  String get remoteStepEngineUpdate;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Remote needs your MQTT broker here'**
+  String get remoteNeedsBroker;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts need your MQTT broker'**
+  String get alertsNeedBroker;
+
+  /// A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2).
+  ///
+  /// In en, this message translates to:
+  /// **'History needs your MQTT broker'**
+  String get historyNeedsBroker;
 }
 
 class _AppLocalizationsDelegate

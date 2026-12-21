@@ -2305,5 +2305,11 @@
   "plusTrialEndingTitle": "Prøveperioden din slutter om 2 dager",
   "plusTrialAfterEnd": "Etterpå blir alt du har satt opp, værende; uke- og månedsvisningen og nye automasjoner utover tre krever Plus.",
   "plusChatFailPurchase": "Google Play bekrefter ikke et kjøp av ZigDash Plus for dette hjemmet.",
-  "plusTerms": "Bruksvilkår"
+  "plusTerms": "Bruksvilkår",
+  "engineUpdateTitle": "Update ZigDash Engine",
+  "engineUpdateButton": "Update",
+  "remoteStepEngineUpdate": "Update the Engine",
+  "remoteNeedsBroker": "Remote needs your MQTT broker here",
+  "alertsNeedBroker": "Alerts need your MQTT broker",
+  "historyNeedsBroker": "History needs your MQTT broker"
 }
