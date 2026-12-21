@@ -1374,11 +1374,14 @@ class MqttManager {
       // Over the page a day of History is read once, by a get: one whose
       // get failed and is still held by another view is asked again for
       // whoever comes now, instead of answering with the old refusal.
-      entry.failedGeneration = -1;
-      try {
-        _client!.subscribe(pattern, mc.MqttQos.atLeastOnce);
-        _subscribeSentAt[pattern] = _now();
-      } catch (_) {}
+      final client = _client;
+      if (client?.connectionStatus?.state == mc.MqttConnectionState.connected) {
+        entry.failedGeneration = -1;
+        try {
+          client!.subscribe(pattern, mc.MqttQos.atLeastOnce);
+          _subscribeSentAt[pattern] = _now();
+        } catch (_) {}
+      }
     }
     if (entry == null) {
       // In the map before the SUBSCRIBE: the relay acknowledges it at once,
@@ -1458,11 +1461,13 @@ class MqttManager {
       _subscribeSentAt.remove(pattern);
     }
 
-    // Nothing to keep warm: a refused subscription, and on a page a day of
-    // History (read once by a get), go at once, so the next subscribe asks
-    // again (docs/design/plus-all-z2m.md §2b).
+    // Nothing to keep warm: a refused subscription, and on a page home a
+    // day of History (read once by a get), go at once, so the next
+    // subscribe asks again (docs/design/plus-all-z2m.md §2b). Asked of the
+    // home, not of the connection: a view that gave up while the page was
+    // away must leave nothing for the reconnect to read.
     if (e.failedGeneration == _connectionGeneration ||
-        (pageDoor != null && PageDoorTopics.isHistoryRecord(pattern))) {
+        (config.viaZ2mPage && PageDoorTopics.isHistoryRecord(pattern))) {
       e.release = null;
       drop();
       return;
