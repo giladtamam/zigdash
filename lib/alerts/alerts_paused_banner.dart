@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
+import 'alert_push.dart';
 import 'alerts_providers.dart';
 import 'alerts_service.dart';
 
@@ -24,6 +25,8 @@ class _AlertsPausedBannerState extends ConsumerState<AlertsPausedBanner> {
 
   @override
   Widget build(BuildContext context) {
+    // No pushes on this phone (iPhone): nothing to pause, nothing to open.
+    if (!AlertPush.available) return const SizedBox.shrink();
     final config = ref.watch(alertsConfigProvider(widget.connectionId)).valueOrNull;
     // Only a Home with alerts listens for the hub's heartbeat (listening
     // opens the connection).

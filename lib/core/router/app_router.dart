@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/database/tables/panels.dart';
 import '../../alerts/alert_editor_screen.dart';
+import '../../alerts/alert_push.dart' show AlertPush;
 import '../../alerts/alerts_screen.dart';
 import '../../engine/automations_screen.dart';
 import '../../features/chat/chat_screen.dart';
@@ -494,6 +495,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
               GoRoute(
                 path: 'alerts',
+                // No pushes on this phone (iPhone): a link lands on the home.
+                redirect: (_, state) => AlertPush.available
+                    ? null
+                    : Routes.settingsHome(state.pathParameters['id']!),
                 builder: (_, state) => AlertsScreen(
                   connectionId: state.pathParameters['id']!,
                   kind: state.uri.queryParameters['kind'],

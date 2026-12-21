@@ -35,6 +35,7 @@ import '../../kiosk/kiosk.dart';
 import '../../../mqtt/providers/not_page_provider.dart';
 import '../../onboarding/demo_service.dart' show isDemoConnection;
 import '../../../alerts/alert_editor_screen.dart' show alertKindFor;
+import '../../../alerts/alert_push.dart' show AlertPush;
 import '../../../alerts/alerts_service.dart' show alertsServiceProvider;
 import '../device_profile.dart';
 import '../device_registry.dart';
@@ -268,6 +269,7 @@ class _DevicePageState extends ConsumerState<DevicePage> {
     final notifyMe =
         alertKind == null ||
             !AddShortcutButton.available ||
+            !AlertPush.available ||
             !notPage(ref, widget.connectionId)
         ? null
         : IconButton(
