@@ -7821,4 +7821,13 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get remoteOffHubLater => 'The hub will stop by itself';
+
+  @override
+  String get historyLoadFailed => 'Couldn\'t load history';
+
+  @override
+  String get historyHubNotReached => 'Couldn\'t reach the hub. Try again.';
+
+  @override
+  String get historyAway => 'History shows when you\'re at home';
 }

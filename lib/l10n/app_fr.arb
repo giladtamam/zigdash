@@ -2241,5 +2241,8 @@
   "historyNeedsBroker": "History needs your MQTT broker",
   "remoteHubNotReached": "Couldn't reach the hub. Tap Reconnect hub.",
   "remoteOnAtHome": "Turn Remote on at home",
-  "remoteOffHubLater": "The hub will stop by itself"
+  "remoteOffHubLater": "The hub will stop by itself",
+  "historyLoadFailed": "Couldn't load history",
+  "historyHubNotReached": "Couldn't reach the hub. Try again.",
+  "historyAway": "History shows when you're at home"
 }
