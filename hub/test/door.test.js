@@ -286,6 +286,14 @@ test('remote/set through the door: one info line when Remote changes (on, off, a
   lines = set('cccccccc', { ...cfg, url: 'wss://other.example.test/PATH-TOKEN' });
   assert.deepEqual(lines, ["info: ZigDash engine: remote control relay changed to other.example.test, asked through Zigbee2MQTT's page"]);
   clean(lines);
+  // Another home on the same relay: said, without the home's id (the old
+  // one or the new one).
+  lines = set('c2c2c2c2', { ...cfg, url: 'wss://other.example.test/PATH-TOKEN', homeId: 'home-test-2' });
+  assert.deepEqual(lines, ["info: ZigDash engine: remote control home changed, relay other.example.test, asked through Zigbee2MQTT's page"]);
+  clean(lines);
+  for (const l of lines) assert.ok(!l.includes('home-test'), l);
+  // The same home again: nothing said.
+  assert.deepEqual(set('c3c3c3c3', { ...cfg, url: 'wss://other.example.test/PATH-TOKEN', homeId: 'home-test-2' }), []);
   // Off, and off again.
   lines = set('dddddddd', { off: true });
   assert.deepEqual(lines, ["info: ZigDash engine: remote control turned off, asked through Zigbee2MQTT's page"]);

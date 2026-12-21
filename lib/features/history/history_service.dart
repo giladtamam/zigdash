@@ -120,9 +120,15 @@ class HistoryService {
         _sameReadings(payload, current)) {
       return true;
     }
-    final door = mgr.pageDoor;
-    if (door != null) {
-      return door.send(historyConfigTopic, payload, retain: true);
+    // A page home with no door (it moved to the relay meanwhile) has
+    // nowhere to keep the config: never "published".
+    if (mgr.config.viaZ2mPage) {
+      return await mgr.pageDoor?.send(
+            historyConfigTopic,
+            payload,
+            retain: true,
+          ) ??
+          false;
     }
     mgr.publishRaw(
       historyConfigTopic,
@@ -180,6 +186,7 @@ final historyDaysProvider = StreamProvider.autoDispose
       final controller = StreamController<Map<String, List<HistoryPoint>>>();
       final subs = <StreamSubscription<MqttRxMessage>>[];
       final topics = <String>[];
+      var live = !mgr.config.viaZ2mPage;
       for (final d in days) {
         final topic = historyRecordTopic(key.ieee, key.attr, d);
         topics.add(topic);
@@ -191,11 +198,18 @@ final historyDaysProvider = StreamProvider.autoDispose
             } else {
               out[historyDate(d)] = points;
             }
-            controller.add(Map.of(out));
+            // Over the page the days come one by one while the read
+            // waits: only the whole map is shown, and what changes after.
+            if (live) controller.add(Map.of(out));
           }),
         );
       }
-      ref.onDispose(() {
+      // Once, whoever asks first: a second give-back would take a day
+      // from another view that reads it.
+      var released = false;
+      void release() {
+        if (released) return;
+        released = true;
         for (final s in subs) {
           s.cancel();
         }
@@ -203,7 +217,9 @@ final historyDaysProvider = StreamProvider.autoDispose
           mgr.unsubscribe(t);
         }
         controller.close();
-      });
+      }
+
+      ref.onDispose(release);
       if (mgr.config.viaZ2mPage) {
         // Over the page the days are read once, by gets (docs/design/
         // plus-all-z2m.md §1): nothing is shown until every day has
@@ -213,9 +229,16 @@ final historyDaysProvider = StreamProvider.autoDispose
           for (final t in topics)
             mgr.subscribedOn(t).then((_) => true, onError: (Object _) => false),
         ]).timeout(historyPageReadWait, onTimeout: () => const [false]);
-        if (read.contains(false)) throw const HistoryReadFailed();
+        if (read.contains(false)) {
+          // A failed view holds nothing: the next one (another range, the
+          // retry) asks again, and a reconnect reads nothing behind the
+          // error.
+          release();
+          throw const HistoryReadFailed();
+        }
         // The records travel a turn behind their acknowledgement.
         await Future<void>.delayed(Duration.zero);
+        live = true;
         yield Map.of(out);
         yield* controller.stream;
         return;

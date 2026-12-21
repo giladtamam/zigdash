@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/l10n_ext.dart';
-import '../../data/repositories/connection_repo.dart' show connectionByIdProvider;
 import '../../remote/founder.dart' show remoteSoldForProvider;
 import '../../remote/remote_setup.dart' show peopleFitsProvider, remoteHomeProvider;
 import '../gates/gates_providers.dart' show homeGatesNow;
@@ -89,8 +88,9 @@ class _PeopleRowState extends ConsumerState<PeopleRow> {
     // Asked before People's state is watched: on a home People can't work
     // for (Zigbee2MQTT's page, Home Assistant) nothing subscribes, and only
     // what this phone keeps says whether there is something to turn off.
-    final home = ref.watch(connectionByIdProvider(id));
-    final fits = !home.hasValue || ref.watch(peopleFitsProvider(id));
+    // False while the stored home is being read too: nothing is offered
+    // or subscribed before it is known.
+    final fits = ref.watch(peopleFitsProvider(id));
     final on = fits
         ? ref.watch(peopleOnProvider(id))
         : peopleOnKept(ref.watch(sharedPreferencesProvider), id);

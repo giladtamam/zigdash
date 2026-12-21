@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../core/router/routes.dart';
 import '../core/analytics/analytics.dart';
 import '../mqtt/page_door.dart';
+import '../mqtt/providers/mqtt_manager_provider.dart' show mqttManagerProvider;
+import 'automation.dart' show Automation;
 import 'engine_installer.dart';
 import 'engine_providers.dart';
 import 'engine_status.dart';
@@ -62,7 +64,14 @@ Future<EngineSetup> ensureEngine(BuildContext context, WidgetRef ref, String con
       return EngineSetup.needsUser;
     }
     if (!update) {
-      final waiting = await rules.rules();
+      // On a page home the rules can't be read before the Engine is there:
+      // nothing to ask about, and no 2 s wait for it. A home not known to
+      // be one keeps the wait.
+      // Asked of the connection the hub check just used: nothing is opened
+      // or read for it.
+      final manager = mqttManagerProvider(connectionId);
+      final viaPage = ref.exists(manager) && (ref.read(manager).valueOrNull?.config.viaZ2mPage ?? false);
+      final waiting = viaPage ? const <Automation>[] : await rules.rules();
       if (!context.mounted || !await confirmWaitingRules(context, ref, connectionId, waiting)) {
         return EngineSetup.cancelled;
       }

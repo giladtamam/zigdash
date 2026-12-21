@@ -249,7 +249,7 @@ class RemoteSetup {
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
     await _keepAnswer(connectionId, body, bought.token);
-    final told = await _tellHub(mgr, jsonEncode({
+    final told = await _handOver(mgr, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
     }));
@@ -260,6 +260,13 @@ class RemoteSetup {
   /// ([handOverAllowed]).
   static bool _mayHandOver(MqttManager mgr) =>
       mgr.isConnected && handOverAllowed(mgr.config, mgr.activeEndpoint);
+
+  /// Hands a login with the Home's key to the hub, after the relay was
+  /// asked: the connection is looked at again, since it can have dropped
+  /// or moved to the relay meanwhile, where the key must not go (and where
+  /// a page home has no door). False then, as when the hub didn't answer.
+  static Future<bool> _handOver(MqttManager mgr, String payload) async =>
+      _mayHandOver(mgr) && await _tellHub(mgr, payload);
 
   /// Hands [payload] to ZigDash Engine on [engineRemoteTopic]. On a page
   /// connection it goes through the door and the Engine's `ok` is waited
@@ -342,7 +349,7 @@ class RemoteSetup {
       homeId: homeId, url: '${phone['url']}', username: '${phone['username']}', password: '${phone['password']}', key: key,
     ));
     await _store.writeFounder(connectionId, FounderStatus.fromRelay({...body!, 'kind': 'founder'}, _now()));
-    final told = await _tellHub(mgr, jsonEncode({
+    final told = await _handOver(mgr, jsonEncode({
       'url': hub['url'], 'homeId': homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(key),
     }));
@@ -554,7 +561,7 @@ class RemoteSetup {
     if (status == 0) return RemoteSetupResult.unreachable;
     final hub = body?['hub'] as Map?;
     if (status != 200 || hub == null) return RemoteSetupResult.refused;
-    final told = await _tellHub(mgr, jsonEncode({
+    final told = await _handOver(mgr, jsonEncode({
       'url': hub['url'], 'homeId': home.homeId, 'username': hub['username'], 'password': hub['password'],
       'key': base64.encode(home.key),
     }));

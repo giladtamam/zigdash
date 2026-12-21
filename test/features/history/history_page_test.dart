@@ -11,6 +11,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/data/database/database.dart';
@@ -322,6 +323,65 @@ void main() {
       expect(find.byType(HistoryChart), findsOneWidget);
     });
 
+    _test('a failed 24 hours, then 7 days: a new get, and the chart shows', (tester) async {
+      final rig = await _pump(
+        tester,
+        _sheet,
+        more: [proStatusProvider.overrideWithValue(ProStatus.unlocked)],
+        hub: (page) {
+          _recording(page);
+          page.broker[_dayTopic(_now)] = _record(21);
+          page.broker[_dayTopic(_now.subtract(const Duration(days: 3)))] = _record(18);
+          page.getFails = (nth, _) => nth == 0;
+        },
+      );
+      expect(find.byKey(const Key('history-load-failed')), findsOneWidget);
+      expect(rig.gets, 1);
+      await tester.tap(find.text('7 days'));
+      await _settle(tester);
+      expect(rig.gets, 2);
+      expect(rig.page.gets.last, hasLength(8));
+      expect(rig.page.gets.last, contains(_dayTopic(_now)));
+      expect(find.byKey(const Key('history-load-failed')), findsNothing);
+      expect(find.byType(HistoryChart), findsOneWidget);
+      // And back: 24 hours shows too (its days are the week's, just read).
+      await tester.tap(find.text('24 hours'));
+      await _settle(tester);
+      expect(find.byKey(const Key('history-load-failed')), findsNothing);
+      expect(find.byType(HistoryChart), findsOneWidget);
+    });
+
+    _test("a reconnect under \"Couldn't load history\": no get behind the error", (tester) async {
+      final rig = await _pump(
+        tester,
+        _sheet,
+        hub: (page) {
+          _recording(page);
+          page.broker[_dayTopic(_now)] = _record(21);
+          page.getFails = (nth, _) => nth == 0;
+        },
+      );
+      expect(find.byKey(const Key('history-load-failed')), findsOneWidget);
+      expect(rig.gets, 1);
+      rig.page.dropClients();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(rig.mgr.isConnected, isFalse);
+      for (var i = 0; i < 20 && !rig.mgr.isConnected; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 2);
+      }
+      await _settle(tester);
+      expect(rig.mgr.isConnected, isTrue);
+      expect(rig.mgr.doorState, PageDoorState.open);
+      expect(find.byKey(const Key('history-load-failed')), findsOneWidget);
+      expect(rig.gets, 1);
+      // The retry still reads.
+      await tester.tap(find.byKey(const Key('history-retry')));
+      await _settle(tester);
+      expect(rig.gets, 2);
+      expect(find.byType(HistoryChart), findsOneWidget);
+    });
+
     _test('a get that never ends: the error after its 10 s, not a spinner for good', (tester) async {
       await _pump(
         tester,
@@ -373,6 +433,15 @@ void main() {
       expect(find.textContaining('Recording.'), findsOneWidget);
       expect(_marked(tester), ProTrialFrom.sheet);
       expect(rig.sink.sent.where((e) => e.startsWith('history_setup')).single, contains('installed'));
+    });
+
+    _test('set up from the sheet: no 2 s wait for rules before the install', (tester) async {
+      final rig = await _pump(tester, _sheet);
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      await tester.tap(find.text('Set up on the hub'));
+      await _settle(tester, rounds: 9);
+      expect(rig.page.engine, isNotNull);
     });
 
     _test('set up, and the Engine installed has no door: the broker text, History not marked on', (
@@ -594,7 +663,120 @@ void main() {
     });
   });
 
+  group('the days of a view, as they come', () {
+    _test('the complete map first and last: no part of it follows', (tester) async {
+      final key = (connectionId: _id, ieee: '0xa1', attr: 'temperature', range: HistoryRange.week);
+      final seen = <Map<String, List<HistoryPoint>>>[];
+      await _pump(
+        tester,
+        Consumer(
+          builder: (_, ref, _) {
+            ref.listen(historyDaysProvider(key), (_, next) {
+              final v = next.valueOrNull;
+              if (v != null && !next.isLoading) seen.add(v);
+            });
+            return const SizedBox();
+          },
+        ),
+        hub: (page) {
+          _recording(page);
+          for (var d = 0; d < 5; d++) {
+            page.broker[_dayTopic(DateTime.now().subtract(Duration(days: d)))] = _record(20.0 + d);
+          }
+        },
+      );
+      await _settle(tester);
+      expect(seen, isNotEmpty);
+      expect(seen.map((m) => m.length), everyElement(5));
+      expect(seen.last, hasLength(5));
+    });
+
+    _test('one view failed and still held, another asks the same day: it is read again', (tester) async {
+      final rig = await _pump(
+        tester,
+        const SizedBox(),
+        hub: (page) {
+          _recording(page);
+          page.broker[_dayTopic(_now)] = _record(21);
+          page.getFails = (nth, _) => nth == 0;
+        },
+      );
+      final topic = _dayTopic(_now);
+      // A holder that does not let go when its read fails.
+      final first = rig.mgr.subscribe(topic).listen((_) {});
+      Object? firstError;
+      unawaited(rig.mgr.subscribedOn(topic).then((_) {}, onError: (Object e) => firstError = e));
+      await _settle(tester);
+      expect(firstError, isNotNull);
+      expect(rig.gets, 1);
+      final got = <String>[];
+      final second = rig.mgr.subscribe(topic).listen((m) => got.add(m.payload));
+      var acked = false;
+      unawaited(rig.mgr.subscribedOn(topic).then((_) => acked = true, onError: (Object _) {}));
+      await _settle(tester);
+      expect(rig.gets, 2);
+      expect(acked, isTrue);
+      expect(got, [_record(21)]);
+      unawaited(first.cancel());
+      unawaited(second.cancel());
+      rig.mgr.unsubscribe(topic);
+      rig.mgr.unsubscribe(topic);
+    });
+  });
+
   group('turning History on from the card', () {
+    _test('no 2 s wait for rules before the install: the Engine is on the hub within a second', (tester) async {
+      final rig = await _pump(tester, _card);
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('history-on-turn-on')));
+      await _settle(tester, rounds: 9);
+      expect(rig.page.engine, isNotNull);
+    });
+
+    _test("the save is never answered: \"Couldn't reach the hub. Try again.\", not the broker text", (tester) async {
+      final rig = await _pump(tester, _card, hub: (page) => page.answersSave = false);
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('history-on-turn-on')));
+      // The save's answer is waited for, then the door's.
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 1);
+      }
+      expect(rig.page.engine, isNull);
+      expect(find.text("Couldn't reach the hub. Try again."), findsOneWidget);
+      expect(find.byKey(const Key('history-on-broker')), findsNothing);
+      expect(find.byKey(const Key('history-on-turn-on')), findsOneWidget);
+      expect(rig.configOnBroker, isNull);
+      expect(_marked(tester), isNull);
+    });
+
+    _test('the save is refused by Zigbee2MQTT: the broker text stays', (tester) async {
+      final rig = await _pump(tester, _card, hub: (page) => page.refusesSave = true);
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('history-on-turn-on')));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 1);
+      }
+      expect(rig.page.engine, isNull);
+      expect(find.byKey(const Key('history-on-broker')), findsOneWidget);
+      expect(find.text("Couldn't reach the hub. Try again."), findsNothing);
+      expect(_marked(tester), isNull);
+    });
+
+    _test('"Record history on this device" kept on from before: the card is offered all the same', (tester) async {
+      final rig = await _pump(tester, _card, prefs: {'history_record_here_$_id': true});
+      await _turnOn(tester);
+      expect(rig.page.engine, isNotNull);
+      expect(rig.configOnBroker, isNotNull);
+      // The hub records, not this phone.
+      expect(find.textContaining('Recording.'), findsOneWidget);
+      expect(find.textContaining('this device'), findsNothing);
+    });
+
     _test('install → the door opens → the config is kept on the broker → done and marked', (tester) async {
       final rig = await _pump(tester, _card);
       await _turnOn(tester);
@@ -752,6 +934,19 @@ void main() {
       // Let the check run out.
       await tester.pump(const Duration(seconds: 21));
       await _settle(tester);
+    });
+  });
+
+  group('the config', () {
+    test('a page home with no door (moved to the relay): not published, and nothing is written', () async {
+      final db = AppDatabase.test(NativeDatabase.memory());
+      addTearDown(db.close);
+      final mgr = _AwayManager();
+      addTearDown(mgr.dispose);
+      final service = HistoryService(db, _Repo(), (_) async => mgr);
+      expect(mgr.pageDoor, isNull);
+      expect(await service.publishConfig(_id), isFalse);
+      expect(mgr.published, isEmpty);
     });
   });
 
@@ -914,4 +1109,11 @@ class _AwayManager extends MqttManager {
 
   @override
   Future<void> subscribedOn(String pattern) => Future<void>.value();
+
+  /// What was written straight to the connection.
+  final published = <String>[];
+
+  @override
+  void publishRaw(String topic, String payload, {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
+      published.add(topic);
 }

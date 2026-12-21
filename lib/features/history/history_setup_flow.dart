@@ -157,7 +157,9 @@ Future<HistoryOn> turnOnHistory(
       // An Engine from before the page door is updated like one that is
       // not there.
       case HubEnginePhase.notInstalled || HubEnginePhase.needsUpdate:
-        final waiting = await rules.rules();
+        // On a page home the rules can't be read before the Engine is
+        // there: nothing to ask about, and no 2 s wait for it.
+        final waiting = page ? const <Automation>[] : await rules.rules();
         if (abandoned?.call() ?? false) return HistoryOn.cancelled;
         final go = await beforeInstall?.call(waiting) ?? true;
         if (!go || (abandoned?.call() ?? false)) return HistoryOn.cancelled;
@@ -208,7 +210,12 @@ Future<HistoryOn> installThenPublish(
     );
     if (answer != HubAnswer.ok) {
       _track(ref, HistorySetupResult.failed, from, why: installWhy(answer));
-      return page ? HistoryOn.needsBroker : HistoryOn.phoneInstead;
+      if (!page) return HistoryOn.phoneInstead;
+      // Only Zigbee2MQTT's own "no" means this hub can't: a save that was
+      // never answered was not reached, and is tried again.
+      return answer == HubAnswer.refused
+          ? HistoryOn.needsBroker
+          : HistoryOn.failed;
     }
   } catch (_) {
     _track(ref, HistorySetupResult.failed, from, why: EngineWhy.other);
