@@ -134,9 +134,13 @@ class _Relay extends RemoteSetup {
   FounderStatus? says;
   var asked = 0;
 
+  /// Set: the relay's answer waits for it (never completed: no answer).
+  Completer<void>? hold;
+
   @override
   Future<FounderStatus?> founderStatus(String connectionId) async {
     asked++;
+    await hold?.future;
     final s = says;
     if (s != null) await _kept.writeFounder(connectionId, s);
     return s;
@@ -585,8 +589,9 @@ void main() {
       expect(find.byType(PeopleOnScreen), findsOneWidget);
     });
 
-    testWidgets('a relay that never answers: 8 s, then the installer line (it fails closed)', (tester) async {
+    testWidgets('a relay that never answers, and nothing kept on this phone: 8 s, then the installer line (it fails closed)', (tester) async {
       hubSays(false);
+      // No `founder:`, so no kept status to fall back on.
       await open(tester, relayFounderRead: () => Completer<FounderStatus?>().future);
       // The hub's state comes in over a few frames; then the relay is asked.
       for (var i = 0; i < 5; i++) {
@@ -597,6 +602,67 @@ void main() {
       expect(deciding, findsOneWidget);
       await tester.pump(const Duration(milliseconds: 800));
       await tester.pump();
+      expect(notOffered, findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+    });
+
+    /// The hub's state in, the relay asked, and 8 s gone with no answer.
+    Future<void> noAnswerFor8s(WidgetTester tester, _Relay relay) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(relay.asked, 1);
+      await tester.pump(const Duration(milliseconds: 7300));
+      expect(deciding, findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      await tester.pump(const Duration(milliseconds: 800));
+      // The kept status is read, then the page shows.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    testWidgets('a kept yes over a day old, and a relay that never answers: after 8 s the steps, not the installer line', (tester) async {
+      hubSays(false);
+      final relay = relayThat(null)..hold = Completer<void>();
+      await open(tester, relay: relay, founder: FounderStatus(people: true, fetchedAt: _now.subtract(const Duration(days: 2))));
+      await noAnswerFor8s(tester, relay);
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(notOffered, findsNothing);
+    });
+
+    testWidgets('a kept status over a day old without People, and no answer: after 8 s the installer line', (tester) async {
+      hubSays(false);
+      final relay = relayThat(_offered)..hold = Completer<void>();
+      await open(tester, relay: relay, founder: FounderStatus(fetchedAt: _now.subtract(const Duration(days: 2))));
+      await noAnswerFor8s(tester, relay);
+      expect(notOffered, findsOneWidget);
+      expect(find.byType(PeopleOnScreen), findsNothing);
+    });
+
+    testWidgets('an answer after the 8 s changes nothing on the page, and throws nothing', (tester) async {
+      hubSays(false);
+      // A late no, after a kept yes started the steps.
+      final relay = relayThat(FounderStatus(fetchedAt: _now))..hold = Completer<void>();
+      await open(tester, relay: relay, founder: FounderStatus(people: true, fetchedAt: _now.subtract(const Duration(days: 2))));
+      await noAnswerFor8s(tester, relay);
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      relay.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PeopleOnScreen), findsOneWidget);
+      expect(notOffered, findsNothing);
+    });
+
+    testWidgets('a late yes after the installer line: the line stays', (tester) async {
+      hubSays(false);
+      final relay = relayThat(_offered)..hold = Completer<void>();
+      await open(tester, relay: relay, founder: FounderStatus(fetchedAt: _now.subtract(const Duration(days: 2))));
+      await noAnswerFor8s(tester, relay);
+      expect(notOffered, findsOneWidget);
+      relay.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(notOffered, findsOneWidget);
       expect(find.byType(PeopleOnScreen), findsNothing);
     });

@@ -37,7 +37,8 @@ enum _Shows { deciding, remoteControl, planEnded, notOffered, turnOn, people }
 /// 3. straight on the hub's broker, and the hub says People is off: the
 ///    relay is asked about the Home (docs/design/people-prepared-hubs.md).
 ///    Ended or deleted, as row 2; People offered, the steps that turn it
-///    on, then People; else the installer line;
+///    on, then People; else the installer line. With no answer in time,
+///    the status this phone keeps is judged the same way, however old;
 /// 4. this phone owns the Home, and People is on: People;
 /// 5. anything else: Remote control, where People can be turned off.
 class PeopleRoutePage extends ConsumerStatefulWidget {
@@ -129,8 +130,16 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
     if (atHome && heard != null && !heard.on) {
       // What the relay says now can be news: row 2 looked only at what
       // was kept. So it is judged by row 2's rule before `people` is read.
-      final status = await _status();
+      var status = await _status();
       if (!mounted) return;
+      if (status == null) {
+        // No answer in time, or a failure: what this phone keeps, however
+        // old, so a slow relay doesn't hide People where it was offered.
+        try {
+          status = await ref.read(remoteHomeStoreProvider).readFounder(_id);
+        } catch (_) {}
+        if (!mounted) return;
+      }
       if (status != null && (status.deleted || status.endedAt(ref.read(founderNowProvider)()))) {
         if (!status.plus || status.deleted) return _show(_Shows.remoteControl);
         _planEnded = status;
@@ -174,7 +183,7 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
   /// The Home's status as [founderStatusProvider] gives it: the kept one,
   /// or the relay's when nothing is kept (a phone paired by QR) or it is
   /// old. A failure, or no answer within [PeopleRoutePage.statusWait],
-  /// counts as no status.
+  /// counts as no status here: [_decide] then reads the kept one itself.
   Future<FounderStatus?> _status() async {
     final done = Completer<FounderStatus?>();
     void end(FounderStatus? status) {

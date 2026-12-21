@@ -130,9 +130,13 @@ class _Verifier extends PeopleClient {
     return PeopleVerify.signedIn;
   }
 
+  /// Set: the owner claim waits for it.
+  Completer<void>? ownerHold;
+
   @override
   Future<PeopleCall> claimOwner(RemoteHome login) async {
     calls.add('owner ${login.homeId}');
+    await ownerHold?.future;
     return owner;
   }
 
@@ -1203,6 +1207,37 @@ void main() {
       expect([kept.people, kept.plus, kept.expiresAt], [false, true, DateTime(2027, 6)]);
       expect(kept.fetchedAt.millisecondsSinceEpoch, fetched.millisecondsSinceEpoch);
       expect(offered.read(), isFalse);
+    });
+
+    testWidgets('the screen left while the claim is on its way: the refusal still corrects the kept status', (tester) async {
+      final store = RemoteHomeStore(const FlutterSecureStorage());
+      await store.writeFounder('c1', FounderStatus(people: true, fetchedAt: DateTime.now().subtract(const Duration(minutes: 5))));
+      verifier.signedIn = const PeopleSession(phone: '00112233aabbccdd', person: 'p1', contact: 'n***@g***.com');
+      verifier.owner = PeopleCall.notOffered;
+      verifier.ownerHold = Completer<void>();
+      await open(tester);
+      final c = ProviderScope.containerOf(tester.element(find.byType(PeopleOnScreen)));
+      final offered = c.listen(peopleOfferedProvider('c1'), (_, _) {});
+      addTearDown(offered.close);
+      await tester.pump();
+      await tester.pump();
+      expect(offered.read(), isTrue);
+      await tester.tap(find.byKey(const Key('people-continue')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(verifier.calls.last, 'owner ${_login.homeId}');
+      // Back while the server is asked.
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(PeopleOnScreen), findsNothing);
+      expect((await store.readFounder('c1'))!.people, isTrue);
+      verifier.ownerHold!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect((await store.readFounder('c1'))!.people, isFalse);
+      expect(offered.read(), isFalse, reason: 'the gate page hears of it');
+      expect(find.text('open'), findsOneWidget);
     });
 
     testWidgets('with no status kept, none is made up', (tester) async {

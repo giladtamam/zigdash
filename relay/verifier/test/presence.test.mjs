@@ -45,6 +45,18 @@ test('cli: the installed Homes commands', () => {
   assert.deepEqual(commandOf(['homes', 'people', '0123456789abcdef', 'off']), { op: 'homes people', args: { home: '0123456789abcdef', people: 'off' } });
   assert.throws(() => commandOf(['homes', 'people', '0123456789abcdef']), /usage/, 'a Home without on or off');
   assert.throws(() => commandOf(['homes', 'people', '0123456789abcdef', 'maybe']), /usage/);
+  // An empty id (an unset shell variable) is a mistake, never the list.
+  assert.throws(() => commandOf(['homes', 'people', '', 'on']), /usage/);
+  assert.throws(() => commandOf(['homes', 'people', '', 'off']), /usage/);
+  assert.throws(() => commandOf(['homes', 'people', '']), /usage/);
+  assert.throws(() => commandOf(['homes', 'people', '', '--json']), /usage/);
+  // As run: usage on stderr and a non-zero exit, before the verifier is asked (no socket here).
+  const env = { ...process.env, ADMIN_SOCKET: path.join(os.tmpdir(), 'zd-no-such-verifier.sock') };
+  delete env.NODE_OPTIONS;
+  const ran = spawnSync(process.execPath, [CLI, 'homes', 'people', '', 'on'], { env, encoding: 'utf8' });
+  assert.equal(ran.status, 1);
+  assert.match(ran.stderr, /^usage:/);
+  assert.equal(ran.stdout, '');
   let usage = '';
   try { commandOf(['homes', 'nonsense']); } catch (e) { usage = e.message; }
   assert.match(usage, /homes people \[--json\]\n\s+node cli\.mjs homes people <home id> on\|off/);
@@ -52,7 +64,7 @@ test('cli: the installed Homes commands', () => {
     { home: '0123456789abcdef', people_ok: true, people_on: false, installed: true }, { home: 'fedcba9876543210', people_ok: false, people_on: true, installed: false },
   ] });
   assert.match(list, /^home\s+people may be turned on\s+people on\s+installed\n0123456789abcdef\s+yes\s+no\s+yes\nfedcba9876543210\s+no\s+yes\s+no$/);
-  assert.equal(format('homes people', { homes: [] }), 'no Home is marked for People or has People on');
+  assert.equal(format('homes people', { homes: [] }), 'no Home is marked for People, has People on or has an owner');
   assert.match(format('homes people', { home: '0123456789abcdef', people_ok: true, people_on: false, installed: false }), /\n0123456789abcdef\s+yes\s+no\s+no$/, 'on and off print the Home\'s row');
   assert.match(format('homes status', { connected: false, connected_since: null, now: at, homes: [] }), /NOT connected.*\nno installed Homes$/);
   assert.equal(format('homes install', { home: '0123456789abcdef', outcome: 'installed' }), 'Home 0123456789abcdef: installed');

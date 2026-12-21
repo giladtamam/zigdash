@@ -61,8 +61,8 @@
 //   Any /v1/homes/<id>/... of a deleted Home: 410 deleted, without a login.
 //
 // People only on prepared hubs (docs/design/people-prepared-hubs.md): homes.people_ok = 1 marks a Home
-// People may be turned on for: one the installer added (`homes install`), one that had People on when
-// the column came (the backfill), or one marked by hand (`homes people <id> on`). Every answer that
+// People may be turned on for: one the installer added (`homes install`), one that had People on or
+// an owner when the column came (the backfill), or one marked by hand (`homes people <id> on`). Every answer that
 // carries kind and expires_at (POST /v1/homes, a founder's code too, /plan, /upgrade and GET
 // /v1/homes/<id>) carries people: true for such a Home and no `people` key for any other. Turning
 // People on for another Home is refused with 409 people_not_offered (the three routes say so below);
@@ -431,13 +431,16 @@ export function createVerifier(env = process.env, hooks = {}) {
   });
   // People only on prepared hubs: people_ok = 1 marks a Home People may be turned on for. Added
   // here, not with the columns above: its backfill reads people_svc and installed_homes, which
-  // createSvc and createPresence have just made. Only when the column is new (one transaction), a
-  // Home that has People on or that the installer added is marked; a later start changes nothing.
+  // createSvc and createPresence have just made (people_homes is createPeople's, above). Only when
+  // the column is new (one transaction), a Home that has People on, that has an owner, or that the
+  // installer added is marked; a later start changes nothing. The owner row counts because "Start
+  // over" drops the people_svc row and keeps the owner: an owner who had People and has not turned
+  // it on again would be locked out otherwise.
   if (!columns.has('people_ok')) {
     db.exec('begin');
     try {
       db.exec('alter table homes add column people_ok integer');
-      db.exec('update homes set people_ok = 1 where id in (select home from people_svc) or id in (select home from installed_homes)');
+      db.exec('update homes set people_ok = 1 where id in (select home from people_svc) or id in (select home from installed_homes) or id in (select home from people_homes where role = \'owner\')');
       db.exec('commit');
     } catch (e) { db.exec('rollback'); throw e; }
   }
@@ -1777,15 +1780,19 @@ export function createVerifier(env = process.env, hooks = {}) {
       const status = presence.status();
       return { ...status, homes: status.homes.map((h) => ({ ...h, people: peopleOk(h.home) })) };
     },
-    // People only on prepared hubs. Without a Home: every Home that is marked for People or has
-    // People on, {home, people_ok, people_on, installed} (a Home with People on and no mark was
-    // cleared by hand, or turned on during a rollback). With one: the mark set (on) or cleared
-    // (off) by hand, under the Home's lock as `homes install` sets it. Clearing turns nothing
-    // off: a Home with People on runs until its owner turns it off.
+    // People only on prepared hubs. Without a Home: every Home that is marked for People, has
+    // People on or has an owner, {home, people_ok, people_on, installed} (a Home with People on
+    // and no mark was cleared by hand, or turned on during a rollback; one with an owner, no mark
+    // and People off is locked out: its owner can't turn People on again). With one: the mark set
+    // (on) or cleared (off) by hand, under the Home's lock as `homes install` sets it. Clearing
+    // turns nothing off: a Home with People on runs until its owner turns it off, or until a
+    // start over or a hub restore, which also end People for it; after any of the three it can't
+    // be turned on again until it is marked.
     'homes people': ({ home: homeId, people: to } = {}) => {
       if (homeId === undefined || homeId === null) {
         const rows = db.prepare(`select h.id as home, h.people_ok as ok, exists (select 1 from people_svc s where s.home = h.id) as people_on
-          from homes h where h.people_ok = 1 or exists (select 1 from people_svc s where s.home = h.id) order by h.id`).all();
+          from homes h where h.people_ok = 1 or exists (select 1 from people_svc s where s.home = h.id)
+            or exists (select 1 from people_homes p where p.home = h.id and p.role = 'owner') order by h.id`).all();
         return { homes: rows.map((r) => ({ home: r.home, people_ok: r.ok === 1, people_on: r.people_on === 1, installed: presence.isInstalled(r.home) })) };
       }
       const id = String(homeId || '');

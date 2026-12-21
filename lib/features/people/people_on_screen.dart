@@ -99,6 +99,18 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _run(_checkBroker));
   }
 
+  /// The app's providers and the Home's id, taken while the screen is up:
+  /// [_notOffered] needs them after it is gone, when `ref` can't be read.
+  late ProviderContainer _container;
+  late String _homeId;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _container = ProviderScope.containerOf(context, listen: false);
+    _homeId = widget.connectionId;
+  }
+
   void _typed() {
     if (mounted) setState(() {});
   }
@@ -352,22 +364,21 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
   /// The server says People isn't offered for this Home: said, with only
   /// Back left. A status this phone keeps is corrected (only its `people`),
   /// so the gate page stops offering the row; with none kept, none is made
-  /// up (it would hide a pass or a plan for a day).
+  /// up (it would hide a pass or a plan for a day). The correction is made
+  /// even when the screen was left while the server was asked: only the
+  /// line needs the screen.
   Future<void> _notOffered() async {
-    if (!mounted) return;
-    final id = widget.connectionId;
     // Outlives this screen: the row hears of it even after a Back.
-    final container = ProviderScope.containerOf(context, listen: false);
-    final store = ref.read(remoteHomeStoreProvider);
+    final container = _container;
+    final id = _homeId;
     _go(_Step.notOffered);
     try {
+      final store = container.read(remoteHomeStoreProvider);
       final kept = await store.readFounder(id);
       if (kept == null) return;
       if (kept.people) await store.writeFounder(id, kept.copyWith(people: false));
-    } catch (_) {
-      return;
-    }
-    container.invalidate(founderStatusProvider(id));
+      container.invalidate(founderStatusProvider(id));
+    } catch (_) {}
   }
 
   /// Back from the code step: the address again, to change it; nothing
@@ -406,8 +417,10 @@ class _PeopleOnScreenState extends ConsumerState<PeopleOnScreen> {
     }
   }
 
-  /// A signed call's failure, said; signed out goes back to sign-in.
+  /// A signed call's failure, said; signed out goes back to sign-in. Not
+  /// offered is acted on even with the screen gone ([_notOffered]).
   Future<void> _callFailed(PeopleCall r) async {
+    if (r == PeopleCall.notOffered) return _notOffered();
     if (!mounted) return;
     final l10n = context.l10n;
     switch (r) {

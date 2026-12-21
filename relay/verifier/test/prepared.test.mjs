@@ -42,11 +42,16 @@ async function serve(t, env = {}) {
   });
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  t.after(async () => {
+  let closed = false;
+  /** Stops it (once): a test that starts another on the same database closes this one first. */
+  const close = async () => {
+    if (closed) return;
+    closed = true;
     await new Promise((r) => server.close(r));
     await v.stop();
     fs.rmSync(dir, { recursive: true, force: true });
-  });
+  };
+  t.after(close);
   let ip = 0;
   const basic = (c) => ({ Authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}` });
   const call = async (method, route, { body, headers = {}, auth } = {}) => {
@@ -65,8 +70,8 @@ async function serve(t, env = {}) {
     return call(method, route, { body, auth, headers: { 'X-ZD-Phone': who.phone, 'X-ZD-Time': time, 'X-ZD-Nonce': nonce, 'X-ZD-Sig': sig.toString('base64url') } });
   };
   /** A new purchase Home as POST /v1/homes answers it: {homeId, hub, phone, kind, expires_at}. */
-  const pair = async (name) => {
-    const r = await call('POST', '/v1/homes', { body: { purchaseToken: `test-pro-${name}` } });
+  const pair = async (name, extra = {}) => {
+    const r = await call('POST', '/v1/homes', { body: { purchaseToken: `test-pro-${name}`, ...extra } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     return r.body;
   };
@@ -88,7 +93,7 @@ async function serve(t, env = {}) {
   };
   const ok = (home) => v.db.prepare('select people_ok from homes where id = ?').get(home)?.people_ok;
   const count = (table) => v.db.prepare(`select count(*) as n from ${table}`).get().n;
-  return Object.assign(s, { v, call, as, pair, start, verify, command, run, ok, count });
+  return Object.assign(s, { v, call, as, pair, start, verify, command, run, ok, count, close });
 }
 
 test('a fresh database starts with the column and no Home marked', async (t) => {
@@ -101,7 +106,7 @@ test('a fresh database starts with the column and no Home marked', async (t) => 
   assert.deepEqual((await s.call('GET', `/v1/homes/${made.homeId}`, { auth: made.phone })).body, { kind: null, expires_at: null, ended: false });
 });
 
-test('an upgraded database marks exactly the Homes with People on or installed; a second start changes nothing', async (t) => {
+test('an upgraded database marks exactly the Homes with People on, with an owner or installed; a second start changes nothing', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-prepared-db-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const DB = path.join(dir, 'verifier.db');
@@ -115,32 +120,92 @@ test('an upgraded database marks exactly the Homes with People on or installed; 
     old.prepare('insert into people_svc (home, service_pub, service_priv, engine_pub, created) values (?, ?, ?, null, ?)').run(home, 'pub', Buffer.from('x'), 1);
   }
   for (const home of [installed, both]) old.prepare('insert into installed_homes (home, since, state, changed_at) values (?, 1, null, null)').run(home);
+  // People was on once and a start over turned it off: the owner's row is all that is left. And a
+  // Home with a member's row only (it never had an owner here): not marked.
+  const owned = 'bbbbbbbbbbbbbbbb', memberOnly = 'cccccccccccccccc';
+  old.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(owned, 'owned', 1);
+  old.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(memberOnly, 'member-only', 1);
+  old.prepare("insert into people_homes (person, home, role, name) values ('p-owner', ?, 'owner', null)").run(owned);
+  old.prepare("insert into people_homes (person, home, role, name) values ('p-member', ?, 'member', null)").run(owned);
+  old.prepare("insert into people_homes (person, home, role, name) values ('p-member', ?, 'member', null)").run(memberOnly);
+  old.prepare("insert into people_homes (person, home, role, name) values ('p-owner', 'ffffffffffffffff', 'owner', null)").run(); // a Home that is gone
   assert.ok(!old.prepare('pragma table_info(homes)').all().some((c) => c.name === 'people_ok'));
   const before = old.prepare('select * from homes order by id').all().map((h) => ({ ...h }));
   old.close();
 
   const marks = (v) => Object.fromEntries(v.db.prepare('select id, people_ok from homes order by id').all().map((h) => [h.id, h.people_ok]));
   let v = createVerifier({ DB, VERIFY: 'fake' });
-  assert.deepEqual(marks(v), { [on]: 1, [installed]: 1, [neither]: null, [both]: 1 });
+  assert.deepEqual(marks(v), { [on]: 1, [installed]: 1, [neither]: null, [both]: 1, [owned]: 1, [memberOnly]: null });
   assert.deepEqual(v.db.prepare('select * from homes order by id').all().map(({ people_ok: _, ...h }) => h), before, 'every other column as it was');
   assert.deepEqual((await v.ops['homes people']()).homes, [
     { home: on, people_ok: true, people_on: true, installed: false },
     { home: installed, people_ok: true, people_on: false, installed: true },
     { home: both, people_ok: true, people_on: true, installed: true },
+    { home: owned, people_ok: true, people_on: false, installed: false },
   ].sort((a, b) => (a.home < b.home ? -1 : 1)));
-  // By hand, between the starts: one mark cleared, People on for an unmarked Home (as during a rollback).
-  v.db.prepare('update homes set people_ok = null where id = ?').run(on);
+  // By hand, between the starts: two marks cleared, People on for an unmarked Home (as during a rollback).
+  v.db.prepare('update homes set people_ok = null where id in (?, ?)').run(on, owned);
   v.db.prepare('insert into people_svc (home, service_pub, service_priv, engine_pub, created) values (?, ?, ?, null, ?)').run(neither, 'pub', Buffer.from('x'), 1);
   await v.stop();
 
   v = createVerifier({ DB, VERIFY: 'fake' });
-  assert.deepEqual(marks(v), { [on]: null, [installed]: 1, [neither]: null, [both]: 1 }, 'no backfill once the column is there');
-  // Both show in the list, so the installer sees a Home with People on that is not marked.
+  assert.deepEqual(marks(v), { [on]: null, [installed]: 1, [neither]: null, [both]: 1, [owned]: null, [memberOnly]: null }, 'no backfill once the column is there');
+  // All three show in the list, so the installer sees a Home with People on that is not marked,
+  // and one whose owner is locked out (an owner, no mark, People off). A member's row lists nothing.
   assert.deepEqual((await v.ops['homes people']()).homes.filter((h) => !h.people_ok), [
     { home: on, people_ok: false, people_on: true, installed: false },
     { home: neither, people_ok: false, people_on: true, installed: false },
+    { home: owned, people_ok: false, people_on: false, installed: false },
   ].sort((a, b) => (a.home < b.home ? -1 : 1)));
   await v.stop();
+});
+
+test('a Home marked by the backfill, not by hand: a new service key, and People on again after a start over', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zd-prepared-rekey-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const DB = path.join(dir, 'verifier.db');
+  const keyFile = path.join(dir, 'people.key');
+  fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+  const env = { DB, PEOPLE_KEY_FILE: keyFile };
+
+  // Before the column: People on for one Home (R); on, then off again by a start over, for another (S).
+  let s = await serve(t, env);
+  const r = await s.pair('REKEY'), so = await s.pair('STARTED-OVER');
+  const R = r.homeId, S = so.homeId;
+  offerPeople(s.v, R, S);
+  const key = deviceKey();
+  assert.equal((await s.start('owner@example.com', key, { home: R, auth: r.phone })).status, 200);
+  const owner = await s.verify('owner@example.com', key);
+  for (const [home, auth] of [[R, r.phone], [S, so.phone]]) {
+    assert.equal((await s.as(owner, 'POST', '/v1/people/owner', { home }, auth)).status, 200);
+    assert.equal((await s.as(owner, 'POST', '/v1/people/service', { home }, auth)).status, 200);
+  }
+  const over = await s.pair('STARTED-OVER', { start_over: true });
+  assert.equal(over.homeId, S);
+  assert.equal(s.v.svc.isOn(S), false, 'a start over turns People off');
+  assert.deepEqual(s.v.people.membersOf(S).map((m) => m.role), ['owner'], 'and keeps the owner');
+  await s.close();
+  const old = new DatabaseSync(DB);
+  old.exec('alter table homes drop column people_ok');
+  old.close();
+
+  s = await serve(t, env);
+  assert.deepEqual([s.ok(R), s.ok(S)], [1, 1], 'People on marks R, the owner\'s row marks S');
+  assert.deepEqual((await s.run('homes people')).homes, [
+    { home: R, people_ok: true, people_on: true, installed: false },
+    { home: S, people_ok: true, people_on: false, installed: false },
+  ].sort((a, b) => (a.home < b.home ? -1 : 1)));
+  // R: a new service key (People turned on again from the app) goes through.
+  const before = s.v.db.prepare('select service_pub from people_svc where home = ?').get(R).service_pub;
+  const again = await s.as(owner, 'POST', '/v1/people/service', { home: R }, r.phone);
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.notEqual(again.body.servicePub, before);
+  // S: the owner turns People on again, with the login the start over gave.
+  assert.deepEqual(await s.as(owner, 'POST', '/v1/people/owner', { home: S }, so.phone), { status: 401, body: { error: 'not a phone of this home' } }, 'the old login is gone');
+  assert.deepEqual(await s.as(owner, 'POST', '/v1/people/owner', { home: S }, over.phone), { status: 409, body: { error: 'owned' } }, 'theirs already, which the app goes on from');
+  const back = await s.as(owner, 'POST', '/v1/people/service', { home: S }, over.phone);
+  assert.equal(back.status, 200, JSON.stringify(back.body));
+  assert.equal(s.v.svc.isOn(S), true);
 });
 
 test('turning People on for a Home that is not marked: 409 people_not_offered, nothing sent, nothing made', async (t) => {
@@ -250,8 +315,34 @@ test('turning People on for a Home that is not marked: 409 people_not_offered, n
     // Turning off is never refused.
     assert.deepEqual(await s.as(owner, 'DELETE', '/v1/people/service', { home: U }, u.phone), { status: 200, body: { deleted: true } });
     assert.equal(s.v.svc.isOn(U), false);
-    assert.deepEqual((await s.run('homes people')).homes, [], 'neither marked nor on: gone from the list');
+    assert.deepEqual((await s.run('homes people')).homes, [{ home: U, people_ok: false, people_on: false, installed: false }],
+      'neither marked nor on, with an owner: still listed, so a Home that is locked out is seen');
     assert.deepEqual(await s.as(owner, 'POST', '/v1/people/service', { home: U }, u.phone), { status: 409, body: { error: 'people_not_offered' } }, 'and not back on');
+  });
+
+  await t.test('a start over on a marked Home with People on: People goes off, the mark stays, and it is turned on again', async () => {
+    const { owner } = s;
+    await s.run('homes people', { home: U, people: 'on' });
+    assert.equal((await s.as(owner, 'POST', '/v1/people/service', { home: U }, u.phone)).status, 200);
+    assert.equal(s.v.svc.isOn(U), true);
+    const over = await s.pair('UNMARKED', { start_over: true });
+    assert.deepEqual([over.homeId, over.people], [U, true]);
+    assert.equal(s.v.svc.isOn(U), false, 'People is off');
+    assert.equal(s.ok(U), 1);
+    assert.deepEqual((await s.run('homes people')).homes, [{ home: U, people_ok: true, people_on: false, installed: false }]);
+    // The steps again, with the new login: the sign-in with the Home, the claim (theirs already), the key.
+    assert.deepEqual(await s.start('new-owner@example.com', owner.key, { home: U, auth: u.phone }), { status: 200, body: { ok: true } }, 'the old login: the stranger\'s answer');
+    assert.deepEqual(await s.start('new-owner@example.com', owner.key, { home: U, auth: over.phone }), { status: 200, body: { ok: true } });
+    assert.deepEqual(await s.as(owner, 'POST', '/v1/people/owner', { home: U }, over.phone), { status: 409, body: { error: 'owned' } });
+    const made = await s.as(owner, 'POST', '/v1/people/service', { home: U }, over.phone);
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    assert.equal(s.v.svc.isOn(U), true);
+    // With the mark cleared first, the same start over ends People for good (until it is marked).
+    await s.run('homes people', { home: U, people: 'off' });
+    const last = await s.pair('UNMARKED', { start_over: true });
+    assert.ok(!('people' in last));
+    assert.deepEqual(await s.as(owner, 'POST', '/v1/people/service', { home: U }, last.phone), { status: 409, body: { error: 'people_not_offered' } });
+    assert.deepEqual((await s.run('homes people')).homes, [{ home: U, people_ok: false, people_on: false, installed: false }]);
   });
 });
 

@@ -216,8 +216,8 @@ recorded.
 | `docker compose exec verifier node cli.mjs homes install <home id>` | adds the Home (an existing one; again changes nothing) and marks it for People (also when it was added before); kept in the audit log |
 | `... homes uninstall <home id>` | removes it (the day the installer's service for the Home ends); its mark for People stays; kept in the audit log |
 | `... homes status [--json]` | the installed Homes: online, offline or unknown, since when, and `people` (whether People may be turned on for it). Not kept in the audit log (the monitor runs it every 5 minutes) |
-| `... homes people [--json]` | every Home that is marked for People or has People on: `{home, people_ok, people_on, installed}`. Only reads; not kept in the audit log |
-| `... homes people <home id> on\|off` | sets or clears the mark by hand; kept in the audit log. `off` turns nothing off: a Home with People on runs until its owner turns it off |
+| `... homes people [--json]` | every Home that is marked for People, has People on or has an owner: `{home, people_ok, people_on, installed}`. A Home listed with both `people_ok` and `people_on` false has an owner who can't turn People on (again) until it is marked. Only reads; not kept in the audit log |
+| `... homes people <home id> on\|off` | sets or clears the mark by hand; kept in the audit log. An empty id is refused. `off` turns nothing off: a Home with People on keeps running. But once the mark is cleared, a Start over or a hub restore also ends People for that Home, as its owner turning it off does, and it can't be turned on again until the Home is marked |
 
 What is stored: one row per installed Home in `installed_homes` (the Home's id,
 when it was added, its hub's last state and when that changed); no history. The
@@ -231,9 +231,10 @@ since the verifier last connected).
 ### People only on prepared hubs (docs/design/people-prepared-hubs.md)
 
 People can be turned on only for a Home that is marked (`homes.people_ok = 1`):
-one the installer added with `homes install`, one that had People on or was
-installed when the column was added (marked once, at that start), or one marked
-with `homes people <home id> on`. For any other Home the three requests that
+one the installer added with `homes install`, one that had People on, had an
+owner (People was turned on for it once: a Start over turns People off and
+keeps the owner) or was installed when the column was added (marked once, at
+that start), or one marked with `homes people <home id> on`. For any other Home the three requests that
 turn People on (`POST /v1/people/owner`, `POST /v1/people/service`, and
 `POST /v1/people/signin/start` with the Home and its phone login) answer
 `409 {"error":"people_not_offered"}`, after the signature, the login and the plan

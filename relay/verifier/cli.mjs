@@ -21,7 +21,7 @@
 // People only on prepared hubs (docs/design/people-prepared-hubs.md): People can
 // be turned on only for a Home that is marked. The list only reads and is not
 // kept in the audit log; on and off are.
-//   ... homes people [--json]             every Home that is marked or has People on
+//   ... homes people [--json]             every Home that is marked, has People on or has an owner
 //   ... homes people <home id> on|off     the mark by hand; off turns nothing off
 //
 // The verifier's private deep check (health.mjs): the database, each MQTT
@@ -118,9 +118,10 @@ export function commandOf(argv) {
     case 'homes delete': case 'homes install': case 'homes uninstall': return { op, args: { home: need() } };
     case 'homes status': case 'health check': return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
     case 'homes people': {
-      // No Home: the list. With one: on or off, nothing else.
-      if (!target) return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
-      if (words[3] !== 'on' && words[3] !== 'off') throw new Error(USAGE);
+      // No Home word at all: the list. With one: on or off, nothing else. An empty one (an
+      // unset shell variable) is a mistake, not the list.
+      if (target === undefined) return flags.json === true ? { op, args: {}, json: true } : { op, args: {} };
+      if (!target || (words[3] !== 'on' && words[3] !== 'off')) throw new Error(USAGE);
       return { op, args: { home: target, people: words[3] } };
     }
     case 'plans list': return { op, args: {} };
@@ -229,7 +230,7 @@ export function format(op, r) {
   }
   if (op === 'homes people') {
     const rows = r.homes || [r];
-    if (!rows.length) return 'no Home is marked for People or has People on';
+    if (!rows.length) return 'no Home is marked for People, has People on or has an owner';
     return table(['home', 'people may be turned on', 'people on', 'installed'], rows.map((h) => [h.home, yesNo(h.people_ok), yesNo(h.people_on), yesNo(h.installed)]));
   }
   if (op === 'plans list' || op === 'plans show' || op === 'plans extend' || op === 'plans check') {
