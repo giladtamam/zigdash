@@ -237,9 +237,14 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
     final state = door == null ? null : await pageDoorSettled(door);
     if (!mounted) return;
     if (state != PageDoorState.open) {
+      // A socket that closed under the wait also ends as "no door", and
+      // says nothing about the Engine: only a door that is still this
+      // connection's, on a connection that is still up, was refused.
+      final mgr = _pageMgr;
+      final heard = door != null && mgr != null && mgr.isConnected && identical(mgr.pageDoor, door);
       setState(() {
         _stage = _Stage.failed;
-        _error = state == null ? l10n.engineInstallNoAnswer : l10n.engineNeedsBrokerTitle;
+        _error = heard ? l10n.engineNeedsBrokerTitle : l10n.engineInstallNoAnswer;
       });
       return;
     }

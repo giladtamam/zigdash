@@ -4,29 +4,41 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/core/router/routes.dart';
 import 'package:zigdash/core/storage/secure_storage.dart';
 import 'package:zigdash/data/database/daos/connection_dao.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/data/last_known/last_known_db.dart';
 import 'package:zigdash/data/last_known/last_known_store.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
+import 'package:zigdash/features/devices/devices_providers.dart' show homeBaseTopicProvider;
 import 'package:zigdash/features/onboarding/demo_service.dart' show demoHost;
+import 'package:zigdash/features/onboarding/setup/setup_creator.dart';
+import 'package:zigdash/features/onboarding/setup/setup_providers.dart';
 import 'package:zigdash/features/pro/pro.dart';
 import 'package:zigdash/features/pro/pro_screen.dart';
 import 'package:zigdash/features/pro/sale_card.dart';
 import 'package:zigdash/core/review/review_prompt_controller.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
+import 'package:zigdash/features/settings/screens/home_settings_screen.dart';
 import 'package:zigdash/features/support/support_log.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
+import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/remote_setup.dart';
 import 'package:zigdash/remote/z2m_seen.dart';
+
+import '../mqtt/fake_z2m_page.dart';
 
 class _MemSecure implements SecureStore {
   final m = <String, String>{};
@@ -276,6 +288,53 @@ void main() {
       expect(seen, 0);
     });
 
+    test('stopped before an answer, and again after one: the topic is given back once', () async {
+      watch();
+      mgr.connected(MqttEndpoint.local);
+      await pumpEventQueue();
+      stop();
+      stop();
+      expect(mgr.unsubscribed, [topic]);
+
+      watch();
+      mgr.connected(MqttEndpoint.local);
+      await pumpEventQueue();
+      mgr.say(topic, _info);
+      stop();
+      expect(seen, 1);
+      expect(mgr.unsubscribed, [topic]);
+    });
+
+    test('stopped before it ever connected: nothing to give back', () async {
+      watch();
+      stop();
+      expect(mgr.subscribed, isEmpty);
+      expect(mgr.unsubscribed, isEmpty);
+    });
+
+    // The manager counts who holds a topic: giving this one back must not
+    // take Zigbee2MQTT's info from the home's other listeners.
+    test("on a real connection: the home's other listeners keep the topic after it is given back", () async {
+      final page = FakeZ2mPage();
+      final real = page.manager(id: 'ha1');
+      addTearDown(real.dispose);
+      final got = <String>[];
+      final other = real.subscribe(topic).listen((m) => got.add(m.payload));
+      addTearDown(other.cancel);
+      var hits = 0;
+      final end = watchForZ2m(real, base: () async => null, onSeen: () => hits++);
+      await real.connect();
+      await pumpEventQueue();
+      expect(hits, 1, reason: "the page's own bridge/info");
+      end();
+      got.clear();
+      page.publish('bridge/info', {'version': '2.14.5', 'config': <String, Object?>{}});
+      await pumpEventQueue();
+      expect(got, hasLength(1));
+      expect(got.single, contains('2.14.5'));
+      expect(hits, 1);
+    });
+
     test('stopped while the base topic is still being read: never subscribes', () async {
       mgr = _Mgr();
       final base = Completer<String?>();
@@ -329,4 +388,134 @@ void main() {
     expect(identical(await c.read(mqttManagerProvider(id).future), before), isTrue);
     expect(rebuilt, 0);
   });
+
+  // Setup only gets through Home Assistant when Zigbee2MQTT answered
+  // there, so the flag is there from the start; a home on its broker
+  // never gets one.
+  group('at setup', () {
+    for (final transport in [ConnectionTransport.homeAssistant, ConnectionTransport.mqtt, ConnectionTransport.z2mPage]) {
+      test('a new ${transport.name} home: ${transport == ConnectionTransport.homeAssistant ? 'set' : 'not set'}', () async {
+        SharedPreferences.setMockInitialValues({});
+        FlutterSecureStorage.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+        final secure = _MemSecure();
+        final repo = ConnectionRepo(ConnectionDao(db), secure);
+        final c = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            appDatabaseProvider.overrideWithValue(db),
+            secureStorageProvider.overrideWithValue(secure),
+            connectionRepoProvider.overrideWithValue(repo),
+            supportLogProvider.overrideWithValue(SupportLog(read: () async => null, write: (_) async {})),
+          ],
+        );
+        addTearDown(c.dispose);
+        final id = await repo.create(
+          name: 'Home',
+          host: transport == ConnectionTransport.homeAssistant ? 'http://127.0.0.1:1' : '127.0.0.1',
+          port: 1,
+          protocol: MqttProtocol.ws,
+          transport: transport,
+        );
+        // The app's own coordinator: what it does once the home is saved.
+        final coordinator = c.listen(setupCoordinatorProvider, (_, _) {});
+        await coordinator.read().onCreated!(SetupResult(connectionId: id, dashboardId: 'd1', panelCount: 0));
+        final set = transport == ConnectionTransport.homeAssistant;
+        expect(c.read(haZ2mSeenProvider), set ? {id} : isEmpty);
+        expect(prefs.getStringList(haZ2mSeenKey) ?? const <String>[], set ? [id] : isEmpty);
+        if (set) expect(remoteFits((await repo.getById(id))!, c.read(haZ2mSeenProvider)), isTrue);
+      });
+    }
+  });
+
+  testWidgets('"Delete home" takes the flag with the home, and leaves another home\'s', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      haZ2mSeenKey: <String>['ha1', 'ha2'],
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final repo = _DeleteRepo();
+    final lastKnown = LastKnownDb.test(NativeDatabase.memory());
+    addTearDown(lastKnown.close);
+    final homes = StreamController<List<Connection>>.broadcast();
+    addTearDown(homes.close);
+    final router = GoRouter(
+      initialLocation: '/home',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('back')),
+          routes: [GoRoute(path: 'home', builder: (_, _) => const HomeSettingsScreen(connectionId: 'ha1'))],
+        ),
+        GoRoute(path: Routes.start, builder: (_, _) => const Scaffold(body: Text('start'))),
+      ],
+    );
+    addTearDown(router.dispose);
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    late ProviderContainer container;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          connectionRepoProvider.overrideWithValue(repo),
+          connectionsStreamProvider.overrideWith((ref) async* {
+            yield [_home('ha1'), _home('ha2')];
+            yield* homes.stream;
+          }),
+          connectionByIdProvider.overrideWith((ref, id) => _home(id)),
+          lastKnownStoreProvider.overrideWithValue(LastKnownStore(() => lastKnown)),
+          homeBaseTopicProvider.overrideWith((ref, _) => 'zigbee2mqtt'),
+          remoteHomeProvider.overrideWith((ref, _) async => null),
+          founderStatusProvider.overrideWith((ref, _) async => null),
+          proStatusProvider.overrideWith((ref) => ProStatus.locked),
+        ],
+        child: Consumer(
+          builder: (context, ref, _) {
+            container = ProviderScope.containerOf(context, listen: false);
+            return MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+            );
+          },
+        ),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+    expect(container.read(haZ2mSeenProvider), {'ha1', 'ha2'});
+    await tester.tap(find.text('Delete home'));
+    await settle();
+    await tester.tap(find.text('Delete'));
+    await settle();
+    await tester.pump(const Duration(seconds: 2));
+    await settle();
+    expect(repo.deleted, ['ha1']);
+    expect(container.read(haZ2mSeenProvider), {'ha2'});
+    expect(prefs.getStringList(haZ2mSeenKey), ['ha2']);
+    expect(find.text('back'), findsOneWidget);
+  });
+}
+
+/// The stored homes, as far as "Delete home" asks.
+class _DeleteRepo implements ConnectionRepo {
+  final deleted = <String>[];
+
+  @override
+  Future<String?> readPassword(String id) async => null;
+
+  @override
+  Future<void> delete(String id) async => deleted.add(id);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

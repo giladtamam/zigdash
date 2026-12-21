@@ -40,6 +40,8 @@ import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
 import 'fake_hub.dart';
 
+import '../../stored_home.dart';
+
 const _ieee = '0x00124b0012345678';
 
 class _Recorder extends MqttManager {
@@ -150,6 +152,7 @@ Widget _wrap({
   List<Override> extra = const [],
 }) => ProviderScope(
   overrides: [
+    storedHome(),
     ...extra,
     if (kiosk) kioskProvider.overrideWith(_Kiosk.new),
     if (now != null) gateNowProvider.overrideWithValue(now),

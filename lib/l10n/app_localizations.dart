@@ -9960,6 +9960,18 @@ abstract class AppLocalizations {
   /// **'At home, straight to your broker at {address}'**
   String remoteNowHome(String address);
 
+  /// No description provided for @remoteNowHomePage.
+  ///
+  /// In en, this message translates to:
+  /// **'At home, through Zigbee2MQTT\'s page at {address}'**
+  String remoteNowHomePage(String address);
+
+  /// No description provided for @remoteNowHomeHa.
+  ///
+  /// In en, this message translates to:
+  /// **'At home, through Home Assistant at {address}'**
+  String remoteNowHomeHa(String address);
+
   /// No description provided for @remoteNowOwn.
   ///
   /// In en, this message translates to:

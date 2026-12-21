@@ -1726,6 +1726,8 @@
   "haWhereOwnDomainHelp": "Het adres waarmee je Home Assistant buiten de deur opent, zoals ha.example.com. Met een Cloudflare-tunnel is het de hostnaam die je in Cloudflare voor Home Assistant hebt ingesteld. Het werkt overal.",
   "remoteNowTitle": "Hoe deze telefoon thuis bereikt",
   "remoteNowHome": "Thuis, rechtstreeks met je broker op {address}",
+  "remoteNowHomePage": "At home, through Zigbee2MQTT's page at {address}",
+  "remoteNowHomeHa": "At home, through Home Assistant at {address}",
   "remoteNowOwn": "Onderweg, via je eigen adres {address}",
   "remoteNowRelay": "Onderweg, via de relay van ZigDash",
   "remoteNowOffline": "Nu niet verbonden met je huis",

@@ -206,15 +206,44 @@ ZigDashEngine.prototype.doorHello = function (id) {
  * without an error, as on a broker home.
  */
 ZigDashEngine.prototype.doorProcess = function (id, topic, payload) {
+  const before = doorRelayHost(this);
   try {
     doorBase.onMqtt.call(this, { topic, message: payload });
   } catch (e) {
     // The error's text can quote the payload: not logged, not sent back.
     this.log('debug', `door: ${topic}: refused`);
+    this.doorNoteRelay(before);
     this.doorOut({ id, err: 'frame' });
     return;
   }
+  this.doorNoteRelay(before);
   this.doorOut({ id, ok: 1 });
+};
+
+/**
+ * The relay's host name while Remote is set, '' when it is set with an
+ * address that can't be read, null when it is off. Only the host: the
+ * address's login, path and query, the home's id and its key stay out.
+ */
+function doorRelayHost(engine) {
+  const r = engine.remote;
+  if (!r || r.stopped || !r.config) return null;
+  try { return new URL(r.config.url).hostname; } catch (_) { return ''; }
+}
+
+/**
+ * One info line when a remote/set that came through the door changed Remote:
+ * on, off, or another relay. An unprotected page lets anyone on the network
+ * send it, so the owner finds it in Zigbee2MQTT's log. Nothing secret is in
+ * the line, which the same page can read.
+ */
+ZigDashEngine.prototype.doorNoteRelay = function (before) {
+  const after = doorRelayHost(this);
+  if (after === before) return;
+  const what = after === null ? 'turned off'
+    : before === null ? `turned on, relay ${after || 'unknown'}`
+    : `relay changed to ${after || 'unknown'}`;
+  this.log('info', `remote control ${what}, asked through Zigbee2MQTT's page`);
 };
 
 /**

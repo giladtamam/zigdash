@@ -39,6 +39,7 @@ import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 
 import '../gates/fake_hub.dart';
+import '../../stored_home.dart';
 
 const _relay = '0x00124b0012345678';
 const _relay2 = '0x00124b0087654321';
@@ -1218,6 +1219,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            storedHome(),
             sharedPreferencesProvider.overrideWithValue(_prefs),
             homeGatesProvider.overrideWith(
               (ref, _) => Stream.value(HomeGatesView(HomeGates(), {})),

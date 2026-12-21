@@ -10,6 +10,8 @@ import 'package:zigdash/features/pro/pro.dart';
 
 import 'golden_harness.dart';
 
+import '../stored_home.dart';
+
 // 2.7 history sheet (docs/design/history-2.7.md, decision 9): a day of
 // living-room temperature with a gap, and the locked Pro view.
 
@@ -56,6 +58,7 @@ void main() {
       builder: () => goldenMatrix(
         variants: phoneMatrix,
         overrides: () => [
+          storedHome(),
           proStatusProvider.overrideWithValue(ProStatus.locked),
           historyRecorderOnlineProvider.overrideWith(
             (ref, _) => Stream.value(true),

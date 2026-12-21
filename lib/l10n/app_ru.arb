@@ -1721,6 +1721,8 @@
   "haWhereOwnDomainHelp": "Адрес, по которому вы открываете Home Assistant вне дома, например ha.example.com. С туннелем Cloudflare это имя хоста, заданное для Home Assistant в Cloudflare. Работает откуда угодно.",
   "remoteNowTitle": "Как этот телефон связывается с домом",
   "remoteNowHome": "Дома, напрямую с брокером по адресу {address}",
+  "remoteNowHomePage": "At home, through Zigbee2MQTT's page at {address}",
+  "remoteNowHomeHa": "At home, through Home Assistant at {address}",
   "remoteNowOwn": "Вне дома, через ваш собственный адрес {address}",
   "remoteNowRelay": "Вне дома, через ретранслятор ZigDash",
   "remoteNowOffline": "Сейчас нет связи с домом",

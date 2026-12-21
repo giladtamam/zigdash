@@ -91,11 +91,13 @@ Future<GateSetupResult?> openGateSetup({
 }) async {
   // Gates stay with homes on their broker: nothing opens on a page home,
   // whatever led here (docs/design/plus-all-z2m.md, Scope).
-  if (!notPageIn(container, connectionId)) return null;
-  MqttGateSetupPort? opened;
-  var failed = false;
+  // Asked of the stored Home, and waited for: a setup opened by a link
+  // before the homes are read is neither refused nor let through unasked.
   // Where the Engine is turned on when setup can't (not in a kiosk).
   final router = GoRouter.maybeOf(navigator.context);
+  if (!await notPageSettledIn(container, connectionId)) return null;
+  MqttGateSetupPort? opened;
+  var failed = false;
   final automations = router == null || container.read(kioskProvider).on
       ? null
       : () => router.go(Routes.homeAutomations(connectionId));

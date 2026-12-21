@@ -139,6 +139,9 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    // Not known yet which (the stored Home is being read): neither a page
+    // home's side nor the recorder's.
+    if (pageNotKnown(ref, widget.connectionId)) return const SizedBox.shrink();
     // A page home reads History through the page door (docs/design/
     // plus-all-z2m.md §2b): where the door stands is looked at before the
     // recorder's state and the days. Null on every other home.

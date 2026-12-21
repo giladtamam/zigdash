@@ -1789,15 +1789,18 @@ void main() {
       expect(find.byKey(const Key('remote-reconnect-hub')), findsOneWidget);
     });
 
-    testWidgets('a Home Assistant address is printed as it is, with no second port', (tester) async {
+    testWidgets('a Home Assistant home at home: through Home Assistant, its address as it is, '
+        'with no second port and no word of a broker', (tester) async {
       await _page(tester, home: ha(), prefs: seen);
-      expect(find.text('At home, straight to your broker at http://192.168.1.20:8123'), findsOneWidget);
+      expect(find.text('At home, through Home Assistant at http://192.168.1.20:8123'), findsOneWidget);
       expect(find.textContaining(':8123:'), findsNothing);
+      expect(find.textContaining('straight to your broker'), findsNothing);
     });
 
-    testWidgets('a page home keeps host and port', (tester) async {
+    testWidgets("a page home at home: through Zigbee2MQTT's page, host and port, no word of a broker", (tester) async {
       await _page(tester, home: page());
-      expect(find.text('At home, straight to your broker at 192.168.1.10:8080'), findsOneWidget);
+      expect(find.text("At home, through Zigbee2MQTT's page at 192.168.1.10:8080"), findsOneWidget);
+      expect(find.textContaining('straight to your broker'), findsNothing);
     });
 
     for (final (name, home, prefs) in [

@@ -1726,6 +1726,8 @@
   "haWhereOwnDomainHelp": "Adressen du åpner Home Assistant med borte, for eksempel ha.example.com. Med en Cloudflare-tunnel er det vertsnavnet du satte for Home Assistant i Cloudflare. Den virker overalt.",
   "remoteNowTitle": "Slik når denne telefonen hjemmet",
   "remoteNowHome": "Hjemme, rett til brokeren din på {address}",
+  "remoteNowHomePage": "At home, through Zigbee2MQTT's page at {address}",
+  "remoteNowHomeHa": "At home, through Home Assistant at {address}",
   "remoteNowOwn": "Borte, via din egen adresse {address}",
   "remoteNowRelay": "Borte, via ZigDash-reléet",
   "remoteNowOffline": "Ikke koblet til hjemmet ditt akkurat nå",
