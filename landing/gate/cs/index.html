@@ -73,7 +73,7 @@
   <li><strong>Zigbee relé s bezpotenciálovým kontaktem.</strong> Moje je "1 channel Zigbee/WiFi Tuya smart relay, dry contact NO/NC/COM" z AliExpressu, asi za $10. Prodává se ve verzi WiFi i Zigbee: vyber <strong>Zigbee</strong> (deska má modul ZT3L). Prodává se také pro různá napájecí napětí; já vzal verzi <strong>AC 85–250V</strong>.</li>
   <li><strong>Bezpotenciálový kontakt je to podstatné.</strong> Bezpotenciálový (suchý) kontakt je obyčejný spínač bez vlastního napětí: jen propojí COM s NO, přesně jako tlačítko ovladače. Relé, které na své svorky pouští napětí (typ určený ke spínání lampy), může poškodit vstup řídicí jednotky brány. Hledej "dry contact" a svorky označené <strong>COM</strong>, <strong>NO</strong> a <strong>NC</strong>.</li>
   <li><strong>Zigbee2MQTT hub doma</strong>, který na bránu dosáhne. Já už jeden měl (SMLIGHT SMHUB) pro zbytek domu. Pokud ho nemáš, podívej se na <a href="../../hubs/">Huby</a>.</li>
-  <li><strong>ZigDash</strong> v telefonu (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> nebo <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Otevírání brány doma je zdarma. Otevírání odkudkoli používá dálkové ovládání ZigDash Pro: jednorázový nákup, žádné předplatné.</li>
+  <li><strong>ZigDash</strong> v telefonu (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> nebo <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Otevírání brány doma je zdarma. Otevírání odkudkoli používá dálkové ovládání ZigDash Plus.</li>
 </ul>
 
 <figure><img src="../../assets/gate/zigbee-relay.jpg" alt="Deska Zigbee relé: napájecí svorky vlevo, Zigbee modul ZT3L uprostřed, relé a jeho svorky COM/NO/NC vpravo" loading="lazy" width="675" height="900"><figcaption>Zigbee relé vyndané z krabičky: napájení vlevo, Zigbee modul ZT3L, párovací tlačítko a bezpotenciálové svorky relé vpravo.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>Na nástěnce klepni na <strong>Přidat ze zařízení</strong> a vyber <strong>Brána</strong>.</li>
   <li>Klepni na dlaždici: relé sepne a brána se rozjede, stejně jako s ovladačem.</li>
   <li>Vstup pro otevření brány očekává krátké stisknutí, jako tlačítko ovladače; Spider standardně sepne kontakt na 2 sekundy. Mnoho relé s bezpotenciálovým kontaktem má <strong>pulzní režim</strong> (inching), který se sám zase vypne: pokud ho Zigbee2MQTT u tvého relé ukazuje, nastav asi 2 sekundy a každé klepnutí bude jedno stisknutí. Pokud ne, vypni dlaždici po sekundě či dvou znovu. Kontakt, který zůstane sepnutý, se může počítat jako dlouhé stisknutí, což u některých bran znamená zastavení, nebo že brána zůstane otevřená. Scény a automatizace relé jen zapnou, takže je pro bránu používej až se zapnutým pulzním režimem.</li>
-  <li><strong>Odkudkoli:</strong> se ZigDash Pro zapni dálkové ovládání a stejná dlaždice funguje i mimo domov, bez otevřeného portu na routeru a bez měsíčního poplatku. Pokrývá až pět telefonů; <strong>Sdílet s dalším telefonem</strong> přidá telefony rodiny jedním QR kódem.</li>
+  <li><strong>Odkudkoli:</strong> se ZigDash Plus zapni dálkové ovládání a stejná dlaždice funguje i mimo domov, bez otevřeného portu na routeru. Pokrývá až pět telefonů; <strong>Sdílet s dalším telefonem</strong> přidá telefony rodiny jedním QR kódem.</li>
 </ol>
 
 <h2 id="trade">Čeho se vzdáváš</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>Zigbee relé + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>Cena</th><td>Asi ₪770 nový (cena v obchodě), plus datová SIM</td><td>Asi ₪37 jednou; dálkové ovládání je jednorázový nákup ZigDash Pro</td></tr>
+    <tr><th>Cena</th><td>Asi ₪770 nový (cena v obchodě), plus datová SIM</td><td>Asi ₪37 jednou; dálkové ovládání je součástí ZigDash Plus</td></tr>
     <tr><th>Připojení</th><td>Vlastní 4G SIM a k tomu Bluetooth pro otevírání u brány: funguje, i když dům nemá internet</td><td>Tvůj Zigbee hub doma; mimo domov potřebuje domácí internet</td></tr>
     <tr><th>Způsoby otevření</th><td>Aplikace, telefonní hovor, automaticky při příjezdu, Apple CarPlay a Android Auto, Siri, Asistent Google, Apple Watch</td><td>Dlaždice v ZigDash; scény a automatizace také, jakmile relé pulzuje samo (krok 4)</td></tr>
     <tr><th>Kdo může otevírat</th><td>U Spider-50 až 50 uživatelů spravovaných v aplikaci PalGate, každý s přístupovým rozvrhem a volitelným omezením „jen zblízka“; otevírat mohou i telefonním hovorem</td><td>Telefony, se kterými sdílíš domácnost (vzdáleně až pět)</td></tr>

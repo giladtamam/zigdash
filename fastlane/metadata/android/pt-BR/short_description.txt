@@ -1,1 +1,1 @@
-Painel rápido do Zigbee2MQTT. Controle a casa de onde estiver, sem mensalidade.
+Painel rápido do Zigbee2MQTT. Controle a casa de onde estiver.

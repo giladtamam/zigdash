@@ -22,7 +22,7 @@ account except for People.
 
 The developer runs these servers: a small service on Cloudflare that
 passes support messages on and keeps the early-access list; the ZigDash
-relay, used only if you turn on **Remote control** (part of ZigDash Pro or
+relay, used only if you turn on **Remote control** (part of ZigDash Pro, ZigDash Plus or
 a founder's pass), which carries your home's data
 encrypted so the developer cannot read it (see
 [Remote control](#remote-control-from-31)); from 3.4.7 the usage-data
@@ -898,7 +898,7 @@ you turn it on:
   given with a founder's pass (Art. 6(1)(b) GDPR). It is shared with no
   one (an installer's warning, above, goes through Telegram); only the Google Play purchase check goes to Google, under Google's
   privacy policy.
-- **Fair use.** Remote control is included with Pro while the relay runs, for
+- **Fair use.** Remote control is included with Pro or Plus while the relay runs, for
   one Home, up to five phones and normal household use. It may change or end
   with notice.
 

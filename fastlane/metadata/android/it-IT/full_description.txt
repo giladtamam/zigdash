@@ -12,7 +12,7 @@ LA DASHBOARD SI COSTRUISCE DA SOLA
 • Stanze e scene, più riquadri MQTT personalizzati per tutto il resto del tuo broker.
 
 CRONOLOGIA
-• Temperature, consumi e porte nei giorni, registrati da ZigDash Engine sul tuo hub, anche a telefono spento. Oggi è gratis; 7 e 30 giorni sono in Pro, con 14 giorni di prova gratuita.
+• Temperature, consumi e porte nei giorni, registrati da ZigDash Engine sul tuo hub, anche a telefono spento. Oggi è gratis; 7 e 30 giorni sono in Plus.
 
 AUTOMAZIONI SUL TUO HUB
 • «Quando si apre la porta, accendi la luce del corridoio.» ZigDash Engine esegue le tue regole dentro Zigbee2MQTT, quindi funzionano a telefono spento e senza internet. Tre per casa sono gratis.
@@ -21,7 +21,7 @@ AVVISI
 • Una perdita d'acqua, fumo, una porta aperta o una batteria scarica: una notifica su ogni telefono della casa, anche con ZigDash chiuso, cifrata end-to-end dal tuo hub.
 
 TABLET A PARETE
-• Uno schermo a parete con orologio e blocco kiosk, gratis. Pro aggiunge letture sull'orologio, risveglio al movimento, orario notturno e allarmi.
+• Uno schermo a parete con orologio e blocco kiosk, gratis. Plus aggiunge letture sull'orologio, risveglio al movimento, orario notturno e allarmi.
 
 SENZA APRIRE L'APP
 • Widget nella schermata Home, riquadri delle Impostazioni rapide e i controlli dei dispositivi di Android.
@@ -30,7 +30,7 @@ BACKUP DELL'HUB
 • Ogni giorno una copia delle impostazioni di Zigbee2MQTT, della rete Zigbee e dei nomi dei dispositivi, salvata sul telefono, per rimettere in piedi un hub azzerato.
 
 CONTROLLO DA REMOTO
-• Controlla la casa da ovunque tramite il relay cifrato di ZigDash: un solo pagamento, nessun abbonamento, niente port forwarding né VPN. Le case collegate tramite Home Assistant funzionano fuori casa ovunque funzioni il tuo indirizzo di Home Assistant.
+• Controlla la casa da ovunque tramite il relay cifrato di ZigDash, con ZigDash Plus: niente port forwarding né VPN. Le case collegate tramite Home Assistant funzionano fuori casa ovunque funzioni il tuo indirizzo di Home Assistant.
 
 AIUTO NELL'APP
 • Un assistente risponde in italiano a domande su riquadri, dispositivi e automazioni, e una persona è a un tocco.
@@ -44,6 +44,6 @@ COSA TI SERVE
 • Zigbee2MQTT, in Home Assistant, su un hub SMLIGHT, un Raspberry Pi o in Docker. Automazioni e cronologia richiedono Zigbee2MQTT 2.4 o successivo.
 • ZHA (lo Zigbee integrato di Home Assistant) non è supportato.
 
-ZigDash Pro è un unico pagamento: cronologia di più giorni, automazioni illimitate, gli extra del tablet a parete e il controllo da remoto. Tutto ciò che oggi è gratis resta gratis.
+ZigDash Plus è un piano mensile o annuale con 7 giorni di prova gratuita: cronologia di più giorni, automazioni illimitate, gli extra del tablet a parete e il controllo da remoto. Tutto ciò che oggi è gratis resta gratis. Hai già acquistato Pro? Ti resta tutto.
 
 In italiano, ceco, ebraico, francese, inglese, norvegese, olandese, polacco, portoghese, russo, spagnolo, svedese e tedesco.

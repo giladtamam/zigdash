@@ -73,7 +73,7 @@
   <li><strong>A Zigbee dry-contact relay.</strong> Mine is a "1 channel Zigbee/WiFi Tuya smart relay, dry contact NO/NC/COM" from AliExpress, about $10. It's sold in WiFi and Zigbee versions: choose <strong>Zigbee</strong> (the board has a ZT3L module). It is also sold for different supply voltages; I took the <strong>AC 85–250V</strong> one.</li>
   <li><strong>Dry contact is the important part.</strong> A dry contact is a plain switch with no voltage of its own: it only connects COM to NO, exactly like the button of a remote. A relay that sends voltage out on its terminals (the kind made for switching a lamp) can damage the gate controller's input. Look for "dry contact" and terminals marked <strong>COM</strong>, <strong>NO</strong> and <strong>NC</strong>.</li>
   <li><strong>A Zigbee2MQTT hub at home</strong> that reaches the gate. I already had one (an SMLIGHT SMHUB) for the rest of the house. If you don't, see <a href="../hubs/">Hubs</a>.</li>
-  <li><strong>ZigDash</strong> on your phone (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> or <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Opening the gate at home is free. Opening it from anywhere uses ZigDash Pro's remote control: a one-time purchase, no subscription.</li>
+  <li><strong>ZigDash</strong> on your phone (<a href="https://play.google.com/store/apps/details?id=com.giladtamam.zigdash&amp;referrer=utm_source%3Dzigdash.app%26utm_medium%3Dsite%26utm_campaign%3Dgate">Google Play</a> or <a href="https://apps.apple.com/app/zigdash-for-zigbee2mqtt/id6829857829">App Store</a>). Opening the gate at home is free. Opening it from anywhere uses ZigDash Plus's remote control.</li>
 </ul>
 
 <figure><img src="../assets/gate/zigbee-relay.jpg" alt="The Zigbee relay board: power terminals on the left, the ZT3L Zigbee module in the middle, the relay and its COM/NO/NC terminals on the right" loading="lazy" width="675" height="900"><figcaption>The Zigbee relay out of its case: power in on the left, the ZT3L Zigbee module, the pairing button, and the relay's dry-contact terminals on the right.</figcaption></figure>
@@ -109,7 +109,7 @@
   <li>On your dashboard, tap <strong>Add from a device</strong> and pick <strong>Gate</strong>.</li>
   <li>Tap the tile: the relay closes and the gate starts moving, just as with the remote.</li>
   <li>The gate's open input expects a short press, like a remote button; the Spider closes its contact for 2 seconds by default. Many dry-contact relays have an <strong>inching</strong> mode that switches off again by itself: if Zigbee2MQTT shows one for your relay, set it to about 2 seconds, and every tap is one press. If not, tap the tile off again after a second or two. A contact left closed can count as a long press, which on some gates means stop or stay open. Scenes and automations only switch the relay on, so use them for the gate only once inching is on.</li>
-  <li><strong>From anywhere:</strong> with ZigDash Pro, turn on remote control and the same tile works away from home, without a port opened on your router and with no monthly fee. It covers up to five phones; <strong>Share with another phone</strong> adds the family's phones with one QR code.</li>
+  <li><strong>From anywhere:</strong> with ZigDash Plus, turn on remote control and the same tile works away from home, without a port opened on your router. It covers up to five phones; <strong>Share with another phone</strong> adds the family's phones with one QR code.</li>
 </ol>
 
 <h2 id="trade">What you give up</h2>
@@ -118,7 +118,7 @@
 <table class="even">
   <thead><tr><th></th><th>PalGate Spider</th><th>Zigbee relay + ZigDash</th></tr></thead>
   <tbody>
-    <tr><th>Cost</th><td>About ₪770 new (shop price), plus a data SIM</td><td>About ₪37 once; remote control is a one-time ZigDash Pro purchase</td></tr>
+    <tr><th>Cost</th><td>About ₪770 new (shop price), plus a data SIM</td><td>About ₪37 once; remote control is part of ZigDash Plus</td></tr>
     <tr><th>Connection</th><td>Its own 4G SIM, plus Bluetooth for opening near the gate: works when the house has no internet</td><td>Your Zigbee hub at home; away from home it needs the home internet</td></tr>
     <tr><th>Ways to open</th><td>App, phone call, automatically as you arrive, Apple CarPlay and Android Auto, Siri, Google Assistant, Apple Watch</td><td>A tile in ZigDash; scenes and automations too, once the relay pulses by itself (step 4)</td></tr>
     <tr><th>Who can open</th><td>Up to 50 users on the Spider-50, managed in the PalGate app, each with an access schedule and an optional “nearby only” limit; they can also open with a phone call</td><td>Phones you share the home with (up to five remotely)</td></tr>
