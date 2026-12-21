@@ -29,6 +29,8 @@ import 'package:zigdash/mqtt/mqtt_status.dart';
 import 'engine_test.dart' show FakeLink;
 import 'engine_view_connected_test.dart' show FakeHubManager, NoHomeRepo, externalJsOff;
 
+import '../stored_home.dart';
+
 const _id = 'home-1';
 
 Future<FakeLink> _pump(WidgetTester tester, EngineView view,
@@ -45,6 +47,7 @@ Future<FakeLink> _pump(WidgetTester tester, EngineView view,
   };
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      storedHome(),
       sharedPreferencesProvider.overrideWithValue(p),
       if (sink != null) analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
       engineViewProvider.overrideWith((ref, _) => Stream.value(view)),

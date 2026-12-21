@@ -89,8 +89,14 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // Before anything is watched: a page home gets one line and the way
-    // to its broker's details, not the set-up button.
+    // Before anything is watched. Not known yet which home this is (opened
+    // by a link before the homes are read): nothing is offered and nothing
+    // is subscribed.
+    if (pageNotKnown(ref, _id)) {
+      return Scaffold(appBar: AppBar(title: Text(l10n.alertsTitle)));
+    }
+    // A page home gets one line and the way to its broker's details, not
+    // the set-up button.
     if (!notPage(ref, _id)) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.alertsTitle)),

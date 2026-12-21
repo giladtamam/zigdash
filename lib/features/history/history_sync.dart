@@ -38,10 +38,12 @@ class _HistorySyncState extends ConsumerState<HistorySync> {
     final id = widget.connectionId;
     // Everything else is watched only once a recorder answers, so a Home
     // without one costs a single retained subscription.
-    ref.listenManual(historyRecorderOnlineProvider(id), (_, next) {
+    ref.listenManual(historyRecorderOnlineProvider(id), (_, next) async {
       // History stays off on a page home until it is read over the page
       // (docs/design/plus-all-z2m.md §2): nothing is kept in step there.
-      if (!notPageNow(ref, id)) return;
+      // Waited for: a recorder heard before the stored Home is read must
+      // not be skipped on a broker home.
+      if (!await notPageSettled(ref, id) || !mounted) return;
       if (next.valueOrNull == true && !_watching) {
         _watching = true;
         ref.listenManual(historyRetainedConfigProvider(id), (_, _) => _soon());
@@ -61,7 +63,7 @@ class _HistorySyncState extends ConsumerState<HistorySync> {
   Future<void> _sync() async {
     if (!mounted) return;
     final id = widget.connectionId;
-    if (!notPageNow(ref, id)) return;
+    if (!await notPageSettled(ref, id) || !mounted) return;
     final online = ref.read(historyRecorderOnlineProvider(id)).valueOrNull;
     if (online != true) return;
     final current = ref.read(historyRetainedConfigProvider(id)).valueOrNull;
