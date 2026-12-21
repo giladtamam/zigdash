@@ -36,6 +36,7 @@
 ## Remote control
 - Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address they already have, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Pro).
 - The relay: **Turn on remote control** at home. **Your hub is connected to the relay** is the good status (else **Reconnect the hub** at home). **Add a phone** shows a code to scan at home; **Save a key backup** with a passphrase moves it to a new phone. Away, the chip reads **Connected · Away via ZigDash**. A Home Assistant home works away whenever its Home Assistant address does, no relay needed.
+- From 3.20 (Android), homes on Zigbee2MQTT's page or Home Assistant also get automations, History and the relay: at home, Automations › **Update**. Alerts, People and Chat still need the broker.
 
 ## Wall tablet and kiosk
 - ⋯ › **Wall display**: **Keep the screen on and hide the bars**, **Fullscreen**, **When no one touches it** (**Dimmed**, **Clock**, **Black** or **Readings**), **Wake on motion**, **Alarms take over the screen**, **Night**, **Record history on this device**, **Kiosk lock** (optional 4-digit **PIN**, **Also pin ZigDash on Android**). Readings on the clock, wake on motion, night and alarms are Pro.
