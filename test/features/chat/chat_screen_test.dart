@@ -261,7 +261,7 @@ void main() {
       final box = ProviderContainer(overrides: [
         sharedPreferencesProvider.overrideWithValue(p),
         chatOfferedProvider.overrideWithValue(true),
-        remoteFitsProvider.overrideWith((ref, _) => true),
+        peopleFitsProvider.overrideWith((ref, _) => true),
         proStatusProvider.overrideWithValue(ProStatus.unlocked),
         remoteHomeProvider.overrideWith((ref, _) async => relayLogin),
         engineViewProvider.overrideWith((ref, _) => Stream.value(EngineView(phase: phase))),
@@ -284,7 +284,7 @@ void main() {
       final box = ProviderContainer(overrides: [
         sharedPreferencesProvider.overrideWithValue(p),
         chatOfferedProvider.overrideWithValue(true),
-        remoteFitsProvider.overrideWith((ref, _) => true),
+        peopleFitsProvider.overrideWith((ref, _) => true),
         // By default Play billing isn't available on this phone.
         proStatusProvider.overrideWithValue(pro),
         remoteHomeProvider.overrideWith((ref, _) async => relayLogin),
@@ -535,7 +535,7 @@ void main() {
       final c = ProviderContainer(overrides: [
         sharedPreferencesProvider.overrideWithValue(await SharedPreferences.getInstance()),
         chatOfferedProvider.overrideWithValue(true),
-        remoteFitsProvider.overrideWith((ref, _) => true),
+        peopleFitsProvider.overrideWith((ref, _) => true),
         proStatusProvider.overrideWithValue(pro),
         remoteHomeProvider.overrideWith((ref, _) async => relayLogin),
         founderStatusProvider.overrideWith((ref, _) async => status),

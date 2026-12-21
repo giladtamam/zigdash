@@ -613,6 +613,22 @@ bool remoteFits(Connection home) =>
     !isDemoConnection(home.host) &&
     transportOf(home.transport) == ConnectionTransport.mqtt;
 
+/// Whether People, gates' sharing and Chat can work for [home]: a real home
+/// connected to its own broker (docs/design/plus-all-z2m.md, Scope). They
+/// stay there when remote control reaches the other homes.
+bool peopleFits(Connection home) =>
+    !isDemoConnection(home.host) &&
+    transportOf(home.transport) == ConnectionTransport.mqtt;
+
+/// [peopleFits] for a stored home; false while it loads or when it's gone.
+final peopleFitsProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  connectionId,
+) {
+  final home = ref.watch(connectionByIdProvider(connectionId)).valueOrNull;
+  return home != null && peopleFits(home);
+});
+
 /// [remoteFits] for a stored home; false while it loads or when it's gone.
 final remoteFitsProvider = Provider.autoDispose.family<bool, String>((
   ref,

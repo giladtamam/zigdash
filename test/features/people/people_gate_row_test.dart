@@ -78,7 +78,7 @@ void main() {
     final c = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       remoteSoldForProvider.overrideWith((ref, _) => sold),
-      remoteFitsProvider.overrideWith((ref, _) => fits),
+      peopleFitsProvider.overrideWith((ref, _) => fits),
       founderStatusProvider.overrideWith((ref, _) => statusRead?.call() ?? Future.value(status)),
       remoteHomeProvider.overrideWith((ref, _) => noLogin ? Future.value(null) : login?.call() ?? Future.value(_login)),
       mqttManagerProvider.overrideWith((ref, _) async => hub),

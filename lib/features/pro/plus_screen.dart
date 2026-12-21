@@ -11,7 +11,7 @@ import '../../remote/plan_keeper.dart' show planLookSoonAll;
 import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import '../settings/screens/settings_screen.dart' show privacyPolicyUrl;
 import 'pro.dart';
-import 'pro_screen.dart' show proRemoteLineProvider;
+import 'pro_screen.dart' show proPeopleLineProvider, proRemoteLineProvider;
 import 'pro_trial.dart';
 import 'pro_trial_card.dart' show proTrialDaysLeftText;
 
@@ -284,7 +284,8 @@ class _PlusScreenState extends ConsumerState<PlusScreen>
             Text(l10n.proWhatYouGet, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             if (remote) item(Icons.public, l10n.plusGetRemote),
-            if (remote) item(Icons.chat_bubble_outline, l10n.plusGetChat),
+            if (ref.watch(proPeopleLineProvider))
+              item(Icons.chat_bubble_outline, l10n.plusGetChat),
             item(Icons.bolt_outlined, l10n.proGetAutomations),
             item(Icons.show_chart, l10n.proGetHistory),
             item(Icons.tablet_outlined, l10n.proGetWall),

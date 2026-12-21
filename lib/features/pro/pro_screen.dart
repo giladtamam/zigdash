@@ -5,7 +5,7 @@ import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../data/repositories/connection_repo.dart';
 import '../../l10n/app_localizations.dart';
-import '../../remote/remote_setup.dart' show remoteFits;
+import '../../remote/remote_setup.dart' show peopleFits, remoteFits;
 import '../onboarding/demo_service.dart' show isDemoConnection;
 import 'plus_screen.dart';
 import 'pro.dart';
@@ -41,6 +41,16 @@ final proRemoteLineProvider = Provider.autoDispose<bool>((ref) {
   if (homes == null) return true;
   final real = homes.where((h) => !isDemoConnection(h.host));
   return real.isEmpty || real.any(remoteFits);
+});
+
+/// Whether the Plus screen may promise Chat on this phone: as
+/// [proRemoteLineProvider], by People's rule ([peopleFits]), since Chat
+/// stays with homes on their own broker.
+final proPeopleLineProvider = Provider.autoDispose<bool>((ref) {
+  final homes = ref.watch(connectionsStreamProvider).valueOrNull;
+  if (homes == null) return true;
+  final real = homes.where((h) => !isDemoConnection(h.host));
+  return real.isEmpty || real.any(peopleFits);
 });
 
 /// What Pro adds, what stays free, and why it exists: ZigDash is open

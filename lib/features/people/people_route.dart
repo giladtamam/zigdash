@@ -15,7 +15,7 @@ import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../remote/founder.dart';
 import '../../remote/founder_ui.dart' show PlanEndedLine;
 import '../../remote/remote_home.dart';
-import '../../remote/remote_setup.dart' show remoteFits, remoteSoldProvider;
+import '../../remote/remote_setup.dart' show peopleFits, remoteSoldProvider;
 import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import 'people_account.dart' show peopleSessionProvider;
 import 'people_flow.dart';
@@ -177,7 +177,7 @@ class _PeopleRoutePageState extends ConsumerState<PeopleRoutePage> {
         ? founder
         : null;
     _noLogin = login == null;
-    return remoteFits(home) && sold && login != null && !gone;
+    return peopleFits(home) && sold && login != null && !gone;
   }
 
   /// The Home's status as [founderStatusProvider] gives it: the kept one,

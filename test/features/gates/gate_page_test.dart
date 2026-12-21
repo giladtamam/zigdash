@@ -60,7 +60,7 @@ import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/remote_home.dart';
 import 'package:zigdash/remote/remote_setup.dart'
-    show RemoteSetup, remoteFitsProvider, remoteHomeProvider, remoteSetupProvider;
+    show RemoteSetup, peopleFitsProvider, remoteHomeProvider, remoteSetupProvider;
 
 import 'fake_hub.dart';
 
@@ -2321,7 +2321,7 @@ void main() {
       await prefs.setBool(peopleOnKey('c1'), true);
       await show(tester, _gates(), extra: [
         remoteSoldForProvider.overrideWith((ref, _) => true),
-        remoteFitsProvider.overrideWith((ref, _) => true),
+        peopleFitsProvider.overrideWith((ref, _) => true),
         remoteHomeProvider.overrideWith((ref, _) async => _remoteLogin),
         peopleClientProvider.overrideWithValue(client),
         peopleHomesProvider.overrideWith(() => _KeptHomes(const [PeopleHome(home: 'h1', role: 'owner')])),
@@ -2538,7 +2538,7 @@ void main() {
             founderNowProvider.overrideWithValue(() => now),
             remoteSetupProvider.overrideWithValue(relay),
             remoteSoldForProvider.overrideWith((ref, _) => true),
-            remoteFitsProvider.overrideWith((ref, _) => true),
+            peopleFitsProvider.overrideWith((ref, _) => true),
           ],
         );
         await settle(tester);
@@ -2571,7 +2571,7 @@ void main() {
             founderNowProvider.overrideWithValue(() => now),
             remoteSetupProvider.overrideWithValue(relay),
             remoteSoldForProvider.overrideWith((ref, _) => true),
-            remoteFitsProvider.overrideWith((ref, _) => true),
+            peopleFitsProvider.overrideWith((ref, _) => true),
           ],
         );
         await settle(tester);
@@ -2613,7 +2613,7 @@ void main() {
           overrides: [
             ..._overrides(gates: _gates(), prefs: prefs, hub: hub, now: () => now, brokerOpen: true),
             remoteSoldForProvider.overrideWith((ref, _) => true),
-            remoteFitsProvider.overrideWith((ref, _) => true),
+            peopleFitsProvider.overrideWith((ref, _) => true),
             remoteHomeProvider.overrideWith((ref, _) async => _remoteLogin),
             peopleClientProvider.overrideWithValue(client),
             peopleHomesProvider.overrideWith(() => _KeptHomes(homes)),
