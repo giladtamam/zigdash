@@ -74,6 +74,22 @@ class FakeZ2mPage {
   /// as live frames.
   Duration keptRowsTake = Duration.zero;
 
+  /// Every History get the Engine took, in order: its day topics.
+  final gets = <List<String>>[];
+
+  /// How long a get holds its broker connection before it ends (on a real
+  /// hub 300 ms after the last record, 1.5 s when a day has none). Zero:
+  /// within the same turn. Two run at a time, 16 more wait, as on the hub.
+  Duration getTakes = Duration.zero;
+
+  /// A get ends (false: its records come and then nothing, not even `err`).
+  bool getEnds = true;
+
+  /// Says which gets lose their broker connection after their records:
+  /// they end in `err: broker`. Asked with the get's place (0 is the
+  /// first) and its topics.
+  bool Function(int nth, List<String> topics)? getFails;
+
   /// Saved extensions, by name.
   final extensions = <String, String>{};
 
@@ -430,6 +446,8 @@ class FakeEngine {
     }
     _timers.clear();
     if (historyActive) _live('zigdash/history/bridge/state', 'offline');
+    _getsRunning = 0;
+    _getsWaiting.clear();
     _page.broker.remove(_state);
     _live(_state, '');
     _running = false;
@@ -634,11 +652,42 @@ class FakeEngine {
     if (topics is! List || topics.isEmpty) return answer({'err': 'frame'});
     if (topics.length > _getMax) return answer({'err': 'size'});
     if (topics.any((t) => t is! String || !_dayTopic.hasMatch(t))) return answer({'err': 'topic'});
-    if (!_page.brokerUp) return answer({'err': 'broker'});
-    for (final t in topics.cast<String>().toSet()) {
-      final record = _page.broker[t];
-      if (record != null && answersOk) _out({'t': t, 'p': record, 'r': true, 'id': id});
+    final want = topics.cast<String>().toSet().toList();
+    void run() {
+      final nth = _page.gets.length;
+      _page.gets.add(want);
+      _getsRunning++;
+      void end() {
+        if (!_running) return;
+        _getsRunning--;
+        if (!_page.brokerUp) {
+          answer({'err': 'broker'});
+        } else {
+          for (final t in want) {
+            final record = _page.broker[t];
+            if (record != null && answersOk) _out({'t': t, 'p': record, 'r': true, 'id': id});
+          }
+          if (_page.getFails?.call(nth, want) ?? false) {
+            answer({'err': 'broker'});
+          } else if (_page.getEnds) {
+            answer({'done': 1});
+          }
+        }
+        if (_getsWaiting.isNotEmpty && _getsRunning < 2) _getsWaiting.removeAt(0)();
+      }
+
+      if (_page.getTakes == Duration.zero) {
+        end();
+      } else {
+        _timers.add(Timer(_page.getTakes, end));
+      }
     }
-    answer({'done': 1});
+
+    if (_getsRunning < 2) return run();
+    if (_getsWaiting.length >= 16) return answer({'err': 'broker'});
+    _getsWaiting.add(run);
   }
+
+  var _getsRunning = 0;
+  final _getsWaiting = <void Function()>[];
 }
