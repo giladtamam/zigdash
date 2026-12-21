@@ -10,6 +10,7 @@ import 'broker_config.dart';
 import 'client_factory.dart';
 import 'endpoint.dart';
 import 'connection_failure.dart';
+import 'home_address.dart';
 import 'hub_clock.dart';
 import 'mqtt_status.dart';
 import 'net_switch.dart';
@@ -170,7 +171,9 @@ class MqttManager {
     final probe = _homeProbe;
     if (probe == null) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
-    if (!await probe(config.host, config.port)) return;
+    // A Home Assistant address that doesn't parse is never probed.
+    final at = homeTcpAddress(config);
+    if (at == null || !await probe(at.host, at.port)) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
     _log('home answers: leaving the relay');
     _dropDeadConnection();
@@ -718,8 +721,9 @@ class MqttManager {
       } else {
         var tcpUp = false;
         final probe = _homeProbe;
-        if (probe != null) {
-          unawaited(probe(config.host, config.port).then((up) => tcpUp = up));
+        final at = homeTcpAddress(config);
+        if (probe != null && at != null) {
+          unawaited(probe(at.host, at.port).then((up) => tcpUp = up));
         }
         gate = Timer(const Duration(milliseconds: relayGateMs), () {
           if (!tcpUp) startRelay();
@@ -1065,8 +1069,11 @@ class MqttManager {
       final silence = tapSilence;
       if (silence == null) {
         // The keep-alive rule. A Zigbee2MQTT page has no keep-alive, so
-        // its silence says nothing about the socket.
-        if (config.viaZ2mPage || !_isStale()) return true;
+        // its silence says nothing about the socket; through the relay a
+        // page home is checked like any other.
+        final page =
+            config.viaZ2mPage && activeEndpoint != MqttEndpoint.relay;
+        if (page || !_isStale()) return true;
       } else if (!_isStale(silence)) {
         return true;
       } else if (_canProbe) {

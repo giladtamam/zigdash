@@ -42,14 +42,16 @@ const int loginConnectTimeoutMs = 12000;
 const forceRelay = bool.fromEnvironment('ZIGDASH_FORCE_RELAY');
 
 List<MqttCandidate> endpointCandidates(BrokerConfig config) {
-  if (forceRelay && config.relay != null && !config.notBroker) {
+  if (forceRelay && config.relay != null) {
     return [(kind: MqttEndpoint.relay, host: relayCandidateHost, timeoutMs: relayConnectTimeoutMs)];
   }
   final remote = config.remoteHost?.trim();
   final standard = config.viaHomeAssistant
       ? homeAssistantConnectTimeoutMs
       : standardConnectTimeoutMs;
-  final relay = config.relay != null && !config.notBroker
+  // Every home with a relay login (plus-all-z2m.md §3): its broker, Home
+  // Assistant or Zigbee2MQTT's page first, the relay after.
+  final relay = config.relay != null
       ? [(kind: MqttEndpoint.relay, host: relayCandidateHost, timeoutMs: relayConnectTimeoutMs)]
       : const <MqttCandidate>[];
   if ((remote == null || remote.isEmpty) && relay.isEmpty) {

@@ -116,11 +116,15 @@ class _Relay extends RemoteSetup {
   }
 
   @override
-  Future<void> turnOff(String connectionId, {bool everywhere = true}) async {
+  Future<bool> turnOff(String connectionId, {bool everywhere = true}) async {
     calls.add('turnOff everywhere=$everywhere');
     login = null;
     founder = null;
+    return hubTold;
   }
+
+  /// Whether the hub took the off.
+  bool hubTold = true;
 }
 
 /// The verifier's People routes, as remote off uses them.
@@ -1101,10 +1105,11 @@ void main() {
     expect(sink.sent, ['remote {step: opened, pro: yes, open: door/unfit}']);
   });
 
-  testWidgets('a Zigbee2MQTT-page home gets its own words', (tester) async {
-    await _page(tester, home: _home(transport: ConnectionTransport.z2mPage));
-    expect(find.textContaining("Zigbee2MQTT's own page"), findsOneWidget);
-    expect(find.textContaining('Home Assistant'), findsNothing);
+  // plus-all-z2m.md §3: remote control fits a page home.
+  testWidgets('a Zigbee2MQTT-page home is offered remote control', (tester) async {
+    await _page(tester, pro: ProStatus.unlocked, home: _home(transport: ConnectionTransport.z2mPage));
+    expect(find.byKey(const Key('remote-unfit')), findsNothing);
+    expect(find.byKey(const Key('remote-on')), findsOneWidget);
   });
 
   testWidgets('a home that got in before the fix keeps the way out', (

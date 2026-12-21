@@ -2937,5 +2937,11 @@
   "alertsNeedBroker": "Alerts need your MQTT broker",
   "@alertsNeedBroker": {"description": "A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2)."},
   "historyNeedsBroker": "History needs your MQTT broker",
-  "@historyNeedsBroker": {"description": "A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2)."}
+  "@historyNeedsBroker": {"description": "A home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 2)."},
+  "remoteHubNotReached": "Couldn't reach the hub. Tap Reconnect hub.",
+  "@remoteHubNotReached": {"description": "Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3)."},
+  "remoteOnAtHome": "Turn Remote on at home",
+  "@remoteOnAtHome": {"description": "Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3)."},
+  "remoteOffHubLater": "The hub will stop by itself",
+  "@remoteOffHubLater": {"description": "Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3)."}
 }

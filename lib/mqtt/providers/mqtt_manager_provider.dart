@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database/tables/connections.dart';
 
@@ -13,7 +15,10 @@ import '../client_factory.dart' show probeHome;
 import '../mqtt_manager.dart';
 import '../mqtt_status.dart';
 import '../net_switch.dart';
+import '../../engine/engine_status.dart' show HubInfo;
+import '../../features/scenes/scenes_providers.dart' show homeBaseTopicFrom;
 import '../../remote/remote_home.dart';
+import '../../remote/z2m_seen.dart';
 
 /// Tracks every live [MqttManager] so app-lifecycle code can act on all of them
 /// at once — to force an immediate reconnect when the app returns to the
@@ -141,8 +146,55 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
   // demo has no broker: it stays offline, quietly, without a status line.
   if (!isDemoConnection(conn.host)) manager.connect();
 
+  // A Home Assistant home from before the flag (plus-all-z2m.md §3). Read,
+  // never watched: a watch would rebuild this manager, and reconnect, the
+  // moment the flag is set.
+  if (manager.config.viaHomeAssistant &&
+      !ref.read(haZ2mSeenProvider.notifier).has(connectionId)) {
+    _watchForZ2m(ref, manager, connectionId);
+  }
+
   return manager;
 });
+
+/// Where Zigbee2MQTT's own base topic is not known.
+const _defaultBase = 'zigbee2mqtt';
+
+/// Marks a Home Assistant home as one with Zigbee2MQTT at the first
+/// `bridge/info` that is Zigbee2MQTT's: asked once, on the home's first
+/// connection that is not the relay's, and dropped on the hit and with the
+/// manager. A cleared (empty) payload, or a value saved from an earlier
+/// session, doesn't count.
+void _watchForZ2m(Ref ref, MqttManager manager, String connectionId) {
+  StreamSubscription<MqttStatus>? status;
+  StreamSubscription<MqttRxMessage>? info;
+  var asked = false;
+  var over = false;
+  void stop() {
+    over = true;
+    status?.cancel();
+    info?.cancel();
+  }
+
+  ref.onDispose(stop);
+  status = manager.status$.listen((s) async {
+    if (over || asked || s != MqttStatus.connected) return;
+    if (manager.activeEndpoint == MqttEndpoint.relay) return;
+    asked = true;
+    // Older homes keep a custom base topic on their first dashboard.
+    final base =
+        await homeBaseTopicFrom(ref.read, connectionId) ?? _defaultBase;
+    if (over) return;
+    info = manager.subscribe('$base/bridge/info').listen((m) {
+      if (over || m.connectionGeneration < 0 || m.payload.isEmpty) return;
+      if (manager.activeEndpoint == MqttEndpoint.relay) return;
+      final hub = HubInfo.decode(m.payload);
+      if (hub == null || hub.version.isEmpty) return;
+      stop();
+      unawaited(ref.read(haZ2mSeenProvider.notifier).add(connectionId));
+    });
+  });
+}
 
 /// Live status stream for a given connection. While the manager future is
 /// resolving, yields `connecting`.

@@ -5,6 +5,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/features/pro/pro.dart' show proStore;
 import 'package:mqtt_client/mqtt_client.dart' as mc;
+import 'package:zigdash/data/database/tables/connections.dart';
+import 'package:zigdash/mqtt/broker_config.dart';
+import 'package:zigdash/mqtt/page_door.dart';
 import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/remote/remote_home.dart';
@@ -28,6 +31,13 @@ class _Mgr implements MqttManager {
     log.add('hub');
     published.add((topic, payload));
   }
+
+  @override
+  BrokerConfig get config =>
+      const BrokerConfig(id: 'c1', host: '192.168.1.10', port: 1883, protocol: MqttProtocol.tcp);
+
+  @override
+  PageDoorLink? get pageDoor => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
