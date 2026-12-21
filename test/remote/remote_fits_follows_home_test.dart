@@ -49,8 +49,53 @@ void main() {
     await c.read(connectionByIdProvider(id).future);
     await pumpEventQueue();
     expect(c.read(remoteFitsProvider(id)), isTrue);
-    // Never back to "does not fit" while it re-reads.
-    expect(fits.last, isTrue);
+
+    // Read again while it fits (a rename): never back to "does not fit".
+    await repo.update(
+      id: id, name: 'Renamed', host: '192.168.1.5', port: 1883,
+      protocol: MqttProtocol.tcp, transport: ConnectionTransport.mqtt,
+    );
+    await pumpEventQueue();
+    expect((await c.read(connectionByIdProvider(id).future))?.name, 'Renamed');
+    await pumpEventQueue();
+    expect(fits, [false, true]);
+  });
+
+  test("another home's change does not read this home again", () async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = ConnectionRepo(ConnectionDao(db), _MemSecure());
+    final c = ProviderContainer(overrides: [connectionRepoProvider.overrideWithValue(repo)]);
+    addTearDown(c.dispose);
+    final mine = await repo.create(name: 'Mine', host: '192.168.1.5', port: 1883, protocol: MqttProtocol.tcp);
+    final other = await repo.create(name: 'Other', host: '192.168.1.6', port: 1883, protocol: MqttProtocol.tcp);
+    await c.read(connectionsStreamProvider.future);
+    var states = 0;
+    c.listen(connectionByIdProvider(mine), (_, __) => states++, fireImmediately: true);
+    await c.read(connectionByIdProvider(mine).future);
+    await pumpEventQueue();
+    final before = states;
+    await repo.update(id: other, name: 'Other 2', host: '192.168.1.6', port: 1883, protocol: MqttProtocol.tcp);
+    await pumpEventQueue();
+    expect((await c.read(connectionByIdProvider(other).future))?.name, 'Other 2');
+    expect(states, before);
+  });
+
+  test('a deleted home is gone at once', () async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = ConnectionRepo(ConnectionDao(db), _MemSecure());
+    final c = ProviderContainer(overrides: [connectionRepoProvider.overrideWithValue(repo)]);
+    addTearDown(c.dispose);
+    final id = await repo.create(name: 'Mine', host: '192.168.1.5', port: 1883, protocol: MqttProtocol.tcp);
+    c.listen(remoteFitsProvider(id), (_, __) {});
+    await c.read(connectionByIdProvider(id).future);
+    await pumpEventQueue();
+    expect(c.read(remoteFitsProvider(id)), isTrue);
+    await repo.delete(id);
+    await pumpEventQueue();
+    expect(await c.read(connectionByIdProvider(id).future), isNull);
+    expect(c.read(remoteFitsProvider(id)), isFalse);
   });
 
   test('a home asked for before it is stored is found once it is', () async {

@@ -174,14 +174,24 @@ final connectionsStreamProvider = StreamProvider<List<Connection>>((ref) {
   return ref.watch(connectionRepoProvider).watchAll();
 });
 
-/// One stored home. Read again whenever the stored homes change: an edited
-/// home (its address, or broker instead of Zigbee2MQTT's page) used to stay
-/// as it was first read until ZigDash restarted, and so did everything that
-/// follows its connection type, the remote door among them.
+/// One stored home, following the stored homes: an edited home (its address,
+/// or broker instead of Zigbee2MQTT's page) used to stay as it was first read
+/// until ZigDash restarted, and so did everything that follows its connection
+/// type, the remote door among them. Only this home's own row is watched, so
+/// another home's change rebuilds nothing here; before the list has it (or
+/// where a test's list never comes) the row is read once.
 final connectionByIdProvider = FutureProvider.family<Connection?, String>((
   ref,
   id,
 ) {
-  ref.watch(connectionsStreamProvider);
+  final listed = ref.watch(
+    connectionsStreamProvider.select((all) {
+      for (final c in all.valueOrNull ?? const <Connection>[]) {
+        if (c.id == id) return c;
+      }
+      return null;
+    }),
+  );
+  if (listed != null) return listed;
   return ref.watch(connectionRepoProvider).getById(id);
 });

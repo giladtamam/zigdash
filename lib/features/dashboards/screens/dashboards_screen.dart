@@ -73,10 +73,10 @@ class DashboardsScreen extends ConsumerWidget {
       );
     }
 
-    final connectionName = connectionAsync.maybeWhen(
-      data: (c) => c?.name ?? 'Connection',
-      orElse: () => '…',
-    );
+    // The name it has stays while the home is read again.
+    final connectionName = connectionAsync.hasValue
+        ? (connectionAsync.valueOrNull?.name ?? 'Connection')
+        : '…';
 
     return dashboardsAsync.when(
       loading: () => Scaffold(
