@@ -42,8 +42,7 @@ reinterpreted, and it stops being sold:
 - Play: deactivated the day the new Android version is at 100%. Old builds then
   find no product and hide Pro (`ProStatus.unavailable`), as they do today.
 - App Store: stays on sale until the iOS version with Plus ships (stage 5).
-  Buyers until then are owners. Accepted: iOS sold 0 Pro in the 30 days read
-  on 2026-12-06.
+  Buyers until then are owners. Accepted.
 - An old Android build can sell `zigdash_pro` until the deactivation. Accepted:
   those buyers are owners too.
 
