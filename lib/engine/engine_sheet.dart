@@ -8,6 +8,9 @@ import '../core/analytics/analytics.dart';
 import '../core/l10n/l10n_ext.dart';
 import '../features/history/history_setup_flow.dart' show allowEngineAndRestart, installEngineOn;
 import '../features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
+import '../mqtt/mqtt_manager.dart';
+import '../mqtt/page_door.dart';
+import '../mqtt/providers/mqtt_manager_provider.dart';
 import 'automation.dart';
 import 'automations_repo.dart';
 import 'engine_installer.dart';
@@ -50,11 +53,17 @@ enum EngineSheetKind {
 
   /// The hub didn't say: Save only.
   noAnswer,
+
+  /// A page home whose Engine doesn't answer on the page even after an
+  /// update: its broker's details come first.
+  needsBroker,
 }
 
 /// Never away: the editor isn't reachable there ([engineAwayWithoutEngine]).
 EngineSheetKind engineSheetKind(EngineView? view) => switch (view?.phase) {
-      HubEnginePhase.notInstalled => EngineSheetKind.install,
+      // An Engine from before the page door: saving updates it.
+      HubEnginePhase.notInstalled || HubEnginePhase.needsUpdate => EngineSheetKind.install,
+      HubEnginePhase.needsBroker => EngineSheetKind.needsBroker,
       HubEnginePhase.needsConsent => view!.declined ? EngineSheetKind.declined : EngineSheetKind.consent,
       HubEnginePhase.tooOld => EngineSheetKind.tooOld,
       _ => EngineSheetKind.noAnswer,
@@ -201,12 +210,69 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
     if (mounted) Navigator.of(context).pop(EngineSaveResult(saved: ok, running: false));
   }
 
+  /// The Home's connection, when it is Zigbee2MQTT's page.
+  MqttManager? get _pageMgr {
+    final mgr = ref.read(mqttManagerProvider(widget.connectionId)).valueOrNull;
+    return mgr != null && mgr.config.viaZ2mPage ? mgr : null;
+  }
+
+  /// On a page home nothing is kept before the Engine has it
+  /// (docs/design/plus-all-z2m.md §2b): the order is install or update,
+  /// the door open, then the save, which counts only on the Engine's ok.
+  bool get _page => widget.rule != null && _pageMgr != null;
+
+  /// The rule is saved; on a page home false until the door answered ok.
+  bool _saved = false;
+
+  /// Every exit before the save: nothing was saved, so no result, and the
+  /// editor stays open with what was built.
+  void _closeUnsaved() => Navigator.of(context).pop();
+
+  /// After the install on a page home: the door open, then the save.
+  Future<void> _saveThroughDoor() async {
+    final l10n = context.l10n;
+    final repo = _repo;
+    final door = _pageMgr?.pageDoor;
+    // No page socket: it closed under the install.
+    final state = door == null ? null : await pageDoorSettled(door);
+    if (!mounted) return;
+    if (state != PageDoorState.open) {
+      setState(() {
+        _stage = _Stage.failed;
+        _error = state == null ? l10n.engineInstallNoAnswer : l10n.engineNeedsBrokerTitle;
+      });
+      return;
+    }
+    final ok = await repo.save(widget.connectionId, widget.rule!);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _stage = _Stage.failed;
+        _error = l10n.autoErrNotConnected;
+      });
+      return;
+    }
+    _saved = true;
+    widget.onSaved?.call();
+    Navigator.of(context).pop(const EngineSaveResult(saved: true, running: true));
+  }
+
   Future<void> _installTapped() async {
     if (widget.rule == null) {
       if (await _applySwitches() && mounted) Navigator.of(context).pop(true);
       return;
     }
     _track(EngineStep.installTapped);
+    if (_page) {
+      // The switches for rules already on the hub are skipped: they can't
+      // be read before the door exists, and start with the Engine anyway.
+      if (_kind == EngineSheetKind.consent) {
+        setState(() => _stage = _Stage.consent);
+        return;
+      }
+      await _install();
+      return;
+    }
     final repo = _repo;
     setState(() => _stage = _Stage.installing);
     if (!await _applySwitches()) return;
@@ -233,6 +299,7 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
     }
     if (!mounted) return;
     if (answer == HubAnswer.ok) {
+      if (_page) return _saveThroughDoor();
       Navigator.of(context).pop(const EngineSaveResult(saved: true, running: true));
       return;
     }
@@ -270,6 +337,7 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
     await setEngineDeclined(ref.read(sharedPreferencesProvider), widget.connectionId, true);
     if (!mounted) return;
     ref.invalidate(engineViewProvider(widget.connectionId));
+    if (_page) return _closeUnsaved();
     Navigator.of(context).pop(const EngineSaveResult(saved: true, running: false));
   }
 
@@ -279,6 +347,13 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
     final theme = Theme.of(context);
     final working = _stage == _Stage.restarting || _stage == _Stage.installing;
     final saving = widget.rule != null;
+    final page = _page;
+    // On a page home, where the sheet can't go on: one button, Close.
+    Widget close() => FilledButton(
+          key: const Key('engine-sheet-close'),
+          onPressed: _closeUnsaved,
+          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+        );
 
     final List<Widget> children;
     switch (_stage) {
@@ -295,6 +370,10 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
       case _Stage.failed:
         children = [
           Text(_error ?? l10n.engineInstallNoAnswer, style: TextStyle(color: theme.colorScheme.error)),
+          if (page && !_saved) ...[
+            const SizedBox(height: 16),
+            close(),
+          ] else ...[
           const SizedBox(height: 8),
           Text(l10n.engineSheetSavedNotRunning),
           const SizedBox(height: 16),
@@ -303,6 +382,7 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
             onPressed: () => Navigator.of(context).pop(const EngineSaveResult(saved: true, running: false)),
             child: Text(MaterialLocalizations.of(context).okButtonLabel),
           ),
+          ],
         ];
       case _Stage.consent:
         children = [
@@ -341,35 +421,51 @@ class _EngineSheetState extends ConsumerState<EngineSheet> {
                 onPressed: _installTapped,
                 child: Text(saving ? l10n.engineSheetInstallSave : l10n.engineInstall),
               ),
-              TextButton(
-                key: const Key('engine-sheet-save'),
-                onPressed: saving ? _saveOnly : () => Navigator.of(context).pop(false),
-                child: Text(saving ? l10n.engineSheetSaveOnly : l10n.engineConsentNo),
-              ),
+              // "Save only" needs somewhere to keep the rule: not a page.
+              if (!page)
+                TextButton(
+                  key: const Key('engine-sheet-save'),
+                  onPressed: saving ? _saveOnly : () => Navigator.of(context).pop(false),
+                  child: Text(saving ? l10n.engineSheetSaveOnly : l10n.engineConsentNo),
+                ),
             ],
           EngineSheetKind.tooOld => [
               Text(l10n.engineTooOldTitle, style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               Text(l10n.engineTooOldBody(_z2m ?? '?')),
               const SizedBox(height: 16),
-              FilledButton(
-                  key: const Key('engine-sheet-save'), onPressed: _saveOnly, child: Text(l10n.engineSheetSaveOnly)),
+              if (page)
+                close()
+              else
+                FilledButton(
+                    key: const Key('engine-sheet-save'), onPressed: _saveOnly, child: Text(l10n.engineSheetSaveOnly)),
             ],
           EngineSheetKind.declined => [
               Text(l10n.engineDeclinedTitle, style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               Text(l10n.engineDeclinedBody),
               const SizedBox(height: 16),
-              FilledButton(
-                  key: const Key('engine-sheet-save'), onPressed: _saveOnly, child: Text(l10n.engineSheetSaveOnly)),
+              if (page)
+                close()
+              else
+                FilledButton(
+                    key: const Key('engine-sheet-save'), onPressed: _saveOnly, child: Text(l10n.engineSheetSaveOnly)),
             ],
           EngineSheetKind.noAnswer => [
               Text(l10n.engineSheetTitle, style: theme.textTheme.titleLarge),
               const SizedBox(height: 8),
               Text(l10n.engineSheetNoAnswer),
               const SizedBox(height: 16),
-              FilledButton(
-                  key: const Key('engine-sheet-save'), onPressed: _saveOnly, child: Text(l10n.engineSheetSave)),
+              if (page)
+                close()
+              else
+                FilledButton(
+                    key: const Key('engine-sheet-save'), onPressed: _saveOnly, child: Text(l10n.engineSheetSave)),
+            ],
+          EngineSheetKind.needsBroker => [
+              Text(l10n.engineNeedsBrokerTitle, style: theme.textTheme.titleLarge),
+              const SizedBox(height: 16),
+              close(),
             ],
         };
     }

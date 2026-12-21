@@ -7836,4 +7836,22 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get plusTerms => 'Termini di utilizzo';
+
+  @override
+  String get engineUpdateTitle => 'Update ZigDash Engine';
+
+  @override
+  String get engineUpdateButton => 'Update';
+
+  @override
+  String get remoteStepEngineUpdate => 'Update the Engine';
+
+  @override
+  String get remoteNeedsBroker => 'Remote needs your MQTT broker here';
+
+  @override
+  String get alertsNeedBroker => 'Alerts need your MQTT broker';
+
+  @override
+  String get historyNeedsBroker => 'History needs your MQTT broker';
 }

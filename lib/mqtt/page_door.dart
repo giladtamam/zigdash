@@ -1,0 +1,345 @@
+// The page door (docs/design/plus-all-z2m.md §1): how a Home reached
+// through Zigbee2MQTT's page talks to ZigDash Engine without a broker.
+//
+// In: a frame on `<base>/zigdash/in`, which Zigbee2MQTT hands to its
+// extensions and never publishes. Out: the Engine announces a frame on
+// `<base>/bridge/zigdash/out`, which reaches every page client and never
+// the broker. No dart:io here: MqttManager is also built for the web.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+/// Whether the Engine answers on the page.
+enum PageDoorState {
+  /// A hello is out and not answered yet.
+  waiting,
+
+  /// The Engine answered: its topics are served.
+  open,
+
+  /// No answer 5 s after a hello, or the socket closed: no Engine that
+  /// knows the door.
+  noDoor,
+}
+
+/// What [MqttManager] and the Engine's screens need from the page
+/// connection (z2m_frontend_client.dart), without importing it.
+abstract interface class PageDoorLink {
+  PageDoorState get doorState;
+
+  /// Every change of [doorState], told synchronously.
+  Stream<PageDoorState> get doorState$;
+
+  /// The Engine's version from its last answer; null before one.
+  String? get engineVersion;
+
+  /// Back to [PageDoorState.waiting] with a new hello: after the Engine
+  /// was installed or updated on this connection.
+  void rehello();
+
+  /// Sends [payload] for [topic] through the door and waits for the
+  /// Engine's `ok`. False at once without an open door or for a topic the
+  /// door doesn't take; false on `err`, when the socket closes, when the
+  /// door turns [PageDoorState.noDoor], or after [within] (5 s; 2 s for
+  /// `zigdash/remote/set`).
+  Future<bool> send(
+    String topic,
+    String payload, {
+    bool retain = false,
+    Duration? within,
+  });
+}
+
+/// The door's list (§1): everything else under `zigdash/` is refused.
+abstract final class PageDoorTopics {
+  /// Without the base topic: the page adds it.
+  static const inFrame = 'zigdash/in';
+  static const outFrame = 'bridge/zigdash/out';
+
+  static const _rules = 'zigdash/automations/rules/';
+  static const _history = 'zigdash/history/';
+  static const remoteSet = 'zigdash/remote/set';
+
+  /// The Engine takes [topic] from the page.
+  static bool takesIn(String topic) {
+    if (topic.contains('+') || topic.contains('#')) return false;
+    if (topic.startsWith(_rules)) return _oneLevel(topic, _rules);
+    return const {
+      'zigdash/automations/meta',
+      'zigdash/automations/control',
+      remoteSet,
+      'zigdash/history/config',
+    }.contains(topic);
+  }
+
+  /// The Engine sends [filter]'s topics to the page (snapshot and live).
+  static bool sendsOut(String filter) {
+    if (filter.contains('#')) return false;
+    if (filter.startsWith(_rules)) return _oneLevel(filter, _rules);
+    if (filter.contains('+')) return false;
+    return const {
+      'zigdash/automations/state',
+      'zigdash/automations/recent',
+      'zigdash/history/config',
+      'zigdash/history/bridge/state',
+    }.contains(filter);
+  }
+
+  /// A day of one reading's History, `zigdash/history/<ieee>/<attr>/<date>`
+  /// (or a filter over them): read by a get, never subscribed.
+  static bool isHistoryRecord(String filter) =>
+      filter.startsWith(_history) &&
+      filter != 'zigdash/history/config' &&
+      filter != 'zigdash/history/bridge/state';
+
+  static bool _oneLevel(String topic, String prefix) {
+    final rest = topic.substring(prefix.length);
+    return rest.isNotEmpty && !rest.contains('/');
+  }
+}
+
+/// The door's state machine for one page socket: the hello, the snapshot,
+/// what is subscribed, and every `ok` waited for. No socket here; the
+/// client passes frames in and out.
+class PageDoor implements PageDoorLink {
+  PageDoor({
+    required void Function(Map<String, Object?> frame) sendIn,
+    required void Function(String topic, String payload, bool retained)
+    deliver,
+    required void Function(String filter) acked,
+    required void Function(String filter) refused,
+    this.helloWait = const Duration(seconds: 5),
+    this.replayWait = const Duration(milliseconds: 500),
+    this.okWait = const Duration(seconds: 5),
+    this.remoteOkWait = const Duration(seconds: 2),
+    Random? random,
+  }) : _sendIn = sendIn,
+       _deliver = deliver,
+       _acked = acked,
+       _refused = refused,
+       _random = random ?? Random.secure();
+
+  /// The most a frame's payload may weigh.
+  static const maxPayloadBytes = 64 * 1024;
+
+  final void Function(Map<String, Object?> frame) _sendIn;
+  final void Function(String topic, String payload, bool retained) _deliver;
+  final void Function(String filter) _acked;
+  final void Function(String filter) _refused;
+  final Random _random;
+
+  final Duration helloWait;
+  final Duration replayWait;
+  final Duration okWait;
+  final Duration remoteOkWait;
+
+  final _states = StreamController<PageDoorState>.broadcast(sync: true);
+  var _state = PageDoorState.waiting;
+  var _socketOpen = false;
+  var _closed = false;
+
+  /// The hello in flight: its snapshot frames and its ack carry this id.
+  String? _helloId;
+  Timer? _helloTimer;
+
+  /// Zigbee2MQTT's replay at connect is over: base-topic frames are live.
+  var _replayOver = false;
+  Timer? _replayTimer;
+
+  /// The on-list filters held, in the order they came.
+  final _filters = <String>{};
+  final _pending = <String, _PendingOk>{};
+
+  @override
+  String? engineVersion;
+
+  @override
+  PageDoorState get doorState => _state;
+
+  @override
+  Stream<PageDoorState> get doorState$ => _states.stream;
+
+  /// Base-topic frames still count as kept, not live (§1, "Replay end").
+  bool get replaying => !_replayOver;
+
+  void _set(PageDoorState next) {
+    if (_state == next) return;
+    _state = next;
+    if (!_states.isClosed) _states.add(next);
+  }
+
+  String _newId() => [
+    for (var i = 0; i < 8; i++) _random.nextInt(16).toRadixString(16),
+  ].join();
+
+  /// The socket opened: the replay's half second starts, and the hello
+  /// goes out (its answer can only come after the whole replay).
+  void socketOpened() {
+    if (_closed || _socketOpen) return;
+    _socketOpen = true;
+    _replayTimer = Timer(replayWait, () => _replayOver = true);
+    _hello();
+  }
+
+  void _hello() {
+    _helloTimer?.cancel();
+    final id = _helloId = _newId();
+    _helloTimer = Timer(helloWait, () {
+      if (_helloId != id) return;
+      _helloId = null;
+      _noDoor();
+    });
+    _sendIn({'id': id, 'hello': 1});
+  }
+
+  @override
+  void rehello() {
+    if (_closed || !_socketOpen) return;
+    _failPending();
+    // Waiting first: whoever asks about a filter meanwhile waits for the
+    // answer instead of reading the last refusal.
+    _set(PageDoorState.waiting);
+    _hello();
+  }
+
+  void _noDoor() {
+    _set(PageDoorState.noDoor);
+    _failPending();
+    for (final f in _filters.toList()) {
+      _refused(f);
+    }
+  }
+
+  void _failPending() {
+    final waiting = _pending.values.toList();
+    _pending.clear();
+    for (final p in waiting) {
+      p.end(false);
+    }
+  }
+
+  /// `bridge/response/extension/remove` answered `ok` on this connection:
+  /// an Engine that was there is gone.
+  void extensionRemoved() {
+    if (_closed || !_socketOpen) return;
+    _helloTimer?.cancel();
+    _helloId = null;
+    _noDoor();
+  }
+
+  /// The socket closed (or the client gave it up).
+  void socketClosed() {
+    if (_closed) return;
+    _closed = true;
+    _socketOpen = false;
+    _helloTimer?.cancel();
+    _replayTimer?.cancel();
+    _helloId = null;
+    _noDoor();
+    _filters.clear();
+    unawaited(_states.close());
+  }
+
+  /// A frame on [PageDoorTopics.outFrame]: an answer to one of ours, or a
+  /// topic's message. One that carries another client's request id is not
+  /// ours.
+  void onOut(Object? raw) {
+    if (_closed) return;
+    Object? decoded = raw;
+    if (raw is String) {
+      try {
+        decoded = jsonDecode(raw);
+      } catch (_) {
+        return;
+      }
+    }
+    if (decoded is! Map) return;
+    final frame = decoded.cast<String, Object?>();
+    final id = frame['id'];
+    final topic = frame['t'];
+    if (topic is String) {
+      // A snapshot frame is ours only while our hello is open.
+      if (id != null && id != _helloId) return;
+      final payload = frame['p'];
+      _deliver(
+        topic,
+        payload is String ? payload : jsonEncode(payload),
+        frame['r'] == true,
+      );
+      return;
+    }
+    if (id is! String) return;
+    if (frame['ack'] == 1) {
+      if (id != _helloId) return;
+      _helloId = null;
+      _helloTimer?.cancel();
+      _replayOver = true;
+      _replayTimer?.cancel();
+      final engine = frame['engine'];
+      if (engine is String) engineVersion = engine;
+      _set(PageDoorState.open);
+      for (final f in _filters.toList()) {
+        _acked(f);
+      }
+      return;
+    }
+    final pending = _pending.remove(id);
+    if (pending == null) return;
+    pending.end(frame['ok'] == 1);
+  }
+
+  /// A subscribe to a `zigdash/…` filter: acknowledged while the door is
+  /// open, held while it waits, refused with no door or off the list.
+  void subscribe(String filter) {
+    if (_closed ||
+        !PageDoorTopics.sendsOut(filter) ||
+        _state == PageDoorState.noDoor) {
+      _refused(filter);
+      // Kept all the same: a rehello that opens the door acknowledges it.
+      if (!_closed && PageDoorTopics.sendsOut(filter)) _filters.add(filter);
+      return;
+    }
+    _filters.add(filter);
+    if (_state == PageDoorState.open) _acked(filter);
+  }
+
+  void unsubscribe(String filter) => _filters.remove(filter);
+
+  @override
+  Future<bool> send(
+    String topic,
+    String payload, {
+    bool retain = false,
+    Duration? within,
+  }) {
+    if (_closed ||
+        _state != PageDoorState.open ||
+        !PageDoorTopics.takesIn(topic) ||
+        utf8.encode(payload).length > maxPayloadBytes) {
+      return Future<bool>.value(false);
+    }
+    final id = _newId();
+    final wait =
+        within ??
+        (topic == PageDoorTopics.remoteSet ? remoteOkWait : okWait);
+    final pending = _PendingOk();
+    pending.timer = Timer(wait, () {
+      if (identical(_pending[id], pending)) _pending.remove(id);
+      pending.end(false);
+    });
+    _pending[id] = pending;
+    _sendIn({'id': id, 't': topic, 'p': payload, 'r': retain});
+    return pending.done.future;
+  }
+}
+
+class _PendingOk {
+  final done = Completer<bool>();
+  Timer? timer;
+
+  void end(bool ok) {
+    timer?.cancel();
+    if (!done.isCompleted) done.complete(ok);
+  }
+}

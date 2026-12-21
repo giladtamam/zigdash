@@ -2222,5 +2222,11 @@
   "plusTrialEndingTitle": "La tua prova finisce tra 2 giorni",
   "plusTrialAfterEnd": "Dopo, tutto ciò che hai configurato resta; le viste settimana e mese e le nuove automazioni oltre la terza richiedono Plus.",
   "plusChatFailPurchase": "Google Play non conferma un acquisto di ZigDash Plus per questa casa.",
-  "plusTerms": "Termini di utilizzo"
+  "plusTerms": "Termini di utilizzo",
+  "engineUpdateTitle": "Update ZigDash Engine",
+  "engineUpdateButton": "Update",
+  "remoteStepEngineUpdate": "Update the Engine",
+  "remoteNeedsBroker": "Remote needs your MQTT broker here",
+  "alertsNeedBroker": "Alerts need your MQTT broker",
+  "historyNeedsBroker": "History needs your MQTT broker"
 }

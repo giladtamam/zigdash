@@ -15,6 +15,7 @@ import '../../l10n/app_localizations.dart';
 import '../panels/providers/panel_value_provider.dart';
 import '../panels/widgets/device_tile_panel.dart' show formatReading;
 import '../kiosk/kiosk.dart';
+import '../../mqtt/providers/not_page_provider.dart';
 import '../pro/pro.dart';
 import '../pro/pro_trial.dart';
 import '../pro/pro_screen.dart';
@@ -128,6 +129,20 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    // A page home, until History is read over the page (docs/design/
+    // plus-all-z2m.md §2b): said first, before the locked sample, the
+    // recorder's state and the days are looked at. The Engine's heartbeat
+    // is on the page door and would otherwise read as a recorder.
+    if (!notPage(ref, widget.connectionId)) {
+      return Padding(
+        padding: widget.padding,
+        child: Text(
+          l10n.historyNeedsBroker,
+          key: const Key('history-needs-broker'),
+          style: theme.textTheme.bodyLarge,
+        ),
+      );
+    }
     final signal = theme.extension<SignalColors>();
     final active = signal?.active ?? theme.colorScheme.primary;
     // On the light ground Signal's amber is a fill colour, too pale for a

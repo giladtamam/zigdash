@@ -40,6 +40,14 @@ enum RemoteEngineStep {
   /// Connected, the hub hasn't said yet.
   checking,
 
+  /// Connected through Zigbee2MQTT's page, and the Engine there is from
+  /// before the page door: "Update the Engine".
+  update,
+
+  /// Connected through Zigbee2MQTT's page, and the Engine can't be
+  /// reached there: remote control needs the broker's details.
+  needsBroker,
+
   /// Not connected; it was there when this phone last saw the hub.
   seenBefore,
 
@@ -63,6 +71,9 @@ RemoteEngineStep remoteEngineStep({
     HubEnginePhase.tooOld => RemoteEngineStep.tooOld,
     HubEnginePhase.notInstalled ||
     HubEnginePhase.needsConsent => RemoteEngineStep.install,
+    HubEnginePhase.needsUpdate => RemoteEngineStep.update,
+    // Never checking: a page home that fell back would spin for good.
+    HubEnginePhase.needsBroker => RemoteEngineStep.needsBroker,
     _ => RemoteEngineStep.checking,
   };
 }
@@ -751,11 +762,17 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen>
         ];
       case RemoteState.noEngine:
         return [
-          if (step1 == RemoteEngineStep.install)
+          if (step1 == RemoteEngineStep.install || step1 == RemoteEngineStep.update)
             FilledButton.tonal(
               key: const Key('remote-engine'),
               onPressed: () => context.go(Routes.homeAutomations(id)),
               child: Text(l10n.automationsTitle),
+            ),
+          if (step1 == RemoteEngineStep.needsBroker)
+            FilledButton.tonal(
+              key: const Key('remote-broker'),
+              onPressed: () => context.push('/connections/$id/edit'),
+              child: Text(l10n.engineNeedsBrokerButton),
             ),
           restore(),
         ];
@@ -970,6 +987,8 @@ class _Steps extends ConsumerWidget {
             RemoteEngineStep.install => l10n.remoteStepEngineInstall,
             RemoteEngineStep.tooOld => l10n.remoteStepEngineTooOld,
             RemoteEngineStep.checking => l10n.engineChecking,
+            RemoteEngineStep.update => l10n.remoteStepEngineUpdate,
+            RemoteEngineStep.needsBroker => l10n.remoteNeedsBroker,
             RemoteEngineStep.seenBefore => l10n.remoteStepEngineSeen,
             RemoteEngineStep.unknown => l10n.remoteStepEngineLater,
           },

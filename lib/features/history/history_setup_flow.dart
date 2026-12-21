@@ -138,7 +138,9 @@ Future<HistoryOn> turnOnHistory(
         return HistoryOn.needsConsent;
       case HubEnginePhase.needsBroker:
         return HistoryOn.needsBroker;
-      case HubEnginePhase.notInstalled:
+      // An Engine from before the page door is updated like one that is
+      // not there.
+      case HubEnginePhase.notInstalled || HubEnginePhase.needsUpdate:
         final waiting = await rules.rules();
         if (abandoned?.call() ?? false) return HistoryOn.cancelled;
         final go = await beforeInstall?.call(waiting) ?? true;

@@ -2222,5 +2222,11 @@
   "plusTrialEndingTitle": "Zkušební doba končí za 2 dny",
   "plusTrialAfterEnd": "Potom vše, co jste nastavili, zůstane; týdenní a měsíční pohled a nové automatizace nad tři potřebují Plus.",
   "plusChatFailPurchase": "Google Play nepotvrzuje nákup ZigDash Plus pro tento domov.",
-  "plusTerms": "Podmínky použití"
+  "plusTerms": "Podmínky použití",
+  "engineUpdateTitle": "Update ZigDash Engine",
+  "engineUpdateButton": "Update",
+  "remoteStepEngineUpdate": "Update the Engine",
+  "remoteNeedsBroker": "Remote needs your MQTT broker here",
+  "alertsNeedBroker": "Alerts need your MQTT broker",
+  "historyNeedsBroker": "History needs your MQTT broker"
 }

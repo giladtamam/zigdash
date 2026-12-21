@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database/daos/device_registry_dao.dart';
 import '../../data/database/database.dart';
+import '../../mqtt/providers/not_page_provider.dart';
 import 'history_service.dart';
 
 /// The devices on a Home's dashboards; changes when tiles come or go.
@@ -38,6 +39,9 @@ class _HistorySyncState extends ConsumerState<HistorySync> {
     // Everything else is watched only once a recorder answers, so a Home
     // without one costs a single retained subscription.
     ref.listenManual(historyRecorderOnlineProvider(id), (_, next) {
+      // History stays off on a page home until it is read over the page
+      // (docs/design/plus-all-z2m.md §2): nothing is kept in step there.
+      if (!notPageNow(ref, id)) return;
       if (next.valueOrNull == true && !_watching) {
         _watching = true;
         ref.listenManual(historyRetainedConfigProvider(id), (_, _) => _soon());
@@ -57,6 +61,7 @@ class _HistorySyncState extends ConsumerState<HistorySync> {
   Future<void> _sync() async {
     if (!mounted) return;
     final id = widget.connectionId;
+    if (!notPageNow(ref, id)) return;
     final online = ref.read(historyRecorderOnlineProvider(id)).valueOrNull;
     if (online != true) return;
     final current = ref.read(historyRetainedConfigProvider(id)).valueOrNull;
