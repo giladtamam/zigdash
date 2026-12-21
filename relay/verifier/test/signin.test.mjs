@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { expectContact } from './expect.mjs';
+import { expectContact, offerPeople } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { CODE_EMAIL, INVITE_EMAIL, INVITE_TEXT, LOG_LINE, NOTICE, NOTICE_TEXT, SMS_TEXT, contactOf, fakeEmail, fakeSms, normaliseNumber, readEmailKey, resendEmail } from '../signin.mjs';
@@ -813,6 +813,7 @@ test('codes go only to expected contacts; any other is answered alike, sent noth
   const login = { username: `phone-${home}-abcdef`, password: 'pw-1234567890' };
   const salt = crypto.randomBytes(16);
   v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t-${home}`, clock);
+  offerPeople(v, home); // People may be turned on for it: its login lets a new address in
   v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
     .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
   const basic = (pw) => ({ Authorization: `Basic ${Buffer.from(`${login.username}:${pw}`).toString('base64')}` });
@@ -849,6 +850,7 @@ test('a Home\'s relay login lets new contacts in only while the Home has no owne
     const login = { username: `phone-${home}-${crypto.randomBytes(8).toString('hex')}`, password: crypto.randomBytes(12).toString('hex') };
     const salt = crypto.randomBytes(16);
     v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t-${home}`, clock);
+    offerPeople(v, home);
     v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
       .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
     return { home, auth: { Authorization: `Basic ${Buffer.from(`${login.username}:${login.password}`).toString('base64')}` } };

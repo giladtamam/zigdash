@@ -23,7 +23,9 @@
 //                                  home, the Home's relay phone login as Basic: an owner turning
 //                                  People on) -> {ok:true}, for unknown contacts too; 400 contact |
 //                                  email | number | devicePub | notice, 429 {retry_after}, 503 email
-//                                  is off | email failed | email busy (sms … for a number)
+//                                  is off | email failed | email busy (sms … for a number); with home
+//                                  and its valid login, 409 people_not_offered for a Home not marked
+//                                  for People (server.mjs's peopleOk): nothing counted, made or sent
 //
 // A code goes only to an expected contact: a person's, an open invite's, a pending
 // ownership move's, or any with a valid relay login of a Home that has no owner yet.
@@ -548,7 +550,7 @@ export function createSignin(db, people, {
     /** Sends [subject] and [text] to contact [c], taken already: 'sent' or 'failed' (also when its kind is off). */
     send,
     /** The sign-in routes. [send] is server.mjs's, [address] the client's. False when the request isn't for one of them. */
-    async handle(req, res, { send, address, phoneOf = null, entitled = null }) {
+    async handle(req, res, { send, address, phoneOf = null, entitled = null, peopleOk = null }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
       if (route === 'GET /v1/people/notice') return send(res, 200, noticeIn(url.searchParams.get('lang')));
@@ -565,6 +567,11 @@ export function createSignin(db, people, {
       // only a Home still entitled (not an ended founder pass) counts.
       const hubHome = route.endsWith('/start') && !!phoneOf && !!entitled && typeof json.home === 'string' && /^[0-9a-f]{16}$/.test(json.home) &&
         !!req.headers.authorization && entitled(json.home) && !!(await phoneOf(req, json.home)) ? json.home : null;
+      // An owner turning People on for a Home not marked for it is told so here, after the login
+      // was checked (nobody without it learns which Homes are marked) and before start: no limit
+      // counted, no code made, no email sent, no account left behind. A sign-in without a Home,
+      // or with a login that isn't the Home's, goes on as ever.
+      if (hubHome && peopleOk && !peopleOk(hubHome)) return send(res, 409, { error: 'people_not_offered' });
       const [status, answer] = route.endsWith('/start') ? await start(json, address, { hubHome }) : verify(json);
       return send(res, status, answer);
     },

@@ -29,7 +29,9 @@
 // Routes (server.mjs mounts them under /v1/people/), each signed by the
 // Home's owner (people.mjs) and with the Home's relay phone login (Basic):
 //   POST   /v1/people/service  {home} -> {servicePub}: a new service pair (the
-//                              old one, and the Engine's key, dropped)
+//                              old one, and the Engine's key, dropped); 409
+//                              people_not_offered for a Home not marked for People
+//                              (server.mjs's peopleOk), asked last
 //   POST   /v1/people/engine   {home, enginePub} -> {home}; 409 people off
 //   DELETE /v1/people/service  {home} -> {deleted}: People off here (keys dropped)
 //   401 refused signature or not a phone of this home, 403 not the owner or
@@ -452,7 +454,7 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
     },
 
     /** The /v1/people/ service routes. [send] and [phoneOf] are server.mjs's. False when the request isn't for one of them. */
-    async handle(req, res, { send, phoneOf, planEnded = () => false }) {
+    async handle(req, res, { send, phoneOf, planEnded = () => false, peopleOk = () => true }) {
       const route = `${req.method} ${new URL(req.url, 'http://x').pathname}`;
       if (!['POST /v1/people/service', 'DELETE /v1/people/service', 'POST /v1/people/engine'].includes(route)) return false;
       const body = await readBody(req);
@@ -476,6 +478,8 @@ export function createSvc(db, people, { key, control, settle, mqttUrl, log = con
 
       // A plus Home whose plan ended gets no new service or Engine key; turning People off still works.
       if (route !== 'DELETE /v1/people/service' && planEnded(home)) return send(res, 402, { error: 'plan_ended' });
+      // A new service key turns People on: only for a Home marked for it. Turning off and the Engine's key never ask.
+      if (route === 'POST /v1/people/service' && !peopleOk(home)) return send(res, 409, { error: 'people_not_offered' });
       if (route === 'POST /v1/people/service') return send(res, 200, { servicePub: svc.makeServiceKey(home) });
       if (route === 'DELETE /v1/people/service') {
         svc.dropHome(home);

@@ -11,6 +11,7 @@ import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import mqtt from 'mqtt';
+import { offerPeople } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { PING_MS, SVC_ROLE, readPeopleKey } from '../svc.mjs';
@@ -197,6 +198,7 @@ test('ZigGate people: the svc channel', { skip }, async (t) => {
 
   const made = (await api('POST', '/v1/homes', { body: JSON.stringify({ purchaseToken: 'test-pro-H' }) })).body;
   const H = made.homeId;
+  offerPeople(v, H); // People is turned on only for a marked Home
   const basic = (c) => ({ Authorization: `Basic ${Buffer.from(`${c.username}:${c.password}`).toString('base64')}` });
   const signUp = (number) => {
     const person = v.people.createPerson({ name: 'Dana', phoneNumber: number });

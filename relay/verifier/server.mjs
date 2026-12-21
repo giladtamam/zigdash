@@ -55,10 +55,18 @@
 //                                     -> {homeId, hub, phone, kind:"founder", expires_at}; 402 no_pass,
 //                                     deadline or revoked; 409 code_used; the same nonce within 15
 //                                     minutes (a lost answer) gets fresh logins for the same Home
-//   GET  /v1/homes/<id>               phone login -> {kind, expires_at, ended}
+//   GET  /v1/homes/<id>               phone login -> {kind, expires_at, ended, people?}
 //   POST /v1/homes/<id>/upgrade       phone login, {purchaseToken, store} -> {kind:null}; 402
 //                                     no_purchase, 409 purchase_has_home
 //   Any /v1/homes/<id>/... of a deleted Home: 410 deleted, without a login.
+//
+// People only on prepared hubs (docs/design/people-prepared-hubs.md): homes.people_ok = 1 marks a Home
+// People may be turned on for: one the installer added (`homes install`), one that had People on when
+// the column came (the backfill), or one marked by hand (`homes people <id> on`). Every answer that
+// carries kind and expires_at (POST /v1/homes, a founder's code too, /plan, /upgrade and GET
+// /v1/homes/<id>) carries people: true for such a Home and no `people` key for any other. Turning
+// People on for another Home is refused with 409 people_not_offered (the three routes say so below);
+// turning it off, the Engine's key and every invited person's route never ask.
 //
 // ZigDash Plus (docs/design/pro-subscription.md; its appendix is the wire contract): a Play
 // subscription admits a Home while it is paid for. Such a Home has kind 'plus', an end like a
@@ -116,7 +124,8 @@
 //                                     People); 403 pending unless the phone is approved in all their Homes
 //   POST   /v1/people/owner           signed (pending too, in no Home) and phone login, {home}
 //                                     -> {home, role:"owner"}; 409 owned,
-//                                     401 not a phone of this home, 400 home missing
+//                                     401 not a phone of this home, 400 home missing, 402 plan_ended,
+//                                     409 people_not_offered (a Home not marked for People, asked last)
 // Sign-in (signin.mjs) by an emailed code, or by SMS where PEOPLE_CONTACTS lets it:
 //   PEOPLE_CONTACTS (email)           comma-separated kinds of contact people sign in and are reached
 //                                     by: email, sms; a kind left out answers 400 contact, and with
@@ -136,19 +145,27 @@
 //                                     the invite's link, the token appended; https and ending in /
 //                                     (the app opens only https://zigdash.app/i/ links)
 //   GET    /v1/people/notice          -> {text, version}
-//   POST   /v1/people/signin/start    {email | number, devicePub, model, notice, lang?} -> {ok:true}; 429 {retry_after}
+//   POST   /v1/people/signin/start    {email | number, devicePub, model, notice, lang?, home?} -> {ok:true}; 429 {retry_after};
+//                                     with home and its phone login (an owner turning People on): 409
+//                                     people_not_offered for a Home not marked for People, before any
+//                                     code is made or sent. Without home, or with a login that isn't
+//                                     the Home's, nothing changes
 //   POST   /v1/people/signin/verify   {email | number, code, devicePub} -> {phone, person, pending}
 // The svc channel to each Home's Engine (svc.mjs), off until PEOPLE_KEY_FILE is set:
 //   PEOPLE_KEY_FILE                   32 random bytes (hex or base64) encrypting the service keys at rest
 //                                     and keying deleted contacts' hashes (without it, a key kept in the
 //                                     database: set it in production, and keep it, or those hashes lapse)
-//   POST   /v1/people/service         signed by the owner and phone login, {home} -> {servicePub}
+//   POST   /v1/people/service         signed by the owner and phone login, {home} -> {servicePub}; 409
+//                                     people_not_offered for a Home not marked for People (after 402 plan_ended)
 //   POST   /v1/people/engine          signed by the owner and phone login, {home, enginePub} -> {home}
 //   DELETE /v1/people/service         signed by the owner and phone login, {home} -> {deleted:true}
 //   Every Home role is denied publishing homes/<id>/svc/c; only the zigdash-svc login may.
 // Installed Homes (presence.mjs), always on: for the Homes the installer added with
 // `homes install`, whether the hub is connected and since when, read from the hubs'
 // retained homes/<id>/hub with the zigdash-presence login (which can do nothing else).
+// `homes install` also marks the Home for People (`homes uninstall` leaves the mark); `homes status`
+// lists the installed Homes only, each with people: true | false; `homes people` lists every Home
+// that is marked or has People on, and `homes people <id> on|off` sets the mark by hand.
 // Phone approval is per Home: a phone acts only in the Homes it is approved for (a person's first
 // phone in all of theirs; any later one by each Home's owner).
 // A person's gates (gates.mjs), signed, approved phones only (/home a pending one too):
@@ -412,6 +429,18 @@ export function createVerifier(env = process.env, hooks = {}) {
     mqttUrl: cfg.mqttUrl, log, now, sweepMs: hooks.presenceSweepMs ?? SWEEP_MS, askMs: hooks.presenceAskMs,
     control: (commands) => control(commands), settle: (commands) => settle(commands), onLink: (up) => clientWatch.set('presence', up),
   });
+  // People only on prepared hubs: people_ok = 1 marks a Home People may be turned on for. Added
+  // here, not with the columns above: its backfill reads people_svc and installed_homes, which
+  // createSvc and createPresence have just made. Only when the column is new (one transaction), a
+  // Home that has People on or that the installer added is marked; a later start changes nothing.
+  if (!columns.has('people_ok')) {
+    db.exec('begin');
+    try {
+      db.exec('alter table homes add column people_ok integer');
+      db.exec('update homes set people_ok = 1 where id in (select home from people_svc) or id in (select home from installed_homes)');
+      db.exec('commit');
+    } catch (e) { db.exec('rollback'); throw e; }
+  }
   // A plus Home whose plan has ended: the People routes say so (plan_ended) and refuse new invites and links.
   const lapsed = (homeId) => planEnded(homeRow(homeId));
   const gates = createGates(people, svc, { now, planEnded: lapsed });
@@ -462,10 +491,16 @@ export function createVerifier(env = process.env, hooks = {}) {
   const endedError = (home) => (home && home.kind === 'plus' ? 'plan_ended' : 'pass_ended');
   const planRow = (id) => db.prepare('select * from plans where home = ?').get(id);
   const PAYMENT_ISSUE = new Set(['grace', 'hold']);
-  /** {kind, expires_at} as POST /v1/homes, /plan and GET answer it; payment_issue only for a plus Home in grace or on hold. */
+  /** Whether People may be turned on for the Home [id]: marked by `homes install`, `homes people on` or the backfill. */
+  const peopleOk = (id) => homeRow(id)?.people_ok === 1;
+  /**
+   * {kind, expires_at} as POST /v1/homes (a founder's code too), /plan and GET answer it; payment_issue
+   * only for a plus Home in grace or on hold; people: true only for a Home marked for People.
+   */
   const statusOf = (home) => ({
     kind: home.kind ?? null, expires_at: home.expires_at ?? null,
     ...(home.kind === 'plus' && PAYMENT_ISSUE.has(planRow(home.id)?.state) ? { payment_issue: true } : {}),
+    ...(home.people_ok === 1 ? { people: true } : {}),
   });
   const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
   const secret = () => crypto.randomBytes(24).toString('base64url');
@@ -1232,8 +1267,7 @@ export function createVerifier(env = process.env, hooks = {}) {
     });
     if (!logins) return send(res, 409, { error: 'code_used' });
     if (logins.full || !logins.phone) return send(res, 409, { error: 'phone limit reached' });
-    const home = homeRow(homeId);
-    return send(res, 200, { homeId, ...logins, kind: home.kind ?? null, expires_at: home.expires_at ?? null });
+    return send(res, 200, { homeId, ...logins, ...statusOf(homeRow(homeId)) });
   }
 
   /**
@@ -1481,10 +1515,10 @@ export function createVerifier(env = process.env, hooks = {}) {
       return send(res, 200, { ticket, ...fields, exp: payload.exp });
     }
 
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip, phoneOf, entitled: (id) => entitled(homeRow(id)) })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await signin.handle(req, res, { send, address: ip, phoneOf, entitled: (id) => entitled(homeRow(id)), peopleOk })) !== false) return;
     if ((parts[0] === 'm' || (parts[0] === 'v1' && parts[1] === 'people')) && (await support.handle(req, res, { send, phoneOf, address: ip })) !== false) return;
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf, planEnded: lapsed })) !== false) return;
-    if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf, planEnded: lapsed })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await people.handle(req, res, { send, phoneOf, planEnded: lapsed, peopleOk })) !== false) return;
+    if (parts[0] === 'v1' && parts[1] === 'people' && (await svc.handle(req, res, { send, phoneOf, planEnded: lapsed, peopleOk })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await gates.handle(req, res, { send })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await invites.handle(req, res, { send, address: ip })) !== false) return;
     if (parts[0] === 'v1' && parts[1] === 'people' && (await press.handle(req, res, { send })) !== false) return;
@@ -1720,11 +1754,15 @@ export function createVerifier(env = process.env, hooks = {}) {
     },
     // Installed Homes (presence.mjs): the Homes the installer set up, whose hub going offline is alerted.
     // Under the Home's lock, as deleteHome is, so the two can't leave a row for a deleted Home.
+    // An installed Home is one People may be turned on for: marked here, first (so a broker that
+    // doesn't answer the install's question leaves no installed Home unmarked), also when it was
+    // installed already. Uninstalling leaves the mark.
     'homes install': ({ home: homeId } = {}) => {
       const id = String(homeId || '');
       if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
       return withLock(id, async () => {
         if (!homeRow(id)) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+        db.prepare('update homes set people_ok = 1 where id = ?').run(id);
         return { home: id, outcome: (await presence.install(id)) ? 'installed' : 'already installed' };
       });
     },
@@ -1733,7 +1771,32 @@ export function createVerifier(env = process.env, hooks = {}) {
       if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
       return withLock(id, async () => ({ home: id, outcome: presence.dropHome(id) ? 'uninstalled' : 'not installed' }));
     },
-    'homes status': () => presence.status(),
+    // The installed Homes only (monitor.sh reads `homes` as the presence list), each with whether
+    // People may be turned on for it: joined here, presence.mjs knows only its own table.
+    'homes status': () => {
+      const status = presence.status();
+      return { ...status, homes: status.homes.map((h) => ({ ...h, people: peopleOk(h.home) })) };
+    },
+    // People only on prepared hubs. Without a Home: every Home that is marked for People or has
+    // People on, {home, people_ok, people_on, installed} (a Home with People on and no mark was
+    // cleared by hand, or turned on during a rollback). With one: the mark set (on) or cleared
+    // (off) by hand, under the Home's lock as `homes install` sets it. Clearing turns nothing
+    // off: a Home with People on runs until its owner turns it off.
+    'homes people': ({ home: homeId, people: to } = {}) => {
+      if (homeId === undefined || homeId === null) {
+        const rows = db.prepare(`select h.id as home, h.people_ok as ok, exists (select 1 from people_svc s where s.home = h.id) as people_on
+          from homes h where h.people_ok = 1 or exists (select 1 from people_svc s where s.home = h.id) order by h.id`).all();
+        return { homes: rows.map((r) => ({ home: r.home, people_ok: r.ok === 1, people_on: r.people_on === 1, installed: presence.isInstalled(r.home) })) };
+      }
+      const id = String(homeId || '');
+      if (!/^[0-9a-f]{16}$/.test(id)) throw new Error('a Home ID is 16 hex characters');
+      if (to !== 'on' && to !== 'off') throw new Error('on or off');
+      return withLock(id, async () => {
+        if (!homeRow(id)) throw new Error(deleted(id) ? 'that Home was deleted' : 'no such Home');
+        db.prepare('update homes set people_ok = ? where id = ?').run(to === 'on' ? 1 : null, id);
+        return { home: id, people_ok: peopleOk(id), people_on: !!db.prepare('select 1 from people_svc where home = ?').get(id), installed: presence.isInstalled(id) };
+      });
+    },
     // The private deep check (health.mjs): {ok, db, mqtt: {client: connected}, people_key, plus, plan_key,
     // last_plan_sweep_ok}. plus: false with PLUS=off (then the two plan fields don't count: no key is
     // needed and no sweep runs, last_plan_sweep_ok is null); last_plan_sweep_ok: when the sweep last
@@ -1765,14 +1828,16 @@ export function createVerifier(env = process.env, hooks = {}) {
    * {error}]. Every command is a support audit row (support.mjs): [by] who ran
    * it on the host, as cli.mjs read it. Except `homes status` and `health check`:
    * they only read, and the monitor runs them every five minutes (288 rows a day
-   * each would bury the rest).
+   * each would bury the rest); and `homes people` without a Home, which only reads
+   * too (with a Home it changes the mark, and is a row).
    */
   async function command(body) {
     const op = body && ops[body.op];
     if (!op) return [404, { error: 'no such command' }];
     const by = typeof body.by === 'string' && body.by ? body.by.slice(0, 64) : 'unknown';
     const args = body.args && typeof body.args === 'object' ? body.args : {};
-    const audited = body.op !== 'homes status' && body.op !== 'health check';
+    const reads = body.op === 'homes status' || body.op === 'health check' || (body.op === 'homes people' && (args.home === undefined || args.home === null));
+    const audited = !reads;
     let result;
     try {
       result = await op({ ...args, by });

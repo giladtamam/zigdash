@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { expectContact } from './expect.mjs';
+import { expectContact, offerPeople } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { cleanModel, signedText } from '../people.mjs';
 import { INVITE_BASE, INVITE_EMAIL, INVITE_LINK, INVITE_SIGNIN_LINE, INVITE_TEXT, LOG_LINE, NOTICE, fakeEmail, fakeSms } from '../signin.mjs';
@@ -66,6 +66,7 @@ test('ZigGate invites, members and approvals', async (t) => {
   const ownedHome = async (number, name = 'Gilad') => {
     const home = crypto.randomBytes(8).toString('hex');
     v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `t${++homes}`, clock);
+    offerPeople(v, home);
     const owner = people.personByNumber(number) ? null : await signIn(number);
     const id = owner?.person ?? people.personByNumber(number).id;
     if (name) v.db.prepare('update people set name = ? where id = ?').run(name, id);
@@ -1002,6 +1003,7 @@ test('an open invite to an email address joins at sign-in, as its link would', a
     const login = { username: `phone-${home}-${crypto.randomBytes(8).toString('hex')}`, password: crypto.randomBytes(12).toString('hex') };
     const salt = crypto.randomBytes(16);
     v.db.prepare('insert into homes (id, token_hash, created) values (?, ?, ?)').run(home, `j${++homes}`, clock);
+    offerPeople(v, home);
     v.db.prepare('insert into phones (username, home, pw_hash, created) values (?, ?, ?, ?)')
       .run(login.username, home, `${salt.toString('hex')}:${crypto.scryptSync(login.password, salt, 32).toString('hex')}`, clock);
     const auth = { Authorization: `Basic ${Buffer.from(`${login.username}:${login.password}`).toString('base64')}` };

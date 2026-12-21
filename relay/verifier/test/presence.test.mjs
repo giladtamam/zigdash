@@ -32,9 +32,28 @@ test('cli: the installed Homes commands', () => {
   assert.throws(() => commandOf(['homes', 'install']), /usage/);
   const at = Date.UTC(2026, 11, 7, 10, 30);
   const text = format('homes status', { connected: true, connected_since: at, now: at, homes: [
-    { home: '0123456789abcdef', state: 'offline', changed_at: at }, { home: 'fedcba9876543210', state: null, changed_at: null },
+    { home: '0123456789abcdef', state: 'offline', changed_at: at, people: true }, { home: 'fedcba9876543210', state: null, changed_at: null, people: false },
   ] });
-  assert.match(text, /^presence client connected since 2026-12-07 10:30 UTC\nhome\s+state\s+since\n0123456789abcdef\s+offline\s+2026-12-07 10:30\nfedcba9876543210\s+unknown\s+-$/);
+  assert.match(text, /^presence client connected since 2026-12-07 10:30 UTC\nhome\s+state\s+since\s+people\n0123456789abcdef\s+offline\s+2026-12-07 10:30\s+yes\nfedcba9876543210\s+unknown\s+-\s+no$/);
+  // A verifier from before the mark answers no `people`: a dash, not a wrong "no".
+  assert.match(format('homes status', { connected: true, connected_since: at, now: at, homes: [{ home: '0123456789abcdef', state: 'online', changed_at: at }] }),
+    /\n0123456789abcdef\s+online\s+2026-12-07 10:30\s+-$/);
+  // People only on prepared hubs: the list, and the mark by hand.
+  assert.deepEqual(commandOf(['homes', 'people']), { op: 'homes people', args: {} });
+  assert.deepEqual(commandOf(['homes', 'people', '--json']), { op: 'homes people', args: {}, json: true });
+  assert.deepEqual(commandOf(['homes', 'people', '0123456789abcdef', 'on']), { op: 'homes people', args: { home: '0123456789abcdef', people: 'on' } });
+  assert.deepEqual(commandOf(['homes', 'people', '0123456789abcdef', 'off']), { op: 'homes people', args: { home: '0123456789abcdef', people: 'off' } });
+  assert.throws(() => commandOf(['homes', 'people', '0123456789abcdef']), /usage/, 'a Home without on or off');
+  assert.throws(() => commandOf(['homes', 'people', '0123456789abcdef', 'maybe']), /usage/);
+  let usage = '';
+  try { commandOf(['homes', 'nonsense']); } catch (e) { usage = e.message; }
+  assert.match(usage, /homes people \[--json\]\n\s+node cli\.mjs homes people <home id> on\|off/);
+  const list = format('homes people', { homes: [
+    { home: '0123456789abcdef', people_ok: true, people_on: false, installed: true }, { home: 'fedcba9876543210', people_ok: false, people_on: true, installed: false },
+  ] });
+  assert.match(list, /^home\s+people may be turned on\s+people on\s+installed\n0123456789abcdef\s+yes\s+no\s+yes\nfedcba9876543210\s+no\s+yes\s+no$/);
+  assert.equal(format('homes people', { homes: [] }), 'no Home is marked for People or has People on');
+  assert.match(format('homes people', { home: '0123456789abcdef', people_ok: true, people_on: false, installed: false }), /\n0123456789abcdef\s+yes\s+no\s+no$/, 'on and off print the Home\'s row');
   assert.match(format('homes status', { connected: false, connected_since: null, now: at, homes: [] }), /NOT connected.*\nno installed Homes$/);
   assert.equal(format('homes install', { home: '0123456789abcdef', outcome: 'installed' }), 'Home 0123456789abcdef: installed');
 });
@@ -186,7 +205,7 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
 
   await t.test('stored for an installed Home; dropped for another: no row, no log line', async () => {
     assert.deepEqual(await run('homes install', { home: A.id }), { home: A.id, outcome: 'installed' });
-    assert.deepEqual(await stateOf(A.id), { home: A.id, state: null, changed_at: null }, 'no retained message yet: unknown');
+    assert.deepEqual(await stateOf(A.id), { home: A.id, state: null, changed_at: null, people: true }, 'no retained message yet: unknown');
     assert.ok(rowOf(A.id).since > 0);
     const before = logged.length;
     await B.say('online');
@@ -260,7 +279,7 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
     await run('homes install', { home: D.id });
     assert.equal((await stateOf(D.id)).state, 'offline');
     await run('homes install', { home: E.id });
-    assert.deepEqual(await stateOf(E.id), { home: E.id, state: null, changed_at: null });
+    assert.deepEqual(await stateOf(E.id), { home: E.id, state: null, changed_at: null, people: true });
     assert.equal((await status()).connected_since, since, 'without a reconnect');
     // No literal subscription left: each was taken off again, with or without a retained message.
     for (const h of [C, D, E]) {
@@ -311,7 +330,7 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
     assert.equal((await stateOf(C.id)).state, 'online');
     await C.say(''); // what the Engine publishes when Remote control is turned off
     await until('C unknown', async () => (await stateOf(C.id)).state === null);
-    assert.deepEqual(await stateOf(C.id), { home: C.id, state: null, changed_at: null }, 'no time kept');
+    assert.deepEqual(await stateOf(C.id), { home: C.id, state: null, changed_at: null, people: true }, 'no time kept');
     await C.say('online');
     await until('C online again', async () => (await stateOf(C.id)).state === 'online');
   });
@@ -330,7 +349,7 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
     await until('D unknown', async () => (await stateOf(D.id)).state === null, SWEEP + 3000);
     const s = await status();
     assert.ok(s.now - s.connected_since >= SWEEP - 20, 'not before the delay (a timer may fire a few ms early)');
-    assert.deepEqual(await stateOf(D.id), { home: D.id, state: null, changed_at: null });
+    assert.deepEqual(await stateOf(D.id), { home: D.id, state: null, changed_at: null, people: true });
     assert.deepEqual(await stateOf(E.id), e, 'a Home seen on this connection is kept');
   });
 
@@ -370,7 +389,7 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
       child.on('close', (code) => resolve({ status: code, stdout, stderr }));
     });
     const cliAsync = (...args) => cliAt(socket, ...args);
-    const before = v.db.prepare('select count(*) as n from people_audit').get().n;
+    let before = v.db.prepare('select count(*) as n from people_audit').get().n;
     const out = await cliAsync('homes', 'status', '--json');
     assert.equal(out.status, 0, out.stderr);
     assert.match(out.stdout, /^\{.*\}\n$/, 'exactly one line');
@@ -380,7 +399,8 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
     assert.ok(Number.isInteger(s.connected_since) && Number.isInteger(s.now) && s.now > 1.7e12, 'epoch milliseconds');
     assert.deepEqual(s.homes.map((h) => h.home), [A.id, C.id, D.id, E.id].sort());
     for (const h of s.homes) {
-      assert.deepEqual(Object.keys(h), ['home', 'state', 'changed_at']);
+      assert.deepEqual(Object.keys(h), ['home', 'state', 'changed_at', 'people']);
+      assert.equal(h.people, true, 'a boolean: an installed Home is marked for People');
       assert.ok(h.state === null ? h.changed_at === null : ['online', 'offline'].includes(h.state) && Number.isInteger(h.changed_at), JSON.stringify(h));
     }
     assert.equal(s.homes.find((h) => h.home === D.id).state, null);
@@ -388,9 +408,21 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
     assert.doesNotMatch(out.stdout, /@|hub-|phone-|password|name|email|\+\d{6}/);
     const table = await cliAsync('homes', 'status');
     assert.equal(table.status, 0, table.stderr);
-    assert.match(table.stdout, /^presence client connected since .* UTC\nhome\s+state\s+since\n/);
-    assert.match(table.stdout, new RegExp(`${D.id}\\s+unknown\\s+-\\n`));
-    assert.match(table.stdout, new RegExp(`${E.id}\\s+online\\s+20\\d\\d-`));
+    assert.match(table.stdout, /^presence client connected since .* UTC\nhome\s+state\s+since\s+people\n/);
+    assert.match(table.stdout, new RegExp(`${D.id}\\s+unknown\\s+-\\s+yes\\n`));
+    assert.match(table.stdout, new RegExp(`${E.id}\\s+online\\s+20\\d\\d-\\d\\d-\\d\\d \\d\\d:\\d\\d\\s+yes\\n`));
+    // The mark cleared by hand: the Home stays listed (still installed), people false; then back.
+    await cliAsync('homes', 'people', D.id, 'off');
+    const cleared = JSON.parse((await cliAsync('homes', 'status', '--json')).stdout).homes.find((h) => h.home === D.id);
+    assert.deepEqual(cleared, { home: D.id, state: null, changed_at: null, people: false });
+    const listed = await cliAsync('homes', 'people', '--json');
+    assert.equal(listed.status, 0, listed.stderr);
+    assert.match(listed.stdout, /^\{.*\}\n$/, 'exactly one line');
+    assert.ok(!JSON.parse(listed.stdout).homes.some((h) => h.home === D.id), 'neither marked nor on: not in the People list');
+    assert.equal((await cliAsync('homes', 'people', D.id, 'on')).stdout.trim().split('\n').at(-1).replace(/\s+/g, ' '), `${D.id} yes no yes`);
+    assert.deepEqual(JSON.parse((await cliAsync('homes', 'people', '--json')).stdout).homes.find((h) => h.home === D.id), { home: D.id, people_ok: true, people_on: false, installed: true });
+    assert.equal(v.db.prepare('select count(*) as n from people_audit').get().n, before + 2, 'on and off are audited, the two lists and the statuses not');
+    before += 2;
     assert.equal(v.db.prepare('select count(*) as n from people_audit').get().n, before, 'neither is audited');
     // Without ZIGDASH_ADMIN: only people commands need it.
     const again = await cliAsync('homes', 'install', A.id);
@@ -451,7 +483,7 @@ test('installed Homes: presence against a real broker', { skip }, async (t) => {
     assert.equal((await stateOf(H.id)).state, 'online', 'not before the 60 s');
     skew = SWEEP_MS + 1000;
     const after = await status();
-    assert.deepEqual(after.homes.find((h) => h.home === H.id), { home: H.id, state: null, changed_at: null });
+    assert.deepEqual(after.homes.find((h) => h.home === H.id), { home: H.id, state: null, changed_at: null, people: true });
     assert.deepEqual(after.homes.filter((h) => h.home !== H.id), before.homes.filter((h) => h.home !== H.id), 'the Homes seen are kept');
     assert.equal(rowOf(H.id).state, null);
   });

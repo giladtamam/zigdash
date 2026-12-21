@@ -49,7 +49,9 @@
 //                            phone signs in again with a new code
 //   POST   /v1/people/owner  signed (pending too, for a person in no Home) and the Home's
 //                            phone login (Basic), {home}: the person becomes the Home's owner,
-//                            the signing phone approved for it; 409 owned when it has one
+//                            the signing phone approved for it; 409 owned when it has one; 409
+//                            people_not_offered for a Home not marked for People (server.mjs's
+//                            peopleOk), asked after the login and the plan
 //   A refused signature answers 401 {error: <reason>}, or 429 {error: too_many}.
 //
 // Sign-in (by email or SMS) is signin.mjs; invites, members and approvals invites.mjs.
@@ -592,7 +594,7 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
      * The /v1/people/ routes. [send] and [phoneOf] are server.mjs's. False
      * when the request isn't for one of them.
      */
-    async handle(req, res, { send, phoneOf, planEnded = () => false }) {
+    async handle(req, res, { send, phoneOf, planEnded = () => false, peopleOk = () => true }) {
       const url = new URL(req.url, 'http://x');
       const route = `${req.method} ${url.pathname}`;
       if (!['DELETE /v1/people/me', 'POST /v1/people/owner', 'POST /v1/people/signout'].includes(route)) return false;
@@ -636,6 +638,9 @@ export function createPeople(db, { key = null, now = Date.now } = {}) {
       if (!people.stillSigned(signed)) return send(res, 401, { error: 'revoked' });
       // People isn't turned on for a plus Home whose plan ended.
       if (planEnded(home)) return send(res, 402, { error: 'plan_ended' });
+      // People is turned on only for a Home marked for it (an installer's, or one that had it on).
+      // 409, not 403: apps before 172 read every 403 here as "this home already has an owner".
+      if (!peopleOk(home)) return send(res, 409, { error: 'people_not_offered' });
       if (people.claimOwner(signed.person.id, home, signed.phone.id) === 'owned') return send(res, 409, { error: 'owned' });
       return send(res, 200, { home, role: 'owner' });
     },

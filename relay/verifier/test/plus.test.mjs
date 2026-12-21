@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import mqtt from 'mqtt';
-import { expectContact } from './expect.mjs';
+import { expectContact, offerPeople } from './expect.mjs';
 import { createVerifier } from '../server.mjs';
 import { signedText } from '../people.mjs';
 import { NOTICE, fakeSms } from '../signin.mjs';
@@ -277,7 +277,7 @@ test('POST /v1/homes with a Plus token: every state Play can answer', async (t) 
     assert.equal(r.body.kind, 'plus');
     assert.equal(r.body.expires_at, paid + 3 * DAY);
     assert.deepEqual(await s.status(r.body.homeId, r.body.phone), { kind: 'plus', expires_at: paid + 3 * DAY, ended: false });
-    assert.deepEqual({ ...s.homeRow(r.body.homeId) }, { id: r.body.homeId, token_hash: sha('tok-active'), created: s.clock, kind: 'plus', expires_at: paid + 3 * DAY, disabled_at: null });
+    assert.deepEqual({ ...s.homeRow(r.body.homeId) }, { id: r.body.homeId, token_hash: sha('tok-active'), created: s.clock, kind: 'plus', expires_at: paid + 3 * DAY, disabled_at: null, people_ok: null });
     const p = s.planRow(r.body.homeId);
     assert.deepEqual([p.store, p.linked, p.state, p.expires_at, p.checked_at, p.extend_until], ['play', null, 'active', paid + 3 * DAY, s.clock, null]);
     // The token is kept, encrypted with the plan key: nowhere in the database as it is.
@@ -614,7 +614,7 @@ test('a kind-null Home (today\'s Pro) never becomes plus; a founder Home only wh
     s.play.set('tok-plus-3', sub('ACTIVE', s.clock + 30 * DAY));
     const p = (await s.pair('tok-plus-3')).body;
     assert.deepEqual(await s.call('POST', `/v1/homes/${p.homeId}/plan`, { auth: p.phone, body: { store: 'play', purchaseToken: 'test-pro-BOUGHT' } }), { status: 200, body: { kind: null, expires_at: null } });
-    assert.deepEqual({ ...s.homeRow(p.homeId) }, { id: p.homeId, token_hash: sha('test-pro-BOUGHT'), created: s.clock, kind: null, expires_at: null, disabled_at: null });
+    assert.deepEqual({ ...s.homeRow(p.homeId) }, { id: p.homeId, token_hash: sha('test-pro-BOUGHT'), created: s.clock, kind: null, expires_at: null, disabled_at: null, people_ok: null });
     assert.equal(s.planRow(p.homeId), undefined);
     assert.deepEqual(await s.plan(p.homeId, p.phone, 'tok-plus-3'), { status: 409, body: { error: 'home_is_owner' } }, 'and never back');
     s.clock += 60 * DAY;
@@ -655,6 +655,7 @@ test('lapse and return: an ended plan switches the Home off, says plan_ended eve
     return { ...r.body, key };
   };
   const owner = await signIn('+972501000001');
+  offerPeople(s.v, L); // People is turned on only for a marked Home
   assert.deepEqual(await as(owner, 'POST', '/v1/people/owner', { home: L }, l.phone), { status: 200, body: { home: L, role: 'owner' } });
   // A one-time link made while the plan ran.
   const linkToken = crypto.randomBytes(16).toString('base64url');
@@ -694,7 +695,7 @@ test('lapse and return: an ended plan switches the Home off, says plan_ended eve
     assert.deepEqual([out.plans_checked, out.disabled], [1, 1]);
     assert.deepEqual(s.commands(), [`disableClient hub-${L}`, `disableClient ${l.phone.username}`]);
     assert.deepEqual([s.planRow(L).state, s.planRow(L).expires_at, s.homeRow(L).expires_at, s.homeRow(L).disabled_at], ['hold', endedAt, endedAt, endedAt]);
-    assert.deepEqual(await s.status(L, l.phone), { kind: 'plus', expires_at: endedAt, ended: true, payment_issue: true });
+    assert.deepEqual(await s.status(L, l.phone), { kind: 'plus', expires_at: endedAt, ended: true, payment_issue: true, people: true });
     assert.ok(!s.v.entitled(L));
   });
 
@@ -706,7 +707,7 @@ test('lapse and return: an ended plan switches the Home off, says plan_ended eve
       assert.deepEqual([s.planRow(L).expires_at, s.homeRow(L).expires_at, s.homeRow(L).disabled_at], [endedAt, endedAt, endedAt]);
     }
     assert.equal(s.planRow(L).state, 'expired');
-    assert.deepEqual(await s.status(L, l.phone), { kind: 'plus', expires_at: endedAt, ended: true }, 'expired: no payment to fix');
+    assert.deepEqual(await s.status(L, l.phone), { kind: 'plus', expires_at: endedAt, ended: true, people: true }, 'expired: no payment to fix');
     assert.deepEqual(s.commands(), []);
   });
 
@@ -758,7 +759,7 @@ test('lapse and return: an ended plan switches the Home off, says plan_ended eve
     assert.deepEqual([out.plans_checked, out.enabled, out.disabled], [1, 1, 0]);
     assert.deepEqual(s.commands(), [`enableClient hub-${L}`, `enableClient ${l.phone.username}`]);
     assert.deepEqual(s.pushes, [['/v1/internal/home-changed', L]], 'the chat service is told');
-    assert.deepEqual(await s.status(L, l.phone), { kind: 'plus', expires_at: s.clock + 33 * DAY, ended: false });
+    assert.deepEqual(await s.status(L, l.phone), { kind: 'plus', expires_at: s.clock + 33 * DAY, ended: false, people: true });
     assert.equal((await s.call('POST', `/v1/homes/${L}/hub`, { auth: l.phone })).status, 200);
     assert.deepEqual((await as(owner, 'GET', '/v1/people/home')).body.homes[0], { home: L, role: 'owner', gates: [], offline: true });
     assert.equal((await s.raw('GET', `/l/${linkToken}`)).status, 200);
@@ -769,11 +770,12 @@ test('lapse and return: an ended plan switches the Home off, says plan_ended eve
     const code = (await s.v.ops['passes new']({ count: 1, days: 1 })).codes[0];
     const f = (await s.call('POST', '/v1/homes', { body: { store: 'founder', purchaseToken: code, redeem_nonce: crypto.randomBytes(12).toString('base64url') } })).body;
     const founder = await signIn('+972501000004');
+    offerPeople(s.v, f.homeId);
     assert.equal((await as(founder, 'POST', '/v1/people/owner', { home: f.homeId }, f.phone)).status, 200);
     s.clock += 2 * DAY;
     await s.v.sweep();
     assert.deepEqual(await s.call('POST', `/v1/homes/${f.homeId}/hub`, { auth: f.phone }), { status: 402, body: { error: 'pass_ended' } });
-    assert.deepEqual(await s.status(f.homeId, f.phone), { kind: 'founder', expires_at: s.clock - DAY, ended: true });
+    assert.deepEqual(await s.status(f.homeId, f.phone), { kind: 'founder', expires_at: s.clock - DAY, ended: true, people: true });
     assert.deepEqual((await as(founder, 'GET', '/v1/people/home')).body, { homes: [{ home: f.homeId, role: 'owner', gates: [], offline: true }] });
     assert.deepEqual(await as(founder, 'POST', '/v1/people/press', { home: f.homeId, gate: 'gate-1', id: 'press-2' }), { status: 200, body: { why: 'offline' } });
     assert.equal((await as(founder, 'POST', '/v1/people/invites', { home: f.homeId, name: 'Mom', number: '+972501000005' })).status, 200);
@@ -1163,8 +1165,10 @@ test('migration: a database made by the code before Plus opens with every row as
   old.exec(fs.readFileSync(path.join(here, 'fixtures', 'pre-plus.sql'), 'utf8'));
   const tables = old.prepare("select name from sqlite_master where type = 'table' order by name").all().map((r) => r.name);
   const dump = (db) => Object.fromEntries(tables.map((name) => [name, db.prepare(`select * from ${name} order by 1`).all().map((r) => ({ ...r }))]));
-  const before = dump(old);
+  const made = dump(old);
   old.close();
+  // The one thing added to an existing row: homes.people_ok, empty (no Home here has People on or is installed).
+  const before = { ...made, homes: made.homes.map((h) => ({ ...h, people_ok: null })) };
   assert.ok(!tables.includes('plans'));
   assert.deepEqual(before.homes.map((h) => h.kind), ['founder', null, 'founder']);
   const [ended, pro, live] = before.homes.map((h) => h.id);
