@@ -25,6 +25,7 @@ import 'package:zigdash/features/devices/devices_providers.dart' show homeBaseTo
 import 'package:zigdash/features/history/history_chart.dart';
 import 'package:zigdash/features/history/history_record.dart';
 import 'package:zigdash/features/history/history_service.dart';
+import 'package:zigdash/features/history/history_setup_flow.dart';
 import 'package:zigdash/features/history/history_sheet.dart';
 import 'package:zigdash/features/history/history_sync.dart';
 import 'package:zigdash/features/pro/pro.dart';
@@ -497,6 +498,37 @@ void main() {
       expect(find.text('Set up on the hub'), findsOneWidget);
     });
 
+    _test('the socket drops under a chart: the chart stays, never the set-up card; the reconnect reads again', (
+      tester,
+    ) async {
+      final rig = await _pump(
+        tester,
+        _sheet,
+        hub: (page) {
+          _recording(page);
+          page.broker[_dayTopic(_now)] = _record(21);
+        },
+      );
+      expect(find.byType(HistoryChart), findsOneWidget);
+      expect(rig.gets, 1);
+      rig.page.dropClients();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(rig.mgr.isConnected, isFalse);
+      expect(find.byType(HistoryChart), findsOneWidget);
+      expect(find.text('Set up on the hub'), findsNothing);
+      expect(find.byKey(const Key('history-load-failed')), findsNothing);
+      // Back on the page: the door opens and the days are read again.
+      for (var i = 0; i < 20 && !rig.mgr.isConnected; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 2);
+      }
+      await _settle(tester);
+      expect(rig.mgr.doorState, PageDoorState.open);
+      expect(rig.gets, 2);
+      expect(find.byType(HistoryChart), findsOneWidget);
+      expect(find.text('Set up on the hub'), findsNothing);
+    });
+
     _test('away, through the relay: one true line; no spinner, no retry, no set-up, nothing asked', (
       tester,
     ) async {
@@ -660,6 +692,49 @@ void main() {
       expect(_marked(tester), isNull);
     });
 
+    _test('away, through the relay: the card is not offered, and nothing is turned on or said', (tester) async {
+      final mgr = _AwayManager();
+      final history = _ConfigSpy();
+      HistoryOn? ended;
+      final rig = await _pump(
+        tester,
+        Scaffold(
+          body: Column(
+            children: [
+              const HistoryOnCard(connectionId: _id),
+              Consumer(
+                builder: (_, ref, _) => TextButton(
+                  onPressed: () async =>
+                      ended = await turnOnHistory(ref, _id, from: HistorySetupFrom.card),
+                  child: const Text('turn on anyway'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        manager: (_) => mgr,
+        more: [
+          historyServiceProvider.overrideWithValue(history),
+          // The Engine's report came down the relay: it runs.
+          engineViewProvider.overrideWith(
+            (ref, _) => Stream.value(const EngineView(phase: HubEnginePhase.running, away: true)),
+          ),
+        ],
+      );
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      expect(find.byKey(const Key('history-on-card')), findsNothing);
+      // Even asked for (a tap as the phone left home): nothing.
+      await tester.tap(find.text('turn on anyway'));
+      await _settle(tester);
+      expect(ended, HistoryOn.cancelled);
+      expect(history.published, isEmpty);
+      expect(_marked(tester), isNull);
+      expect(rig.prefs.getString(historyOnDoneKey(_id)), isNull);
+      expect(find.textContaining('Recording.'), findsNothing);
+      expect(find.text("Couldn't reach the hub. Try again."), findsNothing);
+    });
+
     _test('while the hub is checked no "Use this phone instead" is offered', (tester) async {
       final views = StreamController<EngineView>();
       addTearDown(views.close);
@@ -779,11 +854,24 @@ void main() {
       );
       await _settle(tester);
       expect(seen.last, PageDoorReach.open);
+      // A dropped socket is not "no door": not judged while disconnected.
       rig.page.dropClients();
-      await _settle(tester);
-      expect(seen.last, PageDoorReach.closed);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(seen.last, PageDoorReach.offline);
     });
   });
+}
+
+class _ConfigSpy implements HistoryService {
+  final published = <String>[];
+  @override
+  Future<bool> publishConfig(String connectionId, {String? current}) async {
+    published.add(connectionId);
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 /// The home's name in a config payload.

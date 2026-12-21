@@ -606,7 +606,9 @@ void main() {
         expect(raw.out.where((f) => f['done'] == 1), hasLength(greaterThanOrEqualTo(2)));
         await sub.cancel();
         mgr.unsubscribe(_dayBefore);
-      });
+        // Its waits alone (the recorder's 40 s, its next minute) can add up
+        // to the file's three minutes.
+      }, timeout: const Timeout(Duration(minutes: 6)));
 
       test('History: two gets at once, each phone its own days', () async {
         final one = managers['h1']!;

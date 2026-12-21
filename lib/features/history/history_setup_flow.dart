@@ -125,6 +125,12 @@ Future<HistoryOn> turnOnHistory(
   final home = await ref.read(connectionRepoProvider).getById(connectionId);
   if (abandoned?.call() ?? false) return HistoryOn.cancelled;
   final page = transportOf(home?.transport) == ConnectionTransport.z2mPage;
+  // Away, through the relay, a page home has no door and the relay carries
+  // no History: nothing is tried, marked or said (the card is not shown
+  // there).
+  if (page && _manager(ref, connectionId)?.activeEndpoint == MqttEndpoint.relay) {
+    return HistoryOn.cancelled;
+  }
   final rules = WaitingRulesWatch(ref, connectionId);
   try {
     final check = await checkEngine(ref, connectionId);
@@ -192,6 +198,7 @@ Future<HistoryOn> installThenPublish(
   required HistorySetupFrom from,
   String? z2m,
 }) async {
+  final page = await _pageHome(ref, connectionId);
   try {
     final (answer, _) = await installEngineOn(
       ref,
@@ -201,21 +208,20 @@ Future<HistoryOn> installThenPublish(
     );
     if (answer != HubAnswer.ok) {
       _track(ref, HistorySetupResult.failed, from, why: installWhy(answer));
-      return _pageManager(ref, connectionId) != null
-          ? HistoryOn.needsBroker
-          : HistoryOn.phoneInstead;
+      return page ? HistoryOn.needsBroker : HistoryOn.phoneInstead;
     }
   } catch (_) {
     _track(ref, HistorySetupResult.failed, from, why: EngineWhy.other);
-    final mgr = _pageManager(ref, connectionId);
-    return mgr != null ? _pageFailure(mgr) : HistoryOn.phoneInstead;
+    return page
+        ? _pageFailure(_manager(ref, connectionId))
+        : HistoryOn.phoneInstead;
   }
   // On a page home the Engine is there only once its door is open
   // (docs/design/plus-all-z2m.md §2b): nothing is published, marked or
   // said before that.
-  final mgr = _pageManager(ref, connectionId);
-  if (mgr != null) {
-    final door = mgr.pageDoor;
+  if (page) {
+    final mgr = _manager(ref, connectionId);
+    final door = mgr?.pageDoor;
     if (door == null || await pageDoorSettled(door) != PageDoorState.open) {
       _track(ref, HistorySetupResult.failed, from, why: EngineWhy.noAnswer);
       return _pageFailure(mgr);
@@ -241,32 +247,36 @@ Future<HistoryOn> _publish(
   HistorySetupFrom from,
   HistorySetupResult result,
 ) async {
+  final page = await _pageHome(ref, connectionId);
   final ok = await ref.read(historyServiceProvider).publishConfig(connectionId);
-  // Over the page the answer is the Engine's: History is on only once its
-  // config is on the broker. On every other Home a false means "not
-  // connected just now" and HistorySync publishes again, as before.
-  final mgr = _pageManager(ref, connectionId);
-  if (!ok && mgr != null) {
-    _track(ref, HistorySetupResult.failed, from, why: EngineWhy.noAnswer);
-    return _pageFailure(mgr);
+  // On a page home the answer is the Engine's, through the page door:
+  // History is on only once its config is on the broker. On every other
+  // Home a false means "not connected just now" and HistorySync publishes
+  // again, as before.
+  if (page) {
+    final mgr = _manager(ref, connectionId);
+    if (!ok || mgr?.pageDoor == null) {
+      _track(ref, HistorySetupResult.failed, from, why: EngineWhy.noAnswer);
+      return _pageFailure(mgr);
+    }
   }
   _track(ref, result, from);
   await markHistoryTurnedOn(ref, from);
   return HistoryOn.on;
 }
 
-/// The Home's connection when it is Zigbee2MQTT's page itself (not the
-/// relay, where a page home is like any other): there History's steps
-/// need the page door's answer.
-MqttManager? _pageManager(WidgetRef ref, String connectionId) {
+/// Whether the stored Home is reached through Zigbee2MQTT's page.
+Future<bool> _pageHome(WidgetRef ref, String connectionId) async {
+  final home = await ref.read(connectionRepoProvider).getById(connectionId);
+  return transportOf(home?.transport) == ConnectionTransport.z2mPage;
+}
+
+/// The Home's live connection, when there is one: asked only where the
+/// page door stands.
+MqttManager? _manager(WidgetRef ref, String connectionId) {
   final provider = mqttManagerProvider(connectionId);
   if (!ref.exists(provider)) return null;
-  final mgr = ref.read(provider).valueOrNull;
-  return mgr != null &&
-          mgr.config.viaZ2mPage &&
-          mgr.activeEndpoint != MqttEndpoint.relay
-      ? mgr
-      : null;
+  return ref.read(provider).valueOrNull;
 }
 
 /// After a step failed on a page home: "try again", unless the page is
@@ -276,8 +286,9 @@ bool pageHistoryRetry(MqttManager mgr) =>
         mgr.pageDoor != null &&
         mgr.doorState == PageDoorState.noDoor);
 
-HistoryOn _pageFailure(MqttManager mgr) =>
-    pageHistoryRetry(mgr) ? HistoryOn.failed : HistoryOn.needsBroker;
+HistoryOn _pageFailure(MqttManager? mgr) => mgr == null || pageHistoryRetry(mgr)
+    ? HistoryOn.failed
+    : HistoryOn.needsBroker;
 
 /// This install turned History on itself: the 14-day trial starts when a
 /// recorder first reports online (pro_trial.dart).

@@ -14,8 +14,12 @@ enum PageDoorReach {
   /// Connected, and the door has not answered yet (5 s at most).
   waiting,
 
-  /// No door: no Engine that knows it, or not connected.
+  /// Connected, and no door: no Engine that knows it.
   closed,
+
+  /// Not connected just now: the door is not judged (§2b), so what a
+  /// screen showed stays.
+  offline,
 
   /// Through the relay, away from home, where a page home has no door.
   away,
@@ -31,7 +35,7 @@ final pageDoorReachProvider = StreamProvider.autoDispose
       }
       PageDoorReach now() {
         if (mgr.activeEndpoint == MqttEndpoint.relay) return PageDoorReach.away;
-        if (!mgr.isConnected || mgr.pageDoor == null) return PageDoorReach.closed;
+        if (!mgr.isConnected || mgr.pageDoor == null) return PageDoorReach.offline;
         return switch (mgr.doorState) {
           PageDoorState.open => PageDoorReach.open,
           PageDoorState.waiting => PageDoorReach.waiting,

@@ -7,7 +7,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/analytics/analytics.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/routes.dart';
+import '../../../data/database/database.dart' show Connection;
 import '../../../data/database/tables/connections.dart';
+import '../../../mqtt/providers/page_door_provider.dart';
 import '../../../data/repositories/connection_repo.dart';
 import '../../../engine/engine_providers.dart' show setEngineDeclined;
 import '../../../engine/automation.dart' show Automation;
@@ -48,9 +50,17 @@ bool historyOnPending(WidgetRef ref, String connectionId) {
   if (ref.watch(historyRecordHereProvider(connectionId))) return false;
   final home = ref.watch(connectionByIdProvider(connectionId)).valueOrNull;
   if (home == null || isDemoConnection(home.host)) return false;
+  if (_pageAway(ref, home)) return false;
   return ref.watch(historyRecorderOnlineProvider(connectionId)).valueOrNull !=
       true;
 }
+
+/// A page home reached from away, through the relay: History can be
+/// neither read nor turned on there, so the card is not offered.
+bool _pageAway(WidgetRef ref, Connection home) =>
+    transportOf(home.transport) == ConnectionTransport.z2mPage &&
+    ref.watch(pageDoorReachProvider(home.id)).valueOrNull ==
+        PageDoorReach.away;
 
 /// "Turn on History" (3.6, docs/design/pro-trial-360.md §2): the first-week
 /// step. Right after setup, and once later for a Home without a recorder,
@@ -292,6 +302,7 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
         (!showing &&
             ref.watch(historyRecordHereProvider(widget.connectionId))) ||
         (!showing && online == true) ||
+        (!showing && _pageAway(ref, home)) ||
         (!showing && !_graceOver) ||
         // The usage-data question comes first; the cards don't stack.
         (available && consent == AnalyticsConsent.unasked)) {

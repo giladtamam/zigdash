@@ -150,7 +150,6 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
         ? ref.watch(pageDoorReachProvider(widget.connectionId)).valueOrNull ??
               PageDoorReach.waiting
         : null;
-    final doorShut = reach != null && reach != PageDoorReach.open;
     final signal = theme.extension<SignalColors>();
     final active = signal?.active ?? theme.colorScheme.primary;
     // On the light ground Signal's amber is a fill colour, too pale for a
@@ -186,6 +185,13 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
     final online = ref
         .watch(historyRecorderOnlineProvider(widget.connectionId))
         .valueOrNull;
+    // A recording home whose connection dropped, or is back and waits for
+    // the door: not judged, what is shown stays, and the reconnect reads
+    // the days again.
+    final held =
+        online == true &&
+        (reach == PageDoorReach.offline || reach == PageDoorReach.waiting);
+    final doorShut = reach != null && reach != PageDoorReach.open && !held;
     final HistoryKey daysKey = (
       connectionId: widget.connectionId,
       ieee: widget.ieee,
@@ -257,7 +263,7 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
     if (reach == PageDoorReach.away) {
       // The relay carries no History, and a page home has no door there.
       body = _Note(key: const Key('history-away'), text: l10n.historyAway);
-    } else if (reach == PageDoorReach.waiting) {
+    } else if (reach == PageDoorReach.waiting && !held) {
       body = const _Reading();
     } else if (doorShut) {
       // No door: the set-up card, or the broker when the Engine cannot
