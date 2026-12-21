@@ -120,9 +120,15 @@ class HistoryService {
         _sameReadings(payload, current)) {
       return true;
     }
-    final door = mgr.pageDoor;
-    if (door != null) {
-      return door.send(historyConfigTopic, payload, retain: true);
+    // A page home with no door (it moved to the relay meanwhile) has
+    // nowhere to keep the config: never "published".
+    if (mgr.config.viaZ2mPage) {
+      return await mgr.pageDoor?.send(
+            historyConfigTopic,
+            payload,
+            retain: true,
+          ) ??
+          false;
     }
     mgr.publishRaw(
       historyConfigTopic,

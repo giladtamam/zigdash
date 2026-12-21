@@ -11,6 +11,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/data/database/database.dart';
@@ -715,6 +716,39 @@ void main() {
   });
 
   group('turning History on from the card', () {
+    _test("the save is never answered: \"Couldn't reach the hub. Try again.\", not the broker text", (tester) async {
+      final rig = await _pump(tester, _card, hub: (page) => page.answersSave = false);
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('history-on-turn-on')));
+      // The save's answer is waited for, then the door's.
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 1);
+      }
+      expect(rig.page.engine, isNull);
+      expect(find.text("Couldn't reach the hub. Try again."), findsOneWidget);
+      expect(find.byKey(const Key('history-on-broker')), findsNothing);
+      expect(find.byKey(const Key('history-on-turn-on')), findsOneWidget);
+      expect(rig.configOnBroker, isNull);
+      expect(_marked(tester), isNull);
+    });
+
+    _test('the save is refused by Zigbee2MQTT: the broker text stays', (tester) async {
+      final rig = await _pump(tester, _card, hub: (page) => page.refusesSave = true);
+      await tester.pump(historyOnGrace);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('history-on-turn-on')));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 1);
+      }
+      expect(rig.page.engine, isNull);
+      expect(find.byKey(const Key('history-on-broker')), findsOneWidget);
+      expect(find.text("Couldn't reach the hub. Try again."), findsNothing);
+      expect(_marked(tester), isNull);
+    });
+
     _test('"Record history on this device" kept on from before: the card is offered all the same', (tester) async {
       final rig = await _pump(tester, _card, prefs: {'history_record_here_$_id': true});
       await _turnOn(tester);
@@ -885,6 +919,19 @@ void main() {
     });
   });
 
+  group('the config', () {
+    test('a page home with no door (moved to the relay): not published, and nothing is written', () async {
+      final db = AppDatabase.test(NativeDatabase.memory());
+      addTearDown(db.close);
+      final mgr = _AwayManager();
+      addTearDown(mgr.dispose);
+      final service = HistoryService(db, _Repo(), (_) async => mgr);
+      expect(mgr.pageDoor, isNull);
+      expect(await service.publishConfig(_id), isFalse);
+      expect(mgr.published, isEmpty);
+    });
+  });
+
   group('the screens switch together', () {
     _test('a page home that records: no History card; the trial offer follows its recorder', (tester) async {
       await _pump(
@@ -1044,4 +1091,11 @@ class _AwayManager extends MqttManager {
 
   @override
   Future<void> subscribedOn(String pattern) => Future<void>.value();
+
+  /// What was written straight to the connection.
+  final published = <String>[];
+
+  @override
+  void publishRaw(String topic, String payload, {mc.MqttQos qos = mc.MqttQos.atLeastOnce, bool retain = false}) =>
+      published.add(topic);
 }
