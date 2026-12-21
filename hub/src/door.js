@@ -18,7 +18,8 @@
 //
 // err is "topic" (not on the list), "broker" (the broker did not take it, or
 // could not be read), "size" (p over 64 KB, more than 64 topics in a get) or
-// "frame" (anything else wrong with the frame).
+// "frame" (anything else wrong with the frame: p not a string, a broker row
+// that is not a JSON object, a handler that threw).
 //
 // The door answers also when the Engine has stopped itself. With no page
 // open it costs nothing on the broker: no publish and no subscribe of its own.
@@ -49,7 +50,9 @@ function doorRow(topic) {
   if (typeof topic !== 'string') return null;
   if (DOOR_RULE_RE.test(topic)) return { in: 'B', snapshot: true, live: true };
   switch (topic) {
-    case 'zigdash/automations/meta': return { in: 'B', snapshot: true, live: false };
+    // Live as well, beyond the plan's "(rules)": a hello sent right after an
+    // install can beat the broker's retained copy, which then has to follow.
+    case 'zigdash/automations/meta': return { in: 'B', snapshot: true, live: true };
     case 'zigdash/automations/control': return { in: 'B', snapshot: false, live: false };
     case 'zigdash/automations/state':
     case 'zigdash/automations/recent': return { in: null, snapshot: true, live: true };
@@ -57,6 +60,15 @@ function doorRow(topic) {
     case 'zigdash/history/config': return { in: 'B', snapshot: true, live: true };
     case 'zigdash/history/bridge/state': return { in: null, snapshot: true, live: true };
     default: return null;
+  }
+}
+
+function doorIsObject(text) {
+  try {
+    const v = JSON.parse(text);
+    return !!v && typeof v === 'object' && !Array.isArray(v);
+  } catch (_) {
+    return false;
   }
 }
 
@@ -119,11 +131,16 @@ ZigDashEngine.prototype.onMqtt = function (data) {
   if (at < 0) return doorBase.onMqtt.call(this, data);
   const [echo] = d.echoes.splice(at, 1);
   clearTimeout(echo.timer);
+  // ok only when the handler returned: it is the app's one proof of a save.
+  let out;
   try {
-    return doorBase.onMqtt.call(this, data);
-  } finally {
-    this.doorOut({ id: echo.id, ok: 1 });
+    out = doorBase.onMqtt.call(this, data);
+  } catch (e) {
+    this.doorOut({ id: echo.id, err: 'frame' });
+    throw e; // counted by the guard, as the same write from a broker phone is
   }
+  this.doorOut({ id: echo.id, ok: 1 });
+  return out;
 };
 
 /** One frame to every open page. Never throws. */
@@ -169,6 +186,9 @@ ZigDashEngine.prototype.doorIn = function (message) {
   if (typeof f.p !== 'string') return this.doorOut({ id, err: 'frame' });
   if (Buffer.byteLength(f.p) > DOOR_MAX_P) return this.doorOut({ id, err: 'size' });
   if (row.in === 'P') return this.doorProcess(id, f.t, f.p);
+  // Every broker row is a JSON object or empty (a delete). Anything else
+  // would be kept on the broker and throw in the handler at every start.
+  if (f.p && !doorIsObject(f.p)) return this.doorOut({ id, err: 'frame' });
   return this.doorBroker(id, f.t, f.p, f.r === true);
 };
 
@@ -186,8 +206,8 @@ ZigDashEngine.prototype.doorProcess = function (id, topic, payload) {
   try {
     doorBase.onMqtt.call(this, { topic, message: payload });
   } catch (e) {
-    // The message may name the payload: not above debug.
-    this.log('debug', `door: ${topic}: ${e && e.message}`);
+    // The error's text can quote the payload: not logged.
+    this.log('debug', `door: ${topic}: refused`);
     return;
   }
   this.doorOut({ id, ok: 1 });

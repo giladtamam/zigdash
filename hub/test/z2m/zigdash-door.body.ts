@@ -303,11 +303,15 @@
                 expect(out(), t).toStrictEqual([{id: "aaaaaaaa", err: "topic"}]);
             }
             mockWSClient.send.mockClear();
-            await frame({id: "bbbbbbbb", t: "zigdash/automations/meta", p: `"${"x".repeat(64 * 1024)}"`, r: true});
+            await frame({id: "bbbbbbbb", t: "zigdash/automations/meta", p: `{"a":"${"x".repeat(64 * 1024)}"}`, r: true});
             expect(out()).toStrictEqual([{id: "bbbbbbbb", err: "size"}]);
-            await frame({id: "cccccccc", t: "zigdash/automations/meta", p: `"${"x".repeat(64 * 1024 - 2)}"`, r: true});
+            await frame({id: "cccccccc", t: "zigdash/automations/meta", p: `{"a":"${"x".repeat(64 * 1024 - 8)}"}`, r: true});
             expect(answers("cccccccc")).toStrictEqual([{id: "cccccccc", ok: 1}]);
             expect(mockMQTTPublishAsync.mock.calls.map((c) => c[0]).filter((t) => String(t).startsWith("zigdash/") && t !== "zigdash/automations/meta" && t !== "zigdash/automations/state")).toStrictEqual([]);
+            // A broker row that is not JSON is refused before it can reach the broker.
+            await frame({id: "dddddddd", t: "zigdash/automations/rules/r1", p: "{not json", r: true});
+            expect(answers("dddddddd")).toStrictEqual([{id: "dddddddd", err: "frame"}]);
+            expect(brokerGot("zigdash/automations/rules/r1")).toStrictEqual([]);
             // Garbage is not an Engine error.
             mockWSClientEvents.message(stringify({topic: "zigdash/in", payload: "not a frame"}), false);
             mockWSClientEvents.message(stringify({topic: "zigdash/in", payload: [1, 2]}), false);

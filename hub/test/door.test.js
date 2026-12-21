@@ -68,7 +68,7 @@ const RULE = JSON.stringify({ v: 1, enabled: true, conditions: [], trigger: { ty
 test('the list: which topics the door takes, keeps and tells', () => {
   const row = Engine.helpers.doorRow;
   assert.deepEqual(row('zigdash/automations/rules/r1'), { in: 'B', snapshot: true, live: true });
-  assert.deepEqual(row('zigdash/automations/meta'), { in: 'B', snapshot: true, live: false });
+  assert.deepEqual(row('zigdash/automations/meta'), { in: 'B', snapshot: true, live: true });
   assert.deepEqual(row('zigdash/automations/control'), { in: 'B', snapshot: false, live: false });
   assert.deepEqual(row('zigdash/automations/state'), { in: null, snapshot: true, live: true });
   assert.deepEqual(row('zigdash/automations/recent'), { in: null, snapshot: true, live: true });
@@ -125,7 +125,7 @@ test('a removed rule is gone from the cache; a retained recent from before a res
   await z.engine.stop();
 });
 
-test('live frames: no id, r false; rules, state, recent and history config, never meta', async () => {
+test('live frames: no id, r false; rules, meta, state and history config', async () => {
   const z = fakeZ2m();
   await z.engine.start();
   z.out.length = 0;
@@ -136,10 +136,10 @@ test('live frames: no id, r false; rules, state, recent and history config, neve
   const live = z.live();
   assert.ok(live.every((f) => f.r === false && !('id' in f)));
   assert.deepEqual(live.map((f) => f.t), [
-    'zigdash/automations/rules/r1', 'zigdash/automations/state', 'zigdash/history/config',
+    'zigdash/automations/rules/r1', 'zigdash/automations/state', 'zigdash/automations/meta', 'zigdash/history/config',
     'zigdash/automations/rules/r1', 'zigdash/automations/state',
   ]);
-  assert.equal(live[3].p, '');
+  assert.equal(live[4].p, '');
   await z.engine.stop();
 });
 
@@ -281,8 +281,16 @@ test('refused frames: unknown topic, 64 KB, bad shapes; garbage never counts as 
   z.frame({ id: 'cccccccc', t: 'zigdash/automations/rules/r1', p: { v: 1 }, r: true });
   z.frame({ id: 'dddddddd' });
   assert.deepEqual(z.out, [{ id: 'bbbbbbbb', err: 'size' }, { id: 'cccccccc', err: 'frame' }, { id: 'dddddddd', err: 'frame' }]);
+  // A broker row that is not a JSON object is never published: it would stay on the broker and throw at every start.
+  z.out.length = 0;
+  for (const p of ['y'.repeat(100), '{not json', 'null', '[1]', '7', '"text"']) {
+    for (const t of ['zigdash/automations/rules/r1', 'zigdash/automations/meta', 'zigdash/automations/control', 'zigdash/history/config']) z.frame({ id: 'gggggggg', t, p, r: true });
+  }
+  assert.equal(z.out.length, 24);
+  assert.ok(z.out.every((f) => f.id === 'gggggggg' && f.err === 'frame'));
+  assert.equal(z.published.length, before);
   // Exactly 64 KB passes.
-  z.frame({ id: 'eeeeeeee', t: 'zigdash/automations/meta', p: `"${'y'.repeat(64 * 1024 - 2)}"`, r: true });
+  z.frame({ id: 'eeeeeeee', t: 'zigdash/automations/meta', p: `{"a":"${'y'.repeat(64 * 1024 - 8)}"}`, r: true });
   await tick();
   assert.deepEqual(z.answers('eeeeeeee'), [{ id: 'eeeeeeee', ok: 1 }]);
   // Nobody to answer: dropped.
@@ -471,4 +479,16 @@ test('get: two at a time, more wait; stop ends the connections and drops the res
   assert.ok(clients.every((c) => c.ended), 'every connection ended');
   t.mock.timers.tick(10000);
   assert.deepEqual(z.out.slice(before).filter((f) => f.id), [], 'no answer after stop');
+});
+
+test('a broker row whose handler throws is answered err, never ok', async () => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  z.engine.seedLastValues = () => { throw new Error('made-up failure'); };
+  z.out.length = 0;
+  z.frame({ id: 'aaaaaaaa', t: 'zigdash/automations/rules/r1', p: RULE, r: true });
+  await tick();
+  assert.deepEqual(z.answers('aaaaaaaa'), [{ id: 'aaaaaaaa', err: 'frame' }]);
+  assert.equal(z.engine.crashTimes.length, 1, 'counted as the same write from a broker phone is');
+  await z.engine.stop();
 });
