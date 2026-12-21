@@ -454,10 +454,13 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       await _settle(tester);
       await tester.tap(find.text('Set up on the hub'));
+      var said = false;
       for (var i = 0; i < 40; i++) {
         await tester.pump(const Duration(seconds: 1));
         await _settle(tester, rounds: 1);
+        said = said || find.text("Couldn't reach the hub. Try again.").evaluate().isNotEmpty;
       }
+      expect(said, isTrue);
       // The page stayed connected, with no door (no Engine).
       expect(rig.mgr.isConnected, isTrue);
       expect(rig.mgr.doorState, PageDoorState.noDoor);
@@ -467,6 +470,29 @@ void main() {
       expect(tester.widget<FilledButton>(find.bySubtype<FilledButton>()).onPressed, isNotNull);
       expect(_marked(tester), isNull);
       expect(rig.sink.sent.where((e) => e.startsWith('history_setup')).single, contains('failed'));
+    });
+
+    _test('set up, and the socket drops while the installed Engine is asked for its door: try again, not the broker', (
+      tester,
+    ) async {
+      final rig = await _pump(tester, _sheet, source: oldEngineSource('3.19.0'));
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      await tester.tap(find.text('Set up on the hub'));
+      await _settle(tester, rounds: 9);
+      // Saved, and its hello is out (5 s): the page goes.
+      expect(rig.page.engine, isNotNull);
+      rig.page.up = false;
+      rig.page.dropClients();
+      var said = false;
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        await _settle(tester, rounds: 1);
+        said = said || find.text("Couldn't reach the hub. Try again.").evaluate().isNotEmpty;
+      }
+      expect(said, isTrue);
+      expect(find.byKey(const Key('history-needs-broker')), findsNothing);
+      expect(_marked(tester), isNull);
     });
 
     _test('set up, and Zigbee2MQTT refuses the save: the broker text, no set-up button', (tester) async {

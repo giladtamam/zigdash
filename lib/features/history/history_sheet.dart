@@ -17,6 +17,7 @@ import '../../l10n/app_localizations.dart';
 import '../panels/providers/panel_value_provider.dart';
 import '../panels/widgets/device_tile_panel.dart' show formatReading;
 import '../kiosk/kiosk.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../mqtt/providers/not_page_provider.dart';
 import '../../mqtt/providers/page_door_provider.dart';
 import '../pro/pro.dart';
@@ -27,7 +28,8 @@ import 'history_config.dart' show decodeHistoryReadings;
 import 'app_history_recorder.dart';
 import 'history_record.dart';
 import 'history_service.dart';
-import 'history_setup_flow.dart' show markHistoryTurnedOn;
+import 'history_setup_flow.dart'
+    show markHistoryTurnedOn, pageHistoryRetry;
 
 /// Opens a reading's history (docs/design/history-2.7.md): [ieee] and
 /// [path] name the reading, [title] is shown on top.
@@ -481,7 +483,12 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
             l10n,
             messenger,
             why,
-            hubCant: noDoor || why == EngineWhy.refused,
+            // The Engine it took has no door only while the page is
+            // still there: a socket that dropped under the wait says
+            // nothing about the hub.
+            hubCant:
+                why == EngineWhy.refused ||
+                (noDoor && !_pageRetry()),
           );
         case EngineSetup.failed:
           _track(HistorySetupResult.failed, why: why);
@@ -511,6 +518,14 @@ class _HistorySheetState extends ConsumerState<HistorySheet> {
         });
       }
     }
+  }
+
+  /// Whether the page connection dropped (or is gone): try again.
+  bool _pageRetry() {
+    final mgr = ref
+        .read(mqttManagerProvider(widget.connectionId))
+        .valueOrNull;
+    return mgr == null || pageHistoryRetry(mgr);
   }
 
   /// Setting up failed on a page home. [hubCant]: Zigbee2MQTT refused the
