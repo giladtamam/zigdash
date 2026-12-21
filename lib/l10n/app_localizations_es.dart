@@ -5743,6 +5743,16 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String remoteNowHomePage(String address) {
+    return 'At home, through Zigbee2MQTT\'s page at $address';
+  }
+
+  @override
+  String remoteNowHomeHa(String address) {
+    return 'At home, through Home Assistant at $address';
+  }
+
+  @override
   String remoteNowOwn(String address) {
     return 'Fuera de casa, por tu propia dirección $address';
   }

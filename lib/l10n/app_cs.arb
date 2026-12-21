@@ -1643,6 +1643,8 @@
   "haWhereOwnDomainHelp": "Adresa, kterou Home Assistant otevíráte mimo domov, např. ha.example.com. S tunelem Cloudflare je to název hostitele nastavený pro Home Assistant v Cloudflare. Funguje odkudkoli.",
   "remoteNowTitle": "Jak se tento telefon dostane domů",
   "remoteNowHome": "Doma, přímo k brokeru na {address}",
+  "remoteNowHomePage": "At home, through Zigbee2MQTT's page at {address}",
+  "remoteNowHomeHa": "At home, through Home Assistant at {address}",
   "remoteNowOwn": "Mimo domov, přes vlastní adresu {address}",
   "remoteNowRelay": "Mimo domov, přes relé ZigDash",
   "remoteNowOffline": "Právě teď bez připojení k domovu",

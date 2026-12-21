@@ -1643,6 +1643,8 @@
   "haWhereOwnDomainHelp": "L'indirizzo con cui apri Home Assistant fuori casa, come ha.example.com. Con un tunnel Cloudflare, è il nome host impostato per Home Assistant in Cloudflare. Funziona ovunque.",
   "remoteNowTitle": "Come questo telefono raggiunge casa",
   "remoteNowHome": "A casa, direttamente al tuo broker su {address}",
+  "remoteNowHomePage": "At home, through Zigbee2MQTT's page at {address}",
+  "remoteNowHomeHa": "At home, through Home Assistant at {address}",
   "remoteNowOwn": "Fuori casa, tramite il tuo indirizzo {address}",
   "remoteNowRelay": "Fuori casa, tramite il relay di ZigDash",
   "remoteNowOffline": "Non connesso a casa tua in questo momento",
