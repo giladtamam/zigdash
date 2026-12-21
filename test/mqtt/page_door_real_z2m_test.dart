@@ -485,6 +485,31 @@ void main() {
         b.unsubscribe(_rules);
       });
 
+      test("someone else's extension saved and removed: the door comes back by itself", () async {
+        final a = managers['a']!;
+        final b = managers['b']!;
+        final installer = EngineInstaller(MqttHubLink(a), base: _base);
+        final doorB = <PageDoorState>[];
+        final subB = b.doorState$.listen(doorB.add);
+        const other = 'zz-other.js';
+        const code =
+            'class Other { constructor() {} async start() {} async stop() {} }\nmodule.exports = Other;\n';
+        // Zigbee2MQTT's answers do not name the extension: every page client asks its door again.
+        expect((await installer.request('extension/save', {'name': other, 'code': code})).$1, HubAnswer.ok);
+        await _until(
+          () => a.doorState == PageDoorState.open && doorB.contains(PageDoorState.waiting) && b.doorState == PageDoorState.open,
+          what: 'both doors after the save',
+        );
+        doorB.clear();
+        expect((await installer.request('extension/remove', {'name': other})).$1, HubAnswer.ok);
+        await _until(
+          () => a.doorState == PageDoorState.open && doorB.contains(PageDoorState.noDoor) && b.doorState == PageDoorState.open,
+          what: 'both doors after the removal',
+        );
+        expect(await repo.save('a', _rule('e2e3')), isTrue);
+        await subB.cancel();
+      });
+
       test('the Engine removed and added again: no door, rehello, open; the rules are back', () async {
         final a = managers['a']!;
         final b = managers['b']!;

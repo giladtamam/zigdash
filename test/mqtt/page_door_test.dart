@@ -697,6 +697,41 @@ void main() {
       });
     });
 
+    test("someone else's extension saved or removed: the door comes back by itself", () {
+      fakeAsync((async) {
+        final page = _withEngine(async);
+        final mgr = _connect(async, page);
+        mgr.subscribe(_state);
+        final doors = <PageDoorState>[];
+        mgr.doorState$.listen(doors.add);
+        async.flushMicrotasks();
+        doors.clear();
+        void request(String what, Map<String, Object?> body) => mgr.publishRaw(
+          'zigbee2mqtt/bridge/request/extension/$what',
+          jsonEncode({...body, 'transaction': 't-$what'}),
+        );
+        // Zigbee2MQTT's answer does not name the extension.
+        request('save', {'name': 'other.js', 'code': '// not ours'});
+        async.flushMicrotasks();
+        expect(doors, [PageDoorState.waiting, PageDoorState.open]);
+        doors.clear();
+        request('remove', {'name': 'other.js'});
+        async.flushMicrotasks();
+        expect(doors, [PageDoorState.noDoor, PageDoorState.open]);
+        expect(_asked(async, mgr, _state), 'acked');
+        // The Engine itself removed: no door, and it stays so.
+        doors.clear();
+        request('remove', {'name': engineExtensionName});
+        async.flushMicrotasks();
+        expect(doors, [PageDoorState.noDoor]);
+        expect(_asked(async, mgr, _state), 'refused');
+        async.elapse(const Duration(seconds: 6));
+        expect(doors, [PageDoorState.noDoor]);
+        expect(_asked(async, mgr, _state), 'refused');
+        mgr.dispose();
+      });
+    });
+
     test('a thin snapshot right after an install: the kept rules follow as live frames', () {
       fakeAsync((async) {
         final page = FakeZ2mPage(now: () => async.getClock(DateTime(2026)).now())

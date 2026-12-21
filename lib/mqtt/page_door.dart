@@ -195,7 +195,8 @@ class PageDoor implements PageDoorLink {
     _helloTimer = Timer(helloWait, () {
       if (_helloId != id) return;
       _helloId = null;
-      _noDoor();
+      // Already told when the hello followed a removal.
+      if (_state != PageDoorState.noDoor) _noDoor();
     });
     _sendIn({'id': id, 'hello': 1});
   }
@@ -227,12 +228,13 @@ class PageDoor implements PageDoorLink {
   }
 
   /// `bridge/response/extension/remove` answered `ok` on this connection:
-  /// an Engine that was there is gone.
+  /// an Engine that was there is gone. The answer does not say which
+  /// extension went, so the door is asked once more: an Engine that is
+  /// still there (someone removed another extension) opens it again.
   void extensionRemoved() {
     if (_closed || !_socketOpen) return;
-    _helloTimer?.cancel();
-    _helloId = null;
     _noDoor();
+    _hello();
   }
 
   /// The socket closed (or the client gave it up).
