@@ -1366,6 +1366,20 @@ class MqttManager {
       }
     }
     var entry = _subs[pattern];
+    if (entry != null &&
+        entry.refs > 0 &&
+        entry.failedGeneration == _connectionGeneration &&
+        pageDoor != null &&
+        PageDoorTopics.isHistoryRecord(pattern)) {
+      // Over the page a day of History is read once, by a get: one whose
+      // get failed and is still held by another view is asked again for
+      // whoever comes now, instead of answering with the old refusal.
+      entry.failedGeneration = -1;
+      try {
+        _client!.subscribe(pattern, mc.MqttQos.atLeastOnce);
+        _subscribeSentAt[pattern] = _now();
+      } catch (_) {}
+    }
     if (entry == null) {
       // In the map before the SUBSCRIBE: the relay acknowledges it at once,
       // inside client.subscribe, and the SUBACK must find its entry.
