@@ -54,6 +54,7 @@ void main() {
   for (final location in [
     Routes.homeAlerts('h'),
     Routes.homeAlertEdit('h', 'a1'),
+    Routes.homeAlertsFor('h', 'leak', '0x01'),
     Routes.homeAlertFor('h', 'leak', '0x01'),
   ]) {
     testWidgets('$location opens the home instead on an iPhone', (
