@@ -715,6 +715,16 @@ void main() {
   });
 
   group('turning History on from the card', () {
+    _test('"Record history on this device" kept on from before: the card is offered all the same', (tester) async {
+      final rig = await _pump(tester, _card, prefs: {'history_record_here_$_id': true});
+      await _turnOn(tester);
+      expect(rig.page.engine, isNotNull);
+      expect(rig.configOnBroker, isNotNull);
+      // The hub records, not this phone.
+      expect(find.textContaining('Recording.'), findsOneWidget);
+      expect(find.textContaining('this device'), findsNothing);
+    });
+
     _test('install → the door opens → the config is kept on the broker → done and marked', (tester) async {
       final rig = await _pump(tester, _card);
       await _turnOn(tester);

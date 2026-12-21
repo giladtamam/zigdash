@@ -47,13 +47,19 @@ const historyOnGrace = Duration(seconds: 4);
 bool historyOnPending(WidgetRef ref, String connectionId) {
   final prefs = ref.watch(sharedPreferencesProvider);
   if (prefs.getString(historyOnDoneKey(connectionId)) != null) return false;
-  if (ref.watch(historyRecordHereProvider(connectionId))) return false;
   final home = ref.watch(connectionByIdProvider(connectionId)).valueOrNull;
   if (home == null || isDemoConnection(home.host)) return false;
+  if (_recordsHere(ref, home)) return false;
   if (_pageAway(ref, home)) return false;
   return ref.watch(historyRecorderOnlineProvider(connectionId)).valueOrNull !=
       true;
 }
+
+/// This device records the Home's History. Never a page home: a switch
+/// kept on from before records nothing there, so History is still offered.
+bool _recordsHere(WidgetRef ref, Connection home) =>
+    transportOf(home.transport) != ConnectionTransport.z2mPage &&
+    ref.watch(historyRecordHereProvider(home.id));
 
 /// A page home reached from away, through the relay: History can be
 /// neither read nor turned on there, so the card is not offered.
@@ -299,8 +305,7 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
         home == null ||
         isDemoConnection(home.host) ||
         (!showing && answered) ||
-        (!showing &&
-            ref.watch(historyRecordHereProvider(widget.connectionId))) ||
+        (!showing && _recordsHere(ref, home)) ||
         (!showing && online == true) ||
         (!showing && _pageAway(ref, home)) ||
         (!showing && !_graceOver) ||
@@ -414,7 +419,7 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
         ],
         _Stage.done => [
           text(
-            ref.watch(historyRecordHereProvider(widget.connectionId))
+            _recordsHere(ref, home)
                 ? l10n.historyRecordingHere
                 : l10n.historyInstalled,
           ),

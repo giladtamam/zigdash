@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,7 +101,7 @@ void main() {
     wake = _Wake();
   });
 
-  Widget app({ProStatus? pro}) => ProviderScope(
+  Widget app({ProStatus? pro, Future<Connection?> Function()? home}) => ProviderScope(
     overrides: [
       if (pro != null) proStatusProvider.overrideWithValue(pro),
       sharedPreferencesProvider.overrideWithValue(prefs),
@@ -114,7 +115,9 @@ void main() {
         return db;
       }),
       connectionsStreamProvider.overrideWith((ref) => Stream.value([_home])),
-      connectionByIdProvider.overrideWith((ref, _) async => _home),
+      connectionByIdProvider.overrideWith(
+        (ref, _) => home?.call() ?? Future.value(_home),
+      ),
       dashboardsForConnectionProvider.overrideWith(
         (ref, _) =>
             Stream.value([_dash('d1', 'Living'), _dash('d2', 'Garden')]),
@@ -142,16 +145,62 @@ void main() {
     ),
   );
 
-  Future<void> pump(WidgetTester tester, {ProStatus? pro}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    ProStatus? pro,
+    Future<Connection?> Function()? home,
+  }) async {
     // A tall tablet: the Wall display sheet grew in 2.9 and builds lazily.
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(app(pro: pro));
+    await tester.pumpWidget(app(pro: pro, home: home));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
   }
+
+  group('"Record history on this device" in the Wall display sheet', () {
+    Future<void> open(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('more-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wall display'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WallDisplaySheet), findsOneWidget);
+    }
+
+    testWidgets('a home on its broker: the switch is there', (tester) async {
+      await pump(tester);
+      await open(tester);
+      expect(
+        find.text('Record history on this device', skipOffstage: false),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets("a home through Zigbee2MQTT's page: no switch", (tester) async {
+      await pump(
+        tester,
+        home: () async =>
+            _home.copyWith(transport: const Value(ConnectionTransport.z2mPage)),
+      );
+      await open(tester);
+      expect(find.text('Kiosk lock', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('Record history on this device', skipOffstage: false),
+        findsNothing,
+      );
+    });
+
+    testWidgets('while the home is not read yet: no switch', (tester) async {
+      await pump(tester, home: () => Completer<Connection?>().future);
+      await open(tester);
+      expect(
+        find.text('Record history on this device', skipOffstage: false),
+        findsNothing,
+      );
+    });
+  });
 
   testWidgets('outside kiosk the header has ⊕ and ⋯, and ⋯ opens '
       'the Wall display sheet', (tester) async {

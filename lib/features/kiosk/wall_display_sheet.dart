@@ -13,6 +13,7 @@ import '../pro/pro.dart';
 import '../pro/pro_trial.dart';
 import '../pro/pro_screen.dart';
 import '../history/app_history_recorder.dart';
+import '../../mqtt/providers/not_page_provider.dart';
 import '../dashboards/wall_sensors.dart';
 import '../devices/device_profile.dart';
 import '../devices/devices_providers.dart';
@@ -184,15 +185,18 @@ class WallDisplaySheet extends ConsumerWidget {
           if (ref.watch(proLockedProvider)) const _ProNote(),
           // History without Node-RED (2.9.1): a wall tablet that stays open
           // is the natural recorder.
-          SwitchListTile(
-            secondary: const Icon(Icons.timeline),
-            title: Text(l10n.wallRecordHistory),
-            subtitle: Text(l10n.wallRecordHistorySubtitle),
-            value: ref.watch(historyRecordHereProvider(connectionId)),
-            onChanged: (on) => ref
-                .read(historyRecordHereProvider(connectionId).notifier)
-                .set(on),
-          ),
+          // Not through Zigbee2MQTT's page: this device has no broker to
+          // record to there (the hub records).
+          if (notPage(ref, connectionId))
+            SwitchListTile(
+              secondary: const Icon(Icons.timeline),
+              title: Text(l10n.wallRecordHistory),
+              subtitle: Text(l10n.wallRecordHistorySubtitle),
+              value: ref.watch(historyRecordHereProvider(connectionId)),
+              onChanged: (on) => ref
+                  .read(historyRecordHereProvider(connectionId).notifier)
+                  .set(on),
+            ),
           const Divider(height: 24),
           SwitchListTile(
             secondary: const Icon(Icons.lock_outline),
