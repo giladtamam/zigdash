@@ -1339,6 +1339,8 @@ class MqttManager {
     }
     _disposed = true;
     _answering?.cancel();
+    _answering = null;
+    _answers.clear();
     _hubClock?.dispose();
     _hungTimer?.cancel();
     _ackSub?.cancel();

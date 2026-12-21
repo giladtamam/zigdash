@@ -10,6 +10,7 @@ import '../../data/database/daos/connection_dao.dart';
 import '../../data/database/daos/dashboard_dao.dart';
 import '../../data/database/daos/panel_dao.dart';
 import '../../data/database/daos/section_dao.dart';
+import '../../mqtt/providers/mqtt_manager_provider.dart';
 import '../../data/repositories/panel_repo.dart';
 import '../../data/repositories/section_repo.dart';
 import '../../core/l10n/app_l10n.dart';
@@ -88,6 +89,7 @@ class DemoService extends Notifier<bool> {
     for (final c in connections) {
       if (isDemoConnection(c.host)) {
         await connDao.deleteById(c.id);
+        ref.invalidate(mqttManagerProvider(c.id));
       }
     }
 

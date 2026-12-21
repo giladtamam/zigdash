@@ -142,6 +142,11 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
       await store.load(connectionId).timeout(const Duration(seconds: 2)),
     );
   } catch (_) {}
+  // Changed or deleted while its values loaded: this manager is already
+  // disposed, so nothing more is attached to it.
+  if (outdated) {
+    throw StateError('Connection $connectionId changed while it was read');
+  }
   final saving = manager.messages.listen((m) => store.record(connectionId, m));
   ref.onDispose(saving.cancel);
 
