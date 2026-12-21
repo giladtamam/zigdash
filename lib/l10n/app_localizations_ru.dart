@@ -7839,4 +7839,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get historyNeedsBroker => 'History needs your MQTT broker';
+
+  @override
+  String get remoteHubNotReached =>
+      'Couldn\'t reach the hub. Tap Reconnect hub.';
+
+  @override
+  String get remoteOnAtHome => 'Turn Remote on at home';
+
+  @override
+  String get remoteOffHubLater => 'The hub will stop by itself';
 }

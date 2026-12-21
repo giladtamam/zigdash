@@ -128,11 +128,24 @@ void main() {
     expect(_door, findsNothing);
   });
 
-  test('remote control fits a real home on its own broker only', () {
-    expect(remoteFits(_home()), isTrue);
-    expect(remoteFits(_home(transport: ConnectionTransport.homeAssistant)), isFalse);
-    expect(remoteFits(_home(transport: ConnectionTransport.z2mPage)), isFalse);
-    expect(remoteFits(_home(host: demoHost)), isFalse);
+  // docs/design/plus-all-z2m.md §3.
+  test('remote control fits a broker home, a page home, and a Home Assistant home once Zigbee2MQTT was seen', () {
+    final ha = _home(transport: ConnectionTransport.homeAssistant);
+    expect(remoteFits(_home(), const {}), isTrue);
+    expect(remoteFits(_home(transport: ConnectionTransport.z2mPage), const {}), isTrue);
+    expect(remoteFits(ha, const {}), isFalse);
+    expect(remoteFits(ha, {'other'}), isFalse);
+    expect(remoteFits(ha, {ha.id}), isTrue);
+    expect(remoteFits(_home(host: demoHost), const {}), isFalse);
+    expect(remoteFits(_home(host: demoHost, transport: ConnectionTransport.z2mPage), const {}), isFalse);
+  });
+
+  test('People stays with a real home on its own broker', () {
+    final ha = _home(transport: ConnectionTransport.homeAssistant);
+    expect(peopleFits(_home()), isTrue);
+    expect(peopleFits(ha), isFalse);
+    expect(peopleFits(_home(transport: ConnectionTransport.z2mPage)), isFalse);
+    expect(peopleFits(_home(host: demoHost)), isFalse);
   });
 
   // A remote login given to a home carried by Home Assistant would never

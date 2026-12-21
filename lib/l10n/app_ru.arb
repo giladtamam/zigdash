@@ -2306,5 +2306,8 @@
   "remoteStepEngineUpdate": "Update the Engine",
   "remoteNeedsBroker": "Remote needs your MQTT broker here",
   "alertsNeedBroker": "Alerts need your MQTT broker",
-  "historyNeedsBroker": "History needs your MQTT broker"
+  "historyNeedsBroker": "History needs your MQTT broker",
+  "remoteHubNotReached": "Couldn't reach the hub. Tap Reconnect hub.",
+  "remoteOnAtHome": "Turn Remote on at home",
+  "remoteOffHubLater": "The hub will stop by itself"
 }

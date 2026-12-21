@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../remote/remote_setup.dart';
+import '../../../remote/z2m_seen.dart';
 
 import '../../chat/chat_screen.dart' show ChatSettingsRow;
 import '../../nfc/nfc_tags.dart' show NfcState, nfcStateProvider;
@@ -94,7 +95,7 @@ class HomeSettingsScreen extends ConsumerWidget {
               ),
               // 3.4.4: not for a home the relay can't serve, unless a
               // remote login is stored here: then it is the way to remove it.
-              if (remoteFits(home) ||
+              if (remoteFits(home, ref.watch(haZ2mSeenProvider)) ||
                   ref.watch(remoteHomeProvider(home.id)).valueOrNull != null)
                 ListTile(
                   key: const Key('home-remote'),
@@ -286,6 +287,7 @@ class HomeSettingsScreen extends ConsumerWidget {
     }
     await repo.delete(home.id);
     await store.forget(home.id);
+    await ref.read(haZ2mSeenProvider.notifier).remove(home.id);
     // Its last-known values go with it.
     await ref.read(lastKnownStoreProvider).keepOnly(remaining.toSet());
     // Its gates on this phone (the phone's own id and name stay). Their

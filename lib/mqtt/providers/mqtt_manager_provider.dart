@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database/tables/connections.dart';
 
@@ -13,7 +15,10 @@ import '../client_factory.dart' show probeHome;
 import '../mqtt_manager.dart';
 import '../mqtt_status.dart';
 import '../net_switch.dart';
+import '../../engine/engine_status.dart' show HubInfo;
+import '../../features/scenes/scenes_providers.dart' show homeBaseTopicFrom;
 import '../../remote/remote_home.dart';
+import '../../remote/z2m_seen.dart';
 
 /// Tracks every live [MqttManager] so app-lifecycle code can act on all of them
 /// at once — to force an immediate reconnect when the app returns to the
@@ -141,8 +146,67 @@ final mqttManagerProvider = FutureProvider.family<MqttManager, String>((
   // demo has no broker: it stays offline, quietly, without a status line.
   if (!isDemoConnection(conn.host)) manager.connect();
 
+  // A Home Assistant home from before the flag (plus-all-z2m.md §3). Read,
+  // never watched: a watch would rebuild this manager, and reconnect, the
+  // moment the flag is set.
+  if (manager.config.viaHomeAssistant &&
+      !ref.read(haZ2mSeenProvider.notifier).has(connectionId)) {
+    ref.onDispose(
+      watchForZ2m(
+        manager,
+        // Older homes keep a custom base topic on their first dashboard.
+        base: () => homeBaseTopicFrom(ref.read, connectionId),
+        onSeen: () =>
+            unawaited(ref.read(haZ2mSeenProvider.notifier).add(connectionId)),
+      ),
+    );
+  }
+
   return manager;
 });
+
+/// Where Zigbee2MQTT's own base topic is not known.
+const _defaultBase = 'zigbee2mqtt';
+
+/// Tells [onSeen], once, at the first `bridge/info` on [manager] that is
+/// Zigbee2MQTT's: asked once, on the first connection that is not the
+/// relay's, under [base] (the default when it gives none). A cleared
+/// (empty) payload, one with no version, or a value saved from an earlier
+/// session doesn't count. Returns what stops it: called on the hit and
+/// when the manager goes.
+void Function() watchForZ2m(
+  MqttManager manager, {
+  required Future<String?> Function() base,
+  required void Function() onSeen,
+}) {
+  StreamSubscription<MqttStatus>? status;
+  StreamSubscription<MqttRxMessage>? info;
+  var asked = false;
+  var over = false;
+  void stop() {
+    over = true;
+    status?.cancel();
+    info?.cancel();
+  }
+
+  status = manager.status$.listen((s) async {
+    if (over || asked || s != MqttStatus.connected) return;
+    if (manager.activeEndpoint == MqttEndpoint.relay) return;
+    asked = true;
+    final topic = '${await base() ?? _defaultBase}/bridge/info';
+    if (over) return;
+    info = manager.subscribe(topic).listen((m) {
+      if (over || m.connectionGeneration < 0 || m.payload.isEmpty) return;
+      if (manager.activeEndpoint == MqttEndpoint.relay) return;
+      final hub = HubInfo.decode(m.payload);
+      if (hub == null || hub.version.isEmpty) return;
+      stop();
+      manager.unsubscribe(topic);
+      onSeen();
+    });
+  });
+  return stop;
+}
 
 /// Live status stream for a given connection. While the manager future is
 /// resolving, yields `connecting`.

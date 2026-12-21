@@ -13469,6 +13469,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History needs your MQTT broker'**
   String get historyNeedsBroker;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the hub. Tap Reconnect hub.'**
+  String get remoteHubNotReached;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Remote on at home'**
+  String get remoteOnAtHome;
+
+  /// Remote control on a home connected through Zigbee2MQTT's page or Home Assistant (docs/design/plus-all-z2m.md, stage 3).
+  ///
+  /// In en, this message translates to:
+  /// **'The hub will stop by itself'**
+  String get remoteOffHubLater;
 }
 
 class _AppLocalizationsDelegate

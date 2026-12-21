@@ -322,9 +322,15 @@ void main() {
         final chat = find.byKey(const Key('home-chat'));
         debugDefaultTargetPlatformOverride = null;
         expect(alerts, kind.shown);
-        // Chat goes where Remote goes: only a home on its broker (stage 3
-        // widens that; a page home's row comes with it).
+        // Chat stays with a home on its broker (peopleFits), also now that
+        // Remote reaches the others (stage 3).
         expect(chat, kind == _Kind.broker ? findsOneWidget : findsNothing);
+        // Remote: a broker home and a page home; a Home Assistant home
+        // only once Zigbee2MQTT was seen on it, and none was here.
+        expect(
+          find.byKey(const Key('home-remote'), skipOffstage: false),
+          kind == _Kind.homeAssistant ? findsNothing : findsOneWidget,
+        );
       });
 
       testWidgets('Alerts: the screen ${kind.offered ? 'sets alerts up' : 'asks for the broker instead'}', (

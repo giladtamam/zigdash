@@ -8,6 +8,7 @@ import '../data/repositories/connection_repo.dart';
 import '../mqtt/providers/mqtt_manager_provider.dart';
 import 'remote_pairing.dart';
 import 'remote_setup.dart';
+import 'z2m_seen.dart';
 
 /// Opened by the camera app from another phone's QR code
 /// (zigdash://remote/pair-phone?c=…): gives one of this phone's Homes the
@@ -20,12 +21,13 @@ class PairPhoneScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final login = RemotePairing.fromCode(code);
-    // Only homes the relay can serve (3.4.4): a remote login given to a
-    // home carried by Home Assistant would never be used.
+    // Only homes remote control fits (3.4.4): a remote login given to a
+    // Home Assistant home with no Zigbee2MQTT would never be used.
+    final seen = ref.watch(haZ2mSeenProvider);
     final homes = ref
         .watch(connectionsStreamProvider)
         .valueOrNull
-        ?.where(remoteFits)
+        ?.where((h) => remoteFits(h, seen))
         .toList();
     return Scaffold(
       appBar: AppBar(

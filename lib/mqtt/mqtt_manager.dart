@@ -10,6 +10,7 @@ import 'broker_config.dart';
 import 'client_factory.dart';
 import 'endpoint.dart';
 import 'connection_failure.dart';
+import 'home_address.dart';
 import 'hub_clock.dart';
 import 'mqtt_status.dart';
 import 'net_switch.dart';
@@ -166,11 +167,26 @@ class MqttManager {
     _homeProbeSoon = [for (final d in homeProbeSoon) Timer(d, _probeHome)];
   }
 
+  /// Whether a TCP answer from the home's own address means "at home". A
+  /// broker's does, as ever. A Home Assistant or Zigbee2MQTT-page address
+  /// that is not a home address (Nabu Casa, a tunnel) answers TCP from
+  /// anywhere, also while it refuses the sign-in: such a home would leave
+  /// the relay at every probe and land on it again.
+  bool get _homeOnlyAtHome {
+    if (!config.notBroker) return true;
+    final at = homeTcpAddress(config);
+    return at != null && isHomeAddress(at.host);
+  }
+
   Future<void> _probeHome() async {
     final probe = _homeProbe;
     if (probe == null) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
-    if (!await probe(config.host, config.port)) return;
+    // A Home Assistant address that doesn't parse is never probed, nor one
+    // that answers from anywhere ([_homeOnlyAtHome]).
+    final at = homeTcpAddress(config);
+    if (at == null || !_homeOnlyAtHome) return;
+    if (!await probe(at.host, at.port)) return;
     if (_disposed || _endpoint.valueOrNull != MqttEndpoint.relay) return;
     _log('home answers: leaving the relay');
     _dropDeadConnection();
@@ -713,13 +729,16 @@ class MqttManager {
     }());
     Timer? gate;
     if (relay != null && ladder.isNotEmpty) {
-      if (_relayAtOnce(_attemptNetwork)) {
+      // On mobile data the home's own address can't answer, unless it is
+      // one that answers from anywhere: that one keeps its head start.
+      if (_relayAtOnce(_attemptNetwork) && _homeOnlyAtHome) {
         startRelay();
       } else {
         var tcpUp = false;
         final probe = _homeProbe;
-        if (probe != null) {
-          unawaited(probe(config.host, config.port).then((up) => tcpUp = up));
+        final at = homeTcpAddress(config);
+        if (probe != null && at != null) {
+          unawaited(probe(at.host, at.port).then((up) => tcpUp = up));
         }
         gate = Timer(const Duration(milliseconds: relayGateMs), () {
           if (!tcpUp) startRelay();
@@ -1065,8 +1084,11 @@ class MqttManager {
       final silence = tapSilence;
       if (silence == null) {
         // The keep-alive rule. A Zigbee2MQTT page has no keep-alive, so
-        // its silence says nothing about the socket.
-        if (config.viaZ2mPage || !_isStale()) return true;
+        // its silence says nothing about the socket; through the relay a
+        // page home is checked like any other.
+        final page =
+            config.viaZ2mPage && activeEndpoint != MqttEndpoint.relay;
+        if (page || !_isStale()) return true;
       } else if (!_isStale(silence)) {
         return true;
       } else if (_canProbe) {

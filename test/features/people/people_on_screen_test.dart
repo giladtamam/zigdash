@@ -32,7 +32,7 @@ import 'package:zigdash/mqtt/endpoint.dart';
 import 'package:zigdash/mqtt/providers/mqtt_manager_provider.dart';
 import 'package:zigdash/remote/founder.dart';
 import 'package:zigdash/remote/remote_home.dart';
-import 'package:zigdash/remote/remote_setup.dart' show remoteFitsProvider, remoteSoldProvider;
+import 'package:zigdash/remote/remote_setup.dart' show peopleFitsProvider, remoteSoldProvider;
 import 'package:zigdash/remote/remote_seal.dart';
 
 import '../gates/fake_hub.dart';
@@ -405,7 +405,7 @@ void main() {
           mqttManagerProvider.overrideWith((ref, _) async => managerError == null ? hub : throw managerError!),
           peopleClientProvider.overrideWithValue(verifier),
           remoteSoldProvider.overrideWith((ref) => sold),
-          remoteFitsProvider.overrideWith((ref, _) => fits),
+          peopleFitsProvider.overrideWith((ref, _) => fits),
           peopleBrokerCheckProvider.overrideWithValue((_, {pinnedIp}) async {
             checkPins.add(pinnedIp);
             return checks.isEmpty ? brokerOpen : checks.removeAt(0);
