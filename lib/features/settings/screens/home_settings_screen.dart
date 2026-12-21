@@ -118,7 +118,9 @@ class HomeSettingsScreen extends ConsumerWidget {
               ),
               // Alerts arrive through Android's push (alerts-2.3.md); iOS
               // gets them over APNs in a later release (docs/design/ios.md).
-              if (AlertPush.available)
+              // Not for a page home: Alerts stay with homes on their broker.
+              if (AlertPush.available &&
+                  transportOf(home.transport) != ConnectionTransport.z2mPage)
                 ListTile(
                   leading: const Icon(Icons.notifications_outlined),
                   title: Text(l10n.alertsTitle),

@@ -243,6 +243,13 @@ class _HistoryOnCardState extends ConsumerState<HistoryOnCard> {
 
   void _broker() {
     _track(HistoryOnStep.broker);
+    // Straight to the connection form on a page home: the Automations
+    // screen no longer asks for the broker there.
+    final home = ref.read(connectionByIdProvider(widget.connectionId)).valueOrNull;
+    if (transportOf(home?.transport) == ConnectionTransport.z2mPage) {
+      context.push('/connections/${widget.connectionId}/edit');
+      return;
+    }
     context.push(Routes.homeAutomations(widget.connectionId));
   }
 

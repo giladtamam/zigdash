@@ -358,17 +358,36 @@ class FakeEngine {
     heartbeat();
   }
 
-  void stop() => _running = false;
+  /// At stop the Engine says its recorder is offline and clears its report,
+  /// both as live frames.
+  void stop() {
+    if (!_running) return;
+    _live('zigdash/history/bridge/state', 'offline');
+    _live(_state, '');
+    _running = false;
+    doorCache.clear();
+  }
+
+  static final _ruleTopic = RegExp(r'^zigdash/automations/rules/[A-Za-z0-9_-]+$');
+
+  static bool _isObject(String text) {
+    try {
+      return jsonDecode(text) is Map;
+    } catch (_) {
+      return false;
+    }
+  }
 
   bool _snapshotRow(String topic) =>
-      topic.startsWith(_rules) ||
+      _ruleTopic.hasMatch(topic) ||
       topic == _state ||
+      topic == 'zigdash/automations/meta' ||
       topic == 'zigdash/automations/recent' ||
       topic == 'zigdash/history/config' ||
       topic == 'zigdash/history/bridge/state';
 
   bool _inRow(String topic) =>
-      topic.startsWith(_rules) ||
+      _ruleTopic.hasMatch(topic) ||
       topic == 'zigdash/automations/meta' ||
       topic == 'zigdash/automations/control' ||
       topic == 'zigdash/remote/set' ||
@@ -422,9 +441,11 @@ class FakeEngine {
 
   void onIn(Map<String, Object?> frame) {
     if (!_running || !door) return;
-    handled.add(frame);
     final id = frame['id'];
-    if (frame['hello'] == 1) {
+    // Without an id there is nobody to answer.
+    if (id is! String || id.isEmpty || id.length > 64) return;
+    handled.add(frame);
+    if (frame.containsKey('hello')) {
       if (!answersHello) return;
       for (final e in doorCache.entries.toList()) {
         _out({'t': e.key, 'p': e.value, 'r': true, 'id': id});
@@ -434,13 +455,31 @@ class FakeEngine {
     }
     final topic = frame['t'];
     final payload = frame['p'];
-    if (topic is! String || payload is! String || !_inRow(topic)) {
+    if (!frame.containsKey('t')) {
+      _out({'id': id, 'err': 'frame'});
+      return;
+    }
+    if (topic is! String || !_inRow(topic)) {
       _out({'id': id, 'err': 'topic'});
       return;
     }
+    if (payload is! String) {
+      _out({'id': id, 'err': 'frame'});
+      return;
+    }
+    if (utf8.encode(payload).length > 64 * 1024) {
+      _out({'id': id, 'err': 'size'});
+      return;
+    }
     if (topic == 'zigdash/remote/set') {
+      // `ok` even when the config lacks fields.
       remoteSets.add(payload);
       if (answersOk) _out({'id': id, 'ok': 1});
+      return;
+    }
+    // Every broker row is a JSON object, or empty for a delete.
+    if (payload.isNotEmpty && !_isObject(payload)) {
+      _out({'id': id, 'err': 'frame'});
       return;
     }
     if (!_page.brokerUp) {

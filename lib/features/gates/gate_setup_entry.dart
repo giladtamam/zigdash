@@ -15,6 +15,7 @@ import '../../engine/engine_providers.dart'
     show EngineView, engineSourceProvider, engineViewProvider;
 import '../../engine/engine_status.dart' show HubEnginePhase;
 import '../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../mqtt/providers/not_page_provider.dart';
 import '../devices/device_profile.dart';
 import '../discovery/models/z2m_device.dart';
 import '../discovery/providers/discovery_provider.dart';
@@ -88,6 +89,9 @@ Future<GateSetupResult?> openGateSetup({
   GateSetupStart start = GateSetupStart.input,
   bool openUnconfirmed = false,
 }) async {
+  // Gates stay with homes on their broker: nothing opens on a page home,
+  // whatever led here (docs/design/plus-all-z2m.md, Scope).
+  if (!notPageIn(container, connectionId)) return null;
   MqttGateSetupPort? opened;
   var failed = false;
   // Where the Engine is turned on when setup can't (not in a kiosk).
