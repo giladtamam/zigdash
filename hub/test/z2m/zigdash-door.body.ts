@@ -222,6 +222,11 @@
             await frame({id: "bbbbbbbb", t: "zigdash/remote/set", p: stringify({off: true}), r: false});
             expect(answers("bbbbbbbb")).toStrictEqual([{id: "bbbbbbbb", ok: 1}]);
             expect(zdFs.existsSync(path.join(data.mockDir, "zigdash-remote.json"))).toBe(false);
+            // One the handler cannot read: err at once, never ok, and not an Engine error.
+            mockWSClient.send.mockClear();
+            await frame({id: "cccccccc", t: "zigdash/remote/set", p: "{not json", r: false});
+            expect(out()).toStrictEqual([{id: "cccccccc", err: "frame"}]);
+            expect(e.crashTimes.length).toBe(0);
             publish.mockRestore();
         } finally {
             await endDoor();
