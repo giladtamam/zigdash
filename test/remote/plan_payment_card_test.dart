@@ -241,7 +241,9 @@ void main() {
       c.read(proKindProvider.notifier).state = ProKind.owner;
       await tester.pump();
       expect(keeper.runs, 3);
-      expect(keeper.spoke, [false, false, false]);
+      // none to plus: Plus came back on this phone (a card fixed after a
+      // hold keeps the token), so that pass skips the wait.
+      expect(keeper.spoke, [false, false, true]);
     });
 
     testWidgets('and when Play itself reports a status, though nothing changed here: that pass skips the wait',

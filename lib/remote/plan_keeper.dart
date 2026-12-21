@@ -49,6 +49,15 @@ String planLaterKey(String connectionId) => 'plan_later::$connectionId';
 
 /// The person is on their way to Google Play to fix a payment: the next
 /// resume looks at once, whatever the waits were.
+Future<void> planLookSoonAll(SharedPreferences prefs) async {
+  for (final key in prefs.getKeys().toList()) {
+    if (key.startsWith('plan_checked::') || key.startsWith('plan_retries::') || key.startsWith('plan_later::')) {
+      await prefs.remove(key);
+    }
+  }
+}
+
+/// The same for one Home.
 Future<void> planLookSoon(SharedPreferences prefs, String connectionId) async {
   await prefs.remove(planCheckedKey(connectionId));
   await prefs.remove(planRetriesKey(connectionId));
@@ -254,12 +263,13 @@ class PlanKeeper {
     _changed?.call(id);
     var refusedToken = tried != null && tried.startsWith('${PlanPostResult.noPurchase.name}:');
     final bad = status.plus && !status.deleted && (status.ended || status.paymentIssue);
-    if (refusedToken && !bad && hash == sent) {
-      // The token the relay once refused is the one the Home runs on now
+    if (tried != null && hash == sent && !tried.startsWith('${PlanPostResult.done.name}:')) {
+      // A token the relay once refused is the one the Home runs on now
       // (bound from the Remote screen since): the old answer is forgotten.
       await _prefs.remove(planTriedKey(id));
       refusedToken = false;
     }
+    if (!bad) await _prefs.remove(planLaterKey(id));
     if (bad || refusedToken) {
       await _prefs.setInt(planRetriesKey(id), (_prefs.getInt(planRetriesKey(id)) ?? 0) + 1);
     } else {
@@ -267,7 +277,7 @@ class PlanKeeper {
     }
     if (!bad) return PlanKept.fine;
     // This token already has another Home: posting it again changes nothing.
-    if (triedThis && tried.startsWith('${PlanPostResult.purchaseHasHome.name}:')) {
+    if (hash != sent && triedThis && tried.startsWith('${PlanPostResult.purchaseHasHome.name}:')) {
       return PlanKept.refused;
     }
     return _post(id, token, hash, wasBad: true);
@@ -279,9 +289,9 @@ class PlanKeeper {
     if (r == PlanPostResult.tryLater) {
       // No answer, Plus switched off, or the relay's hourly limit: no
       // answer is recorded for the token, only when it was tried.
-      await _prefs.setString(planLaterKey(id), hash);
       await _prefs.setInt(planCheckedKey(id), now);
       if (!wasBad) {
+        await _prefs.setString(planLaterKey(id), hash);
         await _prefs.setInt(planRetriesKey(id), (_prefs.getInt(planRetriesKey(id)) ?? 0) + 1);
       }
       return PlanKept.tryLater;
@@ -295,8 +305,8 @@ class PlanKeeper {
       await _setup.founderStatus(id);
     }
     if (!wasBad || r != PlanPostResult.done) _changed?.call(id);
-    if (r != PlanPostResult.done) return PlanKept.refused;
     if (!wasBad) await _prefs.remove(planRetriesKey(id));
+    if (r != PlanPostResult.done) return PlanKept.refused;
     if (wasBad) {
       // The answer to a post is `{kind, expires_at}` only: whether the
       // payment still fails is the status route's to say, so it is asked
@@ -361,11 +371,13 @@ final planKeeperRunnerProvider = Provider<void>((ref) {
     // No Flutter binding (plain unit tests): no resume to listen to.
   }
   ref.onDispose(() => life?.dispose());
-  ref.listen<ProKind>(proKindProvider, (_, kind) {
-    if (kind == ProKind.plus) run();
+  // Plus is back on this phone (a card fixed in Google Play after the plan
+  // was put on hold keeps the token): Play has spoken, so no wait.
+  ref.listen<ProKind>(proKindProvider, (prev, kind) {
+    if (kind == ProKind.plus) run(playSpoke: prev != null && prev != ProKind.plus);
   });
   ref.listen<ProStatus>(proStatusProvider, (prev, status) {
-    if (prev != status && status == ProStatus.unlocked) run();
+    if (prev != status && status == ProStatus.unlocked) run(playSpoke: prev == ProStatus.locked);
   });
   ref.listen<int>(proPlayWordProvider, (prev, n) {
     if (prev != n) run(playSpoke: true);

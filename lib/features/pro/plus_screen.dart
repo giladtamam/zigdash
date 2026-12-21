@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/analytics/analytics.dart';
 import '../../core/l10n/l10n_ext.dart';
 import '../../l10n/app_localizations.dart';
+import '../../remote/plan_keeper.dart' show planLookSoonAll;
+import '../settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import '../settings/screens/settings_screen.dart' show privacyPolicyUrl;
 import 'pro.dart';
 import 'pro_screen.dart' show proRemoteLineProvider;
@@ -22,8 +26,14 @@ final plusLinkOpenerProvider = Provider<Future<void> Function(Uri)>(
 );
 
 /// Opens Google Play's subscription centre for Plus.
-Future<void> openPlusInPlay(WidgetRef ref) =>
-    ref.read(plusLinkOpenerProvider)(Uri.parse(plusManageUrl));
+Future<void> openPlusInPlay(WidgetRef ref) {
+  // On the way to Google Play to change or fix a plan: back in ZigDash,
+  // every Home is looked at at once, whatever the waits were.
+  try {
+    unawaited(planLookSoonAll(ref.read(sharedPreferencesProvider)));
+  } catch (_) {}
+  return ref.read(plusLinkOpenerProvider)(Uri.parse(plusManageUrl));
+}
 
 /// The Play build's screen for ZigDash Plus (docs/design/pro-subscription.md):
 /// what you get, and one thing to do, by what this phone holds:

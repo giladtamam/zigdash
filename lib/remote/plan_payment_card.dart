@@ -1,14 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/l10n/l10n_ext.dart';
 import '../features/pro/plus_screen.dart' show openPlusInPlay;
 import '../features/pro/pro.dart';
-import '../features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import 'founder.dart';
-import 'plan_keeper.dart' show planLookSoon;
 import 'remote_home.dart';
 import 'remote_setup.dart' show remoteHomeProvider;
 
@@ -76,13 +72,9 @@ class PlanPaymentCard extends ConsumerWidget {
               alignment: AlignmentDirectional.centerEnd,
               child: FilledButton(
                 key: const Key('plan-payment-fix'),
-                onPressed: () {
-                  // Back from Google Play, the Home is looked at at once.
-                  try {
-                    unawaited(planLookSoon(ref.read(sharedPreferencesProvider), connectionId));
-                  } catch (_) {}
-                  openPlusInPlay(ref);
-                },
+                // Back from Google Play, the Home is looked at at once
+                // (openPlusInPlay forgets the waits).
+                onPressed: () => openPlusInPlay(ref),
                 child: Text(l10n.plusFixInPlay),
               ),
             ),

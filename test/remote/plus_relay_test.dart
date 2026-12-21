@@ -387,6 +387,12 @@ void main() {
       answers[_plan] = [(503, {'error': 'try_later'})];
       expect(await setup.upgrade('c1'), FounderUpgradeResult.unreachable);
     });
+
+    test("429, the relay's hourly limit, is unreachable too", () async {
+      await store.writeFounder('c1', FounderStatus(kind: 'plus', expiresAt: _t0, ended: true, fetchedAt: _t0));
+      answers[_plan] = [(429, {'error': 'too many attempts'})];
+      expect(await setup.upgrade('c1'), FounderUpgradeResult.unreachable);
+    });
   });
 
   group('POST /plan', () {
@@ -724,6 +730,24 @@ void main() {
       now = _t0.add(const Duration(hours: 4));
       expect(await keeper.run(), {'c1': PlanKept.refused});
       expect(paths(), [_plan, _get, _get]);
+    });
+
+    test('purchase_has_home once, then the Home was bound to that very token: it is posted when the plan ends', () async {
+      await bound(token: purchase!, ended: true);
+      await prefs.setString(planTriedKey('c1'), '${PlanPostResult.purchaseHasHome.name}:${planTokenHash(purchase!)}');
+      answers[_get] = [(200, _plus(ended: true)), (200, _plus())];
+      answers[_plan] = [(200, {'kind': 'plus', 'expires_at': _paidTo.millisecondsSinceEpoch})];
+      expect(await keeper.run(), {'c1': PlanKept.posted});
+      expect(fixed, 1);
+    });
+
+    test('on the way to Google Play every wait is forgotten', () async {
+      await prefs.setInt(planCheckedKey('c1'), 1);
+      await prefs.setInt(planRetriesKey('c2'), 4);
+      await prefs.setString(planLaterKey('c3'), 'x');
+      await prefs.setString(planTriedKey('c1'), 'done:x');
+      await planLookSoonAll(prefs);
+      expect(prefs.getKeys(), {planTriedKey('c1')});
     });
 
     test('home_is_owner: the stored kind follows the relay, and this phone never posts for it again', () async {
