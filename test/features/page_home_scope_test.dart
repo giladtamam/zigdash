@@ -341,6 +341,21 @@ void main() {
         expect(find.byIcon(Icons.notifications_outlined), kind.shown);
       });
 
+      testWidgets('Alerts: no "Notify me…" on an iPhone: ${kind.offered}', (tester) async {
+        AddShortcutButton.debugAvailable = true;
+        addTearDown(() => AddShortcutButton.debugAvailable = null);
+        final mgr = await _manager(tester, kind);
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          await _pump(tester, mgr, const DevicePage(connectionId: 'c1', ieee: '0x03'),
+              overrides: devicePage(const [_door]));
+          expect(find.text('Back door'), findsWidgets);
+          expect(find.byIcon(Icons.notifications_outlined), findsNothing);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+
       testWidgets('Alerts: the pointer on the Automations tab: ${kind.offered}', (tester) async {
         final mgr = await _manager(tester, kind);
         await _pump(

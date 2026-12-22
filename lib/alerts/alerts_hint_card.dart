@@ -6,6 +6,7 @@ import '../core/l10n/l10n_ext.dart';
 import '../core/router/routes.dart';
 import '../features/settings/providers/settings_controller.dart' show sharedPreferencesProvider;
 import '../mqtt/providers/not_page_provider.dart';
+import 'alert_push.dart';
 import 'alerts_service.dart';
 
 String _dismissedKey(String connectionId) => 'alerts.hint_dismissed.$connectionId';
@@ -38,7 +39,8 @@ class _AlertsHintCardState extends ConsumerState<AlertsHintCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (_dismissed) return const SizedBox.shrink();
+    // No pushes on this phone (iPhone): Alerts would be a dead end.
+    if (!AlertPush.available || _dismissed) return const SizedBox.shrink();
     // Alerts stay with homes on their broker: no pointer on a page home.
     if (!notPage(ref, widget.connectionId)) return const SizedBox.shrink();
     final config = ref.watch(alertsConfigProvider(widget.connectionId));

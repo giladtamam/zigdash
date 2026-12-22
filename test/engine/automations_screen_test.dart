@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -297,6 +298,18 @@ void main() {
     expect(find.byKey(const Key('alerts-hint')), findsNothing);
     final p = await SharedPreferences.getInstance();
     expect(p.getBool('alerts.hint_dismissed.$_id'), isTrue);
+  });
+
+  testWidgets('no Alerts hint on an iPhone: it has no pushes', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await _pump(tester, running);
+      expect(find.text('Running on hub'), findsOneWidget);
+      expect(find.byKey(const Key('alerts-hint')), findsNothing);
+      expect(find.text('Set up Alerts'), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('the Alerts hint stays hidden once dismissed', (tester) async {
