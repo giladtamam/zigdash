@@ -1,5 +1,5 @@
 • Des appuis sur le portail visibles : dès que le hub confirme un appui, le bouton affiche une coche et « Actionné », et l'iPhone donne une légère vibration. La page du portail prévient quand la pile du capteur de porte est faible et indique combien de fois le portail s'est ouvert aujourd'hui.
-• Les maisons connectées via la page de Zigbee2MQTT ont désormais les automatisations, l'historique et le contrôle à distance, sans données de broker. Les maisons connectées via Home Assistant ont aussi le contrôle à distance.
+• Les maisons connectées via la page de Zigbee2MQTT ont désormais les automatisations, l'historique et le contrôle à distance, sans données de broker. Les maisons connectées via Home Assistant qui utilisent Zigbee2MQTT ont aussi le contrôle à distance.
 • Les détecteurs de monoxyde de carbone sont reconnus : leur tuile affiche « CO détecté ». Les automatisations peuvent réagir à plus de mesures, comme le CO, les PM10, le formaldéhyde et la qualité de l'air.
 • La maison de démo répond à vos appuis : lumières, interrupteurs et scènes réagissent comme avec un vrai hub.
 • Corrections : les appareils avec un « / » dans leur nom affichent leur état ; un capteur ajouté pendant sa lecture se met à jour tout seul ; supprimer une maison la déconnecte aussitôt.

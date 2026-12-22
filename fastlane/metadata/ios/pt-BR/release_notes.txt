@@ -1,5 +1,5 @@
 • Toques no portão que dá para ver: quando o hub confirma um toque, o botão mostra um visto e "Pressionado", e o iPhone dá uma vibração leve. A página do portão avisa quando a bateria do sensor da porta está fraca e mostra quantas vezes o portão abriu hoje.
-• Casas conectadas pela página do Zigbee2MQTT agora têm automações, histórico e controle remoto, sem dados do broker. Casas conectadas pelo Home Assistant também têm controle remoto.
+• Casas conectadas pela página do Zigbee2MQTT agora têm automações, histórico e controle remoto, sem dados do broker. Casas conectadas pelo Home Assistant que usam Zigbee2MQTT também têm controle remoto.
 • Detectores de monóxido de carbono são reconhecidos: o bloco deles mostra "CO detectado". As automações podem reagir a mais leituras, como CO, PM10, formaldeído e qualidade do ar.
 • A casa de demonstração responde aos seus toques: luzes, interruptores e cenas respondem como em um hub de verdade.
 • Correções: dispositivos com "/" no nome mostram seu estado; um sensor adicionado enquanto ainda era lido se atualiza sozinho; excluir uma casa a desconecta na hora.

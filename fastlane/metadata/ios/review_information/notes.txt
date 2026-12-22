@@ -10,7 +10,7 @@ The Local Network permission is asked when "Find my setup" scans the home networ
 New in this version (3.21.1):
 
 - The demo home answers taps (see step 2), and deleting a home disconnects it at once.
-- Homes connected through the Zigbee2MQTT web page (no MQTT broker details) or through Home Assistant now get Remote control; Zigbee2MQTT page homes also get automations and History. These need a real hub.
+- Homes connected through the Zigbee2MQTT web page (no MQTT broker details), and Home Assistant homes that run Zigbee2MQTT, now get Remote control; Zigbee2MQTT page homes also get automations and History. These need a real hub.
 - Carbon monoxide detectors are supported: their tile shows "CO detected" and pulses like a leak or smoke tile, and automations can react to more readings (CO, PM10, formaldehyde, air quality). These need a real sensor.
 - Gates (they need a real gate, see below): a confirmed press shows a tick and "Pressed" with a light haptic tap; the gate's page shows a low door-sensor battery and how many times the gate opened today.
 - Fixes: devices with a "/" in their Zigbee2MQTT name show their state; a sensor added while it was still being read updates by itself.

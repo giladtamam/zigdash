@@ -1,5 +1,5 @@
 • Stisky brány, které vidíte: jakmile hub stisk potvrdí, tlačítko ukáže fajfku a „Stisknuto“ a iPhone lehce zavibruje. Stránka brány upozorní na slabou baterii dveřního senzoru a ukáže, kolikrát se brána dnes otevřela.
-• Domácnosti připojené přes stránku Zigbee2MQTT mají nyní automatizace, historii a ovládání na dálku, bez údajů brokeru. Domácnosti připojené přes Home Assistant mají také ovládání na dálku.
+• Domácnosti připojené přes stránku Zigbee2MQTT mají nyní automatizace, historii a ovládání na dálku, bez údajů brokeru. Domácnosti připojené přes Home Assistant, které používají Zigbee2MQTT, mají také ovládání na dálku.
 • Detektory oxidu uhelnatého jsou rozpoznány: jejich dlaždice ukazuje „Zjištěn CO“. Automatizace mohou reagovat na více měření, například CO, PM10, formaldehyd a kvalitu vzduchu.
 • Ukázková domácnost reaguje na klepnutí: světla, spínače a scény reagují jako u skutečného hubu.
 • Opravy: zařízení s „/“ v názvu ukazují svůj stav; senzor přidaný, když se ještě načítal, se aktualizuje sám; smazaná domácnost se hned odpojí.

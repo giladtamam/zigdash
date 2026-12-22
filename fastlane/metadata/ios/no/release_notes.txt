@@ -1,5 +1,5 @@
 • Porttrykk du ser: når huben bekrefter et trykk, viser knappen en hake og «Trykket», og iPhonen gir en lett vibrasjon. Portens side varsler når batteriet i dørsensoren er lavt, og viser hvor mange ganger porten har åpnet i dag.
-• Hjem som er koblet til via Zigbee2MQTT-siden, får nå automasjoner, historikk og fjernstyring, uten brokeropplysninger. Hjem som er koblet til via Home Assistant, får også fjernstyring.
+• Hjem som er koblet til via Zigbee2MQTT-siden, får nå automasjoner, historikk og fjernstyring, uten brokeropplysninger. Hjem som er koblet til via Home Assistant og kjører Zigbee2MQTT, får også fjernstyring.
 • Karbonmonoksidvarslere gjenkjennes: flisen deres viser «CO oppdaget». Automasjoner kan reagere på flere målinger, som CO, PM10, formaldehyd og luftkvalitet.
 • Demohjemmet svarer på trykkene dine: lys, brytere og scener svarer som på en ekte hub.
 • Rettelser: enheter med «/» i navnet viser tilstanden sin; en sensor som ble lagt til mens den fortsatt ble lest, oppdaterer seg selv; et slettet hjem kobles fra med en gang.

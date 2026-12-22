@@ -1,5 +1,5 @@
 • Poortbediening die je ziet: zodra de hub een druk bevestigt, toont de knop een vinkje en 'Ingedrukt', en geeft de iPhone een lichte tik. De pagina van de poort waarschuwt als de batterij van de deursensor bijna leeg is en toont hoe vaak de poort vandaag openging.
-• Huizen die via de pagina van Zigbee2MQTT verbonden zijn, krijgen nu automatiseringen, geschiedenis en bediening op afstand, zonder brokergegevens. Huizen die via Home Assistant verbonden zijn, krijgen ook bediening op afstand.
+• Huizen die via de pagina van Zigbee2MQTT verbonden zijn, krijgen nu automatiseringen, geschiedenis en bediening op afstand, zonder brokergegevens. Huizen die via Home Assistant verbonden zijn en Zigbee2MQTT gebruiken, krijgen ook bediening op afstand.
 • Koolmonoxidemelders worden herkend: hun tegel toont 'CO gedetecteerd'. Automatiseringen kunnen op meer metingen reageren, zoals CO, PM10, formaldehyde en luchtkwaliteit.
 • Het demohuis reageert op je tikken: lampen, schakelaars en scènes reageren zoals bij een echte hub.
 • Oplossingen: apparaten met een '/' in hun naam tonen hun status; een sensor die werd toegevoegd terwijl hij nog werd uitgelezen, werkt zichzelf bij; een verwijderd huis wordt meteen losgekoppeld.

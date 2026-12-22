@@ -1,5 +1,5 @@
 • Comandi del cancello visibili: quando l'hub conferma una pressione, il pulsante mostra una spunta e «Premuto», e l'iPhone dà una leggera vibrazione. La pagina del cancello avvisa quando la batteria del sensore della porta è scarica e mostra quante volte il cancello si è aperto oggi.
-• Le case collegate tramite la pagina di Zigbee2MQTT ora hanno automazioni, cronologia e controllo remoto, senza dati del broker. Anche le case collegate tramite Home Assistant hanno il controllo remoto.
+• Le case collegate tramite la pagina di Zigbee2MQTT ora hanno automazioni, cronologia e controllo remoto, senza dati del broker. Anche le case collegate tramite Home Assistant che usano Zigbee2MQTT hanno il controllo remoto.
 • I rilevatori di monossido di carbonio sono riconosciuti: il loro riquadro mostra «CO rilevato». Le automazioni possono reagire a più letture, come CO, PM10, formaldeide e qualità dell'aria.
 • La casa demo risponde ai tocchi: luci, interruttori e scene rispondono come con un hub vero.
 • Correzioni: i dispositivi con «/» nel nome mostrano il loro stato; un sensore aggiunto mentre era ancora in lettura si aggiorna da solo; eliminare una casa la scollega subito.

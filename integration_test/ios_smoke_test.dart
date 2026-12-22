@@ -114,12 +114,14 @@ void main() {
     // 3.21.1: the demo's scenes run (PR #143): all shutters close.
     await t.pageBack();
     await settle(t, 'devices again');
+    expect(find.text('Open · \u206670%\u2069'), findsOneWidget, reason: 'the demo blinds start open');
     await t.tap(find.text('Scenes').last);
     await settle(t, 'scenes');
     await t.tap(find.text('Close all shutters').first);
     await settle(t, 'shutters closed');
     await t.tap(find.text('Devices').last);
     await settle(t, 'devices after scene');
-    expect(find.textContaining('Closed'), findsWidgets, reason: 'the demo blinds did not close');
+    // Only the blinds can read 0%: the front door's row says Closed too.
+    expect(find.text('Closed · \u20660%\u2069'), findsOneWidget, reason: 'the demo blinds did not close');
   });
 }

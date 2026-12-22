@@ -1,5 +1,5 @@
 • Widoczne naciśnięcia bramy: gdy hub potwierdzi naciśnięcie, przycisk pokazuje znaczek i „Naciśnięto”, a iPhone lekko wibruje. Strona bramy ostrzega, gdy bateria czujnika drzwi jest słaba, i pokazuje, ile razy brama otworzyła się dzisiaj.
-• Domy połączone przez stronę Zigbee2MQTT dostają teraz automatyzacje, historię i zdalne sterowanie, bez danych brokera. Domy połączone przez Home Assistant też dostają zdalne sterowanie.
+• Domy połączone przez stronę Zigbee2MQTT dostają teraz automatyzacje, historię i zdalne sterowanie, bez danych brokera. Domy połączone przez Home Assistant, które używają Zigbee2MQTT, też dostają zdalne sterowanie.
 • Czujniki tlenku węgla są rozpoznawane: ich kafelek pokazuje „Wykryto CO”. Automatyzacje mogą reagować na więcej odczytów, takich jak CO, PM10, formaldehyd i jakość powietrza.
 • Dom demo odpowiada na dotknięcia: światła, przełączniki i sceny reagują jak przy prawdziwym hubie.
 • Poprawki: urządzenia z „/” w nazwie pokazują swój stan; czujnik dodany, gdy był jeszcze odczytywany, aktualizuje się sam; usunięty dom od razu się rozłącza.

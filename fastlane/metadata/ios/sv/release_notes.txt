@@ -1,5 +1,5 @@
 • Grindtryck du ser: när hubben bekräftar ett tryck visar knappen en bock och ”Tryckt”, och iPhonen ger en lätt vibration. Grindens sida varnar när dörrsensorns batteri är svagt och visar hur många gånger grinden öppnats i dag.
-• Hem som är anslutna via Zigbee2MQTT-sidan får nu automationer, historik och fjärrstyrning, utan brokeruppgifter. Hem som är anslutna via Home Assistant får också fjärrstyrning.
+• Hem som är anslutna via Zigbee2MQTT-sidan får nu automationer, historik och fjärrstyrning, utan brokeruppgifter. Hem som är anslutna via Home Assistant och kör Zigbee2MQTT får också fjärrstyrning.
 • Kolmonoxidlarm känns igen: deras ruta visar ”CO upptäckt”. Automationer kan reagera på fler mätvärden, som CO, PM10, formaldehyd och luftkvalitet.
 • Demohemmet svarar på dina tryck: lampor, brytare och scener svarar som på en riktig hubb.
 • Rättningar: enheter med ”/” i namnet visar sitt läge; en sensor som lades till medan den fortfarande lästes in uppdateras av sig själv; ett borttaget hem kopplas från direkt.
