@@ -239,7 +239,7 @@ Future<void> requestDeviceStates(
   List<Z2mDevice> devices,
 ) async {
   final mgr = await ref.read(mqttManagerProvider(connectionId).future);
-  if (!mgr.isConnected) return;
+  if (!mgr.takesCommands) return;
   for (final device in devices) {
     final payload = buildGetPayload(device);
     if (payload.isEmpty) continue;

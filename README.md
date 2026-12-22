@@ -66,9 +66,9 @@ MQTT.
 - **Tailscale support** — secure remote access over your WireGuard mesh, no
   port forwarding.
 - **Polished** — Material 3 with Material You dynamic color (Android 12+),
-  phone and tablet in both orientations, eleven languages (English, French,
-  German, Spanish, Dutch, Swedish, Norwegian, Russian, Polish, Portuguese,
-  Hebrew) with full RTL, responsive panel
+  phone and tablet in both orientations, 13 languages (English, French,
+  German, Spanish, Italian, Dutch, Swedish, Norwegian, Russian, Polish, Czech,
+  Portuguese, Hebrew) with full RTL, responsive panel
   grid, dashboard lock, JSON backup/restore.
 - **Kiosk mode** — a tablet on the wall: keep the screen on, hide the bars,
   go fullscreen, and a Kiosk lock with a PIN that keeps guests on the
@@ -79,9 +79,12 @@ MQTT.
   fill the screen with a sound on a leak, smoke, gas or CO report. Part of
   ZigDash Plus on Google Play (a subscription, by the month or the year,
   with 7- and 30-day history; whoever bought the one-time Pro keeps it);
-  the GitHub and F-Droid builds have everything.
+  free in the GitHub builds. Those have no Remote control, People or Chat
+  for now: these run only in the store versions (Chat only in Google
+  Play's).
 - **Private** — no ads, no account. Anonymous usage data you can turn off at
-  any time; builds without an analytics key (F-Droid, your own) send nothing at all.
+  any time; builds without an analytics key (the GitHub APKs, your own) send
+  nothing at all.
   Data lives on your device and your broker; with Remote control, the relay
   only ever holds it encrypted.
 
@@ -126,14 +129,16 @@ flutter analyze
 flutter test
 ```
 
-Release APKs (per-ABI):
+Release APKs for GitHub (per ABI, without analytics or billing), with their
+`SHA256SUMS`:
 
 ```bash
-flutter build apk --release --split-per-abi
+tool/build_release.sh github   # build/github-release/
 ```
 
-Signing uses `android/key.properties` (gitignored). Tags (`vX.Y.Z`) drive the
-CI release pipeline, which attaches signed per-ABI APKs to the release.
+Signing uses `android/key.properties` (gitignored; without it the build is
+signed with the debug key). The files are attached to the GitHub release by
+hand: no CI job does it.
 
 ## Repository layout
 

@@ -73,6 +73,16 @@ typedef MqttClientFactory =
 
 typedef Now = DateTime Function();
 
+/// Stands in for a hub in memory (the demo home, which has no broker): what
+/// comes back for [payload] sent to [topic]
+/// (docs/design/demo-home-taps.md).
+typedef PretendHub =
+    Iterable<MqttRxMessage> Function(
+      String topic,
+      String payload,
+      DateTime now,
+    );
+
 /// Owns one MQTT client per [Connection]. Handles connect/disconnect, auto-reconnect
 /// with exponential backoff, and ref-counted topic subscriptions multiplexed over a
 /// single wire subscription per pattern.
@@ -88,7 +98,9 @@ class MqttManager {
     Duration homeProbeEvery = const Duration(seconds: 60),
     Duration Function()? elapsed,
     bool? oldNetSwitch,
+    PretendHub? pretendHub,
   }) : _homeProbe = homeProbe,
+       _pretendHub = pretendHub,
        _elapsed = elapsed,
        _old = oldNetSwitch ?? netSwitchOld,
        _homeProbeEvery = homeProbeEvery,
@@ -348,6 +360,14 @@ class MqttManager {
   /// retained publish will actually reach the broker right now.
   bool get isConnected =>
       _client?.connectionStatus?.state == mc.MqttConnectionState.connected;
+
+  /// The demo home's stand-in for a hub; null in every real home.
+  final PretendHub? _pretendHub;
+  bool get hasPretendHub => _pretendHub != null;
+
+  /// Whether a command sent now reaches something that answers: the broker,
+  /// or the demo's pretend hub, which needs no connection.
+  bool get takesCommands => !_disposed && (hasPretendHub || isConnected);
 
   /// The IP address the live connection reached, or null ([connectedAddress]).
   String? get connectedIp {
@@ -1064,7 +1084,9 @@ class MqttManager {
   /// For an in-app control tap: waits up to 4 s for a working connection
   /// instead of refusing while reconnecting.
   Future<bool> readyForTap() async {
-    // Never asked to connect: the demo, which has no broker.
+    // The demo: nothing to connect to, and nothing to wait for.
+    if (hasPretendHub) return takesCommands;
+    // Never asked to connect.
     if (_old || _attempt == 0) return isConnected;
     final sw = Stopwatch()..start();
     final ok = await _readyForTap().timeout(
@@ -1316,6 +1338,9 @@ class MqttManager {
       t.cancel();
     }
     _disposed = true;
+    _answering?.cancel();
+    _answering = null;
+    _answers.clear();
     _hubClock?.dispose();
     _hungTimer?.cancel();
     _ackSub?.cancel();
@@ -1552,6 +1577,8 @@ class MqttManager {
     mc.MqttQos qos = mc.MqttQos.atLeastOnce,
     bool retain = false,
   }) {
+    final pretendHub = _pretendHub;
+    if (pretendHub != null) return _pretend(pretendHub, topic, payload);
     final client = _client;
     if (client == null ||
         client.connectionStatus?.state != mc.MqttConnectionState.connected) {
@@ -1569,6 +1596,35 @@ class MqttManager {
       // ignore: avoid_print
       print('[MqttManager] publish failed for topic "$topic": $e');
     }
+  }
+
+  /// The pretend hub's answers on their way to the subscribers.
+  final _answers = <MqttRxMessage>[];
+  Timer? _answering;
+
+  /// Asks [hub] at once and hands its answers out in the next turn of the
+  /// event loop, as a socket would: a screen that sends first and listens a
+  /// moment later (the scene form) would miss an answer given inside the
+  /// send. Only subscribers hear them: [commandsSent] and [messages] are
+  /// how the app counts and saves what real homes do.
+  void _pretend(PretendHub hub, String topic, String payload) {
+    if (_disposed) return;
+    try {
+      _answers.addAll(hub(topic, payload, _now()).toList());
+    } catch (e) {
+      // As a failed publish: the command is lost, the app goes on.
+      // ignore: avoid_print
+      print('[MqttManager] the pretend hub failed for topic "$topic": $e');
+    }
+    if (_answers.isEmpty) return;
+    _answering ??= Timer(Duration.zero, () {
+      _answering = null;
+      final answers = _answers.toList();
+      _answers.clear();
+      for (final m in answers) {
+        _fanOut(m, pretend: true);
+      }
+    });
   }
 
   mc.MqttClient _buildClient(String host, int timeoutMs, String clientId) {
@@ -1634,13 +1690,15 @@ class MqttManager {
     });
   }
 
-  void _fanOut(MqttRxMessage message) {
+  /// [pretend]: an answer of the demo's pretend hub, which [messages]
+  /// doesn't hear of ([_pretend]).
+  void _fanOut(MqttRxMessage message, {bool pretend = false}) {
     _lastKnown.remove(message.topic);
     _latest[message.topic] = message;
     if (!message.retained && message.connectionGeneration >= 0) {
       _lastLive[message.topic] = message;
     }
-    if (!_messages.isClosed) _messages.add(message);
+    if (!pretend && !_messages.isClosed) _messages.add(message);
     for (final entry in _subs.values) {
       if (topicMatches(entry.pattern, message.topic)) {
         entry.subject.add(message);

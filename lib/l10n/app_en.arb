@@ -2831,7 +2831,7 @@
   "networkMapShareWeak": "{count, plural, =1{weak link} other{weak links}}",
   "@networkMapShareWeak": {"description": "Shared picture: the words under the number of weak links. Only the words, as short as possible.", "placeholders": {"count": {"type": "int"}}},
   "networkMapDemo": "Demo",
-  "@networkMapDemo": {"description": "Shared picture of the demo home: marks it as a demo. One word."},
+  "@networkMapDemo": {"description": "Marks the demo home: on the shared picture of its network, and under its name in Settings. One word."},
   "networkMapShareText": "My Zigbee network, made with ZigDash {link}",
   "@networkMapShareText": {"description": "The text sent along with the shared picture. {link} is the address of zigdash.app; keep it at the end.", "placeholders": {"link": {"type": "String"}}},
   "networkMapShareFailed": "Couldn't share the picture.",

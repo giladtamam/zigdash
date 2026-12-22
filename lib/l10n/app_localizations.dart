@@ -12972,7 +12972,7 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{weak link} other{weak links}}'**
   String networkMapShareWeak(int count);
 
-  /// Shared picture of the demo home: marks it as a demo. One word.
+  /// Marks the demo home: on the shared picture of its network, and under its name in Settings. One word.
   ///
   /// In en, this message translates to:
   /// **'Demo'**

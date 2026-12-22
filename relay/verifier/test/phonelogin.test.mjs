@@ -12,12 +12,15 @@ test('phone logins', async (t) => {
   let clock = Date.UTC(2026, 11, 1);
   const v = createVerifier({ VERIFY: 'fake', PORT: '0', INTERNAL_PORT: '-1' }, { now: () => clock });
   const server = http.createServer((req, res) => { v.handle(req, res).catch((e) => { res.writeHead(500); res.end(JSON.stringify({ error: e.message })); }); });
+  // Idle connections stay open: making 80 logins blocks this process for seconds, and one closed meanwhile would fail the next fetch.
+  server.keepAliveTimeout = 0;
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(async () => { await new Promise((r) => server.close(r)); await v.stop(); });
   const port = server.address().port;
 
-  // Hashes counted: every scrypt the verifier runs goes through crypto.scrypt.
-  let hashes = 0, running = 0, most = 0, onHash = null;
+  // Hashes counted: every scrypt the verifier runs goes through crypto.scrypt. A test may set [hold]:
+  // the hashes that start meanwhile wait for it.
+  let hashes = 0, running = 0, most = 0, onHash = null, hold = null;
   const realScrypt = crypto.scrypt;
   crypto.scrypt = (...a) => {
     hashes++;
@@ -25,7 +28,8 @@ test('phone logins', async (t) => {
     running++;
     most = Math.max(most, running);
     const done = a.at(-1);
-    return realScrypt(...a.slice(0, -1), (e, k) => { running--; done(e, k); });
+    const run = () => realScrypt(...a.slice(0, -1), (e, k) => { running--; done(e, k); });
+    if (hold) hold.then(run); else run();
   };
   t.after(() => { crypto.scrypt = realScrypt; });
 
@@ -147,7 +151,19 @@ test('phone logins', async (t) => {
 
   await t.test('more than 4 hashing and 64 waiting: the rest answer 503, nothing hangs', async () => {
     const homes = Array.from({ length: 80 }, () => homeWith());
-    const got = await Promise.all(homes.map((h, i) => get(h.home, h.logins[0], `100.65.${i >> 8}.${(i & 255) + 1}`)));
+    // No hash ends before all 80 are here: on a slow machine one did, and let a 69th in.
+    let here = 0, release;
+    hold = new Promise((r) => { release = r; });
+    const count = () => { if (++here === homes.length) setImmediate(release); };
+    server.on('request', count);
+    let got;
+    try {
+      got = await Promise.all(homes.map((h, i) => get(h.home, h.logins[0], `100.65.${i >> 8}.${(i & 255) + 1}`)));
+    } finally {
+      release();
+      hold = null;
+      server.off('request', count);
+    }
     assert.equal(got.filter((x) => x === 200).length, 68);
     assert.equal(got.filter((x) => x === 503).length, 12);
     // The queue drained: a login passes again.
