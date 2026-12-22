@@ -190,6 +190,7 @@ void main() {
             (_, next) => seen.add(next),
             fireImmediately: true,
           );
+          addTearDown(() => expect(seen.toSet(), {null, true, false}));
           heartbeat.add(false);
           async.flushMicrotasks();
           for (var t = 0; t < 5; t++) {
@@ -252,6 +253,7 @@ void main() {
             (_, __) {},
             fireImmediately: true,
           );
+          expect(c.read(alertsPausedProvider('h')), isNull, reason: 'grace');
           async.elapse(const Duration(seconds: 91));
           expect(c.read(alertsPausedProvider('h')), isTrue);
           c.dispose();

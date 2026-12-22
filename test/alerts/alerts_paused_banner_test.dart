@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +31,11 @@ EngineView _engine(HubEnginePhase phase, String runner) => EngineView(
 
 /// Returns how many times the Home's alerts config was asked for. Default:
 /// the Engine that runs the alerts has gone quiet past its grace.
-Future<int> _pump(WidgetTester tester, {EngineView? engine}) async {
+Future<int> _pump(
+  WidgetTester tester, {
+  EngineView? engine,
+  Stream<EngineView>? engines,
+}) async {
   var builds = 0;
   await tester.pumpWidget(
     ProviderScope(
@@ -51,6 +57,7 @@ Future<int> _pump(WidgetTester tester, {EngineView? engine}) async {
         ),
         engineViewProvider.overrideWith(
           (ref, _) =>
+              engines ??
               Stream.value(engine ?? _engine(HubEnginePhase.paused, 'engine')),
         ),
       ],
@@ -89,5 +96,35 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  testWidgets('dismissed stays dismissed until alerts run again', (
+    tester,
+  ) async {
+    final engines = StreamController<EngineView>();
+    addTearDown(engines.close);
+    final paused = _engine(HubEnginePhase.paused, 'engine');
+    final running = _engine(HubEnginePhase.running, 'engine');
+    // Demo: nothing to say (null).
+    const unknown = EngineView(phase: HubEnginePhase.demo);
+    Future<void> send(EngineView v) async {
+      engines.add(v);
+      await tester.pumpAndSettle();
+    }
+
+    await _pump(tester, engines: engines.stream);
+    await send(paused);
+    expect(find.byType(TextButton), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextButton), findsNothing);
+    // Not known for a moment, then paused again: still dismissed.
+    await send(unknown);
+    await send(paused);
+    expect(find.byType(TextButton), findsNothing);
+    // Running again, then a new pause: shown again.
+    await send(running);
+    await send(paused);
+    expect(find.byType(TextButton), findsOneWidget);
   });
 }
