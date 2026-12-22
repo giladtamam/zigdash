@@ -239,6 +239,23 @@ void main() {
     expect(tester.hasRunningAnimations, isTrue, reason: 'it keeps pulsing');
   });
 
+  // 3.21.0: a carbon monoxide detector's alarm reads "CO detected" and
+  // fills the tile like a leak or smoke alarm.
+  testWidgets('a carbon monoxide alarm reads CO detected', (tester) async {
+    final co = _device([
+      {'type': 'binary', 'name': 'carbon_monoxide', 'property': 'carbon_monoxide', 'access': 1, 'value_on': true, 'value_off': false},
+      {'type': 'numeric', 'name': 'co', 'property': 'co', 'access': 1, 'unit': 'ppm'},
+      {'type': 'numeric', 'name': 'battery', 'property': 'battery', 'access': 1, 'unit': '%', 'category': 'diagnostic'},
+    ], name: 'Hall CO');
+    await tester.pumpWidget(_wrap(co,
+        state: {'carbon_monoxide': true, 'co': 60, 'battery': 90}, animations: false));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('CO detected'), findsOneWidget);
+    final card = tester.widget<Card>(find.byType(Card));
+    expect(card.color,
+        SignalColors.of(tester.element(find.byType(Card))).attention);
+  });
+
   testWidgets('a dry leak sensor does not pulse', (tester) async {
     await tester.pumpWidget(
         _wrap(leak(), state: {'water_leak': false, 'battery': 80}));
