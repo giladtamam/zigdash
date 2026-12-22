@@ -31,11 +31,12 @@ class _AlertsPausedBannerState extends ConsumerState<AlertsPausedBanner> {
     // Only a Home with alerts listens for the hub's heartbeat (listening
     // opens the connection).
     if (config == null) return const SizedBox.shrink();
-    final online = ref.watch(alertsBridgeOnlineProvider(widget.connectionId)).valueOrNull;
-    ref.listen(alertsBridgeOnlineProvider(widget.connectionId), (_, next) {
-      if (next.valueOrNull == true && _dismissed) setState(() => _dismissed = false);
+    // Paused past the grace an Engine restart needs (null: not known yet).
+    final paused = ref.watch(alertsPausedProvider(widget.connectionId));
+    ref.listen(alertsPausedProvider(widget.connectionId), (_, next) {
+      if (next == false && _dismissed) setState(() => _dismissed = false);
     });
-    if (online != false || _dismissed) return const SizedBox.shrink();
+    if (paused != true || _dismissed) return const SizedBox.shrink();
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return Material(

@@ -379,4 +379,25 @@ void main() {
     );
     expect(find.byKey(const Key('alerts-v2-hub-warning')), findsNothing);
   });
+
+  testWidgets('an Engine restart (offline heartbeat, report "starting") is not "paused"', (tester) async {
+    await _pump(
+      tester,
+      () async => null,
+      config: _baseConfig,
+      online: false,
+      engineView: _engineView(alerts: 2, alertsRunner: 'starting'),
+    );
+    expect(find.textContaining('Alerts are paused'), findsNothing);
+  });
+
+  testWidgets('the Engine paused past its grace shows "paused"', (tester) async {
+    await _pump(
+      tester,
+      () async => null,
+      config: _baseConfig,
+      engineView: _engineView(phase: HubEnginePhase.paused, alerts: 2, alertsRunner: 'engine'),
+    );
+    expect(find.textContaining('Alerts are paused'), findsOneWidget);
+  });
 }

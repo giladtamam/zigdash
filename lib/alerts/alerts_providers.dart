@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -5,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../shortcuts/shortcut_service.dart' show appChannel;
 
-import '../engine/engine_providers.dart' show EngineView;
-import '../engine/engine_status.dart' show HubEnginePhase;
+import '../engine/engine_providers.dart' show EngineView, engineViewProvider;
+import '../engine/engine_status.dart' show EngineHealth, HubEnginePhase;
 import '../mqtt/providers/mqtt_manager_provider.dart';
 import 'alert_event.dart';
 import 'alert_push.dart';
@@ -56,6 +57,94 @@ AlertsHubReadiness judgeAlertsHub(EngineView? view, bool? online) {
   if (view.phase == HubEnginePhase.paused) return AlertsHubReadiness.paused;
   return AlertsHubReadiness.hubNotReady;
 }
+
+/// Whether a Home's alerts are paused (CONTEXT.md: Alerts paused), with the
+/// same grace as Automations paused: an Engine restart sends `offline` on the
+/// alerts heartbeat and beats again only about a minute later, which is not a
+/// pause. Null: not known yet, or within the grace.
+/// [offlineGraceOver]: the heartbeat has said `offline` for
+/// [EngineHealth.pausedAfter] on this phone.
+bool? judgeAlertsPaused(
+  EngineView? view,
+  bool? online, {
+  required bool offlineGraceOver,
+}) {
+  // Away: the relay carries no alerts heartbeat; demo and no broker: no hub.
+  if (view != null &&
+      (view.away ||
+          view.phase == HubEnginePhase.demo ||
+          view.phase == HubEnginePhase.needsBroker)) {
+    return null;
+  }
+  final report = view?.report;
+  if (view != null && view.installed && report != null) {
+    final runner = report.alertsRunner;
+    final engineHolds =
+        runner == 'engine' ||
+        runner == 'starting' ||
+        (runner == null && report.flows['alerts'] == 'active');
+    // The Engine runs the alerts: paused when the Engine is (its own grace).
+    // Stopped by itself still runs alerts (only rules and gates stop).
+    if (engineHolds) return view.phase == HubEnginePhase.paused;
+    // A Node-RED alerts flow: its heartbeat is the only sign.
+    if (runner == 'node_red') return online == null ? null : !online;
+  }
+  // No Engine report to go by: the heartbeat, once it has stayed offline.
+  if (online == true) return false;
+  if (online == false && offlineGraceOver) return true;
+  return null;
+}
+
+/// [judgeAlertsPaused] for a Home, kept up to date. Listens (never watches):
+/// the Engine's view comes again every 15 s and must not restart the
+/// heartbeat's grace.
+class AlertsPausedNotifier extends AutoDisposeFamilyNotifier<bool?, String> {
+  @override
+  bool? build(String arg) {
+    EngineView? view;
+    bool? online;
+    var offlineGraceOver = false;
+    Timer? timer;
+
+    bool? judge() =>
+        judgeAlertsPaused(view, online, offlineGraceOver: offlineGraceOver);
+
+    void heartbeat(bool? next) {
+      online = next;
+      if (next == false) {
+        if (timer == null && !offlineGraceOver) {
+          timer = Timer(EngineHealth.pausedAfter, () {
+            timer = null;
+            offlineGraceOver = true;
+            state = judge();
+          });
+        }
+      } else if (next == true) {
+        timer?.cancel();
+        timer = null;
+        offlineGraceOver = false;
+      }
+    }
+
+    ref.listen(engineViewProvider(arg), (_, next) {
+      view = next.valueOrNull ?? view;
+      state = judge();
+    });
+    ref.listen(alertsBridgeOnlineProvider(arg), (_, next) {
+      heartbeat(next.valueOrNull);
+      state = judge();
+    });
+    ref.onDispose(() => timer?.cancel());
+    // What is there already (a retained offline heard before this existed
+    // still starts the grace).
+    view = ref.read(engineViewProvider(arg)).valueOrNull;
+    heartbeat(ref.read(alertsBridgeOnlineProvider(arg)).valueOrNull);
+    return judge();
+  }
+}
+
+final alertsPausedProvider = NotifierProvider.autoDispose
+    .family<AlertsPausedNotifier, bool?, String>(AlertsPausedNotifier.new);
 
 /// Whether the hub's alerts flow is running (CONTEXT.md: Alerts paused):
 /// its retained heartbeat on `zigdash/alerts/bridge/state`.
