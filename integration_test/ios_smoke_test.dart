@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/app.dart';
+import 'package:zigdash/core/theme/signal_icons.dart';
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 
 void main() {
@@ -33,6 +34,11 @@ void main() {
     for (final w in t.widgetList<Text>(find.byType(Text))) {
       final s = w.data ?? w.textSpan?.toPlainText() ?? '';
       expect(RegExp(r'Google|\bPlay\b').hasMatch(s), isFalse, reason: s);
+      // 3.19.0: Plus is sold on Google Play only; the App Store build keeps
+      // one-time Pro and never names a plan or a subscription.
+      expect(RegExp(r'\bPlus\b|(?<!no )[Ss]ubscri').hasMatch(s), isFalse, reason: s);
+      // No Alerts on iPhone (3.21.1, no pushes).
+      expect(RegExp(r'Set up Alerts|Alerts are paused|Notify me').hasMatch(s), isFalse, reason: s);
     }
   }
 
@@ -52,6 +58,14 @@ void main() {
     await t.tap(find.text('Try the demo home'));
     await settle(t, 'demo');
     expect(find.text('Try the demo home'), findsNothing);
+
+    // 3.21.1: the demo answers taps like a real hub (PR #143).
+    expect(find.text('On · \u206670%\u2069'), findsOneWidget);
+    await t.tap(find.byIcon(Symbols.lightbulb).first);
+    await settle(t, 'lamp tapped');
+    expect(find.text('Off'), findsWidgets, reason: 'the demo lamp did not switch off');
+    await t.tap(find.byIcon(Symbols.lightbulb).first);
+    await settle(t, 'lamp on again');
 
     // 3.9.0: Settings is in the ⋯ menu.
     await t.tap(find.byKey(const Key('more-menu')));
@@ -96,5 +110,16 @@ void main() {
     expect(find.text("Couldn't share the picture."), findsNothing);
     // ignore: avoid_print
     print('IOS[share] sheet opened');
+
+    // 3.21.1: the demo's scenes run (PR #143): all shutters close.
+    await t.pageBack();
+    await settle(t, 'devices again');
+    await t.tap(find.text('Scenes').last);
+    await settle(t, 'scenes');
+    await t.tap(find.text('Close all shutters').first);
+    await settle(t, 'shutters closed');
+    await t.tap(find.text('Devices').last);
+    await settle(t, 'devices after scene');
+    expect(find.textContaining('Closed'), findsWidgets, reason: 'the demo blinds did not close');
   });
 }
