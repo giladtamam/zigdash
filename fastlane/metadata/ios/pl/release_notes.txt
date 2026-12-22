@@ -1,6 +1,5 @@
-• People jest prostsze: po przyjęciu zaproszenia z e-maila ten telefon od razu ma dostęp.
-• Telefon czekający na zatwierdzenie sam sprawdza ponownie i ma przycisk „Sprawdź ponownie”.
-• „Zaproś” najpierw sprawdza, czy którąś z twoich bram można udostępnić.
-• Konfiguracja bramy ostrzega cię, zanim zmiana sprawi, że brama przestanie się otwierać przez People. Zmiana nazwy bramy ani dodanie przycisku już tego nie robią.
-• „Dodaj do dashboardu” jest teraz na stronie bramy, w Ustawieniach bramy.
-• VoiceOver znajduje wszystko na swoim miejscu, także na iPadzie i gdy iPhone jest trzymany poziomo.
+• Widoczne naciśnięcia bramy: gdy hub potwierdzi naciśnięcie, przycisk pokazuje znaczek i „Naciśnięto”, a iPhone lekko wibruje. Strona bramy ostrzega, gdy bateria czujnika drzwi jest słaba, i pokazuje, ile razy brama otworzyła się dzisiaj.
+• Domy połączone przez stronę Zigbee2MQTT dostają teraz automatyzacje, historię i zdalne sterowanie, bez danych brokera. Domy połączone przez Home Assistant też dostają zdalne sterowanie.
+• Czujniki tlenku węgla są rozpoznawane: ich kafelek pokazuje „Wykryto CO”. Automatyzacje mogą reagować na więcej odczytów, takich jak CO, PM10, formaldehyd i jakość powietrza.
+• Dom demo odpowiada na dotknięcia: światła, przełączniki i sceny reagują jak przy prawdziwym hubie.
+• Poprawki: urządzenia z „/” w nazwie pokazują swój stan; czujnik dodany, gdy był jeszcze odczytywany, aktualizuje się sam; usunięty dom od razu się rozłącza.

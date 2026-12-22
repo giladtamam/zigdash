@@ -36,7 +36,7 @@
 ## Remote control
 - Settings › Homes › the home › **Remote control**, or the globe on the dashboard. Two ways from away: **Your own address** (free: a Tailscale or VPN address they already have, as the home's **Remote host (Tailscale)** under Connection), or the ZigDash relay (Plus).
 - The relay: **Turn on remote control** at home. **Your hub is connected to the relay** is the good status (else **Reconnect the hub** at home). **Add a phone** shows a code to scan at home; **Save a key backup** with a passphrase moves it to a new phone. Away, the chip reads **Connected · Away via ZigDash**. A Home Assistant home works away whenever its Home Assistant address does, no relay needed.
-- From 3.20 (Android): a home on Zigbee2MQTT's page also gets automations, History and the relay (Automations › **Install on hub**, or **Update**), and a Home Assistant home gets the relay; turn it on at home. People and Chat still need the broker; on a page home so do Alerts and gates.
+- From 3.20 on Android and 3.21.1 on iPhone: a home on Zigbee2MQTT's page also gets automations, History and the relay (Automations › **Install on hub**, or **Update**), and a Home Assistant home gets the relay; turn it on at home. People and Chat still need the broker; on a page home so do Alerts and gates.
 
 ## Wall tablet and kiosk
 - ⋯ › **Wall display**: **Keep the screen on and hide the bars**, **Fullscreen**, **When no one touches it** (**Dimmed**, **Clock**, **Black** or **Readings**), **Wake on motion**, **Alarms take over the screen**, **Night**, **Record history on this device**, **Kiosk lock** (optional 4-digit **PIN**, **Also pin ZigDash on Android**). Readings on the clock, wake on motion, night and alarms are Pro.
@@ -45,6 +45,7 @@
 - Settings › Homes › the home › **Hub backup** (from 3.3): daily at home, or **Back up now**; the last 7 kept on this phone, encrypted. **Save a copy** (Zigbee2MQTT's own zip), **Restore**.
 - Settings › Homes › the home › **Share with another phone**: a QR code the other phone scans at home.
 - Android only (not on iPhone): long-press a light, plug or shutter tile: **Add to Quick Settings** (four ZigDash tiles) or **Add to home screen** (a widget). **Write to NFC tag** writes an NTAG213 or larger sticker that works with ZigDash closed; Settings › Homes › the home › **NFC tags** lists them. All need the phone to reach the home.
+- On iPhone (iOS 17 or later), widgets are added from the Home Screen, not from a tile: touch and hold the Home Screen, tap **Edit** › **Add Widget** (or **+** on iOS 17), choose ZigDash, then touch and hold the widget › **Edit Widget** › **Device**. A tap opens that device in ZigDash.
 
 ## Gates (from 3.10)
 - Add: + › **Add device** › **Gate**, pair the relay, then **Set up** (test with the wire off, **Press twice**, **Door sensor**). A paired relay: its tile or device page › **This relay opens a gate**. Needs ZigDash Engine and the home's Wi-Fi.

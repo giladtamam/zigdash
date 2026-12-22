@@ -1,8 +1,8 @@
 # Facts about ZigDash
 
 ## What ZigDash is
-- ZigDash is an app for Android and iPhone that shows and controls the Zigbee devices of a Zigbee2MQTT installation: a dashboard, device controls, alerts, automations and a wall-tablet mode, plus home-screen widgets and Quick Settings tiles on Android.
-- On iPhone: no home-screen widgets, Quick Settings tiles or NFC tags, and alerts do not arrive as notifications (Android only). If the person refused iOS's one-time local-network question, every scan finds nothing: allow it in Settings › Privacy & Security › Local Network.
+- ZigDash is an app for Android and iPhone that shows and controls the Zigbee devices of a Zigbee2MQTT installation: a dashboard, device controls, alerts, automations and a wall-tablet mode, plus home-screen widgets (Android, and iPhone with iOS 17 or later) and Quick Settings tiles on Android.
+- On iPhone: no Quick Settings tiles or NFC tags, and alerts do not arrive as notifications (Android only). If the person refused iOS's one-time local-network question, every scan finds nothing: allow it in Settings › Privacy & Security › Local Network.
 - It talks to Zigbee2MQTT over MQTT. It needs an MQTT broker (usually Mosquitto) that Zigbee2MQTT publishes to, or a Home Assistant sign-in when Zigbee2MQTT runs there.
 - No cloud, no account. Setup happens at home, with the phone on the same Wi-Fi as the hub.
 - Free: setup, dashboards, every device control, widgets, Quick Settings tiles, alerts, three automations per home, the wall tablet. ZigDash Plus is a subscription on Google Play (by the month or the year, 7 days free first): unlimited automations, 7- and 30-day history, wall-tablet extras, and remote control through the ZigDash relay. Whoever bought the earlier one-time ZigDash Pro keeps all of it for good; on iPhone the one-time Pro is still what is sold. Nothing about connecting a hub is behind Plus or Pro.

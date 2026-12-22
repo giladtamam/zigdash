@@ -1,6 +1,5 @@
-• People ist einfacher: Wer eine Einladung per E-Mail annimmt, ist mit diesem Telefon sofort drin.
-• Ein Telefon, das auf die Freigabe wartet, prüft jetzt von selbst erneut und hat die Taste „Erneut prüfen“.
-• „Einladen“ prüft zuerst, ob sich eines deiner Tore teilen lässt.
-• „Tor einrichten“ warnt dich, bevor eine Änderung ein Tor für People nicht mehr öffnen lässt. Ein Tor umzubenennen oder einen Taster hinzuzufügen, nimmt es People nicht mehr weg.
-• „Zu einem Dashboard hinzufügen“ ist jetzt auf der Seite des Tors, in den Tor-Einstellungen.
-• VoiceOver findet alles an seinem Platz, auch auf dem iPad und wenn das iPhone quer gehalten wird.
+• Sichtbare Tor-Befehle: Sobald der Hub einen Druck bestätigt, zeigt die Taste einen Haken und „Gedrückt“, und das iPhone gibt ein leichtes Tippen. Die Seite des Tors warnt, wenn die Batterie des Türsensors schwach ist, und zeigt, wie oft das Tor heute geöffnet wurde.
+• Häuser, die über die Zigbee2MQTT-Seite verbunden sind, bekommen jetzt Automationen, Verlauf und Fernsteuerung, ganz ohne Broker-Daten. Über Home Assistant verbundene Häuser bekommen ebenfalls Fernsteuerung.
+• Kohlenmonoxidmelder werden erkannt: Ihre Kachel zeigt „CO erkannt“. Automationen können auf mehr Messwerte reagieren, etwa CO, PM10, Formaldehyd und Luftqualität.
+• Das Demo-Zuhause reagiert auf Tippen: Lichter, Schalter und Szenen reagieren wie bei einem echten Hub.
+• Korrekturen: Geräte mit „/“ im Namen zeigen ihren Zustand; ein Sensor, der noch gelesen wurde, als er hinzukam, aktualisiert sich von selbst; ein gelöschtes Zuhause wird sofort getrennt.

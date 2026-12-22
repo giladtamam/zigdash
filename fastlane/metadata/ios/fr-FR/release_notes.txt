@@ -1,6 +1,5 @@
-• People devient plus simple : accepter une invitation reçue par e-mail fait entrer ce téléphone tout de suite.
-• Un téléphone en attente d'approbation vérifie de nouveau tout seul et a un bouton « Vérifier à nouveau ».
-• « Inviter » vérifie d'abord qu'au moins un de vos portails peut être partagé.
-• La configuration du portail vous prévient avant qu'un changement empêche un portail de s'ouvrir via People. Renommer un portail ou ajouter un bouton ne l'empêche plus.
-• « Ajouter à un tableau de bord » est maintenant sur la page du portail, dans Réglages du portail.
-• VoiceOver trouve chaque élément à sa place, aussi sur iPad et quand l'iPhone est tenu à l'horizontale.
+• Des appuis sur le portail visibles : dès que le hub confirme un appui, le bouton affiche une coche et « Actionné », et l'iPhone donne une légère vibration. La page du portail prévient quand la pile du capteur de porte est faible et indique combien de fois le portail s'est ouvert aujourd'hui.
+• Les maisons connectées via la page de Zigbee2MQTT ont désormais les automatisations, l'historique et le contrôle à distance, sans données de broker. Les maisons connectées via Home Assistant ont aussi le contrôle à distance.
+• Les détecteurs de monoxyde de carbone sont reconnus : leur tuile affiche « CO détecté ». Les automatisations peuvent réagir à plus de mesures, comme le CO, les PM10, le formaldéhyde et la qualité de l'air.
+• La maison de démo répond à vos appuis : lumières, interrupteurs et scènes réagissent comme avec un vrai hub.
+• Corrections : les appareils avec un « / » dans leur nom affichent leur état ; un capteur ajouté pendant sa lecture se met à jour tout seul ; supprimer une maison la déconnecte aussitôt.

@@ -1,19 +1,19 @@
 ZigDash controls a Zigbee2MQTT smart home over MQTT on the user's local network. Reviewing it does not need any hardware:
 
 1. Open the app. On the first screen ("What runs your Zigbee?") tap "Nothing yet", then scroll down and tap "Try the demo home". A demo home opens with lights, blinds, plugs and sensors.
-2. The dashboard, device pages, Scenes, the Wall display (⋯ menu) and Settings (⋯ menu) can be opened in the demo. The demo has no hub behind it, so a tap that would switch a device answers "Not connected — change not sent"; at the user's home, with their own Zigbee2MQTT hub, the same taps switch the devices. The Automations tab only says "Automations run on your own hub.", and "Share this home" is left out of the ⊕ menu in the demo, because both need a real hub.
+2. The dashboard, device pages, Scenes, the Wall display (⋯ menu) and Settings (⋯ menu) can be opened in the demo. The demo answers taps like a home with a real hub: lights, plugs and blinds switch (they are pretend devices, nothing is sent anywhere), Scenes › "All shutters" › "Close all shutters" closes the demo blinds, and a new scene can be made and run. The Automations tab only says "Automations run on your own hub.", and "Share this home" is left out of the ⊕ menu in the demo, because both need a real hub.
 
 ZigDash Pro (in-app purchase "zigdash_pro", non-consumable) is in ⋯ › Settings › ZigDash Pro, with Restore purchase on the same screen.
 
 The Local Network permission is asked when "Find my setup" scans the home network for the user's MQTT broker; the demo does not need it. The Photos permission (add only) is asked when the user saves the network map picture from the share sheet (Devices › ⋯ › Network map › share button › Save Image).
 
-New in this version (3.17.0):
+New in this version (3.21.1):
 
-- People (it needs a gate at the user's home, see below) is simpler: accepting an email invite now lets that phone in at once; a phone waiting for the owner's approval checks again by itself and has a "Check again" button; Invite first checks that one of the owner's gates can be shared; the gate setup warns before a change stops a gate from opening for People.
-- A gate's page has "Add to a dashboard" in its settings (the gear at the top). It also needs a gate.
-- VoiceOver: the elements of a page now report their right place on an iPad and on an iPhone held sideways (Flutter update).
-
-New in 3.16.1, the version before: Home Screen widgets (iOS 17 or later) show the user's devices (with the demo home: add the ZigDash widget, then touch and hold it › Edit Widget › Device; a tap opens that device in ZigDash), and invite links (https://zigdash.app/i/…) open the app on its invite screen.
+- The demo home answers taps (see step 2), and deleting a home disconnects it at once.
+- Homes connected through the Zigbee2MQTT web page (no MQTT broker details) or through Home Assistant now get Remote control; Zigbee2MQTT page homes also get automations and History. These need a real hub.
+- Carbon monoxide detectors are supported: their tile shows "CO detected" and pulses like a leak or smoke tile, and automations can react to more readings (CO, PM10, formaldehyde, air quality). These need a real sensor.
+- Gates (they need a real gate, see below): a confirmed press shows a tick and "Pressed" with a light haptic tap; the gate's page shows a low door-sensor battery and how many times the gate opened today.
+- Fixes: devices with a "/" in their Zigbee2MQTT name show their state; a sensor added while it was still being read updates by itself.
 
 Features that need hardware, so the demo home does not have them:
 

@@ -1,6 +1,5 @@
-• People je jednodušší: po přijetí pozvánky z e-mailu se telefon připojí hned.
-• Telefon, který čeká na schválení, se sám znovu zeptá a má tlačítko „Zkontrolovat znovu“.
-• „Pozvat“ nejdřív ověří, že lze sdílet aspoň jednu z vašich bran.
-• Konfigurace brány vás upozorní dřív, než změna způsobí, že se brána přestane otevírat přes People. Přejmenování brány ani přidání tlačítka to už nezpůsobí.
-• „Přidat na nástěnku“ je teď na stránce brány, v Nastavení brány.
-• VoiceOver najde vše na svém místě, i na iPadu a když iPhone držíte na šířku.
+• Stisky brány, které vidíte: jakmile hub stisk potvrdí, tlačítko ukáže fajfku a „Stisknuto“ a iPhone lehce zavibruje. Stránka brány upozorní na slabou baterii dveřního senzoru a ukáže, kolikrát se brána dnes otevřela.
+• Domácnosti připojené přes stránku Zigbee2MQTT mají nyní automatizace, historii a ovládání na dálku, bez údajů brokeru. Domácnosti připojené přes Home Assistant mají také ovládání na dálku.
+• Detektory oxidu uhelnatého jsou rozpoznány: jejich dlaždice ukazuje „Zjištěn CO“. Automatizace mohou reagovat na více měření, například CO, PM10, formaldehyd a kvalitu vzduchu.
+• Ukázková domácnost reaguje na klepnutí: světla, spínače a scény reagují jako u skutečného hubu.
+• Opravy: zařízení s „/“ v názvu ukazují svůj stav; senzor přidaný, když se ještě načítal, se aktualizuje sám; smazaná domácnost se hned odpojí.

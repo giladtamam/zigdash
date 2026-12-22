@@ -1,6 +1,5 @@
-• People made simpler: accepting an email invite now lets that phone in at once.
-• A phone waiting for approval checks again by itself, and has a "Check again" button.
-• "Invite" first checks that one of your gates can be shared.
-• Gate setup warns you before a change stops a gate from opening for People. Renaming a gate or adding a button no longer stops it.
-• "Add to a dashboard" is now on the gate's page, in Gate settings.
-• VoiceOver finds everything in its place, also on an iPad and when the iPhone is held sideways.
+• Gate presses you can see: after the hub confirms a press, the button shows a tick and "Pressed", and the iPhone gives a light tap. The gate's page warns when the door sensor's battery is low and shows how many times the gate opened today.
+• Homes connected through the Zigbee2MQTT page now get automations, History and remote control, with no broker details needed. Homes connected through Home Assistant get remote control too.
+• Carbon monoxide detectors are supported: their tile shows "CO detected". Automations can react to more readings, like CO, PM10, formaldehyde and air quality.
+• The demo home answers your taps: lights, switches and scenes respond as on a real hub.
+• Fixes: devices with a "/" in their name show their state; a sensor added while it was still being read updates by itself; deleting a home disconnects it at once.

@@ -1,6 +1,5 @@
-• People es más sencillo: al aceptar una invitación por correo, ese teléfono entra al momento.
-• Un teléfono que espera aprobación vuelve a comprobarlo solo y tiene el botón «Comprobar de nuevo».
-• «Invitar» comprueba primero que se pueda compartir alguna de tus puertas.
-• La configuración de la puerta te avisa antes de que un cambio haga que una puerta deje de abrirse con People. Cambiar el nombre de una puerta o añadir un botón ya no lo provoca.
-• «Añadir a un panel» está ahora en la página de la puerta, en Ajustes de la puerta.
-• VoiceOver encuentra cada cosa en su sitio, también en el iPad y con el iPhone en horizontal.
+• Pulsaciones de la puerta que se ven: cuando el hub confirma una pulsación, el botón muestra una marca y «Pulsado», y el iPhone da una vibración suave. La página de la puerta avisa cuando la batería del sensor de puerta está baja y muestra cuántas veces se abrió hoy.
+• Las casas conectadas a través de la página de Zigbee2MQTT ahora tienen automatizaciones, historial y control remoto, sin datos del bróker. Las casas conectadas a través de Home Assistant también tienen control remoto.
+• Se reconocen los detectores de monóxido de carbono: su mosaico muestra «CO detectado». Las automatizaciones pueden reaccionar a más lecturas, como CO, PM10, formaldehído y calidad del aire.
+• La casa de demostración responde a tus toques: luces, interruptores y escenas responden como con un hub real.
+• Correcciones: los dispositivos con «/» en el nombre muestran su estado; un sensor añadido mientras aún se leía se actualiza solo; borrar una casa la desconecta al momento.
