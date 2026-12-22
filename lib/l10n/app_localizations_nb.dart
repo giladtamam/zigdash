@@ -3778,13 +3778,14 @@ class AppLocalizationsNb extends AppLocalizations {
   String get alertsChannel => 'Varsler';
 
   @override
-  String get alertsChannelDescription => 'Lekkasjer og røyk';
+  String get alertsChannelDescription => 'Lekkasjer, røyk og karbonmonoksid';
 
   @override
   String get noticesChannel => 'Meldinger';
 
   @override
-  String get noticesChannelDescription => 'Dører, vinduer og batterier';
+  String get noticesChannelDescription =>
+      'Dører, vinduer, batterier og målegrenser';
 
   @override
   String get alertsTitle => 'Varsler';
@@ -3804,7 +3805,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get alertsIntro =>
-      'Få varsel på denne telefonen ved lekkasje, røyk, åpnet dør eller lavt batteri, selv når ZigDash er lukket. ZigDash Engine på huben følger med på enhetene; ZigDash setter det opp.';
+      'Få et varsel på denne telefonen ved lekkasje, røyk, karbonmonoksid, målegrense, åpnet dør eller lavt batteri, selv når ZigDash er lukket. ZigDash Engine på huben overvåker enhetene; ZigDash setter det opp.';
 
   @override
   String get alertsSetUpHub => 'Sett opp varsler på huben';
@@ -3984,7 +3985,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get alertsPushoverBody =>
-      'Røyk- og lekkasjevarsler gjentas til de bekreftes. Krever en Pushover-konto (4,99 \$ én gang etter prøveperioden); nøklene lagres på brokeren din.';
+      'Røyk-, lekkasje- og karbonmonoksidvarsler gjentas til de bekreftes. Krever en Pushover-konto (\$4,99 én gang etter prøveperiode); nøklene lagres på brokeren din.';
 
   @override
   String get alertsPushoverUser => 'Brukernøkkel';
@@ -5249,7 +5250,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get alertsHintBody =>
-      'En lekkasje, røyk, en åpnet dør eller et svakt batteri kan sende et varsel til denne telefonen, også når ZigDash er lukket.';
+      'En lekkasje, røyk, karbonmonoksid, en målegrense, en åpnet dør eller et lavt batteri kan sende et varsel til denne telefonen, selv når ZigDash er lukket.';
 
   @override
   String get alertsHintButton => 'Sett opp varsler';
@@ -7803,6 +7804,123 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get plusTerms => 'Bruksvilkår';
+
+  @override
+  String get alertKindCo => 'Karbonmonoksid';
+
+  @override
+  String get alertKindLimit => 'Målegrense';
+
+  @override
+  String alertCo(Object name) {
+    return '⚠️ Karbonmonoksid — $name';
+  }
+
+  @override
+  String alertCoValue(Object name, Object value) {
+    return '⚠️ Karbonmonoksid — $name, $value ppm';
+  }
+
+  @override
+  String alertCoCleared(Object name) {
+    return '✅ Ikke mer karbonmonoksid ved $name';
+  }
+
+  @override
+  String alertLimitAbove(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📈 $name — $reading $value (over $limit)';
+  }
+
+  @override
+  String alertLimitBelow(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📉 $name — $reading $value (under $limit)';
+  }
+
+  @override
+  String alertLimitRuleAbove(Object reading, Object limit) {
+    return '$reading over $limit';
+  }
+
+  @override
+  String alertLimitRuleBelow(Object reading, Object limit) {
+    return '$reading under $limit';
+  }
+
+  @override
+  String get alertsReading => 'Måling';
+
+  @override
+  String get alertsLimitAbove => 'Over';
+
+  @override
+  String get alertsLimitBelow => 'Under';
+
+  @override
+  String get alertsLimitValue => 'Grense';
+
+  @override
+  String get alertsNeedHome => 'Koble til hjemme for å endre varsler.';
+
+  @override
+  String get alertsHubNeedsUpdate =>
+      'Oppdater ZigDash Engine på huben for å bruke karbonmonoksid- og grensevarsler.';
+
+  @override
+  String get alertsUpdateHub => 'Oppdater hub';
+
+  @override
+  String get alertsNodeRedRunning =>
+      'Varsler kjører fortsatt i Node-RED. Stopp fanen ZigDash alerts i Node-RED slik at ZigDash Engine kan ta over.';
+
+  @override
+  String get alertsHubNotReady =>
+      'Sett opp ZigDash Engine på huben for å bruke karbonmonoksid- og grensevarsler.';
+
+  @override
+  String get deviceCoDetected => 'CO oppdaget';
+
+  @override
+  String get readingTemperature => 'Temperatur';
+
+  @override
+  String get readingHumidity => 'Luftfuktighet';
+
+  @override
+  String get readingFormaldehyde => 'Formaldehyd';
+
+  @override
+  String get readingPower => 'Effekt';
+
+  @override
+  String get readingEnergy => 'Energi';
+
+  @override
+  String get readingPressure => 'Lufttrykk';
+
+  @override
+  String get readingLight => 'Lys';
+
+  @override
+  String get readingVoltage => 'Spenning';
+
+  @override
+  String get readingCurrent => 'Strøm';
+
+  @override
+  String get readingSoilMoisture => 'Jordfuktighet';
+
+  @override
+  String get readingAirQuality => 'Luftkvalitet';
 
   @override
   String get engineUpdateTitle => 'Oppdater ZigDash Engine';

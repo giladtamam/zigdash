@@ -33,6 +33,8 @@ class EngineReport {
     this.remoteConnected,
     this.remoteError,
     this.gates = 0,
+    this.alerts = 0,
+    this.alertsRunner,
   });
 
   final String version;
@@ -64,6 +66,19 @@ class EngineReport {
   /// The Engine owns gates: marking, the gate PIN and hub presses.
   bool get supportsGates => gates >= 1;
 
+  /// The alerts format the Engine handles (`alerts: 2` adds CO and reading-limit
+  /// rules on `zigdash/alerts/rules`, docs/design/alert-limits.md); 0 before v2.
+  final int alerts;
+
+  /// Who currently runs alerts on the hub: `'engine'`, `'starting'` (40 s
+  /// observe window), `'node_red'` (legacy Node-RED tab active), or null on
+  /// older Engines.
+  final String? alertsRunner;
+
+  /// The Engine understands v2 alerts (CO and reading limits) and is not held
+  /// passive by a legacy Node-RED alerts tab.
+  bool get supportsAlertLimits => alerts >= 2 && alertsRunner != 'node_red';
+
   /// The hub's clock when it reported.
   final DateTime? at;
 
@@ -86,6 +101,11 @@ class EngineReport {
           _ => null,
         },
         gates: (j['gates'] as num?)?.toInt() ?? 0,
+        alerts: (j['alerts'] as num?)?.toInt() ?? 0,
+        alertsRunner: switch (j['alerts_runner']) {
+          final String r when r.isNotEmpty => r,
+          _ => null,
+        },
       );
     } catch (_) {
       return null;

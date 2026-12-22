@@ -18,7 +18,9 @@ const flow = [
       closePayload: '', willTopic: 'zigdash/alerts/bridge/state', willQos: '1', willRetain: 'true', willPayload: 'offline' },
 
     { id: 'zda_in_config', type: 'mqtt in', z: TAB, name: 'config', topic: 'zigdash/alerts/config', qos: '1',
-      datatype: 'utf8', broker: BROKER, nl: false, rap: true, rh: 0, x: 120, y: 60, wires: [['zda_fn_ingest']] },
+      datatype: 'utf8', broker: BROKER, nl: false, rap: true, rh: 0, x: 120, y: 40, wires: [['zda_fn_ingest']] },
+    { id: 'zda_in_rules', type: 'mqtt in', z: TAB, name: 'rules', topic: 'zigdash/alerts/rules', qos: '1',
+      datatype: 'utf8', broker: BROKER, nl: false, rap: true, rh: 0, x: 120, y: 85, wires: [['zda_fn_ingest']] },
     fn('zda_fn_ingest', 'ingest config', 'ingest', 330, 60, [['zda_out']]),
 
     { id: 'zda_in_state', type: 'mqtt in', z: TAB, name: 'memory', topic: 'zigdash/alerts/state', qos: '1',

@@ -71,4 +71,73 @@ void main() {
         ['p2:e2', 'p1:https://fcm/x'],
         reason: 'their phones, my own entry as I have it');
   });
+
+  group('v2 alert rules (CO and reading limits)', () {
+    const coRule = AlertRule(
+      id: 'v2co',
+      kind: AlertKind.co,
+      devices: [
+        AlertDevice(ieee: '0xco', topic: 'zigbee2mqtt/Hallway CO', name: 'Hallway CO')
+      ],
+    );
+    const limitRule = AlertRule(
+      id: 'v2hcho',
+      kind: AlertKind.limit,
+      devices: [
+        AlertDevice(ieee: '0xair', topic: 'zigbee2mqtt/Air sensor', name: 'Air sensor')
+      ],
+      property: 'formaldehyd',
+      reading: 'Formaldehyde',
+      direction: LimitDirection.above,
+      limit: 0.08,
+      unit: 'mg/m³',
+    );
+    final withV2 = config.copyWith(
+      v2Alerts: const [coRule, limitRule],
+      v2Text: const {'co': '⚠️ CO — {name}'},
+    );
+
+    test('encodeV1 stays strictly v1 so older phones never see or corrupt v2 rules', () {
+      final v1 = jsonDecode(withV2.encodeV1()) as Map<String, dynamic>;
+      expect(v1.containsKey('v2Alerts'), isFalse);
+      expect(v1.containsKey('v2Text'), isFalse);
+      final kinds = [for (final a in (v1['alerts'] as List)) (a as Map)['kind']];
+      expect(kinds, isNot(contains('co')));
+      expect(kinds, isNot(contains('limit')));
+      expect(withV2.encode(), withV2.encodeV1());
+    });
+
+    test('encodeLocal preserves v1 and v2; encodeV2/decodeV2 round-trips', () {
+      final local = AlertsConfig.decode(withV2.encodeLocal())!;
+      expect(local.alerts.length, 3);
+      expect(local.v2Alerts.length, 2);
+      expect(local.v2Alerts[0].kind, AlertKind.co);
+      expect(local.v2Alerts[1].limit, 0.08);
+      expect(local.v2Alerts[1].direction, LimitDirection.above);
+      expect(local.v2Alerts[1].unit, 'mg/m³');
+      expect(local.v2Text['co'], '⚠️ CO — {name}');
+
+      final v2Decoded = AlertsConfig.decodeV2(withV2.encodeV2())!;
+      expect(v2Decoded.alerts.length, 2);
+      expect(v2Decoded.text['co'], '⚠️ CO — {name}');
+      // Empty v2Alerts still encodes as retained JSON with alerts: [] so
+      // offline phones clear their local copy on reconnect (not '').
+      final emptyV2 = jsonDecode(config.encodeV2()) as Map<String, dynamic>;
+      expect(emptyV2['version'], 2);
+      expect(emptyV2['alerts'], isEmpty);
+      expect(AlertsConfig.decodeV2(config.encodeV2())!.alerts, isEmpty);
+      expect(AlertsConfig.decodeV2('')!.alerts, isEmpty);
+    });
+
+    test('unknown future alert kind returns null instead of corrupting to leak', () {
+      expect(AlertRule.fromJson({'id': 'x', 'kind': 'future_kind', 'devices': []}), isNull);
+    });
+
+    test('mergedFrom preserves local v2Alerts and v2Text when v1 config updates', () {
+      final retainedV1 = AlertsConfig.decode(config.encodeV1())!;
+      final merged = withV2.mergedFrom(retainedV1, myPhoneId: 'p1');
+      expect(merged.v2Alerts.map((r) => r.id), ['v2co', 'v2hcho']);
+      expect(merged.v2Text['co'], '⚠️ CO — {name}');
+    });
+  });
 }

@@ -25,6 +25,7 @@ const FLOWS = {
     names: ['ingest', 'restore', 'watch', 'test', 'push', 'result', 'heartbeat'],
     inputs: [
       { topic: 'zigdash/alerts/config', to: 'ingest' },
+      { topic: 'zigdash/alerts/rules', to: 'ingest' },
       { topic: 'zigdash/alerts/state', to: 'restore' },
       { devices: true, to: 'watch' },
       { topic: 'zigdash/alerts/test', to: 'test' },

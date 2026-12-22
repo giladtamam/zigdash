@@ -1,0 +1,1 @@
+New: carbon monoxide alarms ring like smoke alarms, and you can get an alert when a reading goes above or below a limit you set (temperature, CO2, VOC, formaldehyde and more). Open Alerts and tap Add alert. If your hub needs the new ZigDash Engine, Alerts offers the update.

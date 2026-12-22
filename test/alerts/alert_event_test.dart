@@ -1,10 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:zigdash/alerts/alert_event.dart';
 import 'package:zigdash/alerts/alert_push.dart';
+import 'package:zigdash/alerts/alerts_providers.dart';
+import 'package:zigdash/engine/engine_providers.dart';
+import 'package:zigdash/engine/engine_status.dart';
+import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/l10n/app_localizations_en.dart';
 
 void main() {
@@ -242,10 +247,129 @@ void main() {
       expect(AlertPush.notificationId('c1', ev('peopleMoveCancelled', effective: 1765281600000)), 1770104844);
     });
 
-    test('other kinds keep their ids', () {
-      expect(AlertPush.notificationId('c1', ev('gateOpened', device: '0xgate')), '0xgate'.hashCode);
+    test('device alerts use deterministic stable ids across kind/property/direction', () {
+      final gate1 = AlertPush.notificationId('c1', ev('gateOpened', device: '0xgate'));
+      final gate2 = AlertPush.notificationId('c1', ev('gateOpened', device: '0xgate'));
+      expect(gate1, gate2);
+      expect(gate1, greaterThanOrEqualTo(0));
+
+      final coOn = AlertPush.notificationId(
+          'c1',
+          AlertEvent(
+              kind: 'co', connectionId: 'c1', device: '0xco', name: 'CO',
+              home: 'Home', cleared: false, at: DateTime(2026, 12, 21)));
+      final coOff = AlertPush.notificationId(
+          'c1',
+          AlertEvent(
+              kind: 'co', connectionId: 'c1', device: '0xco', name: 'CO',
+              home: 'Home', cleared: true, at: DateTime(2026, 12, 21, 1)));
+      final coBat = AlertPush.notificationId(
+          'c1',
+          AlertEvent(
+              kind: 'battery', connectionId: 'c1', device: '0xco', name: 'CO',
+              home: 'Home', cleared: false, value: 15, at: DateTime(2026, 12, 21)));
+      expect(coOff, coOn, reason: 'CO clear replaces CO alarm');
+      expect(coBat, isNot(coOn), reason: 'battery never clobbers CO alarm');
+
+      final voc = AlertPush.notificationId(
+          'c1',
+          AlertEvent(
+              kind: 'limit', connectionId: 'c1', device: '0xair', name: 'Air',
+              home: 'Home', cleared: false, value: 60, property: 'voc',
+              direction: 'above', limit: 50, unit: 'ppb', at: DateTime(2026, 12, 21)));
+      final pm25 = AlertPush.notificationId(
+          'c1',
+          AlertEvent(
+              kind: 'limit', connectionId: 'c1', device: '0xair', name: 'Air',
+              home: 'Home', cleared: false, value: 40, property: 'pm25',
+              direction: 'above', limit: 35, unit: 'µg/m³', at: DateTime(2026, 12, 21)));
+      expect(voc, isNot(pm25), reason: 'two limits on one sensor keep distinct ids');
+
       final at = DateTime(2026, 12, 5, 20);
       expect(AlertPush.notificationId('c1', ev('peopleDigest', at: at)), at.millisecondsSinceEpoch ~/ 1000);
+    });
+  });
+
+  group('CO and reading-limit events', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    final de = lookupAppLocalizations(const Locale('de'));
+    final he = lookupAppLocalizations(const Locale('he'));
+
+    test('number and unit formatting preserves 3-decimal precision without trailing zeros', () {
+      expect(formatAlertNumber(0), '0');
+      expect(formatAlertNumber(50.0), '50');
+      expect(formatAlertNumber(16.5), '16.5');
+      expect(formatAlertNumber(0.08), '0.08');
+      expect(formatAlertValue(0.08, 'mg/m³'), '0.08 mg/m³');
+      expect(formatAlertValue(18, '°C'), '18°C');
+      expect(formatAlertValue(70, '%'), '70%');
+      expect(formatAlertValue(62, 'ppb'), '62 ppb');
+      expect(formatAlertNumber(16.5, comma: true), '16,5');
+      expect(formatAlertNumber(50, comma: true), '50');
+      expect(formatAlertValue(0.08, 'mg/m³', comma: true), '0,08 mg/m³');
+      expect(usesCommaDecimal('de'), isTrue);
+      expect(usesCommaDecimal('pt_BR'), isTrue);
+      expect(usesCommaDecimal('en'), isFalse);
+      expect(usesCommaDecimal('he'), isFalse);
+    });
+
+    test('CO event urgency and English/German text', () {
+      final on = AlertEvent.decode(
+          '{"v":1,"kind":"co","connection":"c1","device":"0xco","name":"Flur CO","home":"Zuhause","cleared":false,"value":45,"at":"2026-12-21T12:00:00Z"}')!;
+      final off = AlertEvent.decode(
+          '{"v":1,"kind":"co","connection":"c1","device":"0xco","name":"Flur CO","home":"Zuhause","cleared":true,"value":0,"at":"2026-12-21T12:05:00Z"}')!;
+      expect(on.urgent, isTrue);
+      expect(off.urgent, isFalse);
+      expect(on.text(de, oneHome: true), '⚠️ Kohlenmonoxid — Flur CO, \u206645\u2069 ppm');
+      expect(off.text(de, oneHome: true), '✅ Kein Kohlenmonoxid mehr bei Flur CO');
+      expect(on.text(en, oneHome: true), '⚠️ Carbon monoxide — Flur CO, \u206645\u2069 ppm');
+    });
+
+    test('limit event urgency, German formaldehyde precision, and Hebrew LTR wrapping', () {
+      final hcho = AlertEvent.decode(
+          '{"v":1,"kind":"limit","connection":"c1","device":"0xair","name":"Luftsensor","home":"Zuhause","cleared":false,"value":0.09,"property":"formaldehyd","reading":"Formaldehyd","direction":"above","limit":0.08,"unit":"mg/m³","at":"2026-12-21T12:00:00Z"}')!;
+      expect(hcho.urgent, isFalse);
+      expect(hcho.text(de, oneHome: true),
+          '📈 Luftsensor — Formaldehyd \u20660,09 mg/m³\u2069 (über \u20660,08 mg/m³\u2069)');
+      expect(hcho.text(en, oneHome: true),
+          '📈 Luftsensor — Formaldehyde \u20660.09 mg/m³\u2069 (above \u20660.08 mg/m³\u2069)');
+      expect(hcho.text(he, oneHome: true), contains('\u20660.09 mg/m³\u2069'));
+      expect(hcho.text(he, oneHome: true), contains('\u20660.08 mg/m³\u2069'));
+    });
+
+    test('judgeAlertsHub covers every readiness state in top-to-bottom order', () {
+      EngineReport rep({int alerts = 2, String? runner = 'engine'}) => EngineReport(
+          version: '3.20.0', runningOn: 'hub', rulesLoaded: 0,
+          rulesUnknown: const [], stoppedSelf: false, at: DateTime(2026, 12, 21),
+          alerts: alerts, alertsRunner: runner);
+
+      expect(judgeAlertsHub(null, true), AlertsHubReadiness.checking);
+      expect(judgeAlertsHub(const EngineView(phase: HubEnginePhase.checking), true),
+          AlertsHubReadiness.checking);
+      expect(judgeAlertsHub(const EngineView(phase: HubEnginePhase.needsBroker), null),
+          AlertsHubReadiness.hubNotReady);
+      expect(judgeAlertsHub(const EngineView(phase: HubEnginePhase.demo), null),
+          AlertsHubReadiness.hubNotReady);
+      expect(judgeAlertsHub(EngineView(phase: HubEnginePhase.running, connected: true, away: true, report: rep()), true),
+          AlertsHubReadiness.away);
+      expect(judgeAlertsHub(const EngineView(phase: HubEnginePhase.running, connected: false), true),
+          AlertsHubReadiness.offline);
+      expect(judgeAlertsHub(EngineView(phase: HubEnginePhase.running, connected: true, report: rep(alerts: 2, runner: 'engine')), true),
+          AlertsHubReadiness.ready);
+      expect(judgeAlertsHub(EngineView(phase: HubEnginePhase.running, connected: true, report: rep(alerts: 2, runner: 'starting')), true),
+          AlertsHubReadiness.ready);
+      expect(judgeAlertsHub(EngineView(phase: HubEnginePhase.stoppedSelf, connected: true, report: rep(alerts: 2, runner: 'engine')), true),
+          AlertsHubReadiness.ready);
+      expect(judgeAlertsHub(EngineView(phase: HubEnginePhase.running, connected: true, report: rep(alerts: 0, runner: null)), true),
+          AlertsHubReadiness.needsHubUpdate);
+      expect(judgeAlertsHub(EngineView(phase: HubEnginePhase.running, connected: true, report: rep(alerts: 2, runner: 'node_red')), true),
+          AlertsHubReadiness.nodeRedRunning);
+      expect(judgeAlertsHub(const EngineView(phase: HubEnginePhase.notInstalled, connected: true), true),
+          AlertsHubReadiness.nodeRedRunning);
+      expect(judgeAlertsHub(const EngineView(phase: HubEnginePhase.paused, connected: true), true),
+          AlertsHubReadiness.paused);
+      expect(judgeAlertsHub(const EngineView(phase: HubEnginePhase.notInstalled, connected: true), false),
+          AlertsHubReadiness.hubNotReady);
     });
   });
 }

@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtt_client/mqtt_client.dart' as mc;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/engine/engine_providers.dart' show EngineView, engineViewProvider;
+import 'package:zigdash/engine/engine_status.dart' show HubEnginePhase;
 import 'package:zigdash/alerts/alerts_config.dart';
 import 'package:zigdash/alerts/alerts_hint_card.dart';
 import 'package:zigdash/alerts/alerts_providers.dart';
@@ -402,6 +404,7 @@ void main() {
             alertsServiceProvider.overrideWithValue(service),
             alertsConfigProvider.overrideWith((ref, _) => Stream.value(null)),
             alertsBridgeOnlineProvider.overrideWith((ref, _) => Stream.value(true)),
+            engineViewProvider.overrideWith((ref, _) => Stream.value(const EngineView(phase: HubEnginePhase.running, connected: true))),
             recentAlertsProvider.overrideWith((ref, _) => Stream.value(const <AlertEvent>[])),
             pushAvailabilityProvider.overrideWith((ref) async => PushAvailability.push),
           ],
@@ -419,6 +422,25 @@ void main() {
         expect(followed, kind.offered ? isNotNull : isNull);
         await tester.runAsync(() async => followed?.cancel());
       });
+
+      if (!kind.offered) {
+        testWidgets('Alerts: a rules write is refused, nothing saved', (tester) async {
+          final mgr = await _manager(tester, kind);
+          final db = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(db.close);
+          final service = AlertsService(db, prefs, (_) async => mgr);
+          const updated = AlertsConfig(
+            connectionId: 'c1',
+            home: 'Home',
+            base: 'zigbee2mqtt',
+            timeZone: 'UTC',
+            vapid: VapidKeys(publicKey: 'PUB', privateJwk: {'d': 'D'}),
+          );
+          final status = await tester.runAsync(() => service.commitRules('c1', updated));
+          expect(status, AlertPublishStatus.offline);
+          expect(await tester.runAsync(() => service.load('c1')), isNull);
+        });
+      }
 
       // Stage 4: History is on every transport, the page home included.
       testWidgets('History: a reading\'s sheet shows History', (tester) async {
@@ -494,6 +516,7 @@ void main() {
             ),
             alertsConfigProvider.overrideWith((ref, _) => Stream.value(null)),
             pushAvailabilityProvider.overrideWith((ref) async => PushAvailability.push),
+            engineViewProvider.overrideWith((ref, _) => Stream.value(const EngineView(phase: HubEnginePhase.running, connected: true))),
           ],
         );
         addTearDown(container.dispose);
@@ -767,6 +790,8 @@ void main() {
     test('Alerts: the config topic stays outside the door', () {
       expect(PageDoorTopics.sendsOut(AlertsConfig.configTopic), isFalse);
       expect(PageDoorTopics.takesIn(AlertsConfig.configTopic), isFalse);
+      expect(PageDoorTopics.sendsOut(AlertsConfig.rulesTopic), isFalse);
+      expect(PageDoorTopics.takesIn(AlertsConfig.rulesTopic), isFalse);
     });
   });
 }

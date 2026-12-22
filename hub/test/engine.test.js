@@ -360,6 +360,275 @@ test('alerts: a Node-RED copy still beating keeps the Engine passive, then it ta
   await z.engine.stop();
 });
 
+test('alerts v2: Engine reports alerts=2 and alerts_runner transitions (starting -> node_red -> engine), fires CO and limit pushes', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+  const z = fakeZ2m();
+  const calls = [];
+  z.engine.fetch = async (url, init) => { calls.push({ url, init }); return { status: 201, text: async () => '' }; };
+  await z.engine.start();
+  assert.equal(z.last('state').alerts, 2);
+  assert.equal(z.last('state').alerts_runner, 'starting');
+
+  // Foreign Node-RED heartbeat during observe window immediately publishes alerts_runner='node_red'.
+  t.mock.timers.tick(5000);
+  z.mqttIn('zigdash/alerts/bridge/state', 'online');
+  assert.equal(z.last('state').alerts_runner, 'node_red');
+
+  // Node-RED stops beating -> Engine takes over after takeover window.
+  t.mock.timers.tick(95000);
+  assert.equal(z.last('state').alerts_runner, 'engine');
+
+  z.mqttIn('zigdash/alerts/config', JSON.stringify(alertsConfig()));
+  z.mqttIn('zigdash/alerts/rules', JSON.stringify({
+    version: 2,
+    text: { co: 'CO {name}', limitAbove: '{name} {reading} {value} > {limit}' },
+    alerts: [
+      { id: 'c1', kind: 'co', enabled: true, devices: [{ topic: 'zigbee2mqtt/Hallway CO', ieee: '0xco', name: 'Hallway CO' }] },
+      { id: 'l1', kind: 'limit', enabled: true, property: 'voc', reading: 'VOC', direction: 'above', limit: 50, unit: 'ppb',
+        devices: [{ topic: 'zigbee2mqtt/Air sensor', ieee: '0xair', name: 'Air sensor' }] },
+    ],
+  }));
+
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: false });
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: true, co: 35 });
+  z.z2mPublished('zigbee2mqtt/Air sensor', { voc: 40 });
+  z.z2mPublished('zigbee2mqtt/Air sensor', { voc: 65 });
+  await flush();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].init.headers.Urgency, 'high');
+  assert.equal(calls[0].init.headers['Content-Encoding'], 'aes128gcm');
+  assert.equal(calls[1].init.headers.Urgency, 'high');
+  const recent = JSON.parse(z.at('zigdash/alerts/recent'));
+  assert.equal(recent[0].kind, 'limit');
+  assert.equal(recent[0].property, 'voc');
+  assert.equal(recent[0].value, 65);
+  assert.equal(recent[1].kind, 'co');
+  assert.equal(recent[1].value, 35);
+  assert.equal(recent[1].cleared, false);
+  await z.engine.stop();
+});
+
+test('alerts v2: a CO alarm during the 40 s startup observe window flushes on takeover (never lost)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+  const z = fakeZ2m();
+  const calls = [];
+  z.engine.fetch = async (url, init) => { calls.push({ url, init }); return { status: 201, text: async () => '' }; };
+  await z.engine.start();
+  z.mqttIn('zigdash/alerts/config', JSON.stringify(alertsConfig()));
+  z.mqttIn('zigdash/alerts/rules', JSON.stringify({
+    version: 2,
+    text: { co: 'CO {name}' },
+    alerts: [{ id: 'c1', kind: 'co', enabled: true, devices: [{ topic: 'zigbee2mqtt/Hallway CO', ieee: '0xco', name: 'Hallway CO' }] }],
+  }));
+
+  // Alarm fires at t=10s while alerts_runner is still 'starting'.
+  t.mock.timers.tick(10000);
+  assert.equal(z.last('state').alerts_runner, 'starting');
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: false });
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: true, co: 50 });
+  await flush();
+  assert.equal(calls.length, 0, 'held during observe window');
+
+  // Observe window ends with no foreign Node-RED beat -> Engine takes over and flushes the CO alarm!
+  t.mock.timers.tick(36000);
+  await flush();
+  assert.equal(z.last('state').alerts_runner, 'engine');
+  assert.equal(calls.length, 1, 'buffered CO alarm is delivered on takeover');
+  const recent = JSON.parse(z.at('zigdash/alerts/recent'));
+  assert.equal(recent[0].kind, 'co');
+  assert.equal(recent[0].value, 50);
+  await z.engine.stop();
+});
+
+test('alerts v2: a foreign Node-RED beat during observe window replays buffered inputs passively (no pushes)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+  const z = fakeZ2m();
+  const calls = [];
+  z.engine.fetch = async (url, init) => { calls.push({ url, init }); return { status: 201, text: async () => '' }; };
+  await z.engine.start();
+  z.mqttIn('zigdash/alerts/config', JSON.stringify(alertsConfig()));
+  z.mqttIn('zigdash/alerts/rules', JSON.stringify({
+    version: 2,
+    text: { co: 'CO {name}' },
+    alerts: [{ id: 'c1', kind: 'co', enabled: true, devices: [{ topic: 'zigbee2mqtt/Hallway CO', ieee: '0xco', name: 'Hallway CO' }] }],
+  }));
+
+  t.mock.timers.tick(10000);
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: true, co: 50 });
+  // Node-RED beats at t=15s -> buffered push dropped; Node-RED already sent it.
+  t.mock.timers.tick(5000);
+  z.mqttIn('zigdash/alerts/bridge/state', 'online');
+  assert.equal(z.last('state').alerts_runner, 'node_red');
+
+  // Even when Node-RED later stops and Engine takes over, the old startup push is not re-sent.
+  t.mock.timers.tick(95000);
+  await flush();
+  assert.equal(z.last('state').alerts_runner, 'engine');
+  assert.equal(calls.length, 0);
+  // Subsequent clear still fires because memory was kept.
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: false });
+  await flush();
+  assert.equal(calls.length, 1);
+  await z.engine.stop();
+});
+
+test('alerts v2: Z2M restart burst arriving before retained state never duplicates alarm or wipes mem', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+  const z = fakeZ2m();
+  const calls = [];
+  z.engine.fetch = async (url, init) => { calls.push({ url, init }); return { status: 201, text: async () => '' }; };
+  await z.engine.start();
+  t.mock.timers.tick(4000);
+
+  const rules = JSON.stringify({
+    version: 2,
+    text: { co: 'CO {name}' },
+    alerts: [{ id: 'c1', kind: 'co', enabled: true, devices: [{ topic: 'zigbee2mqtt/Hallway CO', ieee: '0xco', name: 'Hallway CO' }] }],
+  });
+  const retainedState = JSON.stringify({
+    mem: { 'zigbee2mqtt/Bathroom leak': { leak: false } },
+    mem2: { 'c1\0zigbee2mqtt/Hallway CO': { active: true } },
+    dead: {},
+  });
+
+  // Race order: config + rules + startup device burst BEFORE retained state arrives.
+  z.mqttIn('zigdash/alerts/config', JSON.stringify(alertsConfig()));
+  z.mqttIn('zigdash/alerts/rules', rules);
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: true, co: 50 });
+  // Chatty air sensor publishes 20 readings during startup burst too: must not evict CO or break state.
+  for (let i = 0; i < 20; i++) z.z2mPublished('zigbee2mqtt/Air sensor', { voc: 10 + i });
+  z.mqttIn('zigdash/alerts/state', retainedState);
+
+  t.mock.timers.tick(45000);
+  await flush();
+  assert.equal(z.last('state').alerts_runner, 'engine');
+  assert.equal(calls.length, 0, 'already-active CO alarm from retained state is not re-sent');
+  assert.equal(z.published.filter((p) => p.topic === 'zigdash/alerts/state').length, 0, 'retained state is not overwritten');
+  // Bathroom leak memory from retained state is intact: a new leak fires cleanly.
+  z.z2mPublished('zigbee2mqtt/Bathroom leak', { water_leak: true });
+  await flush();
+  assert.equal(calls.length, 1);
+  const saved = JSON.parse(z.at('zigdash/alerts/state'));
+  assert.equal(saved.mem['zigbee2mqtt/Bathroom leak'].leak, true);
+  assert.equal(saved.mem2['c1\0zigbee2mqtt/Hallway CO'].active, true);
+  await z.engine.stop();
+});
+
+test('alerts v2: new alarm arriving before retained state still fires on takeover without wiping other mem', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+  const z = fakeZ2m();
+  const calls = [];
+  z.engine.fetch = async (url, init) => { calls.push({ url, init }); return { status: 201, text: async () => '' }; };
+  await z.engine.start();
+  t.mock.timers.tick(4000);
+
+  const rules = JSON.stringify({
+    version: 2,
+    text: { co: 'CO {name}' },
+    alerts: [{ id: 'c1', kind: 'co', enabled: true, devices: [{ topic: 'zigbee2mqtt/Hallway CO', ieee: '0xco', name: 'Hallway CO' }] }],
+  });
+  const retainedState = JSON.stringify({
+    mem: { 'zigbee2mqtt/Bathroom leak': { leak: false } },
+    mem2: { 'c1\0zigbee2mqtt/Hallway CO': { active: false } },
+    dead: {},
+  });
+
+  // Real CO alarm arrives before retained state, followed by chatty sensor traffic.
+  z.mqttIn('zigdash/alerts/config', JSON.stringify(alertsConfig()));
+  z.mqttIn('zigdash/alerts/rules', rules);
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: true, co: 75 });
+  for (let i = 0; i < 20; i++) z.z2mPublished('zigbee2mqtt/Air sensor', { voc: 10 + i });
+  z.mqttIn('zigdash/alerts/state', retainedState);
+
+  t.mock.timers.tick(45000);
+  await flush();
+  assert.equal(calls.length, 1, 'real CO transition fires on takeover');
+  const saved = JSON.parse(z.at('zigdash/alerts/state'));
+  assert.equal(saved.mem['zigbee2mqtt/Bathroom leak'].leak, false, 'other devices in retained mem are preserved');
+  assert.equal(saved.mem2['c1\0zigbee2mqtt/Hallway CO'].active, true);
+  await z.engine.stop();
+});
+
+test('alerts v2: a big home\'s startup burst keeps every device\'s latest message (CO first is never dropped)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+  const z = fakeZ2m();
+  const calls = [];
+  z.engine.fetch = async (url, init) => { calls.push({ url, init }); return { status: 201, text: async () => '' }; };
+  await z.engine.start();
+  t.mock.timers.tick(4000);
+  const rules = JSON.stringify({
+    version: 2,
+    text: { co: 'CO {name}' },
+    alerts: [{ id: 'c1', kind: 'co', enabled: true, devices: [{ topic: 'zigbee2mqtt/Hallway CO', ieee: '0xco', name: 'Hallway CO' }] }],
+  });
+  z.mqttIn('zigdash/alerts/config', JSON.stringify(alertsConfig()));
+  z.mqttIn('zigdash/alerts/rules', rules);
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: true, co: 75 });
+  // 150 other devices, two readings each, and their availability lines: past the 200 cap.
+  for (let r = 0; r < 2; r++) {
+    for (let i = 0; i < 150; i++) {
+      z.z2mPublished(`zigbee2mqtt/Plug ${i}`, { power: r * 1000 + i });
+      z.z2mPublished(`zigbee2mqtt/Plug ${i}/availability`, { state: 'online' });
+    }
+  }
+  const pending = z.engine.flowState.alerts.pendingDevices;
+  assert.ok(pending.length <= 200);
+  assert.equal(pending.filter((e) => e.msg.topic.endsWith('/availability')).length, 0, 'availability is never held');
+  assert.ok(pending.some((e) => e.msg.topic === 'zigbee2mqtt/Hallway CO'), 'the CO alarm survives the burst');
+  for (let i = 0; i < 150; i++) {
+    const own = pending.filter((e) => e.msg.topic === `zigbee2mqtt/Plug ${i}`);
+    assert.ok(own.length >= 1, `Plug ${i} keeps a message`);
+    assert.equal(JSON.parse(own[own.length - 1].msg.payload).power, 1000 + i, `Plug ${i} keeps its latest`);
+  }
+  z.mqttIn('zigdash/alerts/state', JSON.stringify({ mem: {}, mem2: {}, dead: {} }));
+  t.mock.timers.tick(45000);
+  await flush();
+  assert.equal(calls.length, 1, 'the CO alarm fires on takeover');
+  await z.engine.stop();
+});
+
+test('alerts v2: 200 distinct devices fill the buffer, a second reading never evicts the lone CO alarm', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
+  const z = fakeZ2m();
+  const calls = [];
+  z.engine.fetch = async (url, init) => { calls.push({ url, init }); return { status: 201, text: async () => '' }; };
+  await z.engine.start();
+  t.mock.timers.tick(4000);
+  const rules = JSON.stringify({
+    version: 2,
+    text: { co: 'CO {name}' },
+    alerts: [{ id: 'c1', kind: 'co', enabled: true, devices: [{ topic: 'zigbee2mqtt/Hallway CO', ieee: '0xco', name: 'Hallway CO' }] }],
+  });
+  z.mqttIn('zigdash/alerts/config', JSON.stringify(alertsConfig()));
+  z.mqttIn('zigdash/alerts/rules', rules);
+  z.z2mPublished('zigbee2mqtt/Hallway CO', { carbon_monoxide: true, co: 75 });
+  for (let i = 0; i < 199; i++) z.z2mPublished(`zigbee2mqtt/Plug ${i}`, { power: i });
+  const pending = z.engine.flowState.alerts.pendingDevices;
+  assert.equal(pending.length, 200);
+  // Every slot holds a different device: a second reading replaces its own first one.
+  z.z2mPublished('zigbee2mqtt/Plug 7', { power: 1007 });
+  assert.equal(pending.length, 200);
+  assert.ok(pending.some((e) => e.msg.topic === 'zigbee2mqtt/Hallway CO'), 'the CO alarm stays');
+  const plug7 = pending.filter((e) => e.msg.topic === 'zigbee2mqtt/Plug 7');
+  assert.equal(plug7.length, 1);
+  assert.equal(JSON.parse(plug7[0].msg.payload).power, 1007);
+  z.mqttIn('zigdash/alerts/state', JSON.stringify({ mem: {}, mem2: {}, dead: {} }));
+  t.mock.timers.tick(45000);
+  await flush();
+  assert.equal(calls.length, 1, 'the CO alarm fires on takeover');
+  await z.engine.stop();
+});
+
+test('alerts v2: malformed JSON on zigdash/alerts/rules never trips stoppedSelf', async (t) => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  for (let i = 0; i < 5; i++) z.mqttIn('zigdash/alerts/rules', '{bad json ' + i);
+  for (let i = 0; i < 5; i++) z.mqttIn('zigdash/alerts/config', '{bad json ' + i);
+  assert.equal(z.engine.crashTimes.length, 0);
+  assert.equal(z.engine.stoppedSelf, false);
+  await z.engine.stop();
+});
+
 test('history: records a reading and publishes its day record when the slot closes', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 9, 22, 12, 0, 30) });
   const z = fakeZ2m();

@@ -3780,13 +3780,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get alertsChannel => 'Larm';
 
   @override
-  String get alertsChannelDescription => 'Läckor och rök';
+  String get alertsChannelDescription => 'Läckor, rök och kolmonoxid';
 
   @override
   String get noticesChannel => 'Meddelanden';
 
   @override
-  String get noticesChannelDescription => 'Dörrar, fönster och batterier';
+  String get noticesChannelDescription =>
+      'Dörrar, fönster, batterier och mätgränser';
 
   @override
   String get alertsTitle => 'Larm';
@@ -3806,7 +3807,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get alertsIntro =>
-      'Få en avisering på den här telefonen vid läcka, rök, öppnad dörr eller svagt batteri, även när ZigDash är stängt. ZigDash Engine på hubben bevakar enheterna; ZigDash ställer in det.';
+      'Få en avisering på den här telefonen vid läcka, rök, kolmonoxid, mätgräns, öppnad dörr eller lågt batteri, även när ZigDash är stängd. ZigDash Engine på din hubb övervakar enheterna; ZigDash ställer in den.';
 
   @override
   String get alertsSetUpHub => 'Ställ in larm på hubben';
@@ -3987,7 +3988,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get alertsPushoverBody =>
-      'Rök- och läcklarm upprepas tills de kvitteras. Kräver ett Pushover-konto (4,99 \$ en gång efter provperioden); nycklarna sparas på din broker.';
+      'Rök-, läck- och kolmonoxidlarm upprepas tills de bekräftas. Kräver ett Pushover-konto (\$4,99 en gång efter provperiod); nycklarna sparas på din broker.';
 
   @override
   String get alertsPushoverUser => 'Användarnyckel';
@@ -5252,7 +5253,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get alertsHintBody =>
-      'En läcka, rök, en öppnad dörr eller ett svagt batteri kan skicka en avisering till den här telefonen, även när ZigDash är stängt.';
+      'En läcka, rök, kolmonoxid, en mätgräns, en öppnad dörr eller ett lågt batteri kan skicka en avisering till den här telefonen, även när ZigDash är stängd.';
 
   @override
   String get alertsHintButton => 'Ställ in larm';
@@ -7813,6 +7814,123 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get plusTerms => 'Användarvillkor';
+
+  @override
+  String get alertKindCo => 'Kolmonoxid';
+
+  @override
+  String get alertKindLimit => 'Mätgräns';
+
+  @override
+  String alertCo(Object name) {
+    return '⚠️ Kolmonoxid — $name';
+  }
+
+  @override
+  String alertCoValue(Object name, Object value) {
+    return '⚠️ Kolmonoxid — $name, $value ppm';
+  }
+
+  @override
+  String alertCoCleared(Object name) {
+    return '✅ Ingen mer kolmonoxid vid $name';
+  }
+
+  @override
+  String alertLimitAbove(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📈 $name — $reading $value (över $limit)';
+  }
+
+  @override
+  String alertLimitBelow(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📉 $name — $reading $value (under $limit)';
+  }
+
+  @override
+  String alertLimitRuleAbove(Object reading, Object limit) {
+    return '$reading över $limit';
+  }
+
+  @override
+  String alertLimitRuleBelow(Object reading, Object limit) {
+    return '$reading under $limit';
+  }
+
+  @override
+  String get alertsReading => 'Mätvärde';
+
+  @override
+  String get alertsLimitAbove => 'Över';
+
+  @override
+  String get alertsLimitBelow => 'Under';
+
+  @override
+  String get alertsLimitValue => 'Gräns';
+
+  @override
+  String get alertsNeedHome => 'Anslut hemma för att ändra larm.';
+
+  @override
+  String get alertsHubNeedsUpdate =>
+      'Uppdatera ZigDash Engine på din hubb för kolmonoxid- och gränslarm.';
+
+  @override
+  String get alertsUpdateHub => 'Uppdatera hubb';
+
+  @override
+  String get alertsNodeRedRunning =>
+      'Larm körs fortfarande i Node-RED. Stoppa fliken ZigDash alerts i Node-RED så att ZigDash Engine kan ta över.';
+
+  @override
+  String get alertsHubNotReady =>
+      'Konfigurera ZigDash Engine på din hubb för att använda kolmonoxid- och gränslarm.';
+
+  @override
+  String get deviceCoDetected => 'CO upptäckt';
+
+  @override
+  String get readingTemperature => 'Temperatur';
+
+  @override
+  String get readingHumidity => 'Luftfuktighet';
+
+  @override
+  String get readingFormaldehyde => 'Formaldehyd';
+
+  @override
+  String get readingPower => 'Effekt';
+
+  @override
+  String get readingEnergy => 'Energi';
+
+  @override
+  String get readingPressure => 'Lufttryck';
+
+  @override
+  String get readingLight => 'Ljus';
+
+  @override
+  String get readingVoltage => 'Spänning';
+
+  @override
+  String get readingCurrent => 'Ström';
+
+  @override
+  String get readingSoilMoisture => 'Jordfuktighet';
+
+  @override
+  String get readingAirQuality => 'Luftkvalitet';
 
   @override
   String get engineUpdateTitle => 'Uppdatera ZigDash Engine';

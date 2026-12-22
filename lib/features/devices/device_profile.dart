@@ -146,10 +146,10 @@ class DeviceProfile {
   DeviceFeature? get colorTemp => _settable('color_temp', 'light');
   DeviceFeature? get position => _inParent('position', 'cover');
 
-  /// The primary sensor property: leak/smoke/gas, contact or occupancy.
+  /// The primary sensor property: leak/smoke/gas/co, contact or occupancy.
   DeviceFeature? get alarm => switch (deviceClass) {
         DeviceClass.leakSmoke =>
-          _firstBinary(const ['water_leak', 'smoke', 'gas']),
+          _firstBinary(const ['water_leak', 'smoke', 'gas', 'carbon_monoxide']),
         DeviceClass.contact => _firstBinary(const ['contact']),
         DeviceClass.motion => _firstBinary(const ['occupancy', 'presence']),
         _ => null,
@@ -342,7 +342,7 @@ DeviceProfile classifyExposes(List<Object?> exposes) {
           f.property == 'state' &&
           f.settable)) {
     deviceClass = DeviceClass.switchPlug;
-  } else if (topBinary(const {'water_leak', 'smoke', 'gas'})) {
+  } else if (topBinary(const {'water_leak', 'smoke', 'carbon_monoxide', 'gas'})) {
     deviceClass = DeviceClass.leakSmoke;
   } else if (topBinary(const {'contact'})) {
     deviceClass = DeviceClass.contact;

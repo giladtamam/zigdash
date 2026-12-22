@@ -3805,13 +3805,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get alertsChannel => 'Alertes';
 
   @override
-  String get alertsChannelDescription => 'Fuites et fumée';
+  String get alertsChannelDescription => 'Fuites, fumée et monoxyde de carbone';
 
   @override
   String get noticesChannel => 'Avis';
 
   @override
-  String get noticesChannelDescription => 'Portes, fenêtres et batteries';
+  String get noticesChannelDescription =>
+      'Portes, fenêtres, batteries et seuils de mesure';
 
   @override
   String get alertsTitle => 'Alertes';
@@ -3832,7 +3833,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get alertsIntro =>
-      'Recevez une notification sur ce téléphone en cas de fuite, fumée, porte ouverte ou batterie faible, même ZigDash fermé. ZigDash Engine sur votre hub surveille les appareils ; ZigDash l\'installe.';
+      'Recevez une notification sur ce téléphone en cas de fuite, fumée, monoxyde de carbone, dépassement de seuil, porte ouverte ou batterie faible, même ZigDash fermé. ZigDash Engine sur votre hub surveille les appareils ; ZigDash le configure.';
 
   @override
   String get alertsSetUpHub => 'Configurer les alertes sur le hub';
@@ -4013,7 +4014,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get alertsPushoverBody =>
-      'Les alertes fumée et fuite se répètent jusqu\'à confirmation. Nécessite un compte Pushover (4,99 \$ une fois après l\'essai) ; ses clés restent sur votre broker.';
+      'Les alertes fumée, fuite et monoxyde de carbone se répètent jusqu\'à acquittement. Nécessite un compte Pushover (4,99 \$ une fois après essai) ; ses clés restent sur votre broker.';
 
   @override
   String get alertsPushoverUser => 'Clé utilisateur';
@@ -5290,7 +5291,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get alertsHintBody =>
-      'Une fuite, de la fumée, une porte ouverte ou une pile faible peuvent envoyer une notification à ce téléphone, même ZigDash fermé.';
+      'Une fuite, de la fumée, du monoxyde de carbone, un seuil de mesure, une porte ouverte ou une batterie faible peuvent envoyer une notification sur ce téléphone, même ZigDash fermé.';
 
   @override
   String get alertsHintButton => 'Configurer les alertes';
@@ -7876,6 +7877,124 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get plusTerms => 'Conditions d\'utilisation';
+
+  @override
+  String get alertKindCo => 'Monoxyde de carbone';
+
+  @override
+  String get alertKindLimit => 'Seuil de mesure';
+
+  @override
+  String alertCo(Object name) {
+    return '⚠️ Monoxyde de carbone — $name';
+  }
+
+  @override
+  String alertCoValue(Object name, Object value) {
+    return '⚠️ Monoxyde de carbone — $name, $value ppm';
+  }
+
+  @override
+  String alertCoCleared(Object name) {
+    return '✅ Plus de monoxyde de carbone sur $name';
+  }
+
+  @override
+  String alertLimitAbove(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📈 $name — $reading $value (au-dessus de $limit)';
+  }
+
+  @override
+  String alertLimitBelow(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📉 $name — $reading $value (en dessous de $limit)';
+  }
+
+  @override
+  String alertLimitRuleAbove(Object reading, Object limit) {
+    return '$reading au-dessus de $limit';
+  }
+
+  @override
+  String alertLimitRuleBelow(Object reading, Object limit) {
+    return '$reading en dessous de $limit';
+  }
+
+  @override
+  String get alertsReading => 'Mesure';
+
+  @override
+  String get alertsLimitAbove => 'Au-dessus';
+
+  @override
+  String get alertsLimitBelow => 'En dessous';
+
+  @override
+  String get alertsLimitValue => 'Seuil';
+
+  @override
+  String get alertsNeedHome =>
+      'Connectez-vous à la maison pour modifier les alertes.';
+
+  @override
+  String get alertsHubNeedsUpdate =>
+      'Mettez à jour ZigDash Engine sur votre hub pour utiliser les alertes CO et de seuil.';
+
+  @override
+  String get alertsUpdateHub => 'Mettre à jour le hub';
+
+  @override
+  String get alertsNodeRedRunning =>
+      'Les alertes tournent encore dans Node-RED. Arrêtez l\'onglet ZigDash alerts dans Node-RED pour laisser ZigDash Engine prendre le relais.';
+
+  @override
+  String get alertsHubNotReady =>
+      'Configurez ZigDash Engine sur votre hub pour utiliser les alertes CO et de seuil.';
+
+  @override
+  String get deviceCoDetected => 'CO détecté';
+
+  @override
+  String get readingTemperature => 'Température';
+
+  @override
+  String get readingHumidity => 'Humidité';
+
+  @override
+  String get readingFormaldehyde => 'Formaldéhyde';
+
+  @override
+  String get readingPower => 'Puissance';
+
+  @override
+  String get readingEnergy => 'Énergie';
+
+  @override
+  String get readingPressure => 'Pression';
+
+  @override
+  String get readingLight => 'Luminosité';
+
+  @override
+  String get readingVoltage => 'Tension';
+
+  @override
+  String get readingCurrent => 'Courant';
+
+  @override
+  String get readingSoilMoisture => 'Humidité du sol';
+
+  @override
+  String get readingAirQuality => 'Qualité de l\'air';
 
   @override
   String get engineUpdateTitle => 'Mettre à jour ZigDash Engine';

@@ -389,14 +389,21 @@ abstract final class AlertPush {
 
   /// [event]'s notification id: an ownership move's (and its cancel's) from
   /// the Home and the move's date, so a cancel replaces only its own move;
-  /// any other by its device, or its time.
+  /// any other device alert stably from Home + device + kind + property +
+  /// direction (so a cleared alarm replaces its alarm across headless restarts
+  /// and multiple limits on one sensor keep distinct notifications); otherwise
+  /// by its time.
   static int notificationId(String? homeId, AlertEvent event) {
     final effective = event.effective;
     if (AlertEvent.moveKinds.contains(event.kind) && effective != null) {
       final ms = effective.millisecondsSinceEpoch;
       return _stableId('move|${homeId ?? ''}|$ms');
     }
-    return event.device?.hashCode ?? event.at.millisecondsSinceEpoch ~/ 1000;
+    if (event.device != null) {
+      return _stableId(
+          'alert|${homeId ?? ''}|${event.device}|${event.kind}|${event.property ?? ''}|${event.direction ?? ''}');
+    }
+    return event.at.millisecondsSinceEpoch ~/ 1000;
   }
 
   /// FNV-1a of [text], 31 bits: the same in every isolate and run, unlike

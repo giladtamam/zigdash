@@ -3781,13 +3781,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get alertsChannel => 'Upozornění';
 
   @override
-  String get alertsChannelDescription => 'Úniky vody a kouř';
+  String get alertsChannelDescription => 'Úniky vody, kouř a oxid uhelnatý';
 
   @override
   String get noticesChannel => 'Oznámení';
 
   @override
-  String get noticesChannelDescription => 'Dveře, okna a baterie';
+  String get noticesChannelDescription =>
+      'Dveře, okna, baterie a limity hodnot';
 
   @override
   String get alertsTitle => 'Upozornění';
@@ -3807,7 +3808,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get alertsIntro =>
-      'Dostanete upozornění na tento telefon při úniku vody, kouři, otevřených dveřích nebo slabé baterii, i když je ZigDash zavřený. ZigDash Engine na hubu sleduje zařízení; ZigDash ho nastaví.';
+      'Dostávejte oznámení na tento telefon při úniku vody, kouři, oxidu uhelnatém, překročení limitu, otevření dveří nebo slabé baterii, i když je ZigDash zavřený. ZigDash Engine na hubu sleduje zařízení; ZigDash ho nastaví.';
 
   @override
   String get alertsSetUpHub => 'Nastavit upozornění na hubu';
@@ -3988,7 +3989,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get alertsPushoverBody =>
-      'Upozornění na kouř a únik vody se opakují, dokud je nepotvrdíš. Vyžaduje účet Pushover (jednorázově 4,99 \$ po zkušební době); jeho klíče jsou uložené na tvém brokeru.';
+      'Alarmy kouře, úniku vody a oxidu uhelnatého se opakují do potvrzení. Vyžaduje účet Pushover (4,99 \$ jednorázově po zkušební době); klíče zůstávají na vašem brokeru.';
 
   @override
   String get alertsPushoverUser => 'Uživatelský klíč';
@@ -5257,7 +5258,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get alertsHintBody =>
-      'Únik vody, kouř, otevřené dveře nebo slabá baterie mohou poslat upozornění na tento telefon, i když je ZigDash zavřený.';
+      'Únik vody, kouř, oxid uhelnatý, limit hodnoty, otevřené dveře nebo slabá baterie mohou poslat oznámení na tento telefon, i když je ZigDash zavřený.';
 
   @override
   String get alertsHintButton => 'Nastavit upozornění';
@@ -7817,6 +7818,123 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get plusTerms => 'Podmínky použití';
+
+  @override
+  String get alertKindCo => 'Oxid uhelnatý';
+
+  @override
+  String get alertKindLimit => 'Limit hodnoty';
+
+  @override
+  String alertCo(Object name) {
+    return '⚠️ Oxid uhelnatý — $name';
+  }
+
+  @override
+  String alertCoValue(Object name, Object value) {
+    return '⚠️ Oxid uhelnatý — $name, $value ppm';
+  }
+
+  @override
+  String alertCoCleared(Object name) {
+    return '✅ Žádný oxid uhelnatý u $name';
+  }
+
+  @override
+  String alertLimitAbove(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📈 $name — $reading $value (nad $limit)';
+  }
+
+  @override
+  String alertLimitBelow(
+    Object name,
+    Object reading,
+    Object value,
+    Object limit,
+  ) {
+    return '📉 $name — $reading $value (pod $limit)';
+  }
+
+  @override
+  String alertLimitRuleAbove(Object reading, Object limit) {
+    return '$reading nad $limit';
+  }
+
+  @override
+  String alertLimitRuleBelow(Object reading, Object limit) {
+    return '$reading pod $limit';
+  }
+
+  @override
+  String get alertsReading => 'Hodnota';
+
+  @override
+  String get alertsLimitAbove => 'Nad';
+
+  @override
+  String get alertsLimitBelow => 'Pod';
+
+  @override
+  String get alertsLimitValue => 'Limit';
+
+  @override
+  String get alertsNeedHome => 'Pro změnu upozornění se připojte doma.';
+
+  @override
+  String get alertsHubNeedsUpdate =>
+      'Aktualizujte ZigDash Engine na hubu pro upozornění na CO a limity hodnot.';
+
+  @override
+  String get alertsUpdateHub => 'Aktualizovat hub';
+
+  @override
+  String get alertsNodeRedRunning =>
+      'Upozornění stále běží v Node-RED. Zastavte kartu ZigDash alerts v Node-RED, aby je převzal ZigDash Engine.';
+
+  @override
+  String get alertsHubNotReady =>
+      'Nastavte ZigDash Engine na hubu pro upozornění na CO a limity hodnot.';
+
+  @override
+  String get deviceCoDetected => 'Zjištěn CO';
+
+  @override
+  String get readingTemperature => 'Teplota';
+
+  @override
+  String get readingHumidity => 'Vlhkost';
+
+  @override
+  String get readingFormaldehyde => 'Formaldehyd';
+
+  @override
+  String get readingPower => 'Výkon';
+
+  @override
+  String get readingEnergy => 'Energie';
+
+  @override
+  String get readingPressure => 'Tlak';
+
+  @override
+  String get readingLight => 'Světlo';
+
+  @override
+  String get readingVoltage => 'Napětí';
+
+  @override
+  String get readingCurrent => 'Proud';
+
+  @override
+  String get readingSoilMoisture => 'Vlhkost půdy';
+
+  @override
+  String get readingAirQuality => 'Kvalita vzduchu';
 
   @override
   String get engineUpdateTitle => 'Aktualizovat ZigDash Engine';

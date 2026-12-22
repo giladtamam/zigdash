@@ -184,5 +184,253 @@ run('ingest', { topic: 'zigdash/alerts/config', payload: '' });
 check('no config, no alerts', () => { assert.equal(ev.length, 0); assert.equal(store.cfg, null); });
 check('heartbeat', () => assert.equal(run('heartbeat', {})[0][0].payload, 'online'));
 check('only the 410 was warned about', () => assert.deepEqual(warnings, ['alerts: push answered 410']));
+
+// ---------- 14. v2 alerts: CO + reading limits (docs/design/alert-limits.md) ----------
+warnings.length = 0;
+store = {};
+const configWithPushover = {
+    ...config,
+    pushover: { user: 'u1', token: 't1' },
+};
+const v2Rules = {
+    version: 2,
+    text: {
+        co: '⚠️ Carbon monoxide — {name}',
+        coValue: '⚠️ Carbon monoxide — {name}, {value} ppm',
+        coCleared: '✅ No more carbon monoxide at {name}',
+        limitAbove: '📈 {name} — {reading} {value} (above {limit})',
+        limitBelow: '📉 {name} — {reading} {value} (below {limit})',
+    },
+    alerts: [
+        { id: 'v2co', kind: 'co', enabled: true, devices: [{ ieee: '0xco', topic: 'zigbee2mqtt/Hallway CO', name: 'Hallway CO' }] },
+        { id: 'v2voc', kind: 'limit', enabled: true, property: 'voc', reading: 'VOC', direction: 'above', limit: 50, unit: 'ppb',
+          devices: [{ ieee: '0xair', topic: 'zigbee2mqtt/Air sensor', name: 'Air sensor' }] },
+        { id: 'v2temp', kind: 'limit', enabled: true, property: 'temperature', reading: 'Temperature', direction: 'below', limit: 18, unit: '°C',
+          devices: [{ ieee: '0xair', topic: 'zigbee2mqtt/Air sensor', name: 'Air sensor' }] },
+        { id: 'v2hcho', kind: 'limit', enabled: true, property: 'formaldehyd', reading: 'Formaldehyde', direction: 'above', limit: 0.08, unit: 'mg/m³',
+          devices: [{ ieee: '0xair', topic: 'zigbee2mqtt/Air sensor', name: 'Air sensor' }] },
+        { id: 'v2co0', kind: 'limit', enabled: true, property: 'co', reading: 'CO', direction: 'above', limit: 0, unit: 'ppm',
+          devices: [{ ieee: '0xco', topic: 'zigbee2mqtt/Hallway CO', name: 'Hallway CO' }] },
+        { id: 'v2neg', kind: 'limit', enabled: true, property: 'temperature', reading: 'Temperature', direction: 'below', limit: -5, unit: '°C',
+          devices: [{ ieee: '0xfrz', topic: 'zigbee2mqtt/Freezer', name: 'Freezer' }] },
+    ],
+};
+let tMs = at(14).getTime();
+const setTime = ms => { tMs = ms; clock(new RealDate(ms)); };
+setTime(tMs);
+
+run('ingest', { topic: 'zigdash/alerts/config', payload: JSON.stringify(configWithPushover) });
+run('ingest', { topic: 'zigdash/alerts/rules', payload: JSON.stringify(v2Rules) });
+run('restore', { topic: 'zigdash/alerts/state', payload: '' });
+
+// 14a. CO alarm: seed false -> fire true (urgent) -> republish silent -> clear false.
+[ev, pub] = run('watch', { topic: 'zigbee2mqtt/Hallway CO', payload: { carbon_monoxide: false, co: 0 } });
+check('CO initial false seeds silently without polluting v1 mem', () => {
+    assert.equal(ev.length, 0);
+    assert.equal((store.mem || {})['zigbee2mqtt/Hallway CO'], undefined);
+    assert.equal(store.mem2['v2co\0zigbee2mqtt/Hallway CO'].active, false);
+});
+[ev, pub] = run('watch', { topic: 'zigbee2mqtt/Hallway CO', payload: { carbon_monoxide: true, co: 45 } });
+check('CO false -> true fires urgent alarm with ppm and limit co>0', () => {
+    const coEv = ev.find(e => e.payload.kind === 'co');
+    assert.ok(coEv);
+    assert.equal(coEv.payload.cleared, false);
+    assert.equal(coEv.payload.value, 45);
+    const [reqs] = run('push', coEv);
+    const ntfy = reqs.find(r => r.channel === 'ntfy');
+    const po = reqs.find(r => r.channel === 'pushover');
+    assert.equal(ntfy.headers.Priority, '5');
+    assert.equal(ntfy.payload, '⚠️ Carbon monoxide — Hallway CO, 45 ppm');
+    assert.equal(po.payload.priority, 2);
+    assert.equal(po.payload.retry, 60);
+    assert.equal(decrypt(reqs[0].payload).kind, 'co');
+});
+[ev] = run('watch', { topic: 'zigbee2mqtt/Hallway CO', payload: { carbon_monoxide: true, co: 45 } });
+check('CO republish while true is silent', () => assert.equal(ev.length, 0));
+[ev] = run('watch', { topic: 'zigbee2mqtt/Hallway CO', payload: { carbon_monoxide: false, co: 0 } });
+check('CO true -> false fires cleared at normal priority and resets co>0 at 0', () => {
+    assert.equal(ev.length, 1);
+    assert.equal(ev[0].payload.kind, 'co');
+    assert.equal(ev[0].payload.cleared, true);
+    const [reqs] = run('push', ev[0]);
+    assert.equal(reqs.find(r => r.channel === 'ntfy').headers.Priority, '4');
+    assert.equal(reqs.find(r => r.channel === 'pushover').payload.priority, 1);
+    assert.equal(store.mem2['v2co0\0zigbee2mqtt/Hallway CO'].active, false);
+});
+
+// 14b. Fresh hub with carbon_monoxide: true fires immediately.
+store = {};
+run('ingest', { topic: 'zigdash/alerts/config', payload: JSON.stringify(configWithPushover) });
+run('ingest', { topic: 'zigdash/alerts/rules', payload: JSON.stringify(v2Rules) });
+run('restore', { topic: 'zigdash/alerts/state', payload: '' });
+[ev] = run('watch', { topic: 'zigbee2mqtt/Hallway CO', payload: { carbon_monoxide: true } });
+check('CO true at first sight with no memory fires immediately', () => {
+    assert.equal(ev.length, 1);
+    assert.equal(ev[0].payload.kind, 'co');
+    assert.equal(ev[0].payload.value, null);
+    const [reqs] = run('push', ev[0]);
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '⚠️ Carbon monoxide — Hallway CO');
+});
+
+// 14c. Limit above + deadband + cooldown + chatty sensor zero-state-write + v2-only mem isolation.
+[ev, pub] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 49, temperature: 19, formaldehyd: 0.05 } });
+check('v2-only device seeds mem2 and never touches v1 mem', () => {
+    assert.equal(ev.length, 0);
+    assert.deepEqual(store.mem || {}, {});
+});
+let statePubs = 0;
+for (let i = 0; i < 50; i++) {
+    const [e2, p2] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 40 + (i % 9) } });
+    assert.equal(e2.length, 0);
+    if (topicOf(p2)['zigdash/alerts/state']) statePubs++;
+}
+check('50 chatty readings below limit produce zero state writes', () => assert.equal(statePubs, 0));
+
+[ev, pub] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 51 } });
+check('VOC 49 -> 51 crosses limit above 50 and sends normal-priority push', () => {
+    assert.equal(ev.length, 1);
+    assert.equal(ev[0].payload.kind, 'limit');
+    assert.equal(ev[0].payload.property, 'voc');
+    assert.equal(ev[0].payload.value, 51);
+    const [reqs] = run('push', ev[0]);
+    assert.equal(reqs.find(r => r.channel === 'ntfy').headers.Priority, '4');
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '📈 Air sensor — VOC 51 ppb (above 50 ppb)');
+    assert.equal(reqs.find(r => r.channel === 'pushover').payload.priority, 1);
+});
+statePubs = 0;
+for (let i = 0; i < 50; i++) {
+    const [e2, p2] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 48 + (i % 10) } });
+    assert.equal(e2.length, 0);
+    if (topicOf(p2)['zigdash/alerts/state']) statePubs++;
+}
+check('50 chatty readings above/within deadband produce zero pushes and zero state writes', () => assert.equal(statePubs, 0));
+
+// Drop past deadband (50 - 2.5 = 47.5 -> 47 resets), then re-cross within 5 min cooldown -> suppressed.
+[ev, pub] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 47 } });
+check('VOC 47 resets latched state without cleared push', () => {
+    assert.equal(ev.length, 0);
+    assert.equal(store.mem2['v2voc\0zigbee2mqtt/Air sensor'].active, false);
+});
+setTime(tMs + 60 * 1000); // +1 min (still in 5 min cooldown)
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 55 } });
+check('re-crossing within 5 min cooldown is suppressed and stays unlatched', () => {
+    assert.equal(ev.length, 0);
+    assert.equal(store.mem2['v2voc\0zigbee2mqtt/Air sensor'].active, false);
+});
+setTime(tMs + 4 * 60 * 1000); // +5 min total
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 52 } });
+check('crossing after 5 min cooldown fires again', () => assert.equal(ev.length, 1));
+
+// 14d. Backward hub clock jump during cooldown must not permanently suppress triggers.
+run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 40 } }); // reset
+setTime(tMs - 60 * 60 * 1000); // clock jumps back 1 hour
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 55 } });
+check('backward clock jump does not permanently suppress limit trigger', () => assert.equal(ev.length, 1));
+
+// 14e. Limit below (temperature < 18, deadband 0.5 -> resets >= 18.5) and negative limit (< -5, resets >= -4.5).
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { temperature: 17 } });
+check('temperature below 18 fires with compact °C formatting', () => {
+    assert.equal(ev.length, 1);
+    const [reqs] = run('push', ev[0]);
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '📉 Air sensor — Temperature 17°C (below 18°C)');
+});
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { temperature: 18.2 } });
+check('temperature 18.2 stays latched inside 0.5°C deadband', () => assert.equal(store.mem2['v2temp\0zigbee2mqtt/Air sensor'].active, true));
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { temperature: 18.5 } });
+check('temperature 18.5 resets below-18 latch', () => assert.equal(store.mem2['v2temp\0zigbee2mqtt/Air sensor'].active, false));
+
+run('watch', { topic: 'zigbee2mqtt/Freezer', payload: { temperature: -4 } });
+[ev] = run('watch', { topic: 'zigbee2mqtt/Freezer', payload: { temperature: -5.5 } });
+check('negative limit below -5 fires', () => assert.equal(ev.length, 1));
+run('watch', { topic: 'zigbee2mqtt/Freezer', payload: { temperature: -4.5 } });
+check('negative limit resets at -4.5', () => assert.equal(store.mem2['v2neg\0zigbee2mqtt/Freezer'].active, false));
+
+// 14f. IEEE 754 decimal boundary: formaldehyd > 0.08 resets at exact 0.07 and formats 0.08 without rounding to 0.1.
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { formaldehyd: 0.09 } });
+check('formaldehyd 0.09 > 0.08 fires and keeps exact 3-decimal formatting', () => {
+    assert.equal(ev.length, 1);
+    const [reqs] = run('push', ev[0]);
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '📈 Air sensor — Formaldehyde 0.09 mg/m³ (above 0.08 mg/m³)');
+});
+run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { formaldehyd: 0.07 } });
+check('formaldehyd resets at exact 0.07 despite IEEE 754 0.08-0.01', () => {
+    assert.equal(store.mem2['v2hcho\0zigbee2mqtt/Air sensor'].active, false);
+});
+
+// 14g. Editing rule threshold changes sig and re-evaluates immediately.
+const editedRules = {
+    ...v2Rules,
+    alerts: v2Rules.alerts.map(a => a.id === 'v2voc' ? { ...a, limit: 30 } : a),
+};
+run('ingest', { topic: 'zigdash/alerts/rules', payload: JSON.stringify(editedRules) });
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 35 } });
+check('editing rule limit changes sig and triggers on new threshold', () => assert.equal(ev.length, 1));
+
+// 14h. Startup arrival order (state -> config -> rules AND state -> rules -> config) preserves both mem and mem2.
+const savedState = JSON.stringify({
+    mem: { 'zigbee2mqtt/Kitchen sensor': { leak: true } },
+    mem2: { 'v2co\0zigbee2mqtt/Hallway CO': { active: true } },
+    dead: {},
+});
+store = {};
+run('restore', { topic: 'zigdash/alerts/state', payload: savedState });
+run('ingest', { topic: 'zigdash/alerts/config', payload: JSON.stringify(configWithPushover) });
+run('ingest', { topic: 'zigdash/alerts/rules', payload: JSON.stringify(v2Rules) });
+check('startup state -> config -> rules preserves mem and mem2', () => {
+    assert.equal(store.mem['zigbee2mqtt/Kitchen sensor'].leak, true);
+    assert.equal(store.mem2['v2co\0zigbee2mqtt/Hallway CO'].active, true);
+});
+store = {};
+run('restore', { topic: 'zigdash/alerts/state', payload: savedState });
+run('ingest', { topic: 'zigdash/alerts/rules', payload: JSON.stringify(v2Rules) });
+run('ingest', { topic: 'zigdash/alerts/config', payload: JSON.stringify(configWithPushover) });
+check('startup state -> rules -> config preserves mem and mem2', () => {
+    assert.equal(store.mem['zigbee2mqtt/Kitchen sensor'].leak, true);
+    assert.equal(store.mem2['v2co\0zigbee2mqtt/Hallway CO'].active, true);
+});
+
+// 14i. Single-pass template replacement, hideNames cleanup, and missing v2.text English fallbacks.
+store.v2 = { version: 2, alerts: [] }; // empty text -> English fallback
+[reqs] = run('push', { payload: { v: 1, kind: 'limit', name: 'Sensor {value} $&', home: 'My Home', cleared: false, value: 62, property: 'voc', reading: 'VOC', direction: 'above', limit: 50, unit: 'ppb' } });
+check('single-pass template replacement + missing v2.text fallback', () => {
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '📈 Sensor {value} $& — VOC 62 ppb (above 50 ppb)');
+});
+store.cfg = { ...configWithPushover, hideNames: true };
+[reqs] = run('push', { payload: { v: 1, kind: 'co', name: 'Hallway CO', home: 'My Home', cleared: false, value: 45 } });
+check('hideNames cleans up coValue em-dash and comma', () => {
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '⚠️ Carbon monoxide — 45 ppm');
+});
+[reqs] = run('push', { payload: { v: 1, kind: 'limit', name: 'Air sensor', home: 'My Home', cleared: false, value: 62, property: 'voc', reading: 'VOC', direction: 'above', limit: 50, unit: 'ppb' } });
+check('hideNames cleans up limit em-dash', () => {
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '📈 VOC 62 ppb (above 50 ppb)');
+});
+
+// 14j. Malformed rules, prototype keys/topics, non-string text, non-numeric values, and config-cleared disables v2 rules.
+store.cfg = configWithPushover;
+run('ingest', { topic: 'zigdash/alerts/rules', payload: '{not json' });
+run('ingest', { topic: 'zigdash/alerts/rules', payload: JSON.stringify({
+    version: 2,
+    alerts: [
+        { id: '', kind: 'co', devices: [{ topic: 'zigbee2mqtt/X', ieee: '0x', name: 'X' }] },
+        { id: 'bad1', kind: 'limit', property: 'voc', direction: 'sideways', limit: 10, devices: [{ topic: 'zigbee2mqtt/X', ieee: '0x', name: 'X' }] },
+        { id: 'bad2', kind: 'limit', property: 'voc', direction: 'above', limit: null, devices: [{ topic: 'zigbee2mqtt/X', ieee: '0x', name: 'X' }] },
+        { id: 'proto', kind: 'limit', property: 'toString', direction: 'above', limit: 0, devices: [{ topic: 'zigbee2mqtt/Air sensor', ieee: '0xair', name: 'Air sensor' }] },
+        { id: 'protoTopic', kind: 'co', devices: [{ topic: 'constructor', ieee: '0xp', name: 'P' }, { topic: '__proto__', ieee: '0xp2', name: 'P2' }] },
+    ],
+}) });
+[ev] = run('watch', { topic: 'zigbee2mqtt/Air sensor', payload: { voc: 'unknown', formaldehyd: null } });
+check('malformed rules, prototype keys/topics, and non-numeric values are safely ignored', () => assert.equal(ev.length, 0));
+
+store.v2 = { version: 2, text: { co: 12345 }, alerts: [] };
+[reqs] = run('push', { payload: { v: 1, kind: 'co', name: 'Hallway CO', home: 'My Home', cleared: false, value: null } });
+check('non-string text entry in v2.text does not throw in push.js', () => {
+    assert.equal(reqs.find(r => r.channel === 'ntfy').payload, '12345');
+});
+
+run('ingest', { topic: 'zigdash/alerts/rules', payload: JSON.stringify(v2Rules) });
+run('ingest', { topic: 'zigdash/alerts/config', payload: '' });
+[ev] = run('watch', { topic: 'zigbee2mqtt/Hallway CO', payload: { carbon_monoxide: true } });
+check('empty config stops v2 rules even when rules topic is still retained', () => assert.equal(ev.length, 0));
+
 globalThis.Date = RealDate;
 console.log(process.exitCode ? 'SOME CHECKS FAILED' : 'all checks passed');

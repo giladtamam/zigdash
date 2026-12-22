@@ -59,7 +59,7 @@
 
 'use strict';
 
-const ENGINE_VERSION = '3.20.0';
+const ENGINE_VERSION = '3.21.0';
 const ROOT = 'zigdash';
 const PREFIX = 'automations';
 const REMOTE_RETRY_MS = 15000;
@@ -198,30 +198,119 @@ function offPayload(payload) {
 const FLOWS = {
   alerts: {
     heartbeat: "zigdash/alerts/bridge/state",
-    inputs: [{"topic":"zigdash/alerts/config","to":"ingest"},{"topic":"zigdash/alerts/state","to":"restore"},{"devices":true,"to":"watch"},{"topic":"zigdash/alerts/test","to":"test"}],
+    inputs: [{"topic":"zigdash/alerts/config","to":"ingest"},{"topic":"zigdash/alerts/rules","to":"ingest"},{"topic":"zigdash/alerts/state","to":"restore"},{"devices":true,"to":"watch"},{"topic":"zigdash/alerts/test","to":"test"}],
     wires: {"ingest":[["out"]],"restore":[[]],"watch":[["push"],["out"]],"test":[["push"]],"push":[["http"]],"result":[["out"]],"heartbeat":[["out"]]},
     httpTo: "result",
     timers: [{"first":1000,"every":30000,"to":"heartbeat"}],
     fns: {
     ingest: function (msg, flow, env, node, Buffer, crypto) {
-      // Function node "ingest config". In: retained zigdash/alerts/config.
-      // Keeps the config and an index from device state topic to the alerts that
-      // watch it. An empty payload (ZigDash turned alerts off) drops everything.
+      // Function node "ingest config". In: retained zigdash/alerts/config (v1) and
+      // zigdash/alerts/rules (v2: co and limit). Keeps independent indexes and memory
+      // maps so startup arrival order never clobbers restored state. An empty config
+      // payload (ZigDash turned alerts off) stops all alerts.
       const raw = msg.payload;
+      const isRules = msg.topic === 'zigdash/alerts/rules';
       const empty = raw === undefined || raw === null ||
           (typeof raw === 'string' && raw.trim() === '') ||
           (Buffer.isBuffer(raw) && raw.length === 0);
+      
+      const stateOut = (mem, mem2) => ({
+          topic: 'zigdash/alerts/state', retain: true,
+          payload: JSON.stringify({ mem, mem2, dead: flow.get('dead') || {} }),
+      });
+      
       if (empty) {
+          if (isRules) {
+              flow.set('v2', null);
+              flow.set('index2', Object.create(null));
+              const mem2 = flow.get('mem2') || {};
+              if (Object.keys(mem2).length) {
+                  flow.set('mem2', {});
+                  return stateOut(flow.get('mem') || {}, {});
+              }
+              return null;
+          }
           flow.set('cfg', null);
-          flow.set('index', {});
+          flow.set('index', Object.create(null));
           return null;
       }
-      const cfg = (typeof raw === 'object' && !Buffer.isBuffer(raw)) ? raw : JSON.parse(raw.toString());
-      const index = {};
-      for (const a of cfg.alerts || []) {
-          if (a.enabled === false) continue;
-          for (const d of a.devices || []) {
-              if (!d.topic) continue;
+      
+      let parsed;
+      try {
+          parsed = (typeof raw === 'object' && !Buffer.isBuffer(raw)) ? raw : JSON.parse(raw.toString());
+      } catch (e) {
+          node.warn('alerts: bad ' + (isRules ? 'rules ' : 'config ') + e);
+          return null;
+      }
+      if (!parsed || typeof parsed !== 'object') {
+          node.warn('alerts: bad ' + (isRules ? 'rules' : 'config') + ' payload');
+          return null;
+      }
+      
+      if (isRules) {
+          const index2 = Object.create(null);
+          const validKeys = new Set();
+          for (const a of Array.isArray(parsed.alerts) ? parsed.alerts : []) {
+              if (!a || typeof a !== 'object' || a.enabled === false) continue;
+              if (typeof a.id !== 'string' || !a.id) {
+                  node.warn('alerts: skipped v2 rule without id');
+                  continue;
+              }
+              if (!Array.isArray(a.devices) || !a.devices.length) {
+                  node.warn('alerts: skipped v2 rule without devices: ' + a.id);
+                  continue;
+              }
+              if (a.kind === 'co') {
+                  for (const d of a.devices) {
+                      if (!d || typeof d.topic !== 'string' || !d.topic) continue;
+                      (index2[d.topic] = index2[d.topic] || []).push({
+                          id: a.id, kind: 'co', ieee: d.ieee, name: d.name,
+                      });
+                      validKeys.add(a.id + '\0' + d.topic);
+                  }
+              } else if (a.kind === 'limit') {
+                  if (typeof a.property !== 'string' || !a.property ||
+                      (a.direction !== 'above' && a.direction !== 'below') ||
+                      typeof a.limit !== 'number' || !Number.isFinite(a.limit)) {
+                      node.warn('alerts: skipped malformed limit rule ' + a.id);
+                      continue;
+                  }
+                  for (const d of a.devices) {
+                      if (!d || typeof d.topic !== 'string' || !d.topic) continue;
+                      (index2[d.topic] = index2[d.topic] || []).push({
+                          id: a.id, kind: 'limit',
+                          property: a.property,
+                          reading: typeof a.reading === 'string' ? a.reading : '',
+                          direction: a.direction,
+                          limit: a.limit,
+                          unit: typeof a.unit === 'string' ? a.unit : '',
+                          ieee: d.ieee, name: d.name,
+                      });
+                      validKeys.add(a.id + '\0' + d.topic);
+                  }
+              } else {
+                  node.warn('alerts: unknown v2 kind ' + a.kind);
+              }
+          }
+          flow.set('v2', parsed);
+          flow.set('index2', index2);
+          // Forget only v2 entries that are no longer watched; never touch v1 mem.
+          const mem2 = flow.get('mem2') || {};
+          let changed = false;
+          for (const k of Object.keys(mem2)) if (!validKeys.has(k)) { delete mem2[k]; changed = true; }
+          if (changed) {
+              flow.set('mem2', mem2);
+              return stateOut(flow.get('mem') || {}, mem2);
+          }
+          return null;
+      }
+      
+      const cfg = parsed;
+      const index = Object.create(null);
+      for (const a of Array.isArray(cfg.alerts) ? cfg.alerts : []) {
+          if (!a || typeof a !== 'object' || a.enabled === false) continue;
+          for (const d of Array.isArray(a.devices) ? a.devices : []) {
+              if (!d || !d.topic) continue;
               (index[d.topic] = index[d.topic] || []).push({
                   id: a.id, kind: a.kind, from: a.from, to: a.to,
                   threshold: a.threshold === undefined ? 20 : a.threshold,
@@ -232,14 +321,13 @@ const FLOWS = {
       flow.set('cfg', cfg);
       flow.set('index', index);
       flow.set('jwts', {}); // a new config may carry new keys
-      // Forget devices that are no longer watched.
+      // Forget v1 devices that are no longer watched; never touch v2 mem2.
       const mem = flow.get('mem') || {};
       let changed = false;
       for (const t of Object.keys(mem)) if (!index[t]) { delete mem[t]; changed = true; }
       if (changed) {
           flow.set('mem', mem);
-          return { topic: 'zigdash/alerts/state', retain: true,
-                   payload: JSON.stringify({ mem, dead: flow.get('dead') || {} }) };
+          return stateOut(mem, flow.get('mem2') || {});
       }
       return null;
       
@@ -247,8 +335,8 @@ const FLOWS = {
     restore: function (msg, flow, env, node, Buffer, crypto) {
       // Function node "restore memory". In: retained zigdash/alerts/state.
       // Node-RED's context on the hub is memory only, so what the flow remembers
-      // (each device's last values, which batteries were reported, dead phones)
-      // comes back from the broker once, on start.
+      // (each device's last values, which batteries were reported, v2 state, dead
+      // phones) comes back from the broker once, on start.
       if (flow.get('memLoaded')) return null;
       flow.set('memLoaded', true);
       const raw = msg.payload;
@@ -256,6 +344,7 @@ const FLOWS = {
       try {
           const s = (typeof raw === 'object' && !Buffer.isBuffer(raw)) ? raw : JSON.parse(raw.toString());
           flow.set('mem', s.mem || {});
+          flow.set('mem2', s.mem2 || {});
           flow.set('dead', s.dead || {});
       } catch (e) {
           node.warn('alerts: bad state ' + e);
@@ -269,11 +358,13 @@ const FLOWS = {
       // state and recent-alerts publishes. Fires on changes, never on values:
       // Zigbee2MQTT republishes a device's whole state whenever anything asks.
       const index = flow.get('index') || {};
+      const index2 = flow.get('index2') || {};
       const cfg = flow.get('cfg');
       const topic = msg.topic;
       if (!cfg || topic.endsWith('/set') || topic.endsWith('/get') || topic.includes('/bridge/')) return null;
-      const hits = index[topic];
-      if (!hits) return null;
+      const hits1 = index[topic];
+      const hits2 = index2[topic];
+      if (!hits1 && !hits2) return null;
       let state;
       try {
           const raw = msg.payload;
@@ -281,61 +372,143 @@ const FLOWS = {
       } catch (e) { return null; }
       if (!state || typeof state !== 'object') return null;
       
-      const mem = flow.get('mem') || {};
-      const fresh = !mem[topic];           // first sight since the flow (re)started with no memory
-      const m = mem[topic] || (mem[topic] = {});
       const now = new Date();
-      const hhmm = now.toLocaleTimeString('en-GB', { timeZone: cfg.timeZone || 'UTC', hour12: false }).slice(0, 5);
-      const within = (from, to) => {
-          if (!from || !to) return true;
-          return from <= to ? (hhmm >= from && hhmm < to) : (hhmm >= from || hhmm < to);
-      };
+      const nowMs = now.getTime();
       const events = [];
       let changed = false;
-      const event = (h, kind, cleared, value) => ({
+      const event = (h, kind, cleared, value, extra) => ({
           v: 1, kind, connection: cfg.connection || null, device: h.ieee, name: h.name, home: cfg.home, cleared,
           value: value === undefined ? null : value,
+          ...(extra || {}),
           at: now.toISOString(),
       });
       
-      for (const h of hits) {
-          switch (h.kind) {
-              case 'leak':
-              case 'smoke': {
-                  const v = h.kind === 'leak' ? state.water_leak : state.smoke;
-                  if (typeof v !== 'boolean') break;
-                  const was = m[h.kind];
-                  if (was === undefined ? (fresh && v) : v !== was) events.push(event(h, h.kind, !v));
-                  if (was !== v) { m[h.kind] = v; changed = true; }
-                  break;
-              }
-              case 'opened': {
-                  const v = state.contact;
-                  if (typeof v !== 'boolean') break;
-                  // contact: true = closed. An opening is closed -> open.
-                  if (m.contact === true && v === false && within(h.from, h.to)) events.push(event(h, 'opened', false));
-                  if (m.contact !== v) { m.contact = v; changed = true; }
-                  break;
-              }
-              case 'battery': {
-                  const level = typeof state.battery === 'number' ? state.battery : undefined;
-                  const flag = state.battery_low;
-                  if (level === undefined && typeof flag !== 'boolean') break;
-                  const low = flag === true || (level !== undefined && level <= h.threshold);
-                  const was = m.batteryLow;
-                  if (low && (was === false || (was === undefined && fresh))) events.push(event(h, 'battery', false, level));
-                  if (was !== low) { m.batteryLow = low; changed = true; }
-                  break;
+      const mem = flow.get('mem') || {};
+      if (hits1) {
+          const fresh = !mem[topic]; // first sight since the flow (re)started with no memory
+          const m = mem[topic] || (mem[topic] = {});
+          const hhmm = now.toLocaleTimeString('en-GB', { timeZone: cfg.timeZone || 'UTC', hour12: false }).slice(0, 5);
+          const within = (from, to) => {
+              if (!from || !to) return true;
+              return from <= to ? (hhmm >= from && hhmm < to) : (hhmm >= from || hhmm < to);
+          };
+          for (const h of hits1) {
+              switch (h.kind) {
+                  case 'leak':
+                  case 'smoke': {
+                      const v = h.kind === 'leak' ? state.water_leak : state.smoke;
+                      if (typeof v !== 'boolean') break;
+                      const was = m[h.kind];
+                      if (was === undefined ? (fresh && v) : v !== was) events.push(event(h, h.kind, !v));
+                      if (was !== v) { m[h.kind] = v; changed = true; }
+                      break;
+                  }
+                  case 'opened': {
+                      const v = state.contact;
+                      if (typeof v !== 'boolean') break;
+                      // contact: true = closed. An opening is closed -> open.
+                      if (m.contact === true && v === false && within(h.from, h.to)) events.push(event(h, 'opened', false));
+                      if (m.contact !== v) { m.contact = v; changed = true; }
+                      break;
+                  }
+                  case 'battery': {
+                      const level = typeof state.battery === 'number' ? state.battery : undefined;
+                      const flag = state.battery_low;
+                      if (level === undefined && typeof flag !== 'boolean') break;
+                      const low = flag === true || (level !== undefined && level <= h.threshold);
+                      const was = m.batteryLow;
+                      if (low && (was === false || (was === undefined && fresh))) events.push(event(h, 'battery', false, level));
+                      if (was !== low) { m.batteryLow = low; changed = true; }
+                      break;
+                  }
               }
           }
+          if (fresh) changed = true;
+          flow.set('mem', mem);
       }
-      if (fresh) changed = true;
-      flow.set('mem', mem);
+      
+      const mem2 = flow.get('mem2') || {};
+      if (hits2) {
+          const EPS = 1e-9;
+          const LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
+          const deadband = (prop, limit, unit) => {
+              if (prop === 'temperature') return unit === '°F' || unit === 'F' ? 1 : 0.5;
+              if (prop === 'humidity' || prop === 'soil_moisture') return 2;
+              const abs = Math.abs(limit);
+              const minStep = abs < 1 ? 0.01 : abs < 10 ? 0.1 : 1;
+              return Math.max(abs * 0.05, minStep);
+          };
+          for (const h of hits2) {
+              const key = h.id + '\0' + topic;
+              if (h.kind === 'co') {
+                  const v = state.carbon_monoxide;
+                  if (typeof v !== 'boolean') continue;
+                  const ppm = typeof state.co === 'number' && Number.isFinite(state.co) ? state.co : null;
+                  const prev = mem2[key];
+                  if (prev === undefined) {
+                      if (v) events.push(event(h, 'co', false, ppm));
+                      mem2[key] = { active: v };
+                      changed = true;
+                  } else if (v !== prev.active) {
+                      events.push(event(h, 'co', !v, ppm));
+                      mem2[key] = { active: v };
+                      changed = true;
+                  }
+              } else if (h.kind === 'limit') {
+                  if (!Object.prototype.hasOwnProperty.call(state, h.property)) continue;
+                  const v = state[h.property];
+                  if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+                  const sig = h.property + '|' + h.direction + '|' + h.limit;
+                  let m2 = mem2[key];
+                  if (m2 && m2.sig !== sig) m2 = undefined;
+                  const exceeded = h.direction === 'above' ? v > h.limit : v < h.limit;
+                  const extra = {
+                      property: h.property,
+                      reading: h.reading || h.property,
+                      direction: h.direction,
+                      limit: h.limit,
+                      unit: h.unit || '',
+                  };
+                  if (m2 === undefined) {
+                      if (exceeded) {
+                          events.push(event(h, 'limit', false, v, extra));
+                          mem2[key] = { active: true, sig, lastAt: nowMs };
+                      } else {
+                          mem2[key] = { active: false, sig };
+                      }
+                      changed = true;
+                  } else if (!m2.active && exceeded) {
+                      const cooling = typeof m2.lastAt === 'number' && nowMs >= m2.lastAt && nowMs - m2.lastAt < LIMIT_COOLDOWN_MS;
+                      if (!cooling) {
+                          events.push(event(h, 'limit', false, v, extra));
+                          m2.active = true;
+                          m2.lastAt = nowMs;
+                          changed = true;
+                      }
+                  } else if (m2.active) {
+                      const band = deadband(h.property, h.limit, h.unit);
+                      let isReset;
+                      if (h.direction === 'above') {
+                          let resetAt = h.limit - band;
+                          if (h.limit >= 0 && h.property !== 'temperature' && resetAt < 0) resetAt = 0;
+                          isReset = v <= resetAt + EPS;
+                      } else {
+                          isReset = v >= (h.limit + band) - EPS;
+                      }
+                      if (isReset) {
+                          m2.active = false;
+                          changed = true;
+                      }
+                  }
+              }
+          }
+          flow.set('mem2', mem2);
+      }
       
       const out2 = [];
       if (changed) {
           out2.push({ topic: 'zigdash/alerts/state', retain: true,
-                      payload: JSON.stringify({ mem, dead: flow.get('dead') || {} }) });
+                      payload: JSON.stringify({ mem, mem2, dead: flow.get('dead') || {} }) });
       }
       if (events.length) {
           const recent = [...events.slice().reverse(), ...(flow.get('recent') || [])].slice(0, 20);
@@ -370,12 +543,46 @@ const FLOWS = {
       const b64 = s => Buffer.from(s, 'base64url');
       const out = [];
       
+      const fmtNum = n => (typeof n === 'number' && Number.isFinite(n)) ? String(Number(n.toFixed(3))) : '';
+      const fmtWithUnit = (n, unit) => {
+          const s = fmtNum(n);
+          if (!s) return '';
+          if (!unit) return s;
+          return (unit === '%' || unit === '°C' || unit === '°F') ? s + unit : s + ' ' + unit;
+      };
+      
+      const FALLBACK = {
+          co: '⚠️ Carbon monoxide — {name}',
+          coValue: '⚠️ Carbon monoxide — {name}, {value} ppm',
+          coCleared: '✅ No more carbon monoxide at {name}',
+          limitAbove: '📈 {name} — {reading} {value} (above {limit})',
+          limitBelow: '📉 {name} — {reading} {value} (below {limit})',
+      };
+      
       const text = () => {
-          const key = ev.kind === 'test' ? 'test' : ev.cleared ? ev.kind + 'Cleared' : ev.kind;
-          const t = (cfg.text || {})[key] || key;
-          return t.replace('{name}', cfg.hideNames ? '' : (ev.name || '')).replace('{home}', ev.home || '')
-                  .replace('{value}', ev.value === null || ev.value === undefined ? '' : String(ev.value))
-                  .replace(/\s+/g, ' ').replace(/\(\s*\)/, '').trim();
+          const textMap = { ...FALLBACK, ...(cfg.text || {}), ...((flow.get('v2') || {}).text || {}) };
+          let key;
+          if (ev.kind === 'test') key = 'test';
+          else if (ev.kind === 'co') key = ev.cleared ? 'coCleared' : (ev.value != null && ev.value > 0 ? 'coValue' : 'co');
+          else if (ev.kind === 'limit') key = ev.direction === 'below' ? 'limitBelow' : 'limitAbove';
+          else key = ev.cleared ? ev.kind + 'Cleared' : ev.kind;
+          const rawT = textMap[key];
+          const t = typeof rawT === 'string' && rawT ? rawT : (rawT === undefined || rawT === null ? key : String(rawT));
+          const vals = {
+              name: cfg.hideNames ? '' : (ev.name || ''),
+              home: ev.home || '',
+              reading: ev.reading || ev.property || '',
+              value: ev.kind === 'limit' ? fmtWithUnit(ev.value, ev.unit) : fmtNum(ev.value),
+              limit: ev.kind === 'limit' ? fmtWithUnit(ev.limit, ev.unit) : '',
+          };
+          return t
+              .replace(/\{(name|home|reading|value|limit)\}/g, (_, k) => vals[k])
+              .replace(/\s+/g, ' ')
+              .replace(/\(\s*\)/g, '')
+              .replace(/—\s*,\s*/u, '— ')
+              .replace(/\s*—\s*$/u, '')
+              .replace(/^(\S+\s+)—\s+/u, '$1')
+              .trim();
       };
       
       // Web Push to each phone.
@@ -422,7 +629,7 @@ const FLOWS = {
           flow.set('jwts', jwts);
       }
       
-      const urgent = ev.kind === 'leak' || ev.kind === 'smoke';
+      const urgent = ev.kind === 'leak' || ev.kind === 'smoke' || ev.kind === 'co';
       if (cfg.ntfy && cfg.ntfy.topic && !msg.onlyPhone) {
           out.push({
               url: (cfg.ntfy.server || 'https://ntfy.sh').replace(/\/$/, '') + '/' + cfg.ntfy.topic,
@@ -453,7 +660,7 @@ const FLOWS = {
               dead[msg.phone] = true;
               flow.set('dead', dead);
               out.push({ topic: 'zigdash/alerts/state', retain: true,
-                         payload: JSON.stringify({ mem: flow.get('mem') || {}, dead }) });
+                         payload: JSON.stringify({ mem: flow.get('mem') || {}, mem2: flow.get('mem2') || {}, dead }) });
           }
       }
       if (msg.isTest) {
@@ -909,7 +1116,7 @@ class ZigDashEngine {
     this.remote = null; // { config, key, client, connected, error }
     this.flowState = {};
     for (const name of Object.keys(FLOWS)) {
-      this.flowState[name] = { store: {}, active: false, startedAt: 0, foreignAt: 0, ownAt: 0 };
+      this.flowState[name] = { store: {}, active: false, startedAt: 0, foreignAt: 0, ownAt: 0, pendingDevices: [] };
     }
   }
 
@@ -1010,6 +1217,15 @@ class ZigDashEngine {
       stopped_self: this.stoppedSelf,
       remote: this.remote ? { connected: !!this.remote.connected, error: this.remote.error || undefined } : undefined,
       flows: Object.fromEntries(Object.entries(this.flowState).map(([n, f]) => [n, f.active ? 'active' : 'passive'])),
+      // Alerts (docs/design/alert-limits.md): 2 adds CO and reading-limit rules
+      // on zigdash/alerts/rules, plus whether the Engine, startup observe window,
+      // or a legacy Node-RED tab currently holds alerts.
+      alerts: 2,
+      alerts_runner: this.flowState.alerts.active
+        ? 'engine'
+        : (this.flowState.alerts.foreignAt && Date.now() - this.flowState.alerts.foreignAt < FLOW_TAKEOVER_MS)
+          ? 'node_red'
+          : 'starting',
       // ZigGate (hub/src/gates.js): the gate format this Engine handles.
       // 2: gate history and notices (docs/design/ziggate-history.md).
       gates: 2,
@@ -1216,9 +1432,51 @@ class ZigDashEngine {
     this.remoteUp(data.topic, data.payload);
     for (const [name, def] of Object.entries(FLOWS)) {
       for (const input of def.inputs) {
-        if (input.devices) this.deliver(name, input.to, { topic: data.topic, payload: String(data.payload) });
+        if (!input.devices) continue;
+        const m = { topic: data.topic, payload: String(data.payload) };
+        const f = this.flowState[name];
+        if (name === 'alerts' && !f.active && !f.foreignAt) {
+          this.bufferAlertDevice(f, input.to, m);
+        } else {
+          this.deliver(name, input.to, m);
+        }
       }
     }
+  }
+
+  /**
+   * Holds device messages during alerts' initial 40 s observe window so they
+   * are evaluated only after retained config, rules, and state have all landed
+   * (avoiding duplicate alarms and state overwrites on Z2M restart bursts).
+   * Capped per topic so a chatty air sensor never evicts another device's alarm.
+   */
+  bufferAlertDevice(f, to, msg) {
+    const topic = msg.topic;
+    if (topic.endsWith('/set') || topic.endsWith('/get') || topic.endsWith('/availability') || topic.includes('/bridge/')) return;
+    const list = f.pendingDevices;
+    let count = 0;
+    let firstIdx = -1;
+    let lastIdx = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].msg.topic === topic) {
+        count++;
+        if (firstIdx < 0) firstIdx = i;
+        lastIdx = i;
+      }
+    }
+    if (lastIdx >= 0 && list[lastIdx].msg.payload === msg.payload) return;
+    if (count >= 5) list.splice(firstIdx, 1);
+    else if (list.length >= 200) {
+      // Full (a big home's restart burst): drop the oldest message of a topic
+      // that has a newer one waiting, so every device keeps its latest state.
+      // The incoming message counts too, so a topic with a newer reading
+      // waiting (this one included) loses its oldest before a lone device does.
+      const seen = new Map([[topic, 1]]);
+      for (let i = 0; i < list.length; i++) seen.set(list[i].msg.topic, (seen.get(list[i].msg.topic) || 0) + 1);
+      const i = list.findIndex((e) => seen.get(e.msg.topic) > 1);
+      list.splice(i >= 0 ? i : 0, 1);
+    }
+    list.push({ to, msg });
   }
 
   /** A message on zigdash/<flow>/...: a flow input, or a heartbeat from a Node-RED copy. */
@@ -1247,26 +1505,42 @@ class ZigDashEngine {
     if (String(message).trim() !== 'online') return;
     if (now - f.startedAt < OWN_ECHO_MS) return; // the retained copy, delivered on subscribe
     if (f.active && now - f.ownAt < OWN_ECHO_MS) return; // our own beat coming back
+    const wasForeign = !f.active && f.foreignAt > 0 && now - f.foreignAt < FLOW_TAKEOVER_MS;
     f.foreignAt = now;
     if (f.active) {
       f.active = false;
       this.log('info', `${name}: Node-RED is running this flow too; ZigDash stays passive`);
       this.publishState();
+    } else if (!wasForeign) {
+      this.publishState();
+    }
+    // Replay buffered startup device messages passively (f.active is false, so
+    // pushes and publishes are dropped) to warm memory in case Node-RED later stops.
+    for (const { to, msg } of f.pendingDevices.splice(0)) {
+      this.deliver(name, to, msg);
     }
   }
 
   checkTakeover() {
     const now = Date.now();
-    let changed = false;
+    const taken = [];
     for (const [name, f] of Object.entries(this.flowState)) {
       if (f.active) continue;
       if (now - f.startedAt < FLOW_OBSERVE_MS) continue;
       if (f.foreignAt && now - f.foreignAt < FLOW_TAKEOVER_MS) continue;
       f.active = true;
-      changed = true;
+      taken.push(name);
       this.log('info', `${name}: running in ZigDash`);
     }
-    if (changed) this.publishState();
+    if (taken.length) this.publishState();
+    // Replay device messages buffered during the initial observe window now that
+    // retained config, rules, and state have settled and this Engine is active.
+    for (const name of taken) {
+      const f = this.flowState[name];
+      for (const { to, msg } of f.pendingDevices.splice(0)) {
+        this.deliver(name, to, msg);
+      }
+    }
   }
 
   /** Runs one function body with [msg] and routes what it returns along its wires. */
@@ -1306,8 +1580,7 @@ class ZigDashEngine {
   }
 
   flowHttp(flowName, m) {
-    const f = this.flowState[flowName];
-    if (!f.active || !m || !m.url) return;
+    if (!this.flowState[flowName].active || !m || !m.url) return;
     const def = FLOWS[flowName];
     const body = m.payload === undefined || m.payload === null ? undefined
       : Buffer.isBuffer(m.payload) || typeof m.payload === 'string' ? m.payload : JSON.stringify(m.payload);

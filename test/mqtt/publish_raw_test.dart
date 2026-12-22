@@ -80,7 +80,7 @@ void main() {
 
   test('the Engine source MqttHubLink sends equals the asset', () {
     final source = File('hub/zigdash-engine.js').readAsStringSync();
-    expect(source, contains("'{value}'"), reason: 'the alert line this guards');
+    expect(source, contains('{value} ppm'), reason: 'the alert line this guards');
     MqttHubLink(mgr).publish('zigbee2mqtt/bridge/request/extension/save', source);
     expect(client.sent.single.$2, source);
   });
