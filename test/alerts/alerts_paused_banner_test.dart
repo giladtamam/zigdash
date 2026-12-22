@@ -84,6 +84,8 @@ void main() {
     'no banner while the Engine restarts (offline, report "starting")',
     (tester) async {
       await _pump(tester, engine: _engine(HubEnginePhase.running, 'starting'));
+      // Past the heartbeat's own grace too: the Engine's word decides.
+      await tester.pump(const Duration(seconds: 91));
       expect(find.byType(TextButton), findsNothing);
     },
   );

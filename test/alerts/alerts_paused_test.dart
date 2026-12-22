@@ -171,6 +171,8 @@ void main() {
     ProviderContainer container() {
       heartbeat = StreamController<bool>.broadcast();
       views = StreamController<EngineView>.broadcast();
+      addTearDown(heartbeat.close);
+      addTearDown(views.close);
       return ProviderContainer(
         overrides: [
           alertsBridgeOnlineProvider.overrideWith((ref, _) => heartbeat.stream),
@@ -190,7 +192,6 @@ void main() {
             (_, next) => seen.add(next),
             fireImmediately: true,
           );
-          addTearDown(() => expect(seen.toSet(), {null, true, false}));
           heartbeat.add(false);
           async.flushMicrotasks();
           for (var t = 0; t < 5; t++) {
@@ -209,6 +210,7 @@ void main() {
           heartbeat.add(true);
           async.flushMicrotasks();
           expect(c.read(alertsPausedProvider('h')), isFalse);
+          expect(seen, [null, true, false]);
           c.dispose();
         });
       },
