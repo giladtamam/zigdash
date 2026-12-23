@@ -1,0 +1,1 @@
+The "Alerts are paused" note no longer shows for a minute each time your hub restarts. This version also brings a newer ZigDash Engine for your hub, ready for gates that an installer looks after. If the Automations tab shows Update, tap it at home.
