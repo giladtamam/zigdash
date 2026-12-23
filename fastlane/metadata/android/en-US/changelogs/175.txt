@@ -1,0 +1,1 @@
+The demo home now answers your taps: lights, switches and scenes respond as on a real hub. Deleting a home now disconnects it at once.
