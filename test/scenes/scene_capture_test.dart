@@ -177,7 +177,8 @@ void main() {
 
     test('light yields a state toggle and a brightness slider', () {
       final controls = sceneControlsFor(_light);
-      expect(controls.map((c) => c.property).toList(), ['state', 'brightness']);
+      expect(controls.map((c) => c.property).toList(),
+          ['state', 'brightness', 'color_temp']);
       expect(controls[0].kind, SceneControlKind.toggle);
       expect(controls[1].kind, SceneControlKind.slider);
       expect(controls[1].max, 254);
@@ -196,6 +197,55 @@ void main() {
     test('toggle resolves OFF when live state is off', () {
       final edits = initialSceneEdits(_light, {'state': 'OFF', 'brightness': 0});
       expect(edits['state'], 'OFF');
+    });
+
+    test("white has the light's own range, or the usual one", () {
+      SceneControl? white(num? min, num? max) => sceneControlsFor(Z2mDevice(
+            friendlyName: 'bulb',
+            type: 'Router',
+            exposes: [
+              Z2mExpose(
+                  type: 'numeric',
+                  property: 'color_temp',
+                  access: 7,
+                  valueMin: min,
+                  valueMax: max),
+            ],
+          )).firstOrNull;
+      expect((white(200, 370)!.min, white(200, 370)!.max), (200, 370));
+      expect((white(null, null)!.min, white(null, null)!.max), (153, 500));
+      expect(white(0, 0), isNull);
+    });
+
+    test('the range comes from what the hub lists', () {
+      final d = parseBridgeDevices('''
+[{"friendly_name":"bulb","ieee_address":"0x1","type":"Router","supported":true,
+"definition":{"exposes":[{"type":"light","features":[
+{"type":"numeric","name":"color_temp","property":"color_temp","access":7,"value_min":200,"value_max":454}]}]}}]''').single;
+      final c = sceneControlsFor(d).single;
+      expect((c.property, c.min, c.max), ('color_temp', 200, 454));
+    });
+
+    test('white is taken only from a light that is on and shows white', () {
+      Object? white(Map<String, dynamic>? state) =>
+          initialSceneEdits(_light, state)['color_temp'];
+      expect(white({'state': 'ON', 'color_temp': 370}), 370);
+      expect(
+          white({'state': 'ON', 'color_temp': 370, 'color_mode': 'color_temp'}),
+          370);
+      expect(white({'state': 'ON', 'color_temp': 370, 'color_mode': 'xy'}),
+          isNull);
+      expect(white({'state': 'OFF', 'color_temp': 370}), isNull);
+      expect(white({'state': 'ON'}), isNull);
+      expect(white(null), isNull);
+    });
+
+    test('a light that the scene turns off is sent no white', () {
+      expect(
+          sceneEditsToSend({'state': 'OFF', 'brightness': 9, 'color_temp': 370}),
+          {'state': 'OFF', 'brightness': 9});
+      expect(sceneEditsToSend({'state': 'ON', 'color_temp': 370}),
+          {'state': 'ON', 'color_temp': 370});
     });
   });
 

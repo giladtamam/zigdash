@@ -173,6 +173,7 @@ class _Setup {
     this.tiles = SceneTiles.empty,
     this.tilesDelay,
     this.live = const {},
+    this.states = const {},
     this.base = 'zigbee2mqtt',
     HomeGates? gates,
   }) : gates = gates ?? HomeGates();
@@ -190,6 +191,9 @@ class _Setup {
   final SceneTiles tiles;
   final Duration? tilesDelay;
   final Map<String, Object?> live;
+
+  /// What the devices report, by friendly name.
+  final Map<String, String> states;
   late final _Repo repo = _Repo(scene);
   final mgr = _Recording();
   var tileReads = 0;
@@ -228,7 +232,7 @@ Future<void> _pump(WidgetTester tester, _Setup s) async {
           return s.devicesFuture ?? Future.value(s.devices);
         }),
         deviceStatesProvider.overrideWith(
-          (ref, _) => Stream.value(const <String, String>{}),
+          (ref, _) => Stream.value(s.states),
         ),
         panelValueSnapshotProvider.overrideWith((ref, key) {
           if (!s.live.containsKey(key.topic)) return const Stream.empty();
@@ -276,6 +280,141 @@ const _homeOnly =
 
 void main() {
   final lamp = _device('lamp', '0xlamp', ['state', 'brightness']);
+
+  group('white (issue 137)', () {
+    final bulb = _device('bulb', '0xbulb', [
+      'state',
+      'brightness',
+      'color_temp',
+    ]);
+    const set = 'zigbee2mqtt/bulb/set';
+    const unset = Key('scene-unset-bulb-color_temp');
+    final row = find.ancestor(
+      of: find.text('White'),
+      matching: find.byType(Row),
+    );
+    Slider white(WidgetTester tester) => tester.widget<Slider>(
+      find.descendant(of: row, matching: find.byType(Slider)),
+    );
+    Future<_Setup> open(
+      WidgetTester tester, {
+      String? live,
+      String? saved,
+    }) async {
+      final s = _Setup(
+        devices: [bulb],
+        states: {'bulb': ?live},
+        scene: saved == null
+            ? null
+            : _scene([SceneAction(setTopic: set, payload: saved)]),
+      );
+      await _pump(tester, s);
+      if (saved == null) {
+        await tester.enterText(find.byType(TextField).first, 'Evening');
+        await tester.tap(find.widgetWithText(CheckboxListTile, 'bulb'));
+        await _settle(tester);
+      }
+      return s;
+    }
+
+    testWidgets('a white light brings its white, in kelvin', (tester) async {
+      final s = await open(
+        tester,
+        live: '{"state":"ON","brightness":100,"color_temp":250}',
+      );
+      expect(find.text('4000 K'), findsOneWidget);
+      expect(find.byKey(unset), findsNothing);
+      white(tester).onChanged!(2500);
+      await _settle(tester);
+      expect(find.text('2500 K'), findsOneWidget);
+      await _save(tester);
+      expect(s.repo.creates.single, [
+        const SceneAction(
+          setTopic: set,
+          payload: '{"state":"ON","brightness":100,"color_temp":400}',
+        ),
+      ]);
+    });
+
+    testWidgets('a light in a colour gets no white until one is set', (
+      tester,
+    ) async {
+      final s = await open(
+        tester,
+        live:
+            '{"state":"ON","brightness":100,"color_temp":250,"color_mode":"xy"}',
+      );
+      expect(find.byKey(unset), findsOneWidget);
+      await _save(tester);
+      expect(
+        s.repo.creates.single.single.payload,
+        '{"state":"ON","brightness":100}',
+      );
+    });
+
+    testWidgets('turned off by the scene: no white to set, and none is sent', (
+      tester,
+    ) async {
+      final s = await open(
+        tester,
+        live: '{"state":"ON","brightness":100,"color_temp":250}',
+      );
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Power'));
+      await _settle(tester);
+      expect(white(tester).onChanged, isNull);
+      expect(find.byKey(unset), findsOneWidget);
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Power'));
+      await _settle(tester);
+      expect(find.text('4000 K'), findsOneWidget); // on again: as it was
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Power'));
+      await _settle(tester);
+      await _save(tester);
+      expect(
+        s.repo.creates.single.single.payload,
+        '{"state":"OFF","brightness":100}',
+      );
+    });
+
+    testWidgets('a scene saved before 137 stays as it was until changed', (
+      tester,
+    ) async {
+      final s = await open(tester, saved: '{"state":"ON", "brightness":100}');
+      expect(find.byKey(unset), findsOneWidget);
+      await _save(tester);
+      expect(
+        s.repo.updates.single.single.payload,
+        '{"state":"ON", "brightness":100}',
+      );
+    });
+
+    testWidgets('a white set in a scene with a colour takes its place', (
+      tester,
+    ) async {
+      final colour = _device('bulb', '0xbulb', [
+        'state',
+        'brightness',
+        'color_temp',
+        'color',
+      ]);
+      final s = _Setup(
+        devices: [colour],
+        scene: _scene(const [
+          SceneAction(
+            setTopic: set,
+            payload: '{"state":"ON","color":{"hex":"#ff0000"}}',
+          ),
+        ]),
+      );
+      await _pump(tester, s);
+      white(tester).onChanged!(4000);
+      await _settle(tester);
+      await _save(tester);
+      expect(
+        s.repo.updates.single.single.payload,
+        '{"state":"ON","color_temp":250}',
+      );
+    });
+  });
 
   group('gates', () {
     final relay = _device('Gate', '0xgate', ['state']);
