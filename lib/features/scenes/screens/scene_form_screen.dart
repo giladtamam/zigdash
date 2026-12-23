@@ -302,7 +302,9 @@ class _State extends ConsumerState<SceneFormScreen> {
       }
       final live = _parseState(states[d.friendlyName]);
       var seed = initialSceneEdits(d, live);
-      if (seed.isEmpty && live != null) seed = captureSettableState(d, live);
+      if (sceneControlsFor(d).isEmpty && live != null) {
+        seed = captureSettableState(d, live);
+      }
       _edits[d.friendlyName] = seed;
       _addSlot(_SlotKind.device, d.friendlyName);
     });
@@ -862,7 +864,7 @@ class _State extends ConsumerState<SceneFormScreen> {
               min: kMin,
               max: kMax,
               value: kelvin.clamp(kMin, kMax),
-              label: '${kelvin.round()} K',
+              semanticFormatterCallback: (k) => '${k.round()} K',
               onChanged: off
                   ? null
                   : (k) => set(
@@ -870,7 +872,8 @@ class _State extends ConsumerState<SceneFormScreen> {
                         (1e6 / k).round().clamp(c.min.ceil(), c.max.floor()),
                       ),
             ),
-            known ? '${kelvin.round()} K' : '—',
+            // Kept in this order in a right-to-left line too.
+            known ? '\u2066${kelvin.round()} K\u2069' : '—',
             wide: wide,
           );
           return known ? row : unset(c, row);

@@ -126,7 +126,7 @@ Map<String, dynamic> initialSceneEdits(
   final out = <String, dynamic>{};
   for (final c in sceneControlsFor(device)) {
     final live = state?[c.property];
-    if (c.isWhite && !_showsWhite(state)) continue;
+    if (c.isWhite && !_showsWhite(state, c)) continue;
     if (c.kind == SceneControlKind.toggle) {
       final isOn = live == null ? true : live.toString() == c.onValue;
       out[c.property] = isOn ? c.onValue : c.offValue;
@@ -140,9 +140,12 @@ Map<String, dynamic> initialSceneEdits(
   return out;
 }
 
-bool _showsWhite(Map<String, dynamic>? state) {
-  final mode = state?['color_mode'];
-  return state?['color_temp'] is num &&
+/// A white outside the light's range (some report 0 or 65535) is none.
+bool _showsWhite(Map<String, dynamic>? state, SceneControl c) {
+  final mode = state?['color_mode'], white = state?['color_temp'];
+  return white is num &&
+      white >= c.min &&
+      white <= c.max &&
       state?['state'] == 'ON' &&
       (mode == null || mode == 'color_temp');
 }

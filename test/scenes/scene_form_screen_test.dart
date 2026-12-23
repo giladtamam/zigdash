@@ -322,11 +322,11 @@ void main() {
         tester,
         live: '{"state":"ON","brightness":100,"color_temp":250}',
       );
-      expect(find.text('4000 K'), findsOneWidget);
+      expect(find.text('\u20664000 K\u2069'), findsOneWidget);
       expect(find.byKey(unset), findsNothing);
       white(tester).onChanged!(2500);
       await _settle(tester);
-      expect(find.text('2500 K'), findsOneWidget);
+      expect(find.text('\u20662500 K\u2069'), findsOneWidget);
       await _save(tester);
       expect(s.repo.creates.single, [
         const SceneAction(
@@ -365,7 +365,7 @@ void main() {
       expect(find.byKey(unset), findsOneWidget);
       await tester.tap(find.widgetWithText(SwitchListTile, 'Power'));
       await _settle(tester);
-      expect(find.text('4000 K'), findsOneWidget); // on again: as it was
+      expect(find.text('\u20664000 K\u2069'), findsOneWidget); // on again: as it was
       await tester.tap(find.widgetWithText(SwitchListTile, 'Power'));
       await _settle(tester);
       await _save(tester);
@@ -385,6 +385,68 @@ void main() {
         s.repo.updates.single.single.payload,
         '{"state":"ON", "brightness":100}',
       );
+    });
+
+    testWidgets('a stored "off" with a white: kept, or without it if changed', (
+      tester,
+    ) async {
+      const saved = '{"state":"OFF", "brightness":9, "color_temp":370}';
+      final s = await open(tester, saved: saved);
+      expect(find.byKey(unset), findsOneWidget);
+      await _save(tester);
+      expect(s.repo.updates.last.single.payload, saved);
+      final brightness = find.descendant(
+        of: find.ancestor(
+          of: find.text('Brightness'),
+          matching: find.byType(Row),
+        ),
+        matching: find.byType(Slider),
+      );
+      tester.widget<Slider>(brightness).onChanged!(50);
+      await _settle(tester);
+      await _save(tester);
+      expect(
+        s.repo.updates.last.single.payload,
+        '{"state":"OFF","brightness":50}',
+      );
+    });
+
+    testWidgets('dragged to both ends it stays in the range', (tester) async {
+      final s = await open(
+        tester,
+        live: '{"state":"ON","brightness":100,"color_temp":250}',
+      );
+      final slider = find.descendant(of: row, matching: find.byType(Slider));
+      await tester.drag(slider, const Offset(-2000, 0));
+      await _settle(tester);
+      expect(white(tester).value, 2000);
+      await tester.drag(slider, const Offset(2000, 0));
+      await _settle(tester);
+      await _save(tester);
+      expect(
+        s.repo.creates.single.single.payload,
+        '{"state":"ON","brightness":100,"color_temp":153}',
+      );
+    });
+
+    testWidgets('a device with white alone, off: nothing is taken from it', (
+      tester,
+    ) async {
+      final s = _Setup(
+        devices: [
+          _device('bulb', '0xbulb', ['color_temp']),
+          _device('lamp', '0xlamp', ['state']),
+        ],
+        states: {'bulb': '{"state":"OFF","color_temp":250}'},
+      );
+      await _pump(tester, s);
+      await tester.enterText(find.byType(TextField).first, 'Evening');
+      for (final name in ['bulb', 'lamp']) {
+        await tester.tap(find.widgetWithText(CheckboxListTile, name));
+        await _settle(tester);
+      }
+      await _save(tester);
+      expect(s.repo.creates.single.single.setTopic, 'zigbee2mqtt/lamp/set');
     });
 
     testWidgets('a white set in a scene with a colour takes its place', (

@@ -237,6 +237,9 @@ void main() {
           isNull);
       expect(white({'state': 'OFF', 'color_temp': 370}), isNull);
       expect(white({'state': 'ON'}), isNull);
+      for (final none in [0, 65535, 'warm']) {
+        expect(white({'state': 'ON', 'color_temp': none}), isNull);
+      }
       expect(white(null), isNull);
     });
 
