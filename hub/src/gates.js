@@ -1038,14 +1038,19 @@ Object.assign(ZigDashEngine.prototype, {
    * A clock that jumped back, or no lastSeen, reads stale.
    */
   gatesSensorFresh(ieee) {
+    return this.gatesSensorLeft(ieee) >= 0;
+  },
+
+  /** For how many more ms it stays so; below 0: it isn't fresh. */
+  gatesSensorLeft(ieee) {
     let entity = null;
-    try { entity = this.zigbee.resolveEntity(ieee); } catch (_) { return false; }
+    try { entity = this.zigbee.resolveEntity(ieee); } catch (_) { return -1; }
     const last = entity && entity.zh ? entity.zh.lastSeen : undefined;
-    if (typeof last !== 'number' || !Number.isFinite(last)) return false;
+    if (typeof last !== 'number' || !Number.isFinite(last)) return -1;
     const model = entity.definition && typeof entity.definition.model === 'string' ? entity.definition.model : null;
     const windowMs = model && Object.prototype.hasOwnProperty.call(GATE_SENSOR_WINDOWS, model) ? GATE_SENSOR_WINDOWS[model] : GATE_SENSOR_MS;
     const age = Date.now() - last;
-    return age >= 0 && age <= windowMs;
+    return age >= 0 ? windowMs - age : -1;
   },
 
   /** zigdash/gate/ping {id, from}: the hub's clock, at once, also in the quiet window (it changes nothing). */

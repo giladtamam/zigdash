@@ -156,7 +156,7 @@ void main() {
 
   test('the bundled engine source carries its version', () {
     final source = File('hub/zigdash-engine.js').readAsStringSync();
-    expect(bundledEngineVersion(source), '3.21.0');
+    expect(bundledEngineVersion(source), '3.22.0');
   });
 
   test('a home on the Engine before the page door (3.17.0) is offered this one, once', () {
@@ -164,7 +164,8 @@ void main() {
     EngineReport on(String v) => EngineReport.decode('{"engine":"$v"}')!;
     expect(EngineHealth.outdated(on('3.17.0'), bundled), isTrue);
     expect(EngineHealth.outdated(on('3.20.0'), bundled), isTrue);
-    expect(EngineHealth.outdated(on('3.21.0'), bundled), isFalse);
+    expect(EngineHealth.outdated(on('3.21.0'), bundled), isTrue);
+    expect(EngineHealth.outdated(on('3.22.0'), bundled), isFalse);
     // The hand-installed Chat build is above every release: never replaced.
     expect(EngineHealth.outdated(on('9.0.0-chat'), bundled), isFalse);
   });
