@@ -475,6 +475,77 @@ describe(`ZigDash B1 on Zigbee2MQTT ${Z2M_VERSION}: a virtual SNZB-01P`, () => {
         expect(JSON.parse(fs.readFileSync(GATE_FILE, "utf8")).gates[RELAY].buttons).toBeUndefined();
     });
 
+    // What a gate that tells says is wrong (people.js), by Zigbee2MQTT's own availability.
+    describe("what is wrong at a gate", () => {
+        const HOUR = 3600000;
+        const wrong = () => {
+            engine().people.tells.add(RELAY);
+            return engine().peopleStates()[0].wrong ?? [];
+        };
+        const heard = (relayAgo: number, sensorAgo: number) => {
+            relay.lastSeen = Date.now() - relayAgo;
+            sensor.lastSeen = Date.now() - sensorAgo;
+            relay.ping.mockRejectedValue(new Error("no answer"));
+        };
+        const availability = {availability: {enabled: true}};
+
+        it("a relay that was dead before the Engine loaded: known from the start, over a restart, until it answers", async () => {
+            heard(HOUR, 60000);
+            await startHub(availability);
+            await mark({sensor: SENSOR_ROW});
+            expect(new Set(published(`zigbee2mqtt/${RELAY_NAME}/availability`))).toStrictEqual(new Set(['{"state":"offline"}']));
+            expect(wrong()).toStrictEqual(["relay"]);
+            await stopHub();
+            await startHub(availability);
+            expect(wrong()).toStrictEqual(["relay"]);
+            await frame(relay, "genOnOff", "attributeReport", {onOff: 0});
+            mockZHEvents.lastSeenChanged({device: relay, reason: "messageEmitted"});
+            await settle(1000);
+            expect(last(`zigbee2mqtt/${RELAY_NAME}/availability`)).toStrictEqual({state: "online"});
+            expect(wrong()).toStrictEqual([]);
+        });
+
+        it("a sensor on a battery: gone after 25 hours of silence, not after 24; and low", async () => {
+            heard(0, 0);
+            await startHub(availability);
+            await mark({sensor: SENSOR_ROW});
+            sensor.lastSeen = Date.now();
+            mockZHEvents.lastSeenChanged({device: sensor, reason: "messageEmitted"});
+            const quiet = async (ms: number) => {
+                for (let left = ms; left > 0; left -= HOUR / 6) {
+                    relay.lastSeen = Date.now();
+                    mockZHEvents.lastSeenChanged({device: relay, reason: "messageEmitted"});
+                    await settle(Math.min(left, HOUR / 6));
+                }
+            };
+            await quiet(24 * HOUR);
+            expect(wrong()).toStrictEqual([]);
+            await quiet(2 * HOUR);
+            expect(wrong()).toStrictEqual(["sensor"]);
+            await frame(sensor, "genPowerCfg", "attributeReport", {batteryPercentageRemaining: 30, batteryVoltage: 28});
+            mockZHEvents.lastSeenChanged({device: sensor, reason: "messageEmitted"});
+            await settle(1000);
+            expect(wrong()).toStrictEqual(["battery"]);
+        });
+
+        it("availability off, as Zigbee2MQTT comes: a dead relay isn't known, until it is turned on as gate-set.mjs says", async () => {
+            heard(HOUR, 60000);
+            await startHub();
+            await mark({sensor: SENSOR_ROW});
+            expect(wrong()).toStrictEqual([]);
+            const request = /bridge\/request\/options -m '(.*)'/.exec(fs.readFileSync(path.join(path.dirname(ENGINE), "gate-set.mjs"), "utf8"))![1];
+            await mockMQTTEvents.message("zigbee2mqtt/bridge/request/options", Buffer.from(request));
+            await settle();
+            expect(last("zigbee2mqtt/bridge/response/options")).toMatchObject({status: "ok", data: {restart_required: true}});
+            await controller!.stop();
+            settings.reRead();
+            controller = new Controller(vi.fn(), vi.fn());
+            await controller.start();
+            await settle(6000);
+            expect(wrong()).toStrictEqual(["relay"]);
+        });
+    });
+
     it("leaves no warnings or errors from the Engine", async () => {
         await startHub();
         await mark({buttons: [BTN]});

@@ -45,26 +45,36 @@
 // (P2 sets people.lastPressAt); otherwise at most 50 answers a day and one
 // per 10 s, each kept in people.stateLog for the daily digest (P3), and past
 // that "unavailable". Notices (P3) arrive through the peopleNotice hook.
+// A gate that was set to tell (below) tells its state always, by that choice.
 //
-// Service presses (P2, §4.1): only `expect: "closed"` (a person can open a
+// Service presses (P2, §4.1): `expect: "closed"` (a person can open a
 // closed gate, never stop or close one), only for a gate People may take
 // (an OPEN input, or a sensor and the owner's confirmation that the gate
 // closes by itself), within the caps (12 accepted presses an hour and 60 a
 // day per gate by default; refused presses don't count), then exactly the
 // gate press's own checks and path (gatesPress: late by the hub's clock,
-// busy, the sensor closed and fresh, history "via People"). Settings, at
+// busy, the sensor closed and fresh, history "via People"). `at` is the
+// moment of the tap in this hub's clock, so late counts from the tap.
+// The one other press is `expect: "any"`, only for a step-by-step gate with no
+// sensor (peopleTap), where a press may also stop or close it: the next step,
+// as the gate's own remote, 3 s after any other and within the same caps. Such
+// a gate stays `people: false`; it is told as `tap: true`, and only to a
+// verifier whose last ping asked for it ({taps: true}). Settings, at
 // home with zigdash/people/set (sealed, as above):
 //   {caps:{hour, day}}           any values up to 60 an hour and 500 a day
 //   {autoClose:{gate, on}}       the owner confirms (or withdraws) auto-close
+//   {tell:{gate, on}}            the gate tells its state unasked (`states`, below)
 // and from away (a sealed command through the relay, dir "c"): only the safe
-// direction: {off:true}, lower caps, {autoClose:{gate, on:false}}.
+// direction: {off:true}, lower caps, {autoClose:{gate, on:false}}, {tell:{gate, on:false}}.
 //
 // Notices (P3): the Engine tells the Home's full-home phones what people do,
 // by a path the verifier doesn't control: the Alerts flow's push, one phone
 // at a time (never ntfy or Pushover), to every phone in the gate phones map
 // (zigdash/gate/phones) with gate notices on, as gatesNotice does. Kinds:
 //   gateOpenedByPerson  every service press that sent an ON (ok or
-//                       not_pressed), sensor or not: {device, name, by, via:"people"}
+//                       not_pressed), sensor or not: {device, name, by, via:"people"}.
+//                       For a tap (peopleTap: the press may have closed the gate) it is
+//                       gatePressed with the same fields, which every app words "pressed"
 //   peopleCapReached    a cap refused a press: at most one per gate an hour
 //   peopleDigest        once a day at the Home's 20:00, when the last 24 h had
 //                       any: {gates:[{device, name, presses, capHits}], stateAnswers}
@@ -105,6 +115,19 @@
 // shows at once instead of after the verifier's cached pong. The first
 // change goes at once; more within 2 s go out as one push when the 2 s end.
 // A PIN, caps or mute change leaves the list as it was and sends nothing.
+//
+// A gate that we installed tells when it opens or closes (issue #83 of ZigGate).
+// Off for every gate until {tell:{gate, on:true}} in zigdash/people/set at home
+// (from away only on:false), so a hub that nobody set so sends nothing new. For
+// such a gate the lists above also have sensor (one is counted on), link and tz,
+// and `states` {gates:[{key, state, since?}]} goes up unasked, all that tell each
+// time: on each connection to the relay, at each change (more within 2 s: the
+// last, when they end) and every 60 s. Never kept or queued while the relay is
+// away. state: open or closed only while the sensor is there, fresh, not offline
+// and its battery not low, else unknown, said as soon as that is so. since: when
+// it changed, if this Engine saw it. wrong: what the hub knows is wrong at the gate, when
+// anything is: 'relay' or 'sensor' (Zigbee2MQTT says that it is offline, so only where its
+// availability is on), 'battery' (the sensor's is low). What one press may do is none of this.
 
 const PEOPLE_FILE = 'zigdash-people.json';
 const PEOPLE_KEY_FILE = 'zigdash-people-key.json';
@@ -115,6 +138,9 @@ const PEOPLE_NONCE_KEEP_MS = 20 * 60000;
 const PEOPLE_NONCE_MAX = 5000;
 const PEOPLE_PING_GAP_MS = 1000;
 const PEOPLE_GATES_PUSH_MS = 2000; // a gates push at most this often; changes in between go out together
+const PEOPLE_TELL_MS = 60000; // `states` goes up this often though nothing changed
+const PEOPLE_TELL_GAP_MS = 2000; // and at most this often
+const PEOPLE_BATTERY_LOW = 20; // a sensor with less (%) isn't counted on
 const PEOPLE_STATE_FREE_MS = 60000;
 const PEOPLE_STATE_GAP_MS = 10000;
 const PEOPLE_STATE_PER_DAY = 50;
@@ -163,6 +189,8 @@ const peopleBase = {
   gatesCommit: ZigDashEngine.prototype.gatesCommit,
   gatesAdopt: ZigDashEngine.prototype.gatesAdopt,
   onTick: ZigDashEngine.prototype.onTick,
+  onDevice: ZigDashEngine.prototype.onDevice,
+  onPublished: ZigDashEngine.prototype.onPublished,
 };
 
 function peopleState(engine) {
@@ -173,6 +201,7 @@ function peopleState(engine) {
       pair: null, // {pub, priv}: the Engine's own (pub raw base64url, priv a KeyObject)
       nonces: new Map(), // nonce -> when, oldest first
       lastPing: 0,
+      taps: false, // the verifier's last ping asked for the gates peopleTap allows
       lastPressAt: 0, // P2: when this Engine last accepted a service press
       stateLog: [], // when each limited state answer went up (the last 24 h), for P3's digest
       notices: [], // P3: notices taken, newest last
@@ -201,6 +230,11 @@ function peopleState(engine) {
       pushAt: 0, // when the last gates push went up
       pushTimer: null, // the push waiting for the end of the 2 s
       pushStopped: false, // stop() began: no push timer is armed any more
+      tells: new Set(), // the gates that tell when they open or close, kept in the file
+      told: null, // what `states` said last on this connection, as text; null: nothing yet
+      toldAt: -Infinity, // when, by peopleMono
+      tellTimer: null, // the next look
+      saw: new Map(), // gate key -> {state, sensor, at}: how it was at the last look, and since when (peopleMono; null: not seen)
       commitDepth: 0, // gatesCommit calls in progress: only the outermost carries and tells (peopleAfterCommit)
       commitMarked: new Set(), // the gates a setup step marked or removed in the commit in progress
     };
@@ -355,6 +389,7 @@ ZigDashEngine.prototype.start = async function () {
     if (kept.capNoticeAt && typeof kept.capNoticeAt === 'object') {
       for (const [k, v] of Object.entries(kept.capNoticeAt)) if (k.length <= 64 && typeof v === 'number' && Number.isFinite(v)) p.capNoticeAt.set(k, v);
     }
+    p.tells = new Set(Array.isArray(kept.tells) ? kept.tells.filter((k) => typeof k === 'string' && k.length <= 64) : []);
     p.digestOn = typeof kept.digestOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(kept.digestOn) ? kept.digestOn : null;
     // Each entry {kind, masked?, effective}; a [masked, effective] pair (before cancels) is an owner move,
     // or an owner-phone move when masked is "****" (the old verifier's owner_move for one).
@@ -394,6 +429,8 @@ ZigDashEngine.prototype.stop = async function () {
   p.pushStopped = true;
   clearTimeout(p.pushTimer);
   p.pushTimer = null;
+  clearTimeout(p.tellTimer);
+  p.tellTimer = null;
   try {
     const un = this.mqtt.unsubscribe(PEOPLE_SET);
     if (un && typeof un.catch === 'function') un.catch(() => {});
@@ -418,7 +455,26 @@ ZigDashEngine.prototype.onMqtt = function (data) {
     try { this.peopleSet(data.message); } catch (e) { this.log('warning', `people: set: ${e && e.message}`); }
     return undefined;
   }
+  if (data && data.topic === `${ROOT}/automations/meta` && peopleState(this).tells.size) {
+    const before = this.peopleGatesKey();
+    try { return peopleBase.onMqtt.call(this, data); } finally { this.peopleGatesChanged(before); } // its time zone
+  }
   return peopleBase.onMqtt.call(this, data);
+};
+
+// What a gate that tells depends on: a report of its sensor, Zigbee2MQTT's word
+// that the relay or the sensor is offline or back, and its list of devices (one was removed).
+ZigDashEngine.prototype.onDevice = function (data) {
+  try { return peopleBase.onDevice.call(this, data); } finally {
+    if (peopleState(this).tells.size) this.peopleStatesLook();
+  }
+};
+
+ZigDashEngine.prototype.onPublished = function (data) {
+  try {
+    if (data && typeof data.topic === 'string' && (data.topic.endsWith('/availability') || data.topic === `${this.base()}/bridge/devices`) && peopleState(this).tells.size) this.peopleStatesLook();
+  } catch (e) { this.log('warning', `people: ${e && e.message}`); }
+  return peopleBase.onPublished.call(this, data);
 };
 
 ZigDashEngine.prototype.startRemote = function (cfg) {
@@ -426,7 +482,11 @@ ZigDashEngine.prototype.startRemote = function (cfg) {
   const remote = this.remote;
   if (!remote || !remote.client) return;
   const current = () => this.remote === remote && !remote.stopped;
-  remote.client.on('connect', this.guard('people relay connect', () => { if (current()) this.peopleSubscribe(); }));
+  remote.client.on('connect', this.guard('people relay connect', () => {
+    if (!current()) return;
+    this.peopleSubscribe();
+    this.peopleStatesLook(true);
+  }));
   remote.client.on('message', (topic, payload, packet) => {
     try {
       if (current() && topic === `${remote.prefix}/svc/c`) this.peopleDown(payload, packet);
@@ -546,7 +606,10 @@ ZigDashEngine.prototype.gatesAdopt = function () {
   try {
     return peopleBase.gatesAdopt.call(this);
   } finally {
-    if (!was && g.ready) this.peopleAfterAdopt();
+    if (!was && g.ready) {
+      this.peopleAfterAdopt();
+      this.peopleStatesLook();
+    }
   }
 };
 
@@ -617,7 +680,7 @@ Object.assign(ZigDashEngine.prototype, {
     const msg = unseal(r.key, Buffer.from(String(message || ''), 'base64'));
     if (!msg || msg.dir !== 'c' || typeof msg.at !== 'number' || !Number.isFinite(msg.at) || Math.abs(Date.now() - msg.at) > REMOTE_MAX_AGE_MS) return;
     const p = peopleState(this);
-    if (msg.caps !== undefined || msg.autoClose !== undefined || msg.mute !== undefined) {
+    if (msg.caps !== undefined || msg.autoClose !== undefined || msg.mute !== undefined || msg.tell !== undefined) {
       if (msg.at > p.settingsAt) this.peopleSettings(msg, false);
       return;
     }
@@ -638,6 +701,7 @@ Object.assign(ZigDashEngine.prototype, {
     this.log('info', 'people: on');
     this.peopleSubscribe();
     this.peoplePublishState();
+    this.peopleStatesLook(true);
   },
 
   /** Off in memory first, so a failed write still leaves it off until a restart reads the file. */
@@ -648,6 +712,10 @@ Object.assign(ZigDashEngine.prototype, {
     p.setAt = at;
     clearTimeout(p.pushTimer);
     p.pushTimer = null;
+    clearTimeout(p.tellTimer);
+    p.tellTimer = null;
+    p.told = null;
+    p.saw.clear(); // nobody looks while it is off
     this.peopleSave();
     const r = this.remote;
     try { if (this.remoteOpen(r) && r.connected && typeof r.client.unsubscribe === 'function') r.client.unsubscribe(`${r.prefix}/svc/c`); } catch (_) {}
@@ -660,6 +728,7 @@ Object.assign(ZigDashEngine.prototype, {
     const p = peopleState(this);
     const body = { v: 1, on: !!p.servicePub, at: p.setAt, settingsAt: p.settingsAt, caps: p.caps, autoClose: p.autoClose, presses: Object.fromEntries(p.presses) };
     if (p.muted.size) body.muted = [...p.muted];
+    if (p.tells.size) body.tells = [...p.tells];
     if (p.sent.length) body.sent = p.sent;
     if (p.digestOn) body.digestOn = p.digestOn;
     if (p.movePending.length) body.movePending = p.movePending.map((m) => ({ ...m }));
@@ -673,10 +742,10 @@ Object.assign(ZigDashEngine.prototype, {
   },
 
   /**
-   * {caps}, {autoClose} and {mute} from zigdash/people/set ([away]: through
-   * the relay, where only lowering caps and withdrawing auto-close are
-   * taken; a mute either way). The caller checked the seal and that `at` is
-   * newer.
+   * {caps}, {autoClose}, {mute} and {tell} from zigdash/people/set ([away]:
+   * through the relay, where only lowering caps, withdrawing auto-close and
+   * telling no more are taken; a mute either way). The caller checked the
+   * seal and that `at` is newer.
    */
   peopleSettings(msg, away) {
     const p = peopleState(this);
@@ -701,8 +770,15 @@ Object.assign(ZigDashEngine.prototype, {
       if (mute.on && !p.muted.has(mute.person) && p.muted.size >= PEOPLE_MUTED_MAX) return;
       mute = { person: mute.person, on: mute.on };
     }
-    if (!caps && !auto && !mute) return;
+    let tell = null;
+    if (msg.tell !== undefined) {
+      tell = msg.tell;
+      if (!tell || typeof tell !== 'object' || typeof tell.gate !== 'string' || !gatesState(this).gates.has(tell.gate) || typeof tell.on !== 'boolean' || (away && tell.on)) return;
+      tell = { gate: tell.gate, on: tell.on };
+    }
+    if (!caps && !auto && !mute && !tell) return;
     if (caps) p.caps = caps;
+    if (tell) { if (tell.on) p.tells.add(tell.gate); else this.peopleTellsNot(tell.gate); }
     if (mute) { if (mute.on) p.muted.add(mute.person); else p.muted.delete(mute.person); }
     // The confirmation holds for the gate as it was marked (its rev): a gate
     // set up again or changed needs the owner's confirmation again (a rename,
@@ -713,9 +789,10 @@ Object.assign(ZigDashEngine.prototype, {
     this.log('info', 'people: settings changed');
     this.peoplePublishState();
     this.peopleGatesChanged(before);
+    if (tell) this.peopleStatesLook();
   },
 
-  /** zigdash/people/set from away: off, lower caps, withdraw auto-close, or a mute; never on. */
+  /** zigdash/people/set from away: off, lower caps, withdraw auto-close, tell no more, or a mute; never on. */
   peopleSetAway(msg) {
     const p = peopleState(this);
     if (msg.dir !== 'c' || typeof msg.at !== 'number' || !Number.isFinite(msg.at)) return;
@@ -770,6 +847,7 @@ Object.assign(ZigDashEngine.prototype, {
         }
         changed = true;
       }
+      for (const key of [...p.tells]) if (old.has(key) && !now.has(key)) { this.peopleTellsNot(key); changed = true; } // removed: another one later starts without
       if (changed) {
         try { this.peopleSave(); } catch (e) { this.log('warning', `people: save: ${e && e.message}`); }
       }
@@ -778,6 +856,7 @@ Object.assign(ZigDashEngine.prototype, {
       }
     } catch (e) { this.log('warning', `people: gates: ${e && e.message}`); }
     this.peopleGatesChanged(before);
+    this.peopleStatesLook();
   },
 
   /** After the no-file adopt: every confirmation goes (gatesAdopt above), saved and told. Never throws. */
@@ -802,6 +881,7 @@ Object.assign(ZigDashEngine.prototype, {
       const phones = this.peoplePhones();
       p.phonesSent = JSON.stringify(phones);
       body = { v: 1, on: true, enginePub, caps: p.caps, autoClose: this.peopleHeld(), phones };
+      if (p.tells.size) body.tells = [...p.tells];
       if (r && r.key) body.sealed = seal(r.key, { enginePub, at: Date.now(), dir: 's' }).toString('base64');
     }
     this.publishFull(PEOPLE_STATE, JSON.stringify(body), true, false);
@@ -850,7 +930,7 @@ Object.assign(ZigDashEngine.prototype, {
     if (p.nonces.has(msg.n)) return drop('replay');
     p.nonces.set(msg.n, now);
     const body = msg.b && typeof msg.b === 'object' && !Array.isArray(msg.b) ? msg.b : {};
-    if (msg.t === 'ping') return this.peoplePing(msg.n);
+    if (msg.t === 'ping') return this.peoplePing(msg.n, body.taps === true);
     if (msg.t === 'state?') return this.peopleStateAsk(msg.n, body);
     if (msg.t === 'notice') return this.peopleNoticeIn(body);
     return this.peoplePress(body, (answer) => this.peopleUp('result', { re: msg.n, ...answer }));
@@ -869,19 +949,31 @@ Object.assign(ZigDashEngine.prototype, {
     r.client.publish(`${r.prefix}/svc/s`, peopleSign(this.peoplePair().priv, msg), { qos: 1, retain: false });
   },
 
-  peoplePing(nonce) {
+  peoplePing(nonce, taps) {
     const p = peopleState(this);
     const now = Date.now();
+    p.taps = taps; // of a ping that gets no answer too: the pushes follow the last one
     if (now - p.lastPing < PEOPLE_PING_GAP_MS) return;
     p.lastPing = now;
     this.peopleUp('pong', { re: nonce, hub: now, gates: this.peopleGates() });
   },
 
-  /** The gates the verifier may offer: key, name, input and whether People can take it (a sensor or an OPEN input). */
+  /**
+   * A step-by-step gate with no sensor at all: nobody can tell what a press
+   * will do. One with a sensor that isn't learnt yet isn't such a gate, nor
+   * one with no name (gateAdopted: what it was can't be read).
+   */
+  peopleTap(gate) {
+    return !!gate && gate.kind === 'relay' && gate.input === 'step' && !gate.sensor && !!gate.name;
+  },
+
+  /** The gates the verifier may offer: key, name, input and whether People can take it (a sensor or an OPEN input); `tap` as above; sensor, link and tz of one that tells. */
   peopleGates() {
     const out = [];
+    const { taps, tells } = peopleState(this);
+    const tz = this.meta && typeof this.meta.timezone === 'string' ? this.meta.timezone.slice(0, 60) : '';
     for (const [key, gate] of gatesState(this).gates) {
-      out.push({ key, name: gate.name, input: gate.input, autoClose: gateHasSensor(gate) && this.peopleState().autoClose[key] === gate.rev, people: this.peopleCan(key, gate) });
+      out.push({ key, name: gate.name, input: gate.input, autoClose: gateHasSensor(gate) && this.peopleState().autoClose[key] === gate.rev, people: this.peopleCan(key, gate), ...(taps && this.peopleTap(gate) ? { tap: true } : {}), ...(tells.has(key) ? { sensor: gateHasSensor(gate), link: 'zigbee', ...(tz ? { tz } : {}) } : {}) });
     }
     return out;
   },
@@ -913,6 +1005,102 @@ Object.assign(ZigDashEngine.prototype, {
   peopleGatesPush() {
     peopleState(this).pushAt = Date.now();
     this.peopleUp('gates', { gates: this.peopleGates() });
+  },
+
+  // ----- the gates that tell (`states`, at the top) -----
+
+  /** A clock that nobody sets, in ms: a hub's own may be hours off until the internet sets it. */
+  peopleMono() {
+    return performance.now();
+  },
+
+  peopleTellsNot(key) {
+    const p = peopleState(this);
+    p.tells.delete(key);
+    p.saw.delete(key);
+  },
+
+  /** What each gate that tells reads now; notes since when, where the change was seen. */
+  peopleStates() {
+    const p = peopleState(this);
+    const mono = this.peopleMono();
+    const out = [];
+    for (const key of p.tells) {
+      const gate = gatesState(this).gates.get(key);
+      if (!gate) continue;
+      const s = gate.sensor;
+      const sensor = s ? JSON.stringify([s.ieee, s.property, s.closedValue]) : null;
+      const state = this.peopleCounted(gate) ? this.peopleGateState(gate) : 'unknown';
+      const was = p.saw.get(key);
+      let at = null;
+      if (state !== 'unknown' && was && was.sensor === sensor && was.state !== 'unknown') at = was.state === state ? was.at : mono;
+      p.saw.set(key, { state, sensor, at });
+      const wrong = this.peopleWrong(key, gate);
+      out.push({ key, state, ...(at === null ? {} : { since: Date.now() - Math.round(mono - at) }), ...(wrong.length ? { wrong } : {}) });
+    }
+    return out;
+  },
+
+  /** Whether the gate's sensor may be counted on, besides being fresh: not offline, its battery not low. */
+  peopleCounted(gate) {
+    return gateHasSensor(gate) && !this.peopleOffline(gate.sensor.ieee) && !this.peopleBatteryLow(gate.sensor.ieee);
+  },
+
+  peopleBatteryLow(ieee) {
+    const entity = this.zigbee.resolveEntity(ieee);
+    const seen = entity && this.stateCache && typeof this.stateCache.get === 'function' ? this.stateCache.get(entity) : null;
+    return !!seen && ((typeof seen.battery === 'number' && seen.battery < PEOPLE_BATTERY_LOW) || seen.battery_low === true);
+  },
+
+  /**
+   * Whether Zigbee2MQTT says that a device is offline: its <name>/availability, `{"state":"offline"}` or `offline`, as it keeps
+   * it itself. It said so before this Engine started, too: then only a change is published again.
+   * Of a sensor on a battery it says so by its defaults after 25 hours of silence.
+   */
+  peopleOffline(ieee) {
+    const entity = this.zigbee.resolveEntity(ieee), kept = this.mqtt.retainedMessages;
+    const said = entity && kept && kept[`${this.base()}/${entity.name}/availability`];
+    return !!said && !gateOnline(said.payload);
+  },
+
+  /** What is wrong at the gate [key], as at the top of this file; [] when nothing is known to be. */
+  peopleWrong(key, gate) {
+    const sensor = gate.sensor && gate.sensor.ieee;
+    return [this.peopleOffline(key) && 'relay', sensor && this.peopleOffline(sensor) && 'sensor', sensor && this.peopleBatteryLow(sensor) && 'battery'].filter(Boolean);
+  },
+
+  /**
+   * Looks at the gates that tell, and sends `states` when it is due: [connected]
+   * (nothing was said yet on this connection), a change, or 60 s since the last.
+   * Looks again by itself when it may be due next or a sensor gets too old, also
+   * while the relay is away, so `since` stays right. Never throws.
+   */
+  peopleStatesLook(connected) {
+    const p = peopleState(this);
+    try {
+      if (!p.servicePub || p.pushStopped || (!p.tells.size && p.told === null)) return;
+      clearTimeout(p.tellTimer);
+      p.tellTimer = null;
+      const up = this.remoteOpen(this.remote) && this.remote.connected;
+      if (connected || !up) p.told = null;
+      const gates = this.peopleStates();
+      if (!gates.length && p.told === null) return; // and one last empty list when the last of them stops
+      const text = JSON.stringify(gates.map((g) => [g.key, g.state, g.wrong]));
+      const ago = this.peopleMono() - p.toldAt;
+      let next = PEOPLE_TELL_MS;
+      if (up && text === p.told && ago < PEOPLE_TELL_MS) next = PEOPLE_TELL_MS - ago;
+      else if (up && ago < PEOPLE_TELL_GAP_MS) next = PEOPLE_TELL_GAP_MS - ago;
+      else if (up) {
+        p.toldAt = this.peopleMono();
+        p.told = gates.length ? text : null;
+        this.peopleUp('states', { gates });
+        if (!gates.length) return;
+      }
+      for (const { key, state } of gates) {
+        if (state !== 'unknown') next = Math.min(next, this.gatesSensorLeft(gatesState(this).gates.get(key).sensor.ieee) + 1);
+      }
+      p.tellTimer = this.gatesTimeout(() => this.peopleStatesLook(), Math.max(1, Math.ceil(next)));
+    } catch (e) { this.log('warning', `people: states: ${e && e.message}`); }
   },
 
   /**
@@ -1119,8 +1307,9 @@ Object.assign(ZigDashEngine.prototype, {
   peopleState() { return peopleState(this); },
 
   /**
-   * A service press {gate, id, at (hub time, from the verifier's ping),
-   * expect?, person?, name?}: answered {id, ok:true, hub} or {id, why}.
+   * A service press {gate, id, at (of the tap, in hub time from the
+   * verifier's ping), expect?, person?, name?}: answered {id, ok:true, hub}
+   * or {id, why}.
    */
   peoplePress(body, answer) {
     const id = typeof body.id === 'string' && PEOPLE_ID_RE.test(body.id) ? body.id : null;
@@ -1133,10 +1322,13 @@ Object.assign(ZigDashEngine.prototype, {
     p0.pressIds.set(id, first);
     const reply = answer;
     answer = (a) => { first.answer = a; reply(a); };
-    if (body.expect !== undefined && body.expect !== 'closed') return answer({ id, why: 'refused' });
+    const any = body.expect === 'any';
+    if (body.expect !== undefined && body.expect !== 'closed' && !any) return answer({ id, why: 'refused' });
     const key = typeof body.gate === 'string' ? body.gate : null;
     const gate = key ? gatesState(this).gates.get(key) : null;
-    if (!gate || !this.peopleCan(key, gate)) return answer({ id, why: 'not_people' });
+    // As the gate is now: one that got a sensor meanwhile is never pressed unseen.
+    if (any && !this.peopleTap(gate)) return answer({ id, why: 'refused' });
+    if (!any && !this.peopleCan(key, gate)) return answer({ id, why: 'not_people' });
     const p = peopleState(this);
     const now = Date.now();
     // Times ahead of the clock (it was set back) stay counted, up to a day ahead.
@@ -1165,15 +1357,16 @@ Object.assign(ZigDashEngine.prototype, {
     }
     // A step-by-step gate pressed in the last minute (by anyone) may be
     // moving with its sensor still reading closed: a second ON would stop it.
+    // With no sensor (any) stopping it is what the press may be for: gatesPress's 3 s.
     const sinceAny = now - (gatesState(this).lastPress.get(key) || 0);
-    if (gate.input !== 'open' && sinceAny >= 0 && sinceAny < PEOPLE_AFTER_PRESS_MS) {
+    if (!any && gate.input !== 'open' && sinceAny >= 0 && sinceAny < PEOPLE_AFTER_PRESS_MS) {
       return answer({ id, why: this.peopleStateSpend() ? 'busy' : 'refused' });
     }
     const person = typeof body.person === 'string' && PEOPLE_ID_RE.test(body.person) ? body.person : null;
     const r = {
       id,
       at: body.at,
-      expect: 'closed',
+      expect: any ? 'any' : 'closed',
       from: person ? peoplePhoneId(body.person) : 'people',
       // The press log's own bound (gateName: 24 units), before the press, its log and the tell.
       n: typeof body.name === 'string' ? gateName(body.name.replace(PEOPLE_NAME_STRIP, '')) : undefined,
@@ -1194,7 +1387,7 @@ Object.assign(ZigDashEngine.prototype, {
         // Every press that may have opened the gate, sensor or not; never
         // its state beyond that. A muted person's press tells nobody.
         const g = gatesState(this).gates.get(key) || gate;
-        if (!(person && p.muted.has(person))) this.peopleTell('gateOpenedByPerson', { by: r.n || null, via: 'people' }, g);
+        if (!(person && p.muted.has(person))) this.peopleTell(any ? 'gatePressed' : 'gateOpenedByPerson', { by: r.n || null, via: 'people' }, g);
       }
       // Refusals that tell the gate's state spend the state budget; past it,
       // just "refused", and a may_be_open then also takes a cap slot, so

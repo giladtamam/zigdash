@@ -18,13 +18,15 @@ ZIGDASH_FIXTURES=test/fixtures/z2m hub/test/z2m/run.sh 2.13.0   # also rewrites 
 
 "Pressed" always means what reached the relay: its genOnOff commands.
 
-## What it shows (17 checks, both versions)
+## What it shows (20 checks, both versions)
 
 The converters publish exactly `single`, `double` and `long`. The button is added and removed with the app's `/mark`, and the Engine keeps it in its file in Zigbee2MQTT's data folder. Each click presses once, with the hub's OFF 2 s later, whether the gate is open, closed or has no sensor. Double and long presses do nothing. A repeated radio frame moves the gate once. Neither Zigbee2MQTT nor the converter drops a repeat, so the 3 s busy window refuses the second one and leaves a `busy` row ("Not pressed: pressed a moment ago"). On a real hub the radio chip usually drops the repeat first. The 21st click in an hour is refused as `too_many`, with one line in the hub log a minute, not one a click. A relay that never gets the command shows `no_answer` and still gets the safe OFF.
 
 A restart presses nothing, even when `state.json` holds a click. Zigbee2MQTT never saves `action` itself, so the test writes it in to prove the replay guard. A button bound to the relay or to a group (through Zigbee2MQTT's own bind request), or one that Zigbee2MQTT debounces or throttles (its own option or `device_options`), can't be added ("Not saved"). Its clicks never press and get a `blocked` row ("Not pressed"), one per gate a minute. The reason is in the hub log. A low battery is told once a day.
 
 Each guard was broken on purpose once (2026-12-12), and the matching check failed every time: the fresh-report guard, the late-click refusal, the bound check, the hour cap, single only, and the delaying option at add. On 2026-12-13 also the group check and the hour cap's log line.
+
+What a gate that tells says is wrong (`peopleWrong`), by Zigbee2MQTT's own availability: a relay that was dead before the Engine loaded is known from the start and over a restart, until it answers; a sensor on a battery counts as gone between 24 and 26 hours of silence; with availability off, as Zigbee2MQTT comes, a dead relay isn't known.
 
 ## The app's fixtures
 
