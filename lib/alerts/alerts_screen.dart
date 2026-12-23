@@ -129,6 +129,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     final config = ref.watch(alertsConfigProvider(_id)).valueOrNull;
     final online = ref.watch(alertsBridgeOnlineProvider(_id)).valueOrNull;
     final engineView = ref.watch(engineViewProvider(_id)).valueOrNull;
+    final paused = ref.watch(alertsPausedProvider(_id));
     final readiness = judgeAlertsHub(engineView, online);
     final recent = ref.watch(recentAlertsProvider(_id)).valueOrNull ?? const [];
     final push = ref.watch(pushAvailabilityProvider).valueOrNull;
@@ -149,7 +150,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
             children: [
               _StatusCard(
                 config: config,
-                online: online,
+                paused: paused,
                 thisPhone: thisPhone,
                 push: push,
               ),
@@ -570,11 +571,13 @@ class _HubV2WarningCard extends StatelessWidget {
 class _StatusCard extends ConsumerWidget {
   const _StatusCard(
       {required this.config,
-      required this.online,
+      required this.paused,
       required this.thisPhone,
       required this.push});
   final AlertsConfig? config;
-  final bool? online;
+
+  /// [alertsPausedProvider]: null while not known or within the grace.
+  final bool? paused;
   final bool thisPhone;
   final PushAvailability? push;
 
@@ -583,9 +586,9 @@ class _StatusCard extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final restricted = ref.watch(backgroundRestrictedProvider).valueOrNull ?? false;
-    final (text, icon, color) = switch ((config, online, thisPhone)) {
+    final (text, icon, color) = switch ((config, paused, thisPhone)) {
       (null, _, _) => (l10n.alertsStatusNotSetUp, Icons.notifications_none, theme.colorScheme.onSurfaceVariant),
-      (_, false, _) => (l10n.alertsStatusPaused, Icons.pause_circle_outline, theme.colorScheme.error),
+      (_, true, _) => (l10n.alertsStatusPaused, Icons.pause_circle_outline, theme.colorScheme.error),
       (_, _, false) => (l10n.alertsStatusPhoneOff, Icons.phone_disabled_outlined, theme.colorScheme.tertiary),
       _ => (l10n.alertsStatusOn, Icons.notifications_active_outlined, theme.colorScheme.primary),
     };
