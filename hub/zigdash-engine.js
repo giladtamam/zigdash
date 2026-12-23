@@ -1103,7 +1103,7 @@ class ZigDashEngine {
     this.meta = {};
     this.lastValue = new Map(); // `${ieee}|${property}` -> last value seen
     this.mirrored = new Map(); // Engine topics an away phone needs (3.1.7)
-    this.firedOn = new Map(); // rule id -> local date it last fired (time triggers)
+    this.firedOn = new Map(); // rule id -> local 'date hh:mm' it last fired (time triggers)
     this.recent = [];
     this.crashTimes = [];
     this.stoppedSelf = false;
@@ -1413,8 +1413,12 @@ class ZigDashEngine {
       if (rule.enabled === false || t.type !== 'time') continue;
       if (Array.isArray(t.days) && t.days.length && !t.days.includes(parts.weekday)) continue;
       if (triggerTime(t, parts, this.meta) !== parts.hhmm) continue;
-      if (this.firedOn.get(id) === parts.date) continue;
-      this.firedOn.set(id, parts.date);
+      // Once per day AND time: a rule moved to another time (or deleted
+      // and made again) runs at the new time the same day, and the same
+      // minute never runs it twice, however often the rule is handed over.
+      const mark = `${parts.date} ${parts.hhmm}`;
+      if (this.firedOn.get(id) === mark) continue;
+      this.firedOn.set(id, mark);
       this.run(id, rule);
     }
   }
