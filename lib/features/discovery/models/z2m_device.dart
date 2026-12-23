@@ -23,12 +23,18 @@ class Z2mExpose {
   final String? valueOn;
   final int access;
 
+  /// A numeric expose's range, when the device tells it.
+  final num? valueMin;
+  final num? valueMax;
+
   const Z2mExpose({
     required this.type,
     this.property,
     this.unit,
     this.valueOn,
     this.access = 0,
+    this.valueMin,
+    this.valueMax,
   });
 
   /// True when this property can be written via `<device>/set`.
@@ -56,6 +62,8 @@ class Z2mExpose {
       unit: map['unit'] as String?,
       valueOn: valueOn,
       access: access,
+      valueMin: map['value_min'] is num ? map['value_min'] as num : null,
+      valueMax: map['value_max'] is num ? map['value_max'] as num : null,
     );
   }
 }

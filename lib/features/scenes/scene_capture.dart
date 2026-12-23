@@ -50,6 +50,9 @@ class SceneControl {
   final String onValue;
   final String offValue;
 
+  /// A light's white: kept in mired, as it is sent, and shown in kelvin.
+  bool get isWhite => property == 'color_temp';
+
   @override
   bool operator ==(Object other) =>
       other is SceneControl &&
@@ -66,8 +69,9 @@ class SceneControl {
 
 /// Derives the editable controls for a device from its settable exposes.
 /// Covers → a `position` slider (0–100); lights/switches → a `state` on/off
-/// toggle and a `brightness` slider (0–254). Other settable props are left to
-/// raw capture (not shown as controls) to keep the editor focused.
+/// toggle, a `brightness` slider (0–254) and a white (`color_temp`) slider in
+/// the light's own range. Other settable props are left to raw capture (not
+/// shown as controls) to keep the editor focused.
 List<SceneControl> sceneControlsFor(Z2mDevice device) {
   final out = <SceneControl>[];
   final seen = <String>{};
@@ -87,6 +91,18 @@ List<SceneControl> sceneControlsFor(Z2mDevice device) {
       case 'brightness':
         out.add(const SceneControl(
             property: 'brightness', kind: SceneControlKind.slider, max: 254));
+      case 'color_temp':
+        // The range of a light that tells none, as on the dashboard.
+        final min = (e.valueMin ?? 153).toDouble();
+        final max = (e.valueMax ?? 500).toDouble();
+        if (min > 0 && max > min) {
+          out.add(SceneControl(
+              property: 'color_temp',
+              kind: SceneControlKind.slider,
+              min: min,
+              max: max,
+              unit: 'K'));
+        }
       case 'position':
         out.add(const SceneControl(
             property: 'position',
@@ -100,7 +116,9 @@ List<SceneControl> sceneControlsFor(Z2mDevice device) {
 
 /// Seeds the editor's values for a device from its current [state] (when
 /// known), falling back to sensible defaults. Toggles resolve to on/off
-/// values; sliders to rounded ints.
+/// values; sliders to rounded ints. White is seeded only from a light that is
+/// on and shows white now: a light in a colour, off or unknown has none until
+/// the user sets one, so that a scene never turns it white by itself.
 Map<String, dynamic> initialSceneEdits(
   Z2mDevice device,
   Map<String, dynamic>? state,
@@ -108,6 +126,7 @@ Map<String, dynamic> initialSceneEdits(
   final out = <String, dynamic>{};
   for (final c in sceneControlsFor(device)) {
     final live = state?[c.property];
+    if (c.isWhite && !_showsWhite(state, c)) continue;
     if (c.kind == SceneControlKind.toggle) {
       final isOn = live == null ? true : live.toString() == c.onValue;
       out[c.property] = isOn ? c.onValue : c.offValue;
@@ -120,6 +139,23 @@ Map<String, dynamic> initialSceneEdits(
   }
   return out;
 }
+
+/// A white outside the light's range (some report 0 or 65535) is none.
+bool _showsWhite(Map<String, dynamic>? state, SceneControl c) {
+  final mode = state?['color_mode'], white = state?['color_temp'];
+  return white is num &&
+      white >= c.min &&
+      white <= c.max &&
+      state?['state'] == 'ON' &&
+      (mode == null || mode == 'color_temp');
+}
+
+/// What the editor's values for one device send: a light that the scene turns
+/// off gets no white, which would turn some lights on again.
+Map<String, dynamic> sceneEditsToSend(Map<String, dynamic> edits) => {
+      for (final e in edits.entries)
+        if (e.key != 'color_temp' || edits['state'] != 'OFF') e.key: e.value,
+    };
 
 /// Builds a Zigbee2MQTT `/get` payload that asks the device to report the
 /// current value of every property that is BOTH readable and settable

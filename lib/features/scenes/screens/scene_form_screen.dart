@@ -302,7 +302,9 @@ class _State extends ConsumerState<SceneFormScreen> {
       }
       final live = _parseState(states[d.friendlyName]);
       var seed = initialSceneEdits(d, live);
-      if (seed.isEmpty && live != null) seed = captureSettableState(d, live);
+      if (sceneControlsFor(d).isEmpty && live != null) {
+        seed = captureSettableState(d, live);
+      }
       _edits[d.friendlyName] = seed;
       _addSlot(_SlotKind.device, d.friendlyName);
     });
@@ -338,7 +340,9 @@ class _State extends ConsumerState<SceneFormScreen> {
   SceneAction? _deviceAction(String name) =>
       _deviceOriginal[name] ??
       buildSceneAction(
-          base: _base, friendlyName: name, settableState: _edits[name]!);
+          base: _base,
+          friendlyName: name,
+          settableState: sceneEditsToSend(_edits[name]!));
 
   /// What Save writes (3.8.7): every place in stored order (an untouched
   /// device or tile keeps its original string; kept and pending actions as
@@ -815,8 +819,11 @@ class _State extends ConsumerState<SceneFormScreen> {
     // A changed control saves the rebuilt payload, not the stored one.
     void set(String property, Object value) => setState(() {
           edits[property] = value;
+          // A light shows a colour or a white, never both.
+          if (property == 'color_temp') edits.remove('color');
           _deviceOriginal.remove(name);
         });
+    final wide = controls.any((c) => c.isWhite); // room for "6500 K"
 
     // A control the stored scene doesn't set (or sets to something other
     // than on/off) reads "not set": dimmed, no value, and added only when
@@ -842,37 +849,74 @@ class _State extends ConsumerState<SceneFormScreen> {
           );
           return known ? tile : unset(c, tile);
         }
-        final known = raw is num;
+        // A light that the scene turns off has no white to set.
+        final off = c.isWhite && edits['state'] == 'OFF';
+        final known = raw is num && !off;
         final value =
             (known ? raw.toDouble() : c.min).clamp(c.min, c.max).toDouble();
+        if (c.isWhite) {
+          // Kelvin runs opposite to mired: the warmest has the lowest.
+          final kMin = 1e6 / c.max, kMax = 1e6 / c.min;
+          final kelvin = known ? 1e6 / value : (kMin + kMax) / 2;
+          final row = _sliderRow(
+            c,
+            Slider(
+              min: kMin,
+              max: kMax,
+              value: kelvin.clamp(kMin, kMax),
+              semanticFormatterCallback: (k) => '${k.round()} K',
+              onChanged: off
+                  ? null
+                  : (k) => set(
+                        c.property,
+                        (1e6 / k).round().clamp(c.min.ceil(), c.max.floor()),
+                      ),
+            ),
+            // Kept in this order in a right-to-left line too.
+            known ? '\u2066${kelvin.round()} K\u2069' : '—',
+            wide: wide,
+          );
+          return known ? row : unset(c, row);
+        }
         final text = known ? '${value.round()}${c.unit ?? ''}' : '—';
-        final row = Row(
-          children: [
-            SizedBox(
-              width: 88,
-              child: Text(_controlLabel(c.property),
-                  style: Theme.of(context).textTheme.bodyMedium),
-            ),
-            Expanded(
-              child: Slider(
-                min: c.min,
-                max: c.max,
-                divisions: (c.max - c.min).round(),
-                value: value,
-                label: '${value.round()}${c.unit ?? ''}',
-                onChanged: (v) => set(c.property, v.round()),
-              ),
-            ),
-            SizedBox(
-              width: 44,
-              child: Text(text, textAlign: TextAlign.end),
-            ),
-          ],
+        final row = _sliderRow(
+          c,
+          Slider(
+            min: c.min,
+            max: c.max,
+            divisions: (c.max - c.min).round(),
+            value: value,
+            label: '${value.round()}${c.unit ?? ''}',
+            onChanged: (v) => set(c.property, v.round()),
+          ),
+          text,
+          wide: wide,
         );
         return known ? row : unset(c, row);
       }).toList(),
     );
   }
+
+  Widget _sliderRow(
+    SceneControl c,
+    Widget slider,
+    String text, {
+    required bool wide,
+  }) =>
+      Row(
+        children: [
+          SizedBox(
+            width: 88,
+            child: Text(_controlLabel(c.property),
+                style: Theme.of(context).textTheme.bodyMedium),
+          ),
+          Expanded(child: slider),
+          SizedBox(
+            width: wide ? 60 : 44,
+            child: Text(text, textAlign: TextAlign.end),
+          ),
+        ],
+      );
 
   String _controlLabel(String property) {
     final l10n = context.l10n;
@@ -880,6 +924,7 @@ class _State extends ConsumerState<SceneFormScreen> {
       'state' => l10n.sceneCtrlPower,
       'brightness' => l10n.sceneCtrlBrightness,
       'position' => l10n.sceneCtrlPosition,
+      'color_temp' => l10n.deviceWhite,
       _ => property,
     };
   }
