@@ -1,0 +1,1 @@
+Scenes: you can now set a light's white, from warm to cool, next to its brightness. Open or make a scene, choose the light and move the White slider. A light that is on starts from the white it shows now.
