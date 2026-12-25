@@ -20,7 +20,7 @@ enum DeviceCommand {
       case .stop: return device.stop
       case .toggle:
         // The target value when the state is known, so only a reply holding
-        // it confirms; TOGGLE when it isn't.
+        // it confirms; on when it isn't (`toggle`).
         switch state.on {
         case true?: return device.off
         case false?: return device.on
@@ -67,7 +67,7 @@ enum DeviceCommand {
   /// value; a shutter's state just has to arrive (it reports moving first).
   private static func expected(after command: JSONValue, _ d: WidgetStore.Device) -> (key: String, value: JSONValue)? {
     guard !d.isCover, let p = d.property, let v = command[p] else { return nil }
-    // A toggle value isn't a state; any reply will do.
+    // TOGGLE (a widget saved by an older app) isn't a state; any reply will do.
     if let t = d.toggle?[p], t == v, d.on?[p] != v, d.off?[p] != v { return nil }
     return (p, v)
   }

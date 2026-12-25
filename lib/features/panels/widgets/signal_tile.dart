@@ -172,7 +172,7 @@ class QuickActionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     // A squircle, ink with an amber icon when on and raised with an ink
     // icon otherwise (signal-2.0.md §4). Unknown state still switches: the
-    // command toggles (or turns on) without knowing the current state.
+    // command turns on.
     final roles = SignalColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     final isOn = on == true;

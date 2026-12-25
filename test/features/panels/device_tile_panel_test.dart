@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
+import 'package:zigdash/features/panels/widgets/signal_tile.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
@@ -34,6 +36,12 @@ class _Recorder extends MqttManager {
         );
 
   final sent = <(String, Map<String, Object?>)>[];
+
+  /// When set, taps wait for it, as during a reconnect.
+  Completer<bool>? reconnect;
+
+  @override
+  Future<bool> readyForTap() async => await reconnect?.future ?? true;
 
   @override
   bool get isConnected => true;
@@ -59,7 +67,25 @@ const _bulb = [
   },
 ];
 
-Panel _device(List<Object?> exposes, {String name = 'Living room bulb'}) => Panel(
+/// A wall panel: a shutter and four lights (no TOGGLE, like Tuya's).
+final _shutterPanel = <Object?>[
+  {
+    'type': 'cover',
+    'features': [
+      {'type': 'enum', 'name': 'state', 'property': 'state', 'access': 3, 'values': ['OPEN', 'CLOSE', 'STOP']},
+    ],
+  },
+  for (final ep in ['l1', 'l2', 'l3', 'l4'])
+    {
+      'type': 'switch',
+      'endpoint': ep,
+      'features': [
+        {'type': 'binary', 'name': 'state', 'property': 'state_$ep', 'endpoint': ep, 'access': 3, 'value_on': 'ON', 'value_off': 'OFF'},
+      ],
+    },
+];
+
+Panel _device(List<Object?> exposes, {String name = 'Living room bulb', PanelWidth width = PanelWidth.wide}) => Panel(
       id: 'p1',
       dashboardId: 'd1',
       name: name,
@@ -69,7 +95,7 @@ Panel _device(List<Object?> exposes, {String name = 'Living room bulb'}) => Pane
       topicPrefixOverride: 'zigbee2mqtt/0xc4d7fdbbfeba0000',
       qos: 1,
       retain: false,
-      width: PanelWidth.wide,
+      width: width,
       sortOrder: 0,
       config: DeviceTileConfig(profile: classifyExposes(exposes)).encode(),
       mergeFlags: 0,
@@ -79,7 +105,7 @@ Panel _device(List<Object?> exposes, {String name = 'Living room bulb'}) => Pane
     );
 
 Widget _wrap(Panel panel,
-        {Object? state, _Recorder? mgr, bool animations = true}) =>
+        {Object? state, _Recorder? mgr, bool animations = true, double width = 380}) =>
     ProviderScope(
       overrides: [
         // No gates in these Homes; the cached list is read from prefs.
@@ -111,7 +137,7 @@ Widget _wrap(Panel panel,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SizedBox(
-            width: 380,
+            width: width,
             child: PanelTile(
               connectionId: 'c1',
               dashboardId: 'd1',
@@ -153,7 +179,7 @@ void main() {
     await tester.tap(find.byIcon(Symbols.lightbulb));
     await tester.pumpAndSettle();
     expect(mgr.sent.single.$1, 'zigbee2mqtt/0xc4d7fdbbfeba0000/set');
-    expect(mgr.sent.single.$2, {'state': 'TOGGLE'});
+    expect(mgr.sent.single.$2, {'state': 'OFF'});
   });
 
   testWidgets('before the first report the tile says so and still toggles',
@@ -166,7 +192,7 @@ void main() {
     expect(find.text('Waiting for first report'), findsOneWidget);
     await tester.tap(find.byIcon(Symbols.lightbulb));
     await tester.pumpAndSettle();
-    expect(mgr.sent.single.$2, {'state': 'TOGGLE'});
+    expect(mgr.sent.single.$2, {'state': 'ON'});
   });
 
   testWidgets('a device that ignores its state request reads Not responding',
@@ -316,6 +342,171 @@ void main() {
     await tester.tap(find.byIcon(Symbols.powerSettingsNew).last);
     await tester.pumpAndSettle();
     expect(mgr.sent.single.$2, {'state_l2': 'ON'});
+  });
+
+  testWidgets('a shutter panel shows its four lights on the card',
+      (tester) async {
+    final mgr = _Recorder();
+    await tester.pumpWidget(_wrap(
+      _device(_shutterPanel, name: 'Nisko panel'),
+      state: {'state': 'STOP', 'state_l1': 'ON', 'state_l2': 'OFF'},
+      mgr: mgr,
+    ));
+    await tester.pumpAndSettle();
+
+    final chips = find.byType(QuickActionChip);
+    expect(chips, findsNWidgets(4));
+    for (final n in ['1', '2', '3', '4']) {
+      expect(find.text(n), findsOneWidget);
+    }
+    expect([for (final c in tester.widgetList<QuickActionChip>(chips)) c.on],
+        [true, false, null, null]);
+
+    // Each chip switches its own light; an unknown one goes on. The shutter
+    // still works from the same card.
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(chips.at(i));
+      await tester.pump();
+    }
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump();
+    expect([for (final (_, c) in mgr.sent) c], [
+      {'state_l1': 'OFF'},
+      {'state_l2': 'ON'},
+      {'state_l3': 'ON'},
+      {'state_l4': 'ON'},
+      {'state': 'OPEN'},
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('taps on several lights while reconnecting are all sent',
+      (tester) async {
+    final mgr = _Recorder()..reconnect = Completer<bool>();
+    await tester.pumpWidget(_wrap(
+      _device(_shutterPanel),
+      state: {'state_l1': 'ON'},
+      mgr: mgr,
+    ));
+    await tester.pumpAndSettle();
+    final chips = find.byType(QuickActionChip);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.tap(chips.at(0));
+    await tester.tap(chips.at(1));
+    await tester.tap(chips.at(2));
+    // The same light again, and Stop after Open: one command each.
+    await tester.tap(chips.at(1));
+    await tester.tap(find.byIcon(Icons.stop));
+    await tester.pump();
+    expect(mgr.sent, isEmpty);
+    mgr.reconnect!.complete(true);
+    await tester.pumpAndSettle();
+    expect([for (final (_, c) in mgr.sent) c], [
+      {'state': 'STOP'},
+      {'state_l1': 'OFF'},
+      {'state_l2': 'ON'},
+      {'state_l3': 'ON'},
+    ]);
+  });
+
+  testWidgets('several lights tapped offline say so once', (tester) async {
+    final mgr = _Recorder()..reconnect = Completer<bool>();
+    await tester.pumpWidget(_wrap(_device(_shutterPanel), mgr: mgr));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byType(QuickActionChip).at(i));
+    }
+    mgr.reconnect!.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(mgr.sent, isEmpty);
+  });
+
+  testWidgets('a shutter alone has no light chips', (tester) async {
+    await tester.pumpWidget(_wrap(_device([_shutterPanel.first]),
+        state: {'state': 'OPEN'}));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickActionChip), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+  });
+
+  // Zigbee2MQTT's own TS0601_4gang_7ytnacie: an unnumbered switch for all
+  // of them, and a TOGGLE it lists and refuses.
+  final fourGang = [
+    for (final ep in [null, 'l1', 'l2', 'l3', 'l4'])
+      {
+        'type': 'switch',
+        'endpoint': ?ep,
+        'features': [
+          {'type': 'binary', 'name': 'state', 'property': ep == null ? 'state' : 'state_$ep', 'access': 3, 'value_on': 'ON', 'value_off': 'OFF', 'value_toggle': 'TOGGLE'},
+        ],
+      },
+  ];
+
+  testWidgets('a four-gang panel has every switch on its card, also a narrow one',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    final mgr = _Recorder();
+    // A small tile on a 360 dp phone.
+    await tester.pumpWidget(_wrap(
+      _device(fourGang, name: 'Hall lights', width: PanelWidth.small),
+      state: {'state': 'ON', 'state_l1': 'ON', 'state_l2': 'OFF'},
+      mgr: mgr,
+      width: 159,
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final chips = find.byType(QuickActionChip);
+    expect(chips, findsNWidgets(5));
+    for (final n in ['1', '2', '3', '4']) {
+      expect(find.text(n), findsOneWidget);
+      expect(find.byTooltip('$n · Turn on or off'), findsOneWidget);
+    }
+    expect(find.byTooltip('Turn on or off'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byTooltip('1 · Turn on or off')),
+      isSemantics(tooltip: '1 · Turn on or off', isToggled: true, hasTapAction: true),
+    );
+    for (var i = 1; i < 5; i++) {
+      await tester.tap(chips.at(i));
+      await tester.pump();
+    }
+    expect([for (final (_, c) in mgr.sent) c], [
+      {'state_l1': 'OFF'},
+      {'state_l2': 'ON'},
+      {'state_l3': 'ON'},
+      {'state_l4': 'ON'},
+    ]);
+    semantics.dispose();
+  });
+
+  testWidgets('its sheet numbers the four and not the one for all',
+      (tester) async {
+    await tester.pumpWidget(_wrap(_device(fourGang, name: 'Hall lights'),
+        state: {'state_l1': 'ON'}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hall lights'));
+    await tester.pumpAndSettle();
+    final titles = [
+      for (final t in tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)))
+        (t.title! as Text).data,
+    ];
+    expect(titles, ['Turn on or off', '1', '2', '3', '4']);
+  });
+
+  testWidgets('a shutter panel fits a narrow card', (tester) async {
+    await tester.pumpWidget(_wrap(
+      _device(_shutterPanel, width: PanelWidth.small),
+      state: {'state': 'OPEN', 'state_l1': 'ON'},
+      width: 159,
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(QuickActionChip), findsNWidgets(4));
   });
 
   // 3.8.7 (own-switch-look-387.md §1): written before signal_tile.dart was

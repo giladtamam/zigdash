@@ -249,8 +249,15 @@ class DeviceControls extends ConsumerWidget {
     final theme = Theme.of(context);
     final cls = profile.deviceClass;
 
-    Future<void> send(Map<String, Object?> command) =>
-        sendDeviceCommand(context, ref, connectionId, publishTopic, command);
+    Future<void> send(Map<String, Object?> command, {Object? slot}) =>
+        sendDeviceCommand(
+          context,
+          ref,
+          connectionId,
+          publishTopic,
+          command,
+          slot: slot,
+        );
 
     final children = <Widget>[];
 
@@ -260,12 +267,13 @@ class DeviceControls extends ConsumerWidget {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(
-            switches.length > 1
-                ? _endpointLabel(f.endpoint, i)
-                : l10n.deviceToggle,
+            profile.switchLabel(i) ?? l10n.deviceToggle,
           ),
           value: state.isOn(f) ?? false,
-          onChanged: (_) => send(DeviceCommand.toggle(f, state.isOn(f))),
+          onChanged: (_) => send(
+            DeviceCommand.toggle(f, state.isOn(f)),
+            slot: f.endpoint,
+          ),
         ),
       );
     }
@@ -523,14 +531,6 @@ class DeviceControls extends ConsumerWidget {
       return (color['hue'] as num).toDouble();
     }
     return 0;
-  }
-
-  /// `l1` → "1", `left` → "Left"; falls back to the position.
-  static String _endpointLabel(String? endpoint, int index) {
-    if (endpoint == null || endpoint.isEmpty) return '${index + 1}';
-    final digits = RegExp(r'\d+$').firstMatch(endpoint)?.group(0);
-    if (digits != null) return digits;
-    return endpoint[0].toUpperCase() + endpoint.substring(1);
   }
 
   static String _humanize(String property) => humanizeProperty(property);

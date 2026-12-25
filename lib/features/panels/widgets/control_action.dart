@@ -11,10 +11,10 @@ import '../../gates/gate_guard.dart';
 import '../../gates/gates_providers.dart';
 import '../../scenes/scenes_providers.dart' show homeBaseTopicFrom;
 
-/// The controls (connection, the tile's context) with a tap waiting for
-/// the connection, and the topic and command the latest tap there asked for.
+/// The controls (connection, the tile's context, its slot) with a tap waiting
+/// for the connection, and the topic and command the latest tap there asked for.
 final _waiting =
-    <(String, BuildContext), (String, void Function(MqttManager mgr))>{};
+    <(String, BuildContext, Object?), (String, void Function(MqttManager mgr))>{};
 
 /// Runs a control action with feedback: light haptic + [publish] once the
 /// broker is connected (a tap waits up to 4 s for a reconnect, e.g. after
@@ -22,7 +22,8 @@ final _waiting =
 /// and NO publish (so a silently-dropped tap is visible to the user).
 /// A newer tap on the same control while one waits replaces its command:
 /// only the latest is sent (Open then Stop stops; two TOGGLEs don't cancel
-/// out), and the replaced tap says nothing.
+/// out), and the replaced tap says nothing. A tile with several switches
+/// gives each its own [slot], so tapping light 1 then light 2 sends both.
 ///
 /// [topic] is where [publish] sends. Anything that could switch a gate
 /// (its device by any name, a group with it, the bridge) is refused with
@@ -34,20 +35,22 @@ Future<void> runControlAction(
   WidgetRef ref,
   String connectionId,
   String topic,
-  void Function(MqttManager mgr) publish,
-) async {
+  void Function(MqttManager mgr) publish, {
+  Object? slot,
+}) async {
   // The checks below can outlast the widget (a sheet closed right after a
   // tap): read through the scope's container, which doesn't.
   final container = ProviderScope.containerOf(context, listen: false);
   void refuse(String Function(BuildContext) text) {
     unawaited(HapticFeedback.heavyImpact());
     if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(text(context))));
+    // Several lights tapped offline say it once, not one after the other.
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text(context))));
   }
 
-  final key = (connectionId, context);
+  final key = (connectionId, context, slot);
   if (_waiting.containsKey(key)) {
     _waiting[key] = (topic, publish);
     return;

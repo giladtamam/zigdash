@@ -109,13 +109,13 @@ class DeviceState {
 
 /// `/set` payloads for device tiles, all keyed by the expose's `property`.
 abstract final class DeviceCommand {
-  /// Toggle [f]: `value_toggle` when the device has one, otherwise the
-  /// opposite of [currentlyOn]; unknown state sends on.
-  static Map<String, Object?> toggle(DeviceFeature f, bool? currentlyOn) {
-    final Object value = f.valueToggle ??
-        (currentlyOn == true ? (f.valueOff ?? false) : (f.valueOn ?? true));
-    return {f.property: value};
-  }
+  /// Toggle [f]: the opposite of [currentlyOn]; unknown state sends on.
+  /// Never `value_toggle`: Zigbee2MQTT lists it for its Tuya datapoint
+  /// devices but refuses it, so their switches did nothing.
+  static Map<String, Object?> toggle(DeviceFeature f, bool? currentlyOn) => {
+        f.property:
+            currentlyOn == true ? (f.valueOff ?? false) : (f.valueOn ?? true),
+      };
 
   static Map<String, Object?> brightnessPercent(DeviceFeature f, int percent) {
     final min = f.min ?? 0, max = f.max ?? 254;

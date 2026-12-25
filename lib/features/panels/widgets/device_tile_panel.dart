@@ -50,13 +50,15 @@ Future<void> sendDeviceCommand(
   WidgetRef ref,
   String connectionId,
   String publishTopic,
-  Map<String, Object?> command,
-) => runControlAction(
+  Map<String, Object?> command, {
+  Object? slot,
+}) => runControlAction(
   context,
   ref,
   connectionId,
   publishTopic,
   (mgr) => mgr.publishRaw(publishTopic, json.encode(command)),
+  slot: slot,
 );
 
 /// A whole device on the dashboard. The icon is the quick action (for
@@ -163,6 +165,7 @@ class DeviceTilePanel extends ConsumerWidget {
       connectionId,
       publishTopic,
       DeviceCommand.toggle(f, state.isOn(f)),
+      slot: f.endpoint,
     );
 
     final switches = profile.switches;
@@ -171,6 +174,11 @@ class DeviceTilePanel extends ConsumerWidget {
         cls == DeviceClass.colorLight ||
         cls == DeviceClass.switchPlug ||
         (cls == DeviceClass.generic && switches.isNotEmpty);
+    // More switches than fit beside the icon, or a shutter's lights: a row
+    // of their own, so every one is on the card.
+    final chipRow = cls == DeviceClass.cover
+        ? switches.isNotEmpty
+        : showsSwitches && switches.length > 2;
     final anyOn = switches.any((f) => state.isOn(f) == true);
 
     final silent =
@@ -216,14 +224,14 @@ class DeviceTilePanel extends ConsumerWidget {
         children: [
           Row(
             children: [
-              if (showsSwitches && switches.isNotEmpty)
-                for (final f in switches.take(3))
+              if (showsSwitches && switches.isNotEmpty && !chipRow)
+                for (final (i, f) in switches.indexed)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: QuickActionChip(
                       icon: deviceClassIcon(cls, alarm: state.alarm),
                       on: state.isOn(f),
-                      tooltip: l10n.deviceToggle,
+                      tooltip: _switchTooltip(profile, i, l10n),
                       onPressed: () => toggle(f),
                     ),
                   )
@@ -312,6 +320,8 @@ class DeviceTilePanel extends ConsumerWidget {
           if (cls == DeviceClass.cover)
             _CoverControls(
               state: state,
+              // On amber, the buttons are drawn in ink so they stay visible.
+              color: filled ? fg : null,
               onAction: (a) => sendDeviceCommand(
                 context,
                 ref,
@@ -319,6 +329,13 @@ class DeviceTilePanel extends ConsumerWidget {
                 publishTopic,
                 DeviceCommand.cover(a),
               ),
+            ),
+          if (chipRow)
+            _SwitchChips(
+              profile: profile,
+              state: state,
+              color: fgVariant,
+              onToggle: toggle,
             ),
         ],
       ),
@@ -495,32 +512,50 @@ class _InlineBrightness extends StatelessWidget {
 }
 
 class _CoverControls extends StatelessWidget {
-  const _CoverControls({required this.state, required this.onAction});
+  const _CoverControls({
+    required this.state,
+    required this.onAction,
+    this.color,
+  });
 
   final DeviceState state;
+
+  /// The buttons' ink; null keeps the theme's.
+  final Color? color;
   final ValueChanged<String> onAction;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final pos = state.position;
+    final ink = color;
+    final style = ink == null
+        ? null
+        : IconButton.styleFrom(
+            foregroundColor: ink,
+            side: BorderSide(color: ink),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
-        Row(
+        // Three don't fit side by side on the smallest tile.
+        Wrap(
           children: [
             IconButton.outlined(
+              style: style,
               tooltip: l10n.panelCoverOpen,
               onPressed: () => onAction('OPEN'),
               icon: const Icon(Icons.keyboard_arrow_up),
             ),
             IconButton.outlined(
+              style: style,
               tooltip: l10n.panelCoverStop,
               onPressed: () => onAction('STOP'),
               icon: const Icon(Icons.stop),
             ),
             IconButton.outlined(
+              style: style,
               tooltip: l10n.panelCoverClose,
               onPressed: () => onAction('CLOSE'),
               icon: const Icon(Icons.keyboard_arrow_down),
@@ -534,6 +569,62 @@ class _CoverControls extends StatelessWidget {
             child: LinearProgressIndicator(value: pos / 100),
           ),
       ],
+    );
+  }
+}
+
+/// "2 · Turn on or off", so each of several switches reads as its own.
+String _switchTooltip(DeviceProfile profile, int i, AppLocalizations l10n) =>
+    [?profile.switchLabel(i), l10n.deviceToggle].join(' · ');
+
+/// A device's switches, one chip each with its number under it, wrapping on
+/// a small tile.
+class _SwitchChips extends StatelessWidget {
+  const _SwitchChips({
+    required this.profile,
+    required this.state,
+    required this.color,
+    required this.onToggle,
+  });
+
+  final DeviceProfile profile;
+  final DeviceState state;
+  final Color color;
+  final ValueChanged<DeviceFeature> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final style = Theme.of(
+      context,
+    ).textTheme.labelMedium?.copyWith(color: color);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          for (final (i, f) in profile.switches.indexed)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                QuickActionChip(
+                  icon: deviceClassIcon(
+                    profile.deviceClass == DeviceClass.cover
+                        ? DeviceClass.switchPlug
+                        : profile.deviceClass,
+                  ),
+                  on: state.isOn(f),
+                  tooltip: _switchTooltip(profile, i, l10n),
+                  onPressed: () => onToggle(f),
+                ),
+                // The chip's tooltip already says it.
+                if (profile.switchLabel(i) case final label?)
+                  ExcludeSemantics(child: Text(label, style: style)),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
