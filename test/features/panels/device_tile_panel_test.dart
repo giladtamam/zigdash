@@ -409,6 +409,22 @@ void main() {
     ]);
   });
 
+  testWidgets('several lights tapped offline say so once', (tester) async {
+    final mgr = _Recorder()..reconnect = Completer<bool>();
+    await tester.pumpWidget(_wrap(_device(_shutterPanel), mgr: mgr));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byType(QuickActionChip).at(i));
+    }
+    mgr.reconnect!.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(mgr.sent, isEmpty);
+  });
+
   testWidgets('a shutter alone has no light chips', (tester) async {
     await tester.pumpWidget(_wrap(_device([_shutterPanel.first]),
         state: {'state': 'OPEN'}));

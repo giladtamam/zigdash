@@ -44,9 +44,10 @@ Future<void> runControlAction(
   void refuse(String Function(BuildContext) text) {
     unawaited(HapticFeedback.heavyImpact());
     if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(text(context))));
+    // Several lights tapped offline say it once, not one after the other.
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text(context))));
   }
 
   final key = (connectionId, context, slot);
