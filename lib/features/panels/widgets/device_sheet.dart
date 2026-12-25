@@ -260,10 +260,7 @@ class DeviceControls extends ConsumerWidget {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(
-            // The switch for all of them has no number.
-            switches.length > 1 && profile.gangs.contains(f)
-                ? endpointLabel(f.endpoint, i)
-                : l10n.deviceToggle,
+            profile.switchLabel(i) ?? l10n.deviceToggle,
           ),
           value: state.isOn(f) ?? false,
           onChanged: (_) => send(DeviceCommand.toggle(f, state.isOn(f))),
@@ -527,14 +524,6 @@ class DeviceControls extends ConsumerWidget {
   }
 
   static String _humanize(String property) => humanizeProperty(property);
-}
-
-/// A switch's short label: `l2` → "2", `left` → "Left", none → its place.
-String endpointLabel(String? endpoint, int index) {
-  if (endpoint == null || endpoint.isEmpty) return '${index + 1}';
-  final digits = RegExp(r'\d+$').firstMatch(endpoint)?.group(0);
-  if (digits != null) return digits;
-  return endpoint[0].toUpperCase() + endpoint.substring(1);
 }
 
 /// `device_temperature` → "Device temperature".

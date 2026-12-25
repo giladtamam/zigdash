@@ -171,12 +171,11 @@ class DeviceTilePanel extends ConsumerWidget {
         cls == DeviceClass.colorLight ||
         cls == DeviceClass.switchPlug ||
         (cls == DeviceClass.generic && switches.isNotEmpty);
-    final gangs = profile.gangs;
     // More switches than fit beside the icon, or a shutter's lights: a row
     // of their own, so every one is on the card.
     final chipRow = cls == DeviceClass.cover
-        ? gangs.isNotEmpty
-        : showsSwitches && gangs.length > 3;
+        ? switches.isNotEmpty
+        : showsSwitches && switches.length > 2;
     final anyOn = switches.any((f) => state.isOn(f) == true);
 
     final silent =
@@ -222,8 +221,8 @@ class DeviceTilePanel extends ConsumerWidget {
         children: [
           Row(
             children: [
-              if (showsSwitches && gangs.isNotEmpty && !chipRow)
-                for (final f in gangs)
+              if (showsSwitches && switches.isNotEmpty && !chipRow)
+                for (final f in switches)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: QuickActionChip(
@@ -330,7 +329,7 @@ class DeviceTilePanel extends ConsumerWidget {
             ),
           if (chipRow)
             _SwitchChips(
-              switches: gangs,
+              profile: profile,
               state: state,
               color: fgVariant,
               onToggle: toggle,
@@ -385,7 +384,7 @@ String deviceStateLine(
       }
     case DeviceClass.switchPlug:
     case DeviceClass.generic:
-      final sw = profile.gangs;
+      final sw = profile.switches;
       if (sw.length > 1) {
         final on = sw.where((f) => state.isOn(f) == true).length;
         parts.add(l10n.deviceEndpointsOnOff(on, sw.length - on));
@@ -537,7 +536,8 @@ class _CoverControls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
-        Row(
+        // Three don't fit side by side on the smallest tile.
+        Wrap(
           children: [
             IconButton.outlined(
               style: style,
@@ -574,13 +574,13 @@ class _CoverControls extends StatelessWidget {
 /// a small tile.
 class _SwitchChips extends StatelessWidget {
   const _SwitchChips({
-    required this.switches,
+    required this.profile,
     required this.state,
     required this.color,
     required this.onToggle,
   });
 
-  final List<DeviceFeature> switches;
+  final DeviceProfile profile;
   final DeviceState state;
   final Color color;
   final ValueChanged<DeviceFeature> onToggle;
@@ -597,23 +597,26 @@ class _SwitchChips extends StatelessWidget {
         spacing: 12,
         runSpacing: 8,
         children: [
-          for (final (i, f) in switches.indexed)
+          for (final (i, f) in profile.switches.indexed)
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 QuickActionChip(
-                  icon: deviceClassIcon(DeviceClass.switchPlug),
+                  icon: deviceClassIcon(
+                    profile.deviceClass == DeviceClass.cover
+                        ? DeviceClass.switchPlug
+                        : profile.deviceClass,
+                  ),
                   on: state.isOn(f),
-                  tooltip: switches.length > 1
-                      ? '${endpointLabel(f.endpoint, i)} · ${l10n.deviceToggle}'
-                      : l10n.deviceToggle,
+                  tooltip: [
+                    ?profile.switchLabel(i),
+                    l10n.deviceToggle,
+                  ].join(' · '),
                   onPressed: () => onToggle(f),
                 ),
                 // The chip's tooltip already says it.
-                if (switches.length > 1)
-                  ExcludeSemantics(
-                    child: Text(endpointLabel(f.endpoint, i), style: style),
-                  ),
+                if (profile.switchLabel(i) case final label?)
+                  ExcludeSemantics(child: Text(label, style: style)),
               ],
             ),
         ],

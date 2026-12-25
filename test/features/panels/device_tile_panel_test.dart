@@ -98,7 +98,7 @@ Panel _device(List<Object?> exposes, {String name = 'Living room bulb', PanelWid
     );
 
 Widget _wrap(Panel panel,
-        {Object? state, _Recorder? mgr, bool animations = true}) =>
+        {Object? state, _Recorder? mgr, bool animations = true, double width = 380}) =>
     ProviderScope(
       overrides: [
         // No gates in these Homes; the cached list is read from prefs.
@@ -130,7 +130,7 @@ Widget _wrap(Panel panel,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SizedBox(
-            width: 380,
+            width: width,
             child: PanelTile(
               connectionId: 'c1',
               dashboardId: 'd1',
@@ -185,7 +185,7 @@ void main() {
     expect(find.text('Waiting for first report'), findsOneWidget);
     await tester.tap(find.byIcon(Symbols.lightbulb));
     await tester.pumpAndSettle();
-    expect(mgr.sent.single.$2, {'state': 'TOGGLE'});
+    expect(mgr.sent.single.$2, {'state': 'ON'});
   });
 
   testWidgets('a device that ignores its state request reads Not responding',
@@ -381,30 +381,45 @@ void main() {
     expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
   });
 
-  testWidgets('a four-gang panel shows all four, not its "all" switch',
+  // Zigbee2MQTT's own TS0601_4gang_7ytnacie: an unnumbered switch for all
+  // of them, and a TOGGLE it lists and refuses.
+  final fourGang = [
+    for (final ep in [null, 'l1', 'l2', 'l3', 'l4'])
+      {
+        'type': 'switch',
+        'endpoint': ?ep,
+        'features': [
+          {'type': 'binary', 'name': 'state', 'property': ep == null ? 'state' : 'state_$ep', 'access': 3, 'value_on': 'ON', 'value_off': 'OFF', 'value_toggle': 'TOGGLE'},
+        ],
+      },
+  ];
+
+  testWidgets('a four-gang panel has every switch on its card, also a narrow one',
       (tester) async {
-    // Zigbee2MQTT's own TS0601_4gang_7ytnacie: it lists TOGGLE, refuses it,
-    // and can't be read.
-    Map<String, Object?> sw(String? ep) => {
-          'type': 'switch',
-          'endpoint': ?ep,
-          'features': [
-            {'type': 'binary', 'name': 'state', 'property': ep == null ? 'state' : 'state_$ep', 'access': 3, 'value_on': 'ON', 'value_off': 'OFF', 'value_toggle': 'TOGGLE'},
-          ],
-        };
+    final semantics = tester.ensureSemantics();
     final mgr = _Recorder();
+    // A small tile on a 360 dp phone.
     await tester.pumpWidget(_wrap(
-      _device([for (final ep in [null, 'l1', 'l2', 'l3', 'l4']) sw(ep)],
-          name: 'Hall lights', width: PanelWidth.small),
+      _device(fourGang, name: 'Hall lights', width: PanelWidth.small),
       state: {'state': 'ON', 'state_l1': 'ON', 'state_l2': 'OFF'},
       mgr: mgr,
+      width: 159,
     ));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     final chips = find.byType(QuickActionChip);
-    expect(chips, findsNWidgets(4));
-    expect(_text('1 on · 3 off'), findsOneWidget);
-    for (var i = 0; i < 4; i++) {
+    expect(chips, findsNWidgets(5));
+    for (final n in ['1', '2', '3', '4']) {
+      expect(find.text(n), findsOneWidget);
+      expect(find.byTooltip('$n · Turn on or off'), findsOneWidget);
+    }
+    expect(find.byTooltip('Turn on or off'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.byTooltip('1 · Turn on or off')),
+      isSemantics(tooltip: '1 · Turn on or off', isToggled: true, hasTapAction: true),
+    );
+    for (var i = 1; i < 5; i++) {
       await tester.tap(chips.at(i));
       await tester.pump();
     }
@@ -414,7 +429,32 @@ void main() {
       {'state_l3': 'ON'},
       {'state_l4': 'ON'},
     ]);
+    semantics.dispose();
+  });
+
+  testWidgets('its sheet numbers the four and not the one for all',
+      (tester) async {
+    await tester.pumpWidget(_wrap(_device(fourGang, name: 'Hall lights'),
+        state: {'state_l1': 'ON'}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hall lights'));
+    await tester.pumpAndSettle();
+    final titles = [
+      for (final t in tester.widgetList<SwitchListTile>(find.byType(SwitchListTile)))
+        (t.title! as Text).data,
+    ];
+    expect(titles, ['Turn on or off', '1', '2', '3', '4']);
+  });
+
+  testWidgets('a shutter panel fits a narrow card', (tester) async {
+    await tester.pumpWidget(_wrap(
+      _device(_shutterPanel, width: PanelWidth.small),
+      state: {'state': 'OPEN', 'state_l1': 'ON'},
+      width: 159,
+    ));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.byType(QuickActionChip), findsNWidgets(4));
   });
 
   // 3.8.7 (own-switch-look-387.md §1): written before signal_tile.dart was

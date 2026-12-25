@@ -141,11 +141,18 @@ class DeviceProfile {
             f,
       ];
 
-  /// [switches] one by one: without the "all of them" switch some wall
-  /// panels list beside their own (it has no endpoint; theirs do).
-  List<DeviceFeature> get gangs {
-    final own = [for (final f in switches) if (f.endpoint != null) f];
-    return own.isEmpty ? switches : own;
+  /// The number or name of the [i]th of [switches], or null when it has
+  /// none: a device's only switch, or one without an endpoint beside others
+  /// that have theirs (a wall panel's "all switches").
+  String? switchLabel(int i) {
+    final all = switches;
+    final endpoint = all[i].endpoint ?? '';
+    if (all.length < 2) return null;
+    if (endpoint.isEmpty) {
+      return all.every((f) => (f.endpoint ?? '').isEmpty) ? '${i + 1}' : null;
+    }
+    return RegExp(r'\d+$').firstMatch(endpoint)?.group(0) ??
+        endpoint[0].toUpperCase() + endpoint.substring(1);
   }
 
   /// The light's brightness feature, if it can be set.

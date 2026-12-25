@@ -82,7 +82,7 @@ void main() {
     expect(d['pub'], 'zigbee2mqtt/Lamp/set');
     expect(d['on'], {'state': 'ON'});
     expect(d['off'], {'state': 'OFF'});
-    expect(d['toggle'], {'state': 'TOGGLE'});
+    expect(d['toggle'], {'state': 'ON'});
     expect(d['onValue'], 'ON');
     // Swift decodes it back as plain JSON.
     expect(jsonDecode(jsonEncode(d)), isA<Map<String, Object?>>());

@@ -116,9 +116,9 @@ class ShortcutCommander {
   final DateTime Function() _now;
 
   /// The command a tap sends: covers open or close, everything else switches
-  /// its first switch. With the state known it sends the target value (ON or
-  /// OFF), never TOGGLE, so only a reply holding that value confirms the
-  /// tap; TOGGLE is left for a device whose state is unknown.
+  /// its first switch, on when its state is unknown. It sends the target
+  /// value (ON or OFF), never TOGGLE, so only a reply holding that value
+  /// confirms the tap.
   static Map<String, Object?> commandFor(ShortcutDevice d, String? lastPayload) {
     final state = DeviceState(d.profile, decodeDeviceState(lastPayload));
     if (d.profile.deviceClass == DeviceClass.cover) {
@@ -128,9 +128,7 @@ class ShortcutCommander {
       return DeviceCommand.cover(open ? 'CLOSE' : 'OPEN');
     }
     final f = d.profile.switches.first;
-    final on = state.isOn(f);
-    if (on == null) return DeviceCommand.toggle(f, null);
-    return {f.property: on ? (f.valueOff ?? false) : (f.valueOn ?? true)};
+    return DeviceCommand.toggle(f, state.isOn(f));
   }
 
   /// Device Controls' on or off: the switch's own value (a shutter opens or
