@@ -1,1 +1,2 @@
 Wall panels: every light now has its own button on the device card, also next to shutter buttons, so one tap switches it. Some Tuya switches that did nothing when tapped now work. If you tap several lights while the app reconnects, all of them are sent.
+A timed automation whose time you change now runs at the new time the same day.
