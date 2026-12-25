@@ -249,8 +249,15 @@ class DeviceControls extends ConsumerWidget {
     final theme = Theme.of(context);
     final cls = profile.deviceClass;
 
-    Future<void> send(Map<String, Object?> command) =>
-        sendDeviceCommand(context, ref, connectionId, publishTopic, command);
+    Future<void> send(Map<String, Object?> command, {Object? slot}) =>
+        sendDeviceCommand(
+          context,
+          ref,
+          connectionId,
+          publishTopic,
+          command,
+          slot: slot,
+        );
 
     final children = <Widget>[];
 
@@ -263,7 +270,10 @@ class DeviceControls extends ConsumerWidget {
             profile.switchLabel(i) ?? l10n.deviceToggle,
           ),
           value: state.isOn(f) ?? false,
-          onChanged: (_) => send(DeviceCommand.toggle(f, state.isOn(f))),
+          onChanged: (_) => send(
+            DeviceCommand.toggle(f, state.isOn(f)),
+            slot: f.endpoint,
+          ),
         ),
       );
     }

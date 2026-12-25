@@ -50,13 +50,15 @@ Future<void> sendDeviceCommand(
   WidgetRef ref,
   String connectionId,
   String publishTopic,
-  Map<String, Object?> command,
-) => runControlAction(
+  Map<String, Object?> command, {
+  Object? slot,
+}) => runControlAction(
   context,
   ref,
   connectionId,
   publishTopic,
   (mgr) => mgr.publishRaw(publishTopic, json.encode(command)),
+  slot: slot,
 );
 
 /// A whole device on the dashboard. The icon is the quick action (for
@@ -163,6 +165,7 @@ class DeviceTilePanel extends ConsumerWidget {
       connectionId,
       publishTopic,
       DeviceCommand.toggle(f, state.isOn(f)),
+      slot: f.endpoint,
     );
 
     final switches = profile.switches;
@@ -222,13 +225,13 @@ class DeviceTilePanel extends ConsumerWidget {
           Row(
             children: [
               if (showsSwitches && switches.isNotEmpty && !chipRow)
-                for (final f in switches)
+                for (final (i, f) in switches.indexed)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: QuickActionChip(
                       icon: deviceClassIcon(cls, alarm: state.alarm),
                       on: state.isOn(f),
-                      tooltip: l10n.deviceToggle,
+                      tooltip: _switchTooltip(profile, i, l10n),
                       onPressed: () => toggle(f),
                     ),
                   )
@@ -570,6 +573,10 @@ class _CoverControls extends StatelessWidget {
   }
 }
 
+/// "2 · Turn on or off", so each of several switches reads as its own.
+String _switchTooltip(DeviceProfile profile, int i, AppLocalizations l10n) =>
+    [?profile.switchLabel(i), l10n.deviceToggle].join(' · ');
+
 /// A device's switches, one chip each with its number under it, wrapping on
 /// a small tile.
 class _SwitchChips extends StatelessWidget {
@@ -608,10 +615,7 @@ class _SwitchChips extends StatelessWidget {
                         : profile.deviceClass,
                   ),
                   on: state.isOn(f),
-                  tooltip: [
-                    ?profile.switchLabel(i),
-                    l10n.deviceToggle,
-                  ].join(' · '),
+                  tooltip: _switchTooltip(profile, i, l10n),
                   onPressed: () => onToggle(f),
                 ),
                 // The chip's tooltip already says it.

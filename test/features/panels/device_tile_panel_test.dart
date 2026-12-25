@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,12 @@ class _Recorder extends MqttManager {
         );
 
   final sent = <(String, Map<String, Object?>)>[];
+
+  /// When set, taps wait for it, as during a reconnect.
+  Completer<bool>? reconnect;
+
+  @override
+  Future<bool> readyForTap() async => await reconnect?.future ?? true;
 
   @override
   bool get isConnected => true;
@@ -371,6 +378,35 @@ void main() {
       {'state': 'OPEN'},
     ]);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('taps on several lights while reconnecting are all sent',
+      (tester) async {
+    final mgr = _Recorder()..reconnect = Completer<bool>();
+    await tester.pumpWidget(_wrap(
+      _device(_shutterPanel),
+      state: {'state_l1': 'ON'},
+      mgr: mgr,
+    ));
+    await tester.pumpAndSettle();
+    final chips = find.byType(QuickActionChip);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.tap(chips.at(0));
+    await tester.tap(chips.at(1));
+    await tester.tap(chips.at(2));
+    // The same light again, and Stop after Open: one command each.
+    await tester.tap(chips.at(1));
+    await tester.tap(find.byIcon(Icons.stop));
+    await tester.pump();
+    expect(mgr.sent, isEmpty);
+    mgr.reconnect!.complete(true);
+    await tester.pumpAndSettle();
+    expect([for (final (_, c) in mgr.sent) c], [
+      {'state': 'STOP'},
+      {'state_l1': 'OFF'},
+      {'state_l2': 'ON'},
+      {'state_l3': 'ON'},
+    ]);
   });
 
   testWidgets('a shutter alone has no light chips', (tester) async {
