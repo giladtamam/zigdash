@@ -208,6 +208,105 @@ test('a clock-time trigger fires once on its minute, on its days only', async ()
   await z.engine.stop();
 });
 
+test('a time rule moved to a later time today runs again at the new time', async () => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  z.meta({ timezone: 'Asia/Jerusalem' });
+  z.rule('m', { trigger: { type: 'time', at: '08:30' }, action: lightOn });
+  z.engine.clock = () => new Date('2026-10-22T05:30:05Z'); // 08:30 in Jerusalem
+  z.engine.onTick();
+  assert.equal(z.injected.length, 1);
+  z.engine.clock = () => new Date('2026-10-22T05:35:00Z');
+  z.rule('m', { trigger: { type: 'time', at: '08:45' }, action: lightOn });
+  z.engine.clock = () => new Date('2026-10-22T05:45:05Z');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 2, 'the new time runs the same day');
+  z.engine.clock = () => new Date('2026-10-22T05:45:25Z');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 2, 'and only once');
+  await z.engine.stop();
+});
+
+test('a time rule handed over again or renamed in its minute does not run twice', async () => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  z.meta({ timezone: 'Asia/Jerusalem' });
+  z.rule('m', { name: 'Tree', trigger: { type: 'time', at: '08:30' }, action: lightOn });
+  z.engine.clock = () => new Date('2026-10-22T05:30:05Z');
+  z.engine.onTick();
+  z.rule('m', { name: 'Tree', trigger: { type: 'time', at: '08:30' }, action: lightOn }); // a reconnect
+  z.rule('m', { name: 'Christmas tree', trigger: { type: 'time', at: '08:30', days: [1, 2, 3, 4, 5, 6, 7] }, action: lightOn });
+  z.engine.clock = () => new Date('2026-10-22T05:30:35Z');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 1);
+  await z.engine.stop();
+});
+
+test('a time rule deleted and made again, or moved away and back, keeps to once per time', async () => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  z.meta({ timezone: 'Asia/Jerusalem' });
+  const at = (hhmm) => ({ trigger: { type: 'time', at: hhmm }, action: lightOn });
+  z.rule('m', at('08:30'));
+  z.engine.clock = () => new Date('2026-10-22T05:30:05Z'); // 08:30 in Jerusalem
+  z.engine.onTick();
+  assert.equal(z.injected.length, 1);
+  // moved away and back inside the same minute: not a second run
+  z.rule('m', at('08:45'));
+  z.rule('m', at('08:30'));
+  z.engine.clock = () => new Date('2026-10-22T05:30:35Z');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 1);
+  // deleted, then made again with a new time: runs at the new time today
+  z.rule('m', null);
+  z.rule('m', at('08:45'));
+  z.engine.clock = () => new Date('2026-10-22T05:45:05Z');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 2);
+  // the next day it runs again at the same time
+  z.engine.clock = () => new Date('2026-10-23T05:45:05Z');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 3);
+  await z.engine.stop();
+});
+
+test('a local minute that comes twice (clocks go back) runs a time rule once', async () => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  z.meta({ timezone: 'America/New_York' });
+  z.rule('m', { trigger: { type: 'time', at: '01:30' }, action: lightOn });
+  z.engine.clock = () => new Date('2026-11-01T05:30:05Z'); // 01:30 EDT
+  z.engine.onTick();
+  z.engine.clock = () => new Date('2026-11-01T06:30:05Z'); // 01:30 EST, an hour later
+  z.engine.onTick();
+  assert.equal(z.injected.length, 1);
+  await z.engine.stop();
+});
+
+test('a sunset rule given a later offset after it ran runs again at the new time', async () => {
+  const z = fakeZ2m();
+  await z.engine.start();
+  const meta = { timezone: 'Asia/Jerusalem', lat: 32.08, lon: 34.78 };
+  z.meta(meta);
+  const { triggerTime, localParts } = Engine.helpers;
+  const noon = new Date('2026-10-22T09:00:00Z');
+  const parts = localParts(noon, meta.timezone);
+  const utcOf = (hhmm, s) => new Date(`2026-10-22T${hhmm}:${s}+03:00`);
+  const sunset = { type: 'time', sun: 'sunset', offset: 0 };
+  const later = { type: 'time', sun: 'sunset', offset: 15 };
+  z.rule('m', { trigger: sunset, action: lightOn });
+  z.engine.clock = () => utcOf(triggerTime(sunset, parts, meta), '05');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 1);
+  z.rule('m', { trigger: later, action: lightOn });
+  z.engine.clock = () => utcOf(triggerTime(later, parts, meta), '05');
+  z.engine.onTick();
+  z.engine.clock = () => utcOf(triggerTime(later, parts, meta), '25');
+  z.engine.onTick();
+  assert.equal(z.injected.length, 2);
+  await z.engine.stop();
+});
+
 test('turn off again after N minutes', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const z = fakeZ2m();
