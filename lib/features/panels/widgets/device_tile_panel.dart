@@ -171,6 +171,12 @@ class DeviceTilePanel extends ConsumerWidget {
         cls == DeviceClass.colorLight ||
         cls == DeviceClass.switchPlug ||
         (cls == DeviceClass.generic && switches.isNotEmpty);
+    final gangs = profile.gangs;
+    // More switches than fit beside the icon, or a shutter's lights: a row
+    // of their own, so every one is on the card.
+    final chipRow = cls == DeviceClass.cover
+        ? gangs.isNotEmpty
+        : showsSwitches && gangs.length > 3;
     final anyOn = switches.any((f) => state.isOn(f) == true);
 
     final silent =
@@ -216,8 +222,8 @@ class DeviceTilePanel extends ConsumerWidget {
         children: [
           Row(
             children: [
-              if (showsSwitches && switches.isNotEmpty)
-                for (final f in switches.take(3))
+              if (showsSwitches && gangs.isNotEmpty && !chipRow)
+                for (final f in gangs)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: QuickActionChip(
@@ -312,6 +318,8 @@ class DeviceTilePanel extends ConsumerWidget {
           if (cls == DeviceClass.cover)
             _CoverControls(
               state: state,
+              // On amber, the buttons are drawn in ink so they stay visible.
+              color: filled ? fg : null,
               onAction: (a) => sendDeviceCommand(
                 context,
                 ref,
@@ -319,6 +327,13 @@ class DeviceTilePanel extends ConsumerWidget {
                 publishTopic,
                 DeviceCommand.cover(a),
               ),
+            ),
+          if (chipRow)
+            _SwitchChips(
+              switches: gangs,
+              state: state,
+              color: fgVariant,
+              onToggle: toggle,
             ),
         ],
       ),
@@ -370,7 +385,7 @@ String deviceStateLine(
       }
     case DeviceClass.switchPlug:
     case DeviceClass.generic:
-      final sw = profile.switches;
+      final sw = profile.gangs;
       if (sw.length > 1) {
         final on = sw.where((f) => state.isOn(f) == true).length;
         parts.add(l10n.deviceEndpointsOnOff(on, sw.length - on));
@@ -495,15 +510,29 @@ class _InlineBrightness extends StatelessWidget {
 }
 
 class _CoverControls extends StatelessWidget {
-  const _CoverControls({required this.state, required this.onAction});
+  const _CoverControls({
+    required this.state,
+    required this.onAction,
+    this.color,
+  });
 
   final DeviceState state;
+
+  /// The buttons' ink; null keeps the theme's.
+  final Color? color;
   final ValueChanged<String> onAction;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final pos = state.position;
+    final ink = color;
+    final style = ink == null
+        ? null
+        : IconButton.styleFrom(
+            foregroundColor: ink,
+            side: BorderSide(color: ink),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -511,16 +540,19 @@ class _CoverControls extends StatelessWidget {
         Row(
           children: [
             IconButton.outlined(
+              style: style,
               tooltip: l10n.panelCoverOpen,
               onPressed: () => onAction('OPEN'),
               icon: const Icon(Icons.keyboard_arrow_up),
             ),
             IconButton.outlined(
+              style: style,
               tooltip: l10n.panelCoverStop,
               onPressed: () => onAction('STOP'),
               icon: const Icon(Icons.stop),
             ),
             IconButton.outlined(
+              style: style,
               tooltip: l10n.panelCoverClose,
               onPressed: () => onAction('CLOSE'),
               icon: const Icon(Icons.keyboard_arrow_down),
@@ -534,6 +566,58 @@ class _CoverControls extends StatelessWidget {
             child: LinearProgressIndicator(value: pos / 100),
           ),
       ],
+    );
+  }
+}
+
+/// A device's switches, one chip each with its number under it, wrapping on
+/// a small tile.
+class _SwitchChips extends StatelessWidget {
+  const _SwitchChips({
+    required this.switches,
+    required this.state,
+    required this.color,
+    required this.onToggle,
+  });
+
+  final List<DeviceFeature> switches;
+  final DeviceState state;
+  final Color color;
+  final ValueChanged<DeviceFeature> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final style = Theme.of(
+      context,
+    ).textTheme.labelMedium?.copyWith(color: color);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          for (final (i, f) in switches.indexed)
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                QuickActionChip(
+                  icon: deviceClassIcon(DeviceClass.switchPlug),
+                  on: state.isOn(f),
+                  tooltip: switches.length > 1
+                      ? '${endpointLabel(f.endpoint, i)} · ${l10n.deviceToggle}'
+                      : l10n.deviceToggle,
+                  onPressed: () => onToggle(f),
+                ),
+                // The chip's tooltip already says it.
+                if (switches.length > 1)
+                  ExcludeSemantics(
+                    child: Text(endpointLabel(f.endpoint, i), style: style),
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }

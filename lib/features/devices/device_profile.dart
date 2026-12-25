@@ -141,6 +141,13 @@ class DeviceProfile {
             f,
       ];
 
+  /// [switches] one by one: without the "all of them" switch some wall
+  /// panels list beside their own (it has no endpoint; theirs do).
+  List<DeviceFeature> get gangs {
+    final own = [for (final f in switches) if (f.endpoint != null) f];
+    return own.isEmpty ? switches : own;
+  }
+
   /// The light's brightness feature, if it can be set.
   DeviceFeature? get brightness => _settable('brightness', 'light');
   DeviceFeature? get colorTemp => _settable('color_temp', 'light');

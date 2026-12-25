@@ -109,11 +109,16 @@ class DeviceState {
 
 /// `/set` payloads for device tiles, all keyed by the expose's `property`.
 abstract final class DeviceCommand {
-  /// Toggle [f]: `value_toggle` when the device has one, otherwise the
-  /// opposite of [currentlyOn]; unknown state sends on.
+  /// Toggle [f]: the opposite of [currentlyOn]. Zigbee2MQTT's Tuya
+  /// datapoint devices list `value_toggle` but refuse it, so it is sent only
+  /// when the state is unknown, and only to a switch that can be read
+  /// (theirs can't): the device then knows best. Otherwise unknown sends on.
   static Map<String, Object?> toggle(DeviceFeature f, bool? currentlyOn) {
-    final Object value = f.valueToggle ??
-        (currentlyOn == true ? (f.valueOff ?? false) : (f.valueOn ?? true));
+    final Object value = switch (currentlyOn) {
+      true => f.valueOff ?? false,
+      false => f.valueOn ?? true,
+      null => (f.gettable ? f.valueToggle : null) ?? f.valueOn ?? true,
+    };
     return {f.property: value};
   }
 

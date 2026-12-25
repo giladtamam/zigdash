@@ -260,8 +260,9 @@ class DeviceControls extends ConsumerWidget {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(
-            switches.length > 1
-                ? _endpointLabel(f.endpoint, i)
+            // The switch for all of them has no number.
+            switches.length > 1 && profile.gangs.contains(f)
+                ? endpointLabel(f.endpoint, i)
                 : l10n.deviceToggle,
           ),
           value: state.isOn(f) ?? false,
@@ -525,15 +526,15 @@ class DeviceControls extends ConsumerWidget {
     return 0;
   }
 
-  /// `l1` → "1", `left` → "Left"; falls back to the position.
-  static String _endpointLabel(String? endpoint, int index) {
-    if (endpoint == null || endpoint.isEmpty) return '${index + 1}';
-    final digits = RegExp(r'\d+$').firstMatch(endpoint)?.group(0);
-    if (digits != null) return digits;
-    return endpoint[0].toUpperCase() + endpoint.substring(1);
-  }
-
   static String _humanize(String property) => humanizeProperty(property);
+}
+
+/// A switch's short label: `l2` → "2", `left` → "Left", none → its place.
+String endpointLabel(String? endpoint, int index) {
+  if (endpoint == null || endpoint.isEmpty) return '${index + 1}';
+  final digits = RegExp(r'\d+$').firstMatch(endpoint)?.group(0);
+  if (digits != null) return digits;
+  return endpoint[0].toUpperCase() + endpoint.substring(1);
 }
 
 /// `device_temperature` → "Device temperature".

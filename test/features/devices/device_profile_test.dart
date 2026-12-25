@@ -118,7 +118,16 @@ void main() {
       expect(p.deviceClass, DeviceClass.switchPlug);
       expect(p.switches.map((f) => (f.property, f.endpoint)),
           [('state_l1', 'l1'), ('state_l2', 'l2')]);
-      expect(DeviceCommand.toggle(p.switches[1], true), {'state_l2': 'TOGGLE'});
+      // What the tile shows decides; TOGGLE only when nothing is known.
+      expect(DeviceCommand.toggle(p.switches[1], true), {'state_l2': 'OFF'});
+      expect(DeviceCommand.toggle(p.switches[1], false), {'state_l2': 'ON'});
+      expect(DeviceCommand.toggle(p.switches[1], null), {'state_l2': 'TOGGLE'});
+      // One that can't be read (Tuya datapoints) refuses TOGGLE.
+      final tuya = DeviceFeature.fromJson({
+        'type': 'binary', 'name': 'state', 'property': 'state_l2',
+        'access': 3, 'value_on': 'ON', 'value_off': 'OFF', 'value_toggle': 'TOGGLE',
+      }, parent: 'switch', endpoint: 'l2')!;
+      expect(DeviceCommand.toggle(tuya, null), {'state_l2': 'ON'});
     });
 
     test('a plug with power stays a switch and offers power as a reading', () {

@@ -19,6 +19,7 @@ import 'package:zigdash/features/devices/device_profile.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
+import 'package:zigdash/features/panels/widgets/signal_tile.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/broker_config.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
@@ -59,7 +60,25 @@ const _bulb = [
   },
 ];
 
-Panel _device(List<Object?> exposes, {String name = 'Living room bulb'}) => Panel(
+/// A wall panel: a shutter and four lights (no TOGGLE, like Tuya's).
+final _shutterPanel = <Object?>[
+  {
+    'type': 'cover',
+    'features': [
+      {'type': 'enum', 'name': 'state', 'property': 'state', 'access': 3, 'values': ['OPEN', 'CLOSE', 'STOP']},
+    ],
+  },
+  for (final ep in ['l1', 'l2', 'l3', 'l4'])
+    {
+      'type': 'switch',
+      'endpoint': ep,
+      'features': [
+        {'type': 'binary', 'name': 'state', 'property': 'state_$ep', 'endpoint': ep, 'access': 3, 'value_on': 'ON', 'value_off': 'OFF'},
+      ],
+    },
+];
+
+Panel _device(List<Object?> exposes, {String name = 'Living room bulb', PanelWidth width = PanelWidth.wide}) => Panel(
       id: 'p1',
       dashboardId: 'd1',
       name: name,
@@ -69,7 +88,7 @@ Panel _device(List<Object?> exposes, {String name = 'Living room bulb'}) => Pane
       topicPrefixOverride: 'zigbee2mqtt/0xc4d7fdbbfeba0000',
       qos: 1,
       retain: false,
-      width: PanelWidth.wide,
+      width: width,
       sortOrder: 0,
       config: DeviceTileConfig(profile: classifyExposes(exposes)).encode(),
       mergeFlags: 0,
@@ -153,7 +172,7 @@ void main() {
     await tester.tap(find.byIcon(Symbols.lightbulb));
     await tester.pumpAndSettle();
     expect(mgr.sent.single.$1, 'zigbee2mqtt/0xc4d7fdbbfeba0000/set');
-    expect(mgr.sent.single.$2, {'state': 'TOGGLE'});
+    expect(mgr.sent.single.$2, {'state': 'OFF'});
   });
 
   testWidgets('before the first report the tile says so and still toggles',
@@ -316,6 +335,86 @@ void main() {
     await tester.tap(find.byIcon(Symbols.powerSettingsNew).last);
     await tester.pumpAndSettle();
     expect(mgr.sent.single.$2, {'state_l2': 'ON'});
+  });
+
+  testWidgets('a shutter panel shows its four lights on the card',
+      (tester) async {
+    final mgr = _Recorder();
+    await tester.pumpWidget(_wrap(
+      _device(_shutterPanel, name: 'Nisko panel'),
+      state: {'state': 'STOP', 'state_l1': 'ON', 'state_l2': 'OFF'},
+      mgr: mgr,
+    ));
+    await tester.pumpAndSettle();
+
+    final chips = find.byType(QuickActionChip);
+    expect(chips, findsNWidgets(4));
+    for (final n in ['1', '2', '3', '4']) {
+      expect(find.text(n), findsOneWidget);
+    }
+    expect([for (final c in tester.widgetList<QuickActionChip>(chips)) c.on],
+        [true, false, null, null]);
+
+    // Each chip switches its own light; an unknown one goes on. The shutter
+    // still works from the same card.
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(chips.at(i));
+      await tester.pump();
+    }
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+    await tester.pump();
+    expect([for (final (_, c) in mgr.sent) c], [
+      {'state_l1': 'OFF'},
+      {'state_l2': 'ON'},
+      {'state_l3': 'ON'},
+      {'state_l4': 'ON'},
+      {'state': 'OPEN'},
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a shutter alone has no light chips', (tester) async {
+    await tester.pumpWidget(_wrap(_device([_shutterPanel.first]),
+        state: {'state': 'OPEN'}));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickActionChip), findsNothing);
+    expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+  });
+
+  testWidgets('a four-gang panel shows all four, not its "all" switch',
+      (tester) async {
+    // Zigbee2MQTT's own TS0601_4gang_7ytnacie: it lists TOGGLE, refuses it,
+    // and can't be read.
+    Map<String, Object?> sw(String? ep) => {
+          'type': 'switch',
+          'endpoint': ?ep,
+          'features': [
+            {'type': 'binary', 'name': 'state', 'property': ep == null ? 'state' : 'state_$ep', 'access': 3, 'value_on': 'ON', 'value_off': 'OFF', 'value_toggle': 'TOGGLE'},
+          ],
+        };
+    final mgr = _Recorder();
+    await tester.pumpWidget(_wrap(
+      _device([for (final ep in [null, 'l1', 'l2', 'l3', 'l4']) sw(ep)],
+          name: 'Hall lights', width: PanelWidth.small),
+      state: {'state': 'ON', 'state_l1': 'ON', 'state_l2': 'OFF'},
+      mgr: mgr,
+    ));
+    await tester.pumpAndSettle();
+
+    final chips = find.byType(QuickActionChip);
+    expect(chips, findsNWidgets(4));
+    expect(_text('1 on · 3 off'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(chips.at(i));
+      await tester.pump();
+    }
+    expect([for (final (_, c) in mgr.sent) c], [
+      {'state_l1': 'OFF'},
+      {'state_l2': 'ON'},
+      {'state_l3': 'ON'},
+      {'state_l4': 'ON'},
+    ]);
+    expect(tester.takeException(), isNull);
   });
 
   // 3.8.7 (own-switch-look-387.md §1): written before signal_tile.dart was
