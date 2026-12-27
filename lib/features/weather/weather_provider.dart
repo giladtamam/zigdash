@@ -131,7 +131,22 @@ class _WeatherRun {
 
 final _weatherRunProvider = Provider<_WeatherRun>((ref) => _WeatherRun());
 
-/// Whether the app is in use: fetches happen only then.
+/// The resume observer, counted in [debugWeatherObservers] for as long as
+/// it is registered.
+class _Observer {
+  _Observer(void Function() onResume) : _life = AppLifecycleListener(onResume: onResume) {
+    _observers++;
+  }
+  final AppLifecycleListener _life;
+
+  void dispose() {
+    _life.dispose();
+    _observers--;
+  }
+}
+
+/// Whether the app is in use: fetches happen only then. No state yet counts
+/// as in use: the provider is listened only while the card is on screen.
 bool _inUse() {
   final s = WidgetsBinding.instance.lifecycleState;
   return s == null || s == AppLifecycleState.resumed;
@@ -145,8 +160,7 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
     final settings = ref.watch(weatherSettingsProvider(connectionId));
     _alive = true;
     // Only while something listens: the observer and the tick go with it.
-    final life = AppLifecycleListener(onResume: _now);
-    _observers++;
+    final life = _Observer(_now);
     Timer? jitter;
     final tick = Timer.periodic(weatherTick, (_) {
       if (!_alive) return;
@@ -158,7 +172,6 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
     ref.onDispose(() {
       _alive = false;
       life.dispose();
-      _observers--;
       tick.cancel();
       jitter?.cancel();
     });
