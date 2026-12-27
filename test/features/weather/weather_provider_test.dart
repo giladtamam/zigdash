@@ -108,12 +108,13 @@ void main() {
         expires: _start.add(expiresIn ?? -ago + const Duration(minutes: 20)),
       );
 
-  ProviderContainer container(FakeAsync async, {_Random? random}) {
+  ProviderContainer container(FakeAsync async, {_Random? random, Duration zone = Duration.zero}) {
     final c = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       weatherFetchProvider.overrideWithValue(met.call),
       weatherClockProvider.overrideWithValue(() => _start.add(async.elapsed)),
       weatherRandomProvider.overrideWithValue(random ?? _Random(0)),
+      weatherOffsetProvider.overrideWithValue((_) => zone),
       analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
     ]);
     addTearDown(c.dispose);
@@ -324,12 +325,15 @@ void main() {
     fakeAsync((async) {
       final c = container(async);
       expect(async.periodicTimerCount, 0);
+      expect(debugWeatherObservers, 0);
       final sub = c.listen(weatherProvider('c1'), (_, _) {});
       async.elapse(Duration.zero);
       expect(async.periodicTimerCount, 1);
+      expect(debugWeatherObservers, 1);
       sub.close();
       async.elapse(Duration.zero);
       expect(async.periodicTimerCount, 0);
+      expect(debugWeatherObservers, 0, reason: 'the lifecycle observer went with the listener');
       expect(async.pendingTimers, isEmpty);
       async.elapse(const Duration(hours: 5));
       _life(AppLifecycleState.paused);
@@ -391,5 +395,27 @@ void main() {
       sub.close();
       async.elapse(Duration.zero);
     });
+  });
+
+  test("a 203 is counted again on the next local day, in the phone's zone", () async {
+    await on(_london);
+    for (var i = 0; i < 3; i++) {
+      met.answers.add((now) => WeatherData(_forecast, expires: now, deprecated: true));
+    }
+    // UTC+5: 17:30 UTC is 22:30 local; 20:31 UTC is 01:31 the next day.
+    fakeAsync((async) {
+      final c = container(async, zone: const Duration(hours: 5));
+      final sub = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      async.elapse(const Duration(hours: 3, minutes: 1));
+      _life(AppLifecycleState.paused);
+      _life(AppLifecycleState.resumed);
+      async.elapse(Duration.zero);
+      expect(met.asked, hasLength(2));
+      sub.close();
+      async.elapse(Duration.zero);
+    });
+    final weather = [for (final e in sink.sent) if (e.$1 == 'weather_source') e.$2['issue']];
+    expect(weather, ['deprecated', 'deprecated']);
   });
 }

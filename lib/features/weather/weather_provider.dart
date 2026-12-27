@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,6 +29,15 @@ final weatherStoreProvider = Provider<WeatherStore>((ref) => WeatherStore(ref.wa
 
 /// The clock the weather rules read. Swapped in tests.
 final weatherClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// The phone's zone, for "today" in the source events. Swapped in tests.
+final weatherOffsetProvider = Provider<UtcOffset>((ref) => localUtcOffset);
+
+/// How many lifecycle observers the weather providers hold now: one per
+/// listened Home, none when nothing listens.
+@visibleForTesting
+int get debugWeatherObservers => _observers;
+var _observers = 0;
 
 /// The tick's wait. Swapped in tests.
 final weatherRandomProvider = Provider<Random>((ref) => Random());
@@ -136,6 +146,7 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
     _alive = true;
     // Only while something listens: the observer and the tick go with it.
     final life = AppLifecycleListener(onResume: _now);
+    _observers++;
     Timer? jitter;
     final tick = Timer.periodic(weatherTick, (_) {
       if (!_alive) return;
@@ -147,6 +158,7 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
     ref.onDispose(() {
       _alive = false;
       life.dispose();
+      _observers--;
       tick.cancel();
       jitter?.cancel();
     });
@@ -181,6 +193,7 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
     final run = ref.read(_weatherRunProvider);
     final clock = ref.read(weatherClockProvider);
     final analytics = ref.read(analyticsProvider);
+    final offset = ref.read(weatherOffsetProvider);
     final fetch = ref.read(weatherFetchProvider);
     final now = clock();
     final key = '$id ${weatherCoord(town.lat)},${weatherCoord(town.lon)}';
@@ -208,13 +221,13 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
             expires: answer.expires,
           );
           if (still(fresh)) await store.setCache(id, fresh);
-          if (answer.deprecated) _report(run, analytics, WeatherSourceIssue.deprecated, now);
+          if (answer.deprecated) _report(run, analytics, offset, WeatherSourceIssue.deprecated, now);
         case WeatherNotModified():
           run.retry.remove(key);
           if (cache != null && still(cache)) await store.setCache(id, cache.notModified(answer.expires, now));
         case WeatherHold():
           await store.hold(answer.until, now: now);
-          if (answer.blocked) _report(run, analytics, WeatherSourceIssue.blocked, now);
+          if (answer.blocked) _report(run, analytics, offset, WeatherSourceIssue.blocked, now);
         case WeatherRetry():
           run.retry[key] = answer.notBefore;
       }
@@ -225,8 +238,8 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
   }
 
   /// Once per process per local day.
-  void _report(_WeatherRun run, Analytics analytics, WeatherSourceIssue issue, DateTime now) {
-    if (run.reported.add('${issue.name} ${weatherLocalDate(now, localUtcOffset)}')) {
+  void _report(_WeatherRun run, Analytics analytics, UtcOffset offset, WeatherSourceIssue issue, DateTime now) {
+    if (run.reported.add('${issue.name} ${weatherLocalDate(now, offset)}')) {
       analytics.track(WeatherSource(issue));
     }
   }

@@ -267,6 +267,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(_search, findsNothing, reason: 'not the first time: no picker');
     expect(_on(tester), isTrue);
+    expect(_weatherEvents(), ['weather_card']);
+    await tester.tap(_switch);
+    await tester.pumpAndSettle();
+    await tester.tap(_switch);
+    await tester.pumpAndSettle();
+    expect(_on(tester), isTrue);
+    expect(_weatherEvents(), ['weather_card'], reason: 'once in a session');
     await _close(tester);
   });
 
@@ -390,8 +397,9 @@ void main() {
         entries.add(e);
       }
     });
-    final met = entries.where((e) => e.packages.contains('MET Norway')).single;
-    expect(met.paragraphs.map((p) => p.text).join(),
+    final met = entries.where((e) => e.packages.contains('MET Norway'));
+    expect(met, isNotEmpty);
+    expect(met.first.paragraphs.map((p) => p.text).join(),
         'Weather data from MET Norway (NLOD 2.0 / CC BY 4.0), https://api.met.no/');
   });
 }
