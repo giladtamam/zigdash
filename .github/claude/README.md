@@ -57,6 +57,26 @@ App Store access, analytics keys, founder codes or relay logins.
    when you put it on). The description itself (empty, cut title, no
    `Closes #N`) is fixed by editing it; the guard runs again on every edit.
 
+## The dashboard
+
+https://zigdash-factory.pages.dev shows every task and where it stands:
+Waiting, Building, Built (open its pull request), In review, Needs fixes,
+Ready to merge, Merged. An orange edge marks the stages that wait for you.
+
+- The workflow `factory-status` runs on every factory event (a run starting or
+  ending, a pull request opened or closed, an issue changed) and once an hour.
+  It runs `status.mjs` and puts `tasks.json` on the branch `factory-status`,
+  as that branch's only commit. No model, no secret.
+- The page is one static file, `dashboard/index.html`, on the Cloudflare Pages
+  project `zigdash-factory`. It reads `tasks.json` from GitHub every minute.
+  GitHub keeps the file for five minutes, so that is how late it can be.
+- The page is public, as the repository is. It shows nothing the issues and
+  pull requests don't.
+- A change to the page is deployed by hand:
+  `wrangler pages deploy <folder with index.html> --project-name zigdash-factory --branch main`.
+- "Ready to merge" goes by `claude-review`'s score, `check` and
+  `factory-guard`. It doesn't read `neon-review`.
+
 ## Every mistake becomes a check
 
 A rule in `rules.md` is the weakest place for a correction: it was there, and

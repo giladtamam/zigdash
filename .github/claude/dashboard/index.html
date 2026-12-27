@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Factory tasks</title>
+<!--
+  The factory's dashboard. A static page: it reads tasks.json from the branch
+  factory-status (written by .github/workflows/factory-status.yml) and draws
+  it. Every value from the file is put on the page as text, never as HTML.
+  Deploy: .github/claude/README.md, "The dashboard".
+-->
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --fg: #1d1c19; --muted: #6b6860; --line: #e2dfd6;
+    --ok: #1f7a4d; --warn: #a15c00; --bad: #b3261e; --bar: #3b6fb6; --you: #c77700;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151513; --panel: #1f1e1b; --fg: #eceae3; --muted: #a09c91; --line: #34322d;
+      --ok: #5fc48f; --warn: #e0a04a; --bad: #f0857c; --bar: #7ea6e0; --you: #e0a04a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 20px; }
+  h1 { font-size: 28px; font-weight: 600; margin: 0; }
+  h2 { font-size: 17px; font-weight: 600; margin: 0 0 10px; }
+  .lead { margin: 4px 0 0; color: var(--muted); }
+  .lead b { color: var(--fg); }
+  .fresh { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .fresh.old { color: var(--warn); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+  .stage { display: grid; gap: 2px; padding: 12px; }
+  .stage.you { border-color: var(--you); }
+  .n { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .name { font-weight: 600; }
+  .hint, .note { color: var(--muted); font-size: 13px; }
+  .note { margin: 8px 0 0; }
+  .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .fig { display: grid; gap: 2px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  th, td { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .num { text-align: right; }
+  td { white-space: nowrap; }
+  td.task { min-width: 230px; white-space: normal; }
+  a { color: inherit; text-underline-offset: 2px; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  .pill.ok { border-color: var(--ok); color: var(--ok); }
+  .pill.warn { border-color: var(--warn); color: var(--warn); }
+  .pill.bad { border-color: var(--bad); color: var(--bad); }
+  .empty { color: var(--muted); margin: 0; }
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 180px; padding-top: 20px; overflow-x: auto; }
+  .bar { flex: 1 0 34px; max-width: 80px; display: grid; grid-template-rows: 1fr auto; gap: 6px; height: 100%; text-align: center; font-size: 13px; }
+  .bar .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; }
+  .bar .fill { background: var(--bar); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .bar .day { color: var(--muted); white-space: nowrap; }
+  .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; }
+  input[type=search] { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: min(100%, 320px); margin-bottom: 8px; }
+  .error { border-color: var(--bad); color: var(--bad); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Factory tasks</h1>
+    <p class="lead" id="lead">Reading the tasks…</p>
+    <p class="fresh" id="fresh"></p>
+  </header>
+
+  <p class="card error" id="error" hidden></p>
+
+  <section aria-label="Tasks in each stage">
+    <div class="stages" id="stages"></div>
+    <p class="note">An orange edge marks the stages that wait for you.</p>
+  </section>
+
+  <section class="card">
+    <h2>In work now</h2>
+    <p class="empty" id="work-empty" hidden>Nothing is in work. To start a task, open a Build task issue and comment "@claude build this".</p>
+    <div class="scroll" id="work-wrap">
+      <table>
+        <thead><tr><th>Task</th><th>Stage</th><th>Goes to</th><th class="num">Score of 10</th><th>Tests</th><th>Guard</th><th class="num">Runs</th><th>Now</th></tr></thead>
+        <tbody id="work"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="figs" aria-label="How the factory has done">
+    <div class="card fig"><span class="n" id="fig-score">—</span><span class="name">Average score</span><span class="hint">the reviewer's last score on merged tasks, out of 10</span></div>
+    <div class="card fig"><span class="n" id="fig-hours">—</span><span class="name">Hours to merge</span><span class="hint">median, from opening the issue to the merge</span></div>
+    <div class="card fig"><span class="n" id="fig-minutes">—</span><span class="name">Build minutes a task</span><span class="hint">average, all of its runs added up</span></div>
+    <div class="card fig"><span class="n" id="fig-runs">—</span><span class="name">Runs a task</span><span class="hint">average; 1 means built in one go, more means fix rounds</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Tasks merged, by day</h2>
+    <div class="bars" id="bars" role="img" aria-label="Tasks merged on each day"></div>
+    <p class="note">Days with no merge are left out. Days are UTC.</p>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <h2>All tasks</h2>
+      <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Task</th><th>Stage</th><th>Goes to</th><th class="num">Score of 10</th><th class="num">Runs</th><th class="num">Build minutes</th><th class="num">Hours to merge</th><th>Merged</th></tr></thead>
+        <tbody id="all"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+  const SOURCE = 'https://raw.githubusercontent.com/giladtamam/zigdash/factory-status/tasks.json';
+  const STAGES = [
+    ['Waiting', 'issue open, not started', false],
+    ['Building', 'a run is going', false],
+    ['Built', 'open its pull request', true],
+    ['In review', 'tests and score running', false],
+    ['Needs fixes', 'below 9, or a check is red', true],
+    ['Ready to merge', '9 or more, checks green', true],
+    ['Merged', 'done', false],
+  ];
+  const DONE = ['Merged', 'Closed'];
+  const FOR_YOU = STAGES.filter((s) => s[2]).map((s) => s[0]);
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text === null || text === '' ? '—' : String(text);
+    return node;
+  };
+  const safe = (url) => (typeof url === 'string' && /^https:\/\/github\.com\//.test(url) ? url : null);
+  const tone = (stage) => (stage === 'Merged' || stage === 'Ready to merge' ? 'ok' : stage === 'Needs fixes' ? 'bad' : FOR_YOU.includes(stage) ? 'warn' : '');
+  const day = (iso) => new Date(iso).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const ago = (iso) => {
+    const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+    if (min < 1) return 'just now';
+    if (min < 90) return `${min} min ago`;
+    if (min < 48 * 60) return `${Math.round(min / 60)} hours ago`;
+    return `${Math.round(min / 1440)} days ago`;
+  };
+  const round1 = (v) => (v === null ? '—' : String(Math.round(v * 10) / 10));
+  const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
+  const median = (list) => {
+    if (!list.length) return null;
+    const s = [...list].sort((a, b) => a - b);
+    return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+  };
+
+  let rows = [];
+  let readAt = null;
+
+  function taskCell(t) {
+    const td = el('td', 'task');
+    const label = `#${t.issue} ${t.task}`;
+    const url = safe(t.url);
+    if (url) {
+      const a = el('a', '', label);
+      a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      td.append(a);
+    } else td.textContent = label;
+    return td;
+  }
+  function stageCell(t) {
+    const td = el('td');
+    td.append(el('span', `pill ${tone(t.stage)}`.trim(), t.stage));
+    return td;
+  }
+  function nowCell(t) {
+    const td = el('td');
+    const run = safe(t.run_url);
+    if (t.stage === 'Building' && t.run_started) {
+      const text = `building for ${Math.max(0, Math.round((Date.now() - new Date(t.run_started)) / 60000))} min`;
+      if (run) {
+        const a = el('a', '', text);
+        a.href = run; a.target = '_blank'; a.rel = 'noopener';
+        td.append(a);
+      } else td.textContent = text;
+    } else td.textContent = t.updated ? `changed ${ago(t.updated)}` : '—';
+    return td;
+  }
+
+  function drawAll() {
+    const q = $('search').value.trim().toLowerCase();
+    const shown = rows.filter((t) => !q || `#${t.issue} ${t.task} ${t.stage} ${t.branch}`.toLowerCase().includes(q));
+    const body = $('all');
+    if (!shown.length) {
+      const td = el('td', '', rows.length ? 'No task matches.' : '—');
+      td.colSpan = 8;
+      const tr = el('tr'); tr.append(td);
+      body.replaceChildren(tr);
+      return;
+    }
+    body.replaceChildren(...shown.map((t) => {
+      const tr = el('tr');
+      tr.append(taskCell(t), stageCell(t), el('td', '', t.branch), el('td', 'num', t.score), el('td', 'num', t.runs),
+        el('td', 'num', t.run_minutes), el('td', 'num', t.hours_to_merge), el('td', '', t.merged ? day(t.merged) : null));
+      return tr;
+    }));
+  }
+
+  function draw() {
+    const inWork = rows.filter((t) => !DONE.includes(t.stage));
+    const forYou = rows.filter((t) => FOR_YOU.includes(t.stage));
+    const lead = $('lead');
+    if (!inWork.length) {
+      lead.replaceChildren('Nothing is in work: all ', el('b', '', rows.length), ' tasks given to the factory are merged or closed.');
+    } else {
+      lead.replaceChildren(el('b', '', inWork.length), inWork.length === 1 ? ' task is in work, and ' : ' tasks are in work, and ',
+        el('b', '', forYou.length), forYou.length === 1 ? ' waits for you.' : ' wait for you.');
+    }
+
+    $('stages').replaceChildren(...STAGES.map(([stage, hint, you]) => {
+      const card = el('div', `card stage${you ? ' you' : ''}`);
+      card.append(el('span', 'n', rows.filter((t) => t.stage === stage).length), el('span', 'name', stage), el('span', 'hint', hint));
+      return card;
+    }));
+
+    $('work-empty').hidden = inWork.length > 0;
+    $('work-wrap').hidden = inWork.length === 0;
+    $('work').replaceChildren(...inWork.map((t) => {
+      const tr = el('tr');
+      tr.append(taskCell(t), stageCell(t), el('td', '', t.branch), el('td', 'num', t.score), el('td', '', t.check),
+        el('td', '', t.guard), el('td', 'num', t.runs), nowCell(t));
+      return tr;
+    }));
+
+    const merged = rows.filter((t) => t.stage === 'Merged');
+    const numbers = (field) => merged.map((t) => t[field]).filter((v) => typeof v === 'number');
+    $('fig-score').textContent = round1(mean(numbers('score')));
+    $('fig-hours').textContent = round1(median(numbers('hours_to_merge')));
+    $('fig-minutes').textContent = round1(mean(numbers('run_minutes')));
+    $('fig-runs').textContent = round1(mean(numbers('runs')));
+
+    const perDay = new Map();
+    for (const t of rows) if (t.merged) perDay.set(String(t.merged).slice(0, 10), (perDay.get(String(t.merged).slice(0, 10)) || 0) + 1);
+    const days = [...perDay].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const top = Math.max(1, ...days.map((d) => d[1]));
+    const bars = $('bars');
+    bars.setAttribute('aria-label', days.length ? `Tasks merged on each day: ${days.map(([d, n]) => `${day(d)}, ${n}`).join('; ')}` : 'No task has been merged yet');
+    bars.replaceChildren(...(days.length ? days.map(([d, n]) => {
+      const bar = el('div', 'bar');
+      const col = el('div', 'col');
+      const fill = el('div', 'fill');
+      fill.style.height = `${(n / top) * 100}%`;
+      col.append(el('span', '', n), fill);
+      bar.title = `${day(d)}: ${n} merged`;
+      bar.append(col, el('span', 'day', day(d)));
+      return bar;
+    }) : [el('p', 'empty', 'No task has been merged yet.')]));
+
+    drawAll();
+    drawFresh();
+  }
+
+  function drawFresh() {
+    const fresh = $('fresh');
+    if (!readAt) { fresh.textContent = ''; return; }
+    const min = Math.round((Date.now() - new Date(readAt)) / 60000);
+    // The workflow also runs every hour, so a file older than that means it stopped.
+    fresh.className = min > 150 ? 'fresh old' : 'fresh';
+    fresh.textContent = `Read from GitHub ${ago(readAt)}.${min > 150 ? ' That is older than it should be: look at the workflow factory-status.' : ' A change on GitHub shows here within about five minutes.'}`;
+  }
+
+  async function load() {
+    try {
+      // GitHub keeps the file for five minutes; the minute in the address asks past any copy in between.
+      const res = await fetch(`${SOURCE}?t=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status === 404 ? 'the tasks file is not on GitHub yet (branch factory-status)' : `GitHub answered ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data.rows)) throw new Error('the tasks file has no rows');
+      rows = data.rows;
+      readAt = ((data.meta || []).find((m) => m.label === 'Read at') || {}).value || null;
+      $('error').hidden = true;
+      draw();
+    } catch (e) {
+      $('error').hidden = false;
+      $('error').textContent = `The tasks could not be read: ${e.message}.${rows.length ? ' Showing the last ones read.' : ''}`;
+      if (!rows.length) $('lead').textContent = '';
+    }
+  }
+
+  $('search').addEventListener('input', drawAll);
+  load();
+  setInterval(load, 60000);
+  setInterval(() => { if (rows.length) draw(); }, 30000);
+</script>
+</body>
+</html>

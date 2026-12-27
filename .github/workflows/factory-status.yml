@@ -1,0 +1,77 @@
+name: factory-status
+
+# Keeps the factory's dashboard current: on every factory event it reads the
+# tasks from GitHub (.github/claude/status.mjs) and puts tasks.json on the
+# branch `factory-status`, as that branch's only commit. The page
+# (.github/claude/dashboard/, on Cloudflare Pages) reads the file from there.
+# No model and no secret. How to use: .github/claude/README.md.
+#
+# pull_request_target and workflow_run both run this file from main. It is
+# safe with a token that can write because no pull request's code is ever
+# checked out or run here: only main's own script, which only reads the API.
+# Keep it that way.
+
+on:
+  workflow_run:
+    workflows: [claude, claude-review, check, factory-guard]
+    types: [requested, completed]
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled]
+  pull_request_target:
+    types: [opened, closed, reopened]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+# One at a time; a newer event waits for the one that is running.
+concurrency:
+  group: factory-status
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Other branches' CI and other people's pull requests change nothing here.
+    if: |
+      (github.event_name != 'workflow_run' && github.event_name != 'pull_request_target') ||
+      (github.event_name == 'pull_request_target' && startsWith(github.head_ref, 'claude/')) ||
+      (github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'claude' || startsWith(github.event.workflow_run.head_branch, 'claude/')) && github.event.workflow_run.conclusion != 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: read
+      pull-requests: read
+      actions: read
+      checks: read
+    steps:
+      # main, never a pull request's head.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/claude
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Read the tasks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The run before, so settled scores are not asked again.
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/tasks.json?ref=factory-status" \
+            -o "$RUNNER_TEMP/previous.json" || rm -f "$RUNNER_TEMP/previous.json"
+          mkdir "$RUNNER_TEMP/out"
+          node .github/claude/status.mjs "$RUNNER_TEMP/previous.json" > "$RUNNER_TEMP/out/tasks.json"
+          node -e 'const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (!Array.isArray(d.rows)) process.exit(1); console.log(d.rows.length + " tasks")' "$RUNNER_TEMP/out/tasks.json"
+      - name: Put it on the branch factory-status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          printf '%s\n' "The factory's tasks, written by the workflow factory-status on main. One commit, replaced on every factory event. Don't edit." > README.md
+          git init -q -b factory-status
+          git add tasks.json README.md
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Factory tasks"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" factory-status
