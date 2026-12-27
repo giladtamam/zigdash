@@ -53,8 +53,8 @@ fails, and so does a datapoint with no case, a `set` case that names no
 datapoint and a `report` case that names no state. So does a converter that
 takes the same model ID from another maker, a datapoint that is in no expose
 (the app would have no tile) or is settable there and `readOnly` in the cases,
-a case about something the converter doesn't expose, and any other file in
-this folder. Every case starts from an
+a case about something the converter doesn't expose, a converter written
+another way than step 2 says, and any other file in this folder. Every case starts from an
 empty state, so none passes on what another left. CI runs it as the job
 `converters`. The script stops if a Zigbee2MQTT tag no longer stands on the
 commit written in it.

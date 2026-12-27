@@ -134,6 +134,7 @@ describe.each(names)("%s", (name) => {
             def.toZigbee ? "it has its own toZigbee" : "",
             (def.extend ?? []).length === 1 ? "" : "extend must hold tuyaBase and nothing else",
             def.zigbeeModel ? "it goes by zigbeeModel, not by fingerprint" : "",
+            new Set(named.map((d) => d[0])).size === named.length ? "" : "a datapoint number is named twice",
         ].filter(Boolean);
         zhc.addExternalDefinition({...mod.default, externalConverterName: "zigdash"});
         controller = new Controller(vi.fn(), vi.fn());
