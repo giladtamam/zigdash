@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/data/repositories/connection_repo.dart';
@@ -201,11 +202,13 @@ Widget _page(
   FakeHub hub, {
   Z2mDevice? device,
   String? base = _base,
+  List<Override> extra = const [],
 }) {
   final db = AppDatabase.test(NativeDatabase.memory());
   final devices = [device ?? _panelDevice];
   return ProviderScope(
     overrides: [
+      ...extra,
       storedHome(),
       sharedPreferencesProvider.overrideWithValue(prefs),
       homeBaseTopicProvider.overrideWith((ref, _) => base),
@@ -1008,6 +1011,58 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    testWidgets('saved names are counted once, with nothing about them; '
+        'refused names and a rename alone are not', (tester) async {
+      final sink = _Sink();
+      final counted = [
+        analyticsProvider.overrideWithValue(Analytics(sink, enabled: true)),
+      ];
+      List<String> saves() => [
+        for (final s in sink.sent)
+          if (s.startsWith('switch_names_saved')) s,
+      ];
+      Future<void> save(FakeHub hub, {String? device, String? light}) async {
+        await tester.pumpWidget(_page(await _prefs(), hub, extra: counted));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Rename'));
+        await tester.pumpAndSettle();
+        if (device != null) {
+          await tester.enterText(
+            find.byKey(const ValueKey('device-name')),
+            device,
+          );
+        }
+        if (light != null) {
+          await tester.enterText(
+            find.byKey(const ValueKey('switch-name-state_l1')),
+            light,
+          );
+        }
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      }
+
+      final renamed = FakeHub();
+      _answer(renamed);
+      await save(renamed, device: 'Hall');
+      expect(
+        renamed.published.where((p) => p.$1.endsWith('/device/rename')),
+        hasLength(1),
+      );
+      expect(saves(), isEmpty);
+      final refusing = FakeHub();
+      _answer(refusing, ok: false);
+      await save(refusing, light: 'Ceiling');
+      expect(_optionRequests(refusing), hasLength(1));
+      expect(saves(), isEmpty);
+      final taking = FakeHub();
+      _answer(taking);
+      await save(taking, light: 'Ceiling');
+      expect(saves(), ['switch_names_saved {}']);
+    });
+
     testWidgets('the device name emptied: the names are still saved',
         (tester) async {
       final hub = FakeHub();
@@ -1117,4 +1172,18 @@ void main() {
       expect(find.widgetWithText(SwitchListTile, '2'), findsOneWidget);
     });
   });
+}
+
+class _Sink implements AnalyticsSink {
+  /// "name {props}", as sent.
+  final sent = <String>[];
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  void send(String name, Map<String, String> props) => sent.add('$name $props');
 }

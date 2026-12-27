@@ -1042,6 +1042,19 @@ class GateOneTapChanged extends AnalyticsEvent {
   Map<String, String> get props => {'to': on ? 'on' : 'off'};
 }
 
+/// Zigbee2MQTT took new names for a device's switches (a wall panel's
+/// lights) from the device page. Counted only: never a name, how many,
+/// the device or the Home.
+class SwitchNamesSaved extends AnalyticsEvent {
+  const SwitchNamesSaved();
+
+  @override
+  String get name => 'switch_names_saved';
+
+  @override
+  Map<String, String> get props => const {};
+}
+
 /// A press the hub took from the app's own button on a step-by-step gate
 /// with no sensor, the only gates "Press with one tap" applies to
 /// (gate-one-tap.md, the read for the default). [oneTap] is the phone's

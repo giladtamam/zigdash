@@ -140,6 +140,8 @@ class _DevicePageState extends ConsumerState<DevicePage> {
   }) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
+    // Taken now, like the manager below: after the answers the page may be gone.
+    final analytics = ref.read(analyticsProvider);
     final connectionId = widget.connectionId;
     final current = device.friendlyName;
     // The home's own base topic, never the guessed default: names are only
@@ -217,6 +219,7 @@ class _DevicePageState extends ConsumerState<DevicePage> {
         );
         return;
       }
+      analytics.track(const SwitchNamesSaved());
     }
     // Saved names show by themselves; only a rename says so.
     if (rename) {
