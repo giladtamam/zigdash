@@ -18,11 +18,11 @@ console, External converters).
    number, the type (bool, enum, value) and what it does.
 2. `<name>.mjs`: the converter, one object as its default export, with a
    `fingerprint` (model ID and manufacturer name) and its datapoints in
-   `meta.tuyaDatapoints`, each with a key. Start from the one here that is
-   nearest. Anything it shows to apps that doesn't come from
-   `meta.tuyaDatapoints` (`tuya.modernExtend.dpOnOff` and the like, plain
-   `fromZigbee`/`toZigbee`, a datapoint with no key) can't be checked yet and
-   fails.
+   `meta.tuyaDatapoints`, each with a key, and `tuyaBase` as its only
+   `extend`. Start from the one here that is nearest. Any other way in or out
+   for a datapoint (`tuya.modernExtend.dpOnOff` and the like, its own
+   `fromZigbee` or `toZigbee`, a datapoint with no key) can't be checked yet
+   and fails.
 3. `<name>.cases.json`: the proof.
    - `device`: the model ID and manufacturer name the device reports.
    - `model`: the converter's `model`, so the test knows Zigbee2MQTT picked it.
@@ -63,8 +63,9 @@ It was broken on purpose (2026-12-27): light 1 on the wrong datapoint failed
 both its commands and its report; a datapoint with its cases deleted, a
 converter that does nothing with empty cases, a report case that could only
 pass on an earlier case's state, a converter for every `TS0601`, one with no
-exposes, a light moved to a `dpOnOff` extend with its cases deleted, a
-datapoint with no key, and a stray file all failed too.
+exposes, a light moved to a `dpOnOff` extend with its cases deleted, a second
+`dpOnOff` or `fromZigbee` onto a light that is already there, a datapoint with
+no key, and a stray file all failed too.
 
 Each converter is loaded alone. Two converters for the same device would both
 pass: keep one per device.

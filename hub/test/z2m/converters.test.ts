@@ -61,7 +61,7 @@ it("the folder holds converters, their cases and the README, nothing else", () =
 
 describe.each(names)("%s", (name) => {
     const casesFile = path.join(DIR, `${name}.cases.json`);
-    const cases: Cases = fs.existsSync(casesFile) ? JSON.parse(fs.readFileSync(casesFile, "utf8")) : {device: {modelID: "", manufacturerName: ""}, model: ""};
+    const cases: Cases = {device: {modelID: "", manufacturerName: ""}, model: "", ...(fs.existsSync(casesFile) ? JSON.parse(fs.readFileSync(casesFile, "utf8")) : {})};
     const device = new Device(
         "Router",
         IEEE,
@@ -88,6 +88,7 @@ describe.each(names)("%s", (name) => {
     let controller: Controller | undefined;
     const sent: Dp[] = [];
     let named: [number, string | null][] = [];
+    let shape: string[] = [];
 
     async function settle(ms = 0): Promise<void> {
         for (let i = 0; i < 4; i++) await flushPromises();
@@ -123,6 +124,17 @@ describe.each(names)("%s", (name) => {
         zhc.removeExternalDefinitions("zigdash");
         const mod = await import(`./converters/${name}.mjs`);
         named = ((mod.default.meta?.tuyaDatapoints ?? []) as [number, string | null, ...unknown[]][]).map((d) => [d[0], d[1]]);
+        // The one shape that is checked: datapoints in meta.tuyaDatapoints, carried
+        // by tuyaBase alone. Anything else is a second way for a datapoint in or
+        // out that no case here would have to cover.
+        const def = mod.default;
+        shape = [
+            Array.isArray(def) ? "the default export is a list, not one converter" : "",
+            def.fromZigbee ? "it has its own fromZigbee" : "",
+            def.toZigbee ? "it has its own toZigbee" : "",
+            (def.extend ?? []).length === 1 ? "" : "extend must hold tuyaBase and nothing else",
+            def.zigbeeModel ? "it goes by zigbeeModel, not by fingerprint" : "",
+        ].filter(Boolean);
         zhc.addExternalDefinition({...mod.default, externalConverterName: "zigdash"});
         controller = new Controller(vi.fn(), vi.fn());
         await controller.start();
@@ -157,6 +169,10 @@ describe.each(names)("%s", (name) => {
             expect(Object.keys(c.state ?? {}).length, `set ${JSON.stringify(c.send)} names no state`).toBeGreaterThan(0);
         }
         for (const c of cases.report ?? []) expect(Object.keys(c.state).length, `report ${JSON.stringify(c.dp)} names no state`).toBeGreaterThan(0);
+    });
+
+    it("is written the one way that is checked", () => {
+        expect(shape).toEqual([]);
     });
 
     it("has a case for every datapoint, each way", () => {
