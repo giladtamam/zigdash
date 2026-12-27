@@ -102,6 +102,16 @@ void main() {
     expect(prefs.getKeys(), containsAll(['weather.on.c2', 'weather.town.c2', 'weather.cache.c2', 'weather.hold_until']));
   });
 
+  test('a corrupt town or cache reads as none', () async {
+    await prefs.setString('weather.town.c1', '{not json');
+    expect(store.town('c1'), isNull);
+    await store.setTown('c1', _london);
+    await prefs.setString('weather.cache.c1', '{"lat":51.5,"lon":-0.12}');
+    expect(store.cache('c1'), isNull);
+    await prefs.setString('weather.hold_until', 'soon');
+    expect(store.holdUntil(), isNull);
+  });
+
   group('may a fetch start', () {
     final cache = _cacheOf(_london, fetched: '2026-12-27T17:30:00Z', expires: '2026-12-27T17:58:00Z');
 

@@ -148,8 +148,9 @@ Future<void> forgetHomeWeather(SharedPreferences prefs, String connectionId) asy
 
 /// Whether a fetch may start at [now]: never before [holdUntil] (429/403)
 /// or [retryNotBefore] (the 30 minutes after a timeout or a 5xx, kept by the
-/// caller in memory: it holds across a resume, not an app restart); then at once with no [cache], else only when it is past its
-/// `Expires` AND [weatherFloor] has passed since it was fetched.
+/// caller in memory: it holds across a resume, not an app restart); then
+/// at once with no [cache], else only when it is past its `Expires` AND
+/// [weatherFloor] has passed since it was fetched.
 bool weatherMayFetch({
   required DateTime now,
   WeatherCache? cache,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/features/weather/weather_source.dart';
 
@@ -90,12 +91,21 @@ class _FakeMet {
   Future<void> close() => _server.close(force: true);
 }
 
-/// A client whose connection opens only after 150 ms.
+/// A client whose connection opens only after [delay].
 class _SlowClient implements HttpClient {
+  _SlowClient(this.delay);
+  final Duration delay;
   final request = _Request();
   @override
-  Future<HttpClientRequest> getUrl(Uri url) =>
-      Future.delayed(const Duration(milliseconds: 150), () => request);
+  Future<HttpClientRequest> getUrl(Uri url) => Future.delayed(delay, () => request);
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Headers implements HttpHeaders {
+  final sent = <String, Object>{};
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) => sent[name] = value;
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -103,6 +113,9 @@ class _SlowClient implements HttpClient {
 class _Request implements HttpClientRequest {
   var aborted = false;
   var closed = false;
+  @override
+  _Headers get headers => _headers;
+  final _headers = _Headers();
   @override
   void abort([Object? exception, StackTrace? stackTrace]) => aborted = true;
   @override
@@ -344,20 +357,21 @@ void main() {
       expect(a, isA<WeatherRetry>().having((h) => h.notBefore, 'notBefore', now.add(const Duration(minutes: 30))));
     });
 
-    test('a timeout while connecting sends nothing once connected', () async {
-      final slow = _SlowClient();
-      final a = await fetchWeather(
-        client: slow,
-        lat: 51.5,
-        lon: -0.12,
-        appVersion: '3.22.2',
-        now: now,
-        timeout: const Duration(milliseconds: 50),
-      );
-      expect(a, isA<WeatherRetry>());
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      expect(slow.request.aborted, isTrue);
-      expect(slow.request.closed, isFalse);
+    test('a timeout while connecting (10 s by default) sends nothing once connected', () {
+      fakeAsync((async) {
+        final slow = _SlowClient(const Duration(seconds: 15));
+        WeatherAnswer? a;
+        fetchWeather(client: slow, lat: 51.5, lon: -0.12, appVersion: '3.22.2', now: now)
+            .then((r) => a = r);
+        async.elapse(const Duration(milliseconds: 9999));
+        expect(a, isNull);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(a, isA<WeatherRetry>());
+        async.elapse(const Duration(seconds: 10));
+        expect(slow.request.aborted, isTrue);
+        expect(slow.request.closed, isFalse);
+        expect(slow.request.headers.sent, isEmpty);
+      });
     });
   });
 }
