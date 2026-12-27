@@ -158,7 +158,7 @@ function main() {
       pull_request: pr ? pr.number : null,
       pull_requests: mine.length,
       // The lower of the two is the one that decides, so it is the one shown.
-      score: lowest(score, breakScore),
+      score: lowest(score, pr?.state === 'open' && !breakRan ? null : breakScore),
       review_score: score,
       break_score: breakScore,
       check,

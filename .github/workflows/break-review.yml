@@ -110,6 +110,7 @@ jobs:
           name: break-review
           path: break-review.md
           if-no-files-found: ignore
+          overwrite: true
           retention-days: 3
 
   # No model here, and nothing of the pull request on disk: the answer comes
