@@ -350,6 +350,13 @@ void main() {
       expect(await fetch(), isA<WeatherRetry>());
     });
 
+    test('a redirect is not followed: retry not before 30 minutes, one request', () async {
+      met.handle = (r) => _answer(r, 301, headers: {'location': met.uri.toString()});
+      final a = await fetch();
+      expect(a, isA<WeatherRetry>().having((h) => h.notBefore, 'notBefore', now.add(const Duration(minutes: 30))));
+      expect(met.requests, hasLength(1));
+    });
+
     test('a timeout: retry not before 30 minutes', () async {
       final never = Completer<void>();
       met.handle = (r) => never.future;

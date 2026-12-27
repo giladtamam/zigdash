@@ -305,7 +305,7 @@ class WeatherHold extends WeatherAnswer {
   final bool blocked;
 }
 
-/// A timeout, a 5xx or anything else: try again, not before [notBefore].
+/// A timeout, a 5xx, a 3xx or anything else: try again, not before [notBefore].
 class WeatherRetry extends WeatherAnswer {
   const WeatherRetry(this.notBefore);
   final DateTime notBefore;
@@ -345,6 +345,9 @@ Future<WeatherAnswer> fetchWeather({
         req.abort();
         return retry;
       }
+      // A followed redirect goes out with Dart's own User-Agent, which MET
+      // blocks: a 3xx is "anything else".
+      req.followRedirects = false;
       // Replaces HttpClient's own "Dart/…"; set as a string, so
       // If-Modified-Since goes out as stored, not reformatted.
       weatherHeaders(appVersion, lastModified).forEach(req.headers.set);
