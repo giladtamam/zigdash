@@ -158,6 +158,13 @@ void main() {
           {'2026-12-27': 11.3, '2026-12-28': 10.2, '2026-12-29': 11.3});
     });
 
+    test('the next hour\'s symbol is kept trimmed', () {
+      const body = '{"properties":{"timeseries":[{"time":"2026-12-27T17:00:00Z","data":{'
+          '"instant":{"details":{"air_temperature":9.6}},'
+          '"next_1_hours":{"summary":{"symbol_code":" lightssleetshowersandthunder \\n"}}}}]}}';
+      expect(parseCompact(body, _utc).hours.single.symbol, 'lightssleetshowersandthunder');
+    });
+
     test('a body that is not a forecast throws', () {
       expect(() => parseCompact('{"type":"Feature"}', _utc), throwsFormatException);
       expect(() => parseCompact('<html>', _utc), throwsFormatException);
