@@ -8035,4 +8035,18 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get historyAway =>
       'L\'historique s\'affiche quand vous êtes à la maison';
+
+  @override
+  String get weatherTitle => 'Météo';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy => 'Envoyée à MET Norway pour obtenir la météo.';
 }

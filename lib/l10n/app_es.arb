@@ -2349,5 +2349,9 @@
   "remoteOffHubLater": "El hub se detendrá solo",
   "historyLoadFailed": "No se pudo cargar el historial",
   "historyHubNotReached": "No se pudo conectar con el hub. Vuelve a intentarlo.",
-  "historyAway": "El historial se muestra cuando estás en casa"
+  "historyAway": "El historial se muestra cuando estás en casa",
+  "weatherTitle": "Tiempo",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "Se envía a MET Norway para obtener el tiempo."
 }
