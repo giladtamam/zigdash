@@ -1,0 +1,39 @@
+name: factory-guard
+
+# Mistakes that came back in past claude/… pull requests, as checks: an empty
+# or cut description, files that are the owner's alone, and files outside the
+# areas the issue names. No model runs here. The script is read from the base
+# branch and the pull request's code is never checked out, so a pull request
+# can't soften its own guard. Rules: .github/claude/README.md.
+# The label "scope-ok" (owner) allows files outside the issue's areas.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: factory-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    if: startsWith(github.head_ref, 'claude/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+          sparse-checkout: .github/claude
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Guard
+        run: node .github/claude/guard.mjs "$PR"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}

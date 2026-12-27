@@ -1,7 +1,12 @@
 # The Claude factory
 
-Issue → Claude builds on a `claude/…` branch → pull request → CI + an
-independent Claude score → the owner merges. Nothing merges or ships by itself.
+Issue → Claude says the goal back and builds on a `claude/…` branch → pull
+request → CI, `factory-guard` and an independent Claude score that has seen the
+CI result → the owner merges. Nothing merges or ships by itself.
+
+The order it was built in matters more than the number of agents: first every
+repeated mistake becomes a check, then one builder has to prove its own work,
+and only then is it worth adding more builders.
 
 ## One-time setup (owner)
 
@@ -26,15 +31,48 @@ App Store access, analytics keys, founder codes or relay logins.
 ## Using it
 
 1. New issue › **Build task (owner only)**. Small and concrete: one screen,
-   one bug, one Engine rule.
-2. Comment `@claude build this`. A run starts (Actions tab), Claude replies on
-   the issue with progress, pushes `claude/issue-N-…` and links a pull request.
-3. Open the pull request from that link. `check` (analyze, tests, goldens, Engine tests),
-   `claude-review` (score 1–10, a comment) and `neon-review` (Gemini 4 Neon,
-   score 1–10, a pull request review) run on it.
+   one bug, one Engine rule. **Done when** is what Claude has to prove, item by
+   item; **Areas** is where it may change files. An issue written by hand can
+   carry a line `Areas: app, server` (app, engine, server, site, tools, store).
+2. Comment `@claude build this`. A run starts (Actions tab) and Claude's
+   comment opens with **In my words**: the goal, the proof it plans for each
+   "Done when" item, the files. If that is wrong, cancel the run (Actions tab)
+   and correct the issue. For a big task, `@claude plan this` stops after that
+   part.
+3. Claude pushes `claude/issue-N-…`, links a pull request and ends its comment
+   with **Proof**. Open the pull request from that link. On it run:
+   - `check` (analyze, tests, goldens, Engine and server tests);
+   - `factory-guard` (no model: description, owner-only files, areas);
+   - `claude-review` (score 1–10, a comment). It waits for `check`, so the
+     score comes after the tests, up to half an hour after the push;
+   - `neon-review` (Gemini 4 Neon, score 1–10, a pull request review).
 4. Below 9 from either reviewer: comment `@claude fix the review` on the pull
-   request (Claude reads both). 9 or more from both and `check` green: read the
-   diff and merge it yourself.
+   request (Claude reads both). 9 or more from both, `check` and
+   `factory-guard` green: read the diff and merge it yourself.
+5. `factory-guard` red for files outside the areas, and the description says
+   why they are needed: add the label `scope-ok` if you agree. The description
+   itself (empty, cut title, no `Closes #N`) is fixed by editing it; the guard
+   runs again on every edit.
+
+## Every mistake becomes a check
+
+A rule in `rules.md` is the weakest place for a correction: it was there, and
+the mistake still came back. So a mistake seen twice moves up this list as far
+as it can go.
+
+| Mistake, and where it was seen | Now stopped by |
+| --- | --- |
+| Reviewer scored without seeing the tests run (24 of the first 45 reviews) | `claude-review` waits for `check` and is told the result; not green is 8 at most |
+| "Done when" items no test showed, or a test that passes either way (#65 and 15 more) | Builder's **Proof** part; the reviewer goes item by item, no proof is a must-change item |
+| Server code changed by an app task, screens nobody named (#43 #63 #70 #75 #127) | **Areas** on the issue, `factory-guard` |
+| Empty description, title cut in the middle (#25 #27 #32 #48 #51 #55) | `factory-guard` |
+| Key files, `applicationIdSuffix`, the version line, `.github/`, the privacy policy (never happened; were lines in `rules.md`) | `factory-guard` |
+| A wrong guess about the goal, found only at review | **In my words** before any code; `@claude plan this` |
+
+The guard is `guard.mjs` here, with a test for each case (`guard.test.mjs`,
+run by `check`). To add one: write the failing case from the real pull request
+first, then the rule, and make its message say what to do instead. A workflow
+change reaches an integration branch (`feat/…`) when `main` is merged into it.
 
 ## Safety
 
@@ -42,8 +80,8 @@ App Store access, analytics keys, founder codes or relay logins.
   public repository that is the owner alone. Bots can't start runs.
 - Comment `@claude` only on your own issues. On someone else's issue Claude
   still reads their text, which could carry instructions.
-- Each run is capped: 90 min and 120 turns to build, 20 min and 50 turns to
-  review. The reviewer's tools can comment but not edit, commit or push, and it
+- Each run is capped: 90 min and 120 turns to build, 65 min (most of it
+  waiting for `check`) and 50 turns to review. The reviewer's tools can comment but not edit, commit or push, and it
   reads the rules from `main`, so a pull request can't change them.
 - Other people's comments on your issues and pull requests are left out of
   Claude's context. Commands Claude runs can still see the API key, so keep
