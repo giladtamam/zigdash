@@ -90,6 +90,31 @@ class _FakeMet {
   Future<void> close() => _server.close(force: true);
 }
 
+/// A client whose connection opens only after 150 ms.
+class _SlowClient implements HttpClient {
+  final request = _Request();
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) =>
+      Future.delayed(const Duration(milliseconds: 150), () => request);
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Request implements HttpClientRequest {
+  var aborted = false;
+  var closed = false;
+  @override
+  void abort([Object? exception, StackTrace? stackTrace]) => aborted = true;
+  @override
+  Future<HttpClientResponse> close() {
+    closed = true;
+    return Completer<HttpClientResponse>().future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 Future<void> _answer(HttpRequest r, int code, {String body = '', Map<String, String> headers = const {}}) async {
   r.response.statusCode = code;
   headers.forEach(r.response.headers.set);
@@ -156,7 +181,7 @@ void main() {
     });
 
     test('codes are trimmed: the legend\'s one with a trailing space, with its ending', () {
-      expect(weatherLook('lightssleetshowersandthunder _night'), isNot(const WeatherLook(WeatherKind.unknown)));
+      expect(weatherLook('lightssleetshowersandthunder _night'), const WeatherLook(WeatherKind.thunder));
       expect(weatherLook(' lightssleetshowersandthunder_night '), const WeatherLook(WeatherKind.thunder));
       expect(weatherLook('clearsky_night\n'), const WeatherLook(WeatherKind.clear, night: true));
     });
@@ -216,7 +241,6 @@ void main() {
     test('headers: the app\'s User-Agent, If-Modified-Since only with a Last-Modified', () {
       expect(weatherHeaders('3.22.2', null), {
         'user-agent': 'ZigDash/3.22.2 support@zigdash.app',
-        'accept': 'application/json',
       });
       expect(weatherHeaders('3.22.2', 'Sun, 27 Dec 2026 17:24:03 GMT')['if-modified-since'],
           'Sun, 27 Dec 2026 17:24:03 GMT');
@@ -320,8 +344,20 @@ void main() {
       expect(a, isA<WeatherRetry>().having((h) => h.notBefore, 'notBefore', now.add(const Duration(minutes: 30))));
     });
 
-    test('the timeout is 10 seconds', () {
-      expect(weatherTimeout, const Duration(seconds: 10));
+    test('a timeout while connecting sends nothing once connected', () async {
+      final slow = _SlowClient();
+      final a = await fetchWeather(
+        client: slow,
+        lat: 51.5,
+        lon: -0.12,
+        appVersion: '3.22.2',
+        now: now,
+        timeout: const Duration(milliseconds: 50),
+      );
+      expect(a, isA<WeatherRetry>());
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(slow.request.aborted, isTrue);
+      expect(slow.request.closed, isFalse);
     });
   });
 }

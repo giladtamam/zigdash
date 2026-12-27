@@ -272,7 +272,6 @@ String weatherUserAgent(String appVersion) => 'ZigDash/$appVersion $weatherConta
 /// stored `Last-Modified` as `If-Modified-Since`, exactly as received.
 Map<String, String> weatherHeaders(String appVersion, String? lastModified) => {
       HttpHeaders.userAgentHeader: weatherUserAgent(appVersion),
-      HttpHeaders.acceptHeader: 'application/json',
       if (lastModified != null && lastModified.isNotEmpty) HttpHeaders.ifModifiedSinceHeader: lastModified,
     };
 
@@ -336,9 +335,16 @@ Future<WeatherAnswer> fetchWeather({
 }) async {
   final retry = WeatherRetry(now.add(weatherRetryAfter));
   HttpClientRequest? request;
+  var timedOut = false;
   try {
     return await () async {
       final req = request = await client.getUrl(uri ?? weatherUri(lat, lon));
+      // Connected after the caller gave up: send nothing, or a 429 or 403
+      // would come back to no one.
+      if (timedOut) {
+        req.abort();
+        return retry;
+      }
       // Replaces HttpClient's own "Dart/…"; set as a string, so
       // If-Modified-Since goes out as stored, not reformatted.
       weatherHeaders(appVersion, lastModified).forEach(req.headers.set);
@@ -364,6 +370,7 @@ Future<WeatherAnswer> fetchWeather({
     }()
         .timeout(timeout);
   } on TimeoutException {
+    timedOut = true;
     request?.abort();
     return retry;
   } catch (_) {
