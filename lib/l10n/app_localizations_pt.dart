@@ -3692,7 +3692,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get deviceNamesFailed =>
-      'Não foi possível guardar os nomes. Tente novamente.';
+      'Não foi possível salvar os nomes. Tente de novo.';
 
   @override
   String get shortcutOpenAppFirst =>

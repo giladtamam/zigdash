@@ -104,9 +104,13 @@ class _DeviceNamesDialogState extends State<DeviceNamesDialog> {
             textInputAction: named
                 ? TextInputAction.next
                 : TextInputAction.done,
-            decoration: InputDecoration(
-              helperText: named ? null : l10n.deviceRenameHint,
-            ),
+            decoration: named
+                // Among fields labelled 1, 2, 3 this one says what it is.
+                ? InputDecoration(
+                    labelText: l10n.connName,
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                  )
+                : InputDecoration(helperText: l10n.deviceRenameHint),
             onSubmitted: named ? null : (_) => _save(),
           ),
           for (final (i, s) in widget.switches.indexed)

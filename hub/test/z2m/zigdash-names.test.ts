@@ -2,7 +2,8 @@
 // wall panel's lights in a Zigbee2MQTT device option, `zigdash_names`. This
 // proves on real Zigbee2MQTT that such an option is saved, valid, handed
 // back in bridge/info, merged key by key, cleared with null, and that the
-// answer echoes the request's transaction. A Zigbee2MQTT that starts
+// answer echoes the request's transaction. The device is addressed by its
+// IEEE address, as the app does. A Zigbee2MQTT that starts
 // refusing unknown options fails here first.
 // biome-ignore assist/source/organizeImports: import mocks first
 import {beforeAll, describe, expect, it, vi} from "vitest";
@@ -27,7 +28,7 @@ const answers = () =>
         .filter((c: unknown[]) => c[0] === "zigbee2mqtt/bridge/response/device/options")
         .map((c: unknown[]) => JSON.parse(c[1] as string));
 const send = async (options: unknown, more: object = {}) => {
-    mockMQTTEvents.message("zigbee2mqtt/bridge/request/device/options", stringify({options, id: "bulb", ...more}));
+    mockMQTTEvents.message("zigbee2mqtt/bridge/request/device/options", stringify({options, id: IEEE, ...more}));
     await flushPromises();
 };
 

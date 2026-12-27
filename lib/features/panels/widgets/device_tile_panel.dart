@@ -625,10 +625,12 @@ class _SwitchChips extends StatelessWidget {
     ).textTheme.labelMedium?.copyWith(color: color);
     final named = names.isNotEmpty;
     // A constant per window class (the grid row measures intrinsic heights,
-    // so the tile cannot ask its own width): the chip and the gap that was
-    // between chips, so the pitch is the unnamed row's.
+    // so the tile cannot ask its own width): the chip and half the gap that
+    // stood between chips. n such columns are never wider than n unnamed
+    // chips with their gaps (6n <= 12(n-1) from two chips up), so a named
+    // row wraps where the unnamed one did, never sooner.
     final column =
-        SignalSpacing.quickAction[WindowClass.of(context).index] + 12;
+        SignalSpacing.quickAction[WindowClass.of(context).index] + 6;
     Widget chipColumn(List<Widget> children) => named
         ? SizedBox(
             width: column,

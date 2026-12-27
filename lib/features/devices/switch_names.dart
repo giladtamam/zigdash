@@ -70,23 +70,32 @@ Future<void> forgetSwitchNames(
 class SwitchNames
     extends AutoDisposeFamilyNotifier<SwitchNamesMap, DeviceHealthArgs> {
   String? _lastPayload;
+  bool _heard = false;
 
   @override
   SwitchNamesMap build(DeviceHealthArgs arg) {
     final topic = '${arg.base}/bridge/info';
-    var disposed = false;
     StreamSubscription<MqttRxMessage>? listener;
     MqttManager? subscribedOn;
-    ref.onDispose(() {
-      disposed = true;
+    void release() {
       listener?.cancel();
       subscribedOn?.unsubscribe(topic);
-    });
-    ref.read(mqttManagerProvider(arg.connectionId).future).then((mgr) {
-      if (disposed) return;
+      listener = null;
+      subscribedOn = null;
+    }
+
+    // Followed, not read once: turning Remote on or editing the home makes
+    // a new manager, and the names must be heard on that one.
+    ref.listen(mqttManagerProvider(arg.connectionId), (_, next) {
+      final mgr = next.valueOrNull;
+      if (identical(mgr, subscribedOn)) return;
+      release();
+      if (mgr == null) return;
+      _lastPayload = null;
       subscribedOn = mgr;
       listener = mgr.subscribe(topic).listen((m) => _onInfo(m.payload));
-    }, onError: (_) {});
+    }, fireImmediately: true);
+    ref.onDispose(release);
     return keptSwitchNames(
       ref.read(sharedPreferencesProvider),
       arg.connectionId,
@@ -100,6 +109,8 @@ class SwitchNames
     final parsed = parseSwitchNames(payload);
     // Unreadable is not "no names": the kept copy stays.
     if (parsed == null) return;
+    final first = !_heard;
+    _heard = true;
     final before = state;
     var same = parsed.length == before.length;
     // A device whose names did not change keeps its map, so only the
@@ -114,7 +125,12 @@ class SwitchNames
         same = false;
       }
     });
-    if (same) return;
+    if (same) {
+      // The first word from this base: a copy kept under an earlier base
+      // topic goes, also when this one has no names.
+      if (first) _keep(before);
+      return;
+    }
     _keep(next);
     state = next;
   }

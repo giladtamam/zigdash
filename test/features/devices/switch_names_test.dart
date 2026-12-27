@@ -60,13 +60,29 @@ Map<String, Object?> _switch(String? ep) => {
 /// Zigbee2MQTT's four-gang Tuya panel: an unnumbered "all" switch first.
 final _fourGang = [for (final ep in [null, 'l1', 'l2', 'l3', 'l4']) _switch(ep)];
 final _twoGang = [_switch('l1'), _switch('l2')];
+
+/// A shutter with two lights.
+final _coverPanel = [
+  {
+    'type': 'cover',
+    'features': [
+      {'type': 'enum', 'name': 'state', 'property': 'state', 'access': 3, 'values': ['OPEN', 'CLOSE', 'STOP']},
+    ],
+  },
+  _switch('l1'),
+  _switch('l2'),
+];
 final _oneGang = [_switch(null)];
 
 String _info(Object? devices) => jsonEncode({
   'config': {'devices': devices},
 });
 
-Panel _panel(List<Object?> exposes, {String? ieee = _ieee}) => Panel(
+Panel _panel(
+  List<Object?> exposes, {
+  String? ieee = _ieee,
+  PanelWidth width = PanelWidth.small,
+}) => Panel(
   id: 'p1',
   dashboardId: 'd1',
   name: 'Kitchen',
@@ -76,7 +92,7 @@ Panel _panel(List<Object?> exposes, {String? ieee = _ieee}) => Panel(
   topicPrefixOverride: 'zigbee2mqtt/$_ieee',
   qos: 1,
   retain: false,
-  width: PanelWidth.small,
+  width: width,
   sortOrder: 0,
   config: DeviceTileConfig(profile: classifyExposes(exposes)).encode(),
   mergeFlags: 0,
@@ -516,6 +532,56 @@ void main() {
       expect(prefs.getString('switch_names.c2.zigbee2mqtt'), isNotNull);
     });
 
+    test('a new manager (Remote turned on) is followed', () async {
+      final prefs = await _prefs();
+      final first = FakeHub();
+      final second = FakeHub();
+      var hub = first;
+      final c = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          mqttManagerProvider.overrideWith((ref, _) async => hub),
+        ],
+      );
+      addTearDown(c.dispose);
+      final sub = c.listen(switchNamesProvider(args), (_, _) {});
+      await pumpEventQueue();
+      expect(first.refs['$_base/bridge/info'], 1);
+      hub = second;
+      c.invalidate(mqttManagerProvider('c1'));
+      await pumpEventQueue();
+      expect(first.refs['$_base/bridge/info'] ?? 0, 0);
+      expect(second.refs['$_base/bridge/info'], 1);
+      second.send(
+        '$_base/bridge/info',
+        _info({
+          _ieee: {
+            'zigdash_names': {'state_l1': 'Ceiling'},
+          },
+        }),
+      );
+      await pumpEventQueue();
+      expect(sub.read(), {
+        _ieee: {'state_l1': 'Ceiling'},
+      });
+    });
+
+    test('a base with no names still clears a copy kept under another',
+        () async {
+      final prefs = await _prefs({
+        'switch_names.c1.old': jsonEncode({
+          _ieee: {'state_l1': 'Old'},
+        }),
+      });
+      final hub = FakeHub();
+      final c = container(prefs, hub);
+      c.listen(switchNamesProvider(args), (_, _) {});
+      await pumpEventQueue();
+      hub.send('$_base/bridge/info', _info({_ieee: {}}));
+      await pumpEventQueue();
+      expect(prefs.getKeys().where((k) => k.startsWith('switch_names.')), isEmpty);
+    });
+
     test('releases its subscription', () async {
       final prefs = await _prefs();
       final hub = FakeHub();
@@ -692,6 +758,105 @@ void main() {
     });
   });
 
+  group('the card, full width', () {
+    final names = jsonEncode({
+      _ieee: {
+        'state_l1': 'Ceiling lamp',
+        'state_l2': 'Counter top',
+        'state_l3': 'Island',
+        'state_l4': 'Dining',
+      },
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('five chips stand in as many rows named as unnamed, '
+          'text x$scale', (tester) async {
+        _phone(tester);
+        final panel = _panel(_fourGang, width: PanelWidth.wide);
+        await tester.pumpWidget(
+          _tile(panel, await _prefs(), width: 328, textScale: scale),
+        );
+        await tester.pumpAndSettle();
+        final unnamed = _chipRows(tester);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _tile(
+            panel,
+            await _prefs({_key: names}),
+            width: 328,
+            textScale: scale,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Island'), findsOneWidget);
+        expect(_chipRows(tester), unnamed);
+      });
+    }
+
+    testWidgets('in Hebrew, right to left', (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        _tile(
+          _panel(_fourGang, width: PanelWidth.wide),
+          await _prefs({
+            _key: jsonEncode({
+              _ieee: {'state_l1': 'תאורת חדר', 'state_l2': 'מטבח'},
+            }),
+          }),
+          width: 328,
+          locale: const Locale('he'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // The first light stands at the right.
+      expect(
+        tester.getCenter(find.text('תאורת חדר')).dx,
+        greaterThan(tester.getCenter(find.text('מטבח')).dx),
+      );
+    });
+
+    testWidgets("a shutter's lights are named too", (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        _tile(
+          _panel(_coverPanel, width: PanelWidth.wide),
+          await _prefs({
+            _key: jsonEncode({
+              _ieee: {'state_l1': 'Porch'},
+            }),
+          }),
+          width: 328,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Porch'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets("the card's sheet lists the lights by name", (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        _tile(
+          _panel(_fourGang, width: PanelWidth.wide),
+          await _prefs({
+            _key: jsonEncode({
+              _ieee: {'state_l1': 'Ceiling'},
+            }),
+          }),
+          width: 328,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kitchen'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SwitchListTile, 'Ceiling'), findsOneWidget);
+      expect(find.widgetWithText(SwitchListTile, '2'), findsOneWidget);
+    });
+  });
+
   group('the dialog', () {
     Future<DeviceNamesResult?> open(
       WidgetTester tester, {
@@ -756,6 +921,7 @@ void main() {
         stale: ['state_gone'],
         act: () async {
           expect(find.text('Names'), findsOneWidget);
+          expect(find.text('Name'), findsOneWidget);
           expect(find.byType(TextField), findsNWidgets(5));
           // The label is there although the field is filled.
           expect(find.text('1'), findsOneWidget);

@@ -44,6 +44,7 @@ import '../device_tiles.dart';
 import '../devices_providers.dart';
 import '../switch_names.dart';
 import '../widgets/device_names_dialog.dart';
+import '../../../mqtt/mqtt_manager.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../z2m_bridge.dart';
 import '../../panels/models/panel_config.dart';
@@ -170,15 +171,26 @@ class _DevicePageState extends ConsumerState<DevicePage> {
     if (result == null) return;
     final to = result.deviceName;
     final base = rawBase ?? 'zigbee2mqtt';
-    var renamed = false;
-    if (to.isNotEmpty && to != current) {
-      final error = await renameDevice(
-        ref,
-        connectionId,
-        base,
-        from: current,
-        to: to,
+    final rename = to.isNotEmpty && to != current;
+    if (!rename && result.changedNames.isEmpty) return;
+    // The manager is taken now: after the answers the page may be gone.
+    final MqttManager mgr;
+    try {
+      mgr = await ref.read(mqttManagerProvider(connectionId).future);
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            rename
+                ? l10n.deviceRenameFailed(l10n.deviceRenameNoAnswer)
+                : l10n.deviceNamesFailed,
+          ),
+        ),
       );
+      return;
+    }
+    if (rename) {
+      final error = await renameDeviceOn(mgr, base, from: current, to: to);
       if (error != null) {
         messenger.showSnackBar(
           SnackBar(
@@ -191,23 +203,14 @@ class _DevicePageState extends ConsumerState<DevicePage> {
         );
         return;
       }
-      renamed = true;
     }
     if (result.changedNames.isNotEmpty) {
-      final String? error;
-      try {
-        error = await saveSwitchNames(
-          await ref.read(mqttManagerProvider(connectionId).future),
-          base,
-          widget.ieee,
-          result.changedNames,
-        );
-      } catch (_) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.deviceNamesFailed)),
-        );
-        return;
-      }
+      final error = await saveSwitchNames(
+        mgr,
+        base,
+        widget.ieee,
+        result.changedNames,
+      );
       if (error != null) {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.deviceNamesFailed)),
@@ -216,7 +219,7 @@ class _DevicePageState extends ConsumerState<DevicePage> {
       }
     }
     // Saved names show by themselves; only a rename says so.
-    if (renamed) {
+    if (rename) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.deviceRenamed(to))));
     }
   }
