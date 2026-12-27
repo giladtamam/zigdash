@@ -3678,6 +3678,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deviceRenameNoAnswer => 'Zigbee2MQTT не ответил';
 
   @override
+  String get deviceNamesTitle => 'Названия';
+
+  @override
+  String get deviceNamesFailed =>
+      'Не удалось сохранить названия. Попробуйте ещё раз.';
+
+  @override
   String get shortcutOpenAppFirst =>
       'Откройте ZigDash и сначала добавьте устройство на дашборд.';
 

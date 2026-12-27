@@ -33,6 +33,7 @@ for tag in "${tags[@]}"; do
   (cd "$dir" && env -u NODE_OPTIONS pnpm install --frozen-lockfile --silent)
   mkdir -p "$dir/test/zigdash"
   cp "$here/zigdash-button.test.ts" "$dir/test/zigdash/zigdash-button.test.ts"
+  cp "$here/zigdash-names.test.ts" "$dir/test/zigdash/zigdash-names.test.ts"
   # The page proof and the page door (docs/design/plus-all-z2m.md, stages 0 and 1) run on
   # this version's own frontend test setup: its mocks differ between versions.
   n="$(grep -n 'it("Start/stop with defaults"' "$dir/test/extensions/frontend.test.ts" | cut -d: -f1)"

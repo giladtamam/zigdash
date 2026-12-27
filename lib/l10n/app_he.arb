@@ -1210,6 +1210,8 @@
   "deviceRenamed": "השם שונה ל-{name}",
   "deviceRenameFailed": "לא ניתן לשנות את השם: {reason}",
   "deviceRenameNoAnswer": "Zigbee2MQTT לא ענה",
+  "deviceNamesTitle": "שמות",
+  "deviceNamesFailed": "לא הצלחנו לשמור את השמות. נסו שוב.",
   "shortcutOpenAppFirst": "פתחו את ZigDash והוסיפו קודם מכשיר ללוח.",
   "pollTitle": "מה ZigDash צריכה לעשות בהמשך?",
   "pollBody": "בחרו כל מה שהייתם משתמשים בו. התשובות נשלחות עם נתוני השימוש האנונימיים שלכם.",

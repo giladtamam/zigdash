@@ -55,6 +55,8 @@ dependencies:
 
   # IDs
   uuid: ^4.5.1
+  # Grapheme-safe cut of a switch's name (z2m_bridge.dart)
+  characters: ^1.4.0
   flutter_markdown: ^0.7.7+1
 
   # App version display (Settings → About)

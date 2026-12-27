@@ -1064,6 +1064,8 @@
   "deviceRenamed": "Přejmenováno na {name}",
   "deviceRenameFailed": "Přejmenování se nepodařilo: {reason}",
   "deviceRenameNoAnswer": "Zigbee2MQTT neodpověděl",
+  "deviceNamesTitle": "Názvy",
+  "deviceNamesFailed": "Názvy se nepodařilo uložit. Zkuste to znovu.",
   "shortcutOpenAppFirst": "Otevři ZigDash a nejdřív dej zařízení na nástěnku.",
   "pollTitle": "Co by měl ZigDash umět dál?",
   "pollBody": "Vyberte vše, co byste používali. Odpovědi se odešlou s vašimi anonymními údaji o používání.",
