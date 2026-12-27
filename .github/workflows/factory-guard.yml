@@ -28,10 +28,11 @@ jobs:
       pull-requests: read
       issues: read
     steps:
-      # The base branch, never the pull request's head.
+      # The base branch as it is now, never the pull request's head. Not
+      # base.sha: that one stays where it was when the pull request was opened.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.ref }}
           sparse-checkout: .github/claude
           persist-credentials: false
       - uses: actions/setup-node@v4

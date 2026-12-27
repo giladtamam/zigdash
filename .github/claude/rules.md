@@ -89,8 +89,9 @@ What counts, by area:
   MQTT entry; `relay/deploy/test` for the watch. They need Mosquitto, which
   this run doesn't have: write them, say in Proof that only `check` runs
   them, and the reviewer reads its result.
-- **Site (`landing/`):** `tool/site_tests`, and the page built by
-  `tool/build_site.py`.
+- **Site (`landing/`):** the page as `tool/build_site.py` builds it. No job
+  runs `tool/site_tests` yet, so a site change is for the owner to open and
+  read: say which pages under "For the owner to try".
 
 The description of the pull request says what changed and why and names the
 issue (`Closes #N`, or `Part of #N` when more parts follow). In the link you

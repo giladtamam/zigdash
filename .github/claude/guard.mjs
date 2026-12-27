@@ -45,7 +45,7 @@ const SECRET_FILE = /(^|\/)(key\.properties|\.analytics_key[^/]*|\.telegram_bot|
 
 // Certificates made for the tests live in the repo (test/fixtures/tls,
 // relay/verifier/test/apple), and so do example files.
-const NOT_SECRET = /(^|\/)test\/|\.(example|sample)$/;
+const NOT_SECRET = /(^|\/)test\/.*\.pem$|\.(example|sample)$/;
 
 const under = (path, prefixes) => prefixes.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
 
@@ -162,6 +162,9 @@ function main() {
   const lastScopeOk = events.filter((e) => e.event === 'labeled' && e.label?.name === 'scope-ok').pop();
   const labels = pull.labels.map((l) => l.name)
     .filter((name) => name !== 'scope-ok' || lastScopeOk?.actor?.login === owner);
+  if (pull.labels.some((l) => l.name === 'scope-ok') && !labels.includes('scope-ok')) {
+    console.log('note: the label scope-ok is on, but GitHub doesn\'t show the owner putting it on, so it doesn\'t count. If the owner did, run this check again.');
+  }
   const branch = pull.head.ref;
   const m = branch.match(/^claude\/issue-(\d+)-/);
   let issue = null;

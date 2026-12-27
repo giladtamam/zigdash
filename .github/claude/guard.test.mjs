@@ -124,6 +124,7 @@ test('a key file is refused; removing one is fine', () => {
   assert.deepEqual(judge(pr({ issue: null, files: [{ path: 'lib/core/key_properties.dart' }, { path: 'relay/verifier/environment.mjs' }] })).problems, []);
   // Certificates made for the tests, and example files, are in the repo on purpose.
   assert.deepEqual(judge(pr({ issue: null, files: [{ path: 'test/fixtures/tls/test_only_key.pem' }, { path: 'relay/verifier/test/apple/root.pem' }, { path: 'relay/.env.example' }] })).problems, []);
+  one(judge(pr({ issue: null, files: [{ path: 'android/app/src/test/upload.jks' }] })), /looks like a key or a secret/);
 });
 
 test('the version line and applicationIdSuffix', () => {
