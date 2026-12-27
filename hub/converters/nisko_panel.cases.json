@@ -18,6 +18,7 @@
     { "dp": [108, 1, 1], "state": { "state_l3": "ON" } },
     { "dp": [103, 1, 1], "state": { "state_l4": "ON" } },
     { "dp": [1, 4, 0], "state": { "state": "OPEN" } },
+    { "dp": [1, 4, 1], "state": { "state": "STOP" } },
     { "dp": [1, 4, 2], "state": { "state": "CLOSE" } }
   ]
 }

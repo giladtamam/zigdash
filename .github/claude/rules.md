@@ -65,8 +65,8 @@ inside an ordinary file it can't see: that stays with you.
   `lib/l10n/app_localizations*.dart` files.
 - Hub Engine changes (`hub/src/*`, `node-red/*`): `node hub/build.mjs`, then
   `node --test hub/test/*.test.js`.
-- Converters (`hub/converters/*`): `hub/test/z2m/converters.sh`. The first run
-  clones Zigbee2MQTT and takes a few minutes.
+- Converters (`hub/converters/*`): `hub/test/z2m/converters.sh`. It clones
+  and installs Zigbee2MQTT first: give the command ten minutes.
 
 ## Proof
 

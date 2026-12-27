@@ -14,6 +14,15 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 cache="${ZIGDASH_Z2M_CACHE:-$HOME/.cache/zigdash}"
 if [ "$#" -gt 0 ]; then tags=("$@"); else tags=(2.13.0 2.14.4); fi
+# The commit each tag stood on when it was added here: this runs Zigbee2MQTT's
+# code, in CI and in the factory's builder, so a moved tag must not pass.
+commit_of() {
+  case "$1" in
+    2.13.0) echo fcbb7ff44bdc05a16e95d3472a81d110646cc17b ;;
+    2.14.4) echo 11eb3b11ecf942e1668ffefa250dc039734e30c6 ;;
+    *) echo "converters.sh: Zigbee2MQTT $1 is not listed here" >&2; exit 1 ;;
+  esac
+}
 # pnpm in the version each Zigbee2MQTT asks for, whether or not it is installed.
 if command -v pnpm >/dev/null; then pnpm=(pnpm); else pnpm=(corepack pnpm); fi
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -23,6 +32,12 @@ for tag in "${tags[@]}"; do
   if [ ! -d "$dir/.git" ]; then
     mkdir -p "$cache"
     git clone --quiet --depth 1 --branch "$tag" https://github.com/Koenkk/zigbee2mqtt.git "$dir"
+  fi
+  want="$(commit_of "$tag")"
+  have="$(git -C "$dir" rev-parse HEAD)"
+  if [ "$have" != "$want" ]; then
+    echo "converters.sh: Zigbee2MQTT $tag is at $have, expected $want" >&2
+    exit 1
   fi
   (cd "$dir" && env -u NODE_OPTIONS "${pnpm[@]}" install --frozen-lockfile --silent)
   rm -rf "$dir/test/zigdash-converters"

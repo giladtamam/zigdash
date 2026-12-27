@@ -3,7 +3,8 @@
 // zigbee-herdsman-converters are the real ones). Run by converters.sh. Each
 // <name>.mjs has a <name>.cases.json: the device it is for, what each command
 // must put on the radio, and what each report from the device must publish.
-// A datapoint is written [dp, type, bytes...]: type 1 is a bool, 4 an enum.
+// A datapoint is written [dp, type, bytes...]: type 1 is a bool, 2 a number in
+// four bytes, 4 an enum.
 // biome-ignore assist/source/organizeImports: import mocks first
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import * as data from "../mocks/data";
@@ -25,6 +26,8 @@ type Cases = {
     device: {modelID: string; manufacturerName: string};
     model: string;
     set?: {send: Record<string, unknown>; dp: Dp[]; state?: Record<string, unknown>}[];
+    /** Datapoints the device only reports (a sensor's): they need no set case. */
+    readOnly?: number[];
     refuse?: Record<string, unknown>[];
     report?: {dp: Dp; state: Record<string, unknown>}[];
 };
@@ -64,6 +67,7 @@ describe.each(names)("%s", (name) => {
     const coordinator = devices.coordinator;
     let controller: Controller | undefined;
     const sent: Dp[] = [];
+    let named: number[] = [];
 
     async function settle(ms = 0): Promise<void> {
         for (let i = 0; i < 4; i++) await flushPromises();
@@ -92,10 +96,13 @@ describe.each(names)("%s", (name) => {
             if (cluster !== "manuSpecificTuya") return;
             for (const d of payload.dpValues ?? []) sent.push([d.dp, d.datatype, ...(Buffer.isBuffer(d.data) ? d.data : d.data.data)]);
         });
+        // No state from the case before: a report would pass on what it left.
+        data.writeEmptyState();
         data.writeDefaultConfiguration({...data.DEFAULT_CONFIGURATION, devices: {[IEEE]: {friendly_name: NAME}}, groups: {}});
         settings.reRead();
         zhc.removeExternalDefinitions("zigdash");
         const mod = await import(`./converters/${name}.mjs`);
+        named = ((mod.default.meta?.tuyaDatapoints ?? []) as [number, ...unknown[]][]).map((d) => d[0]);
         zhc.addExternalDefinition({...mod.default, externalConverterName: "zigdash"});
         controller = new Controller(vi.fn(), vi.fn());
         await controller.start();
@@ -123,8 +130,18 @@ describe.each(names)("%s", (name) => {
         expect(fs.existsSync(casesFile), `${name}.cases.json is missing`).toBe(true);
         expect(cases.device.modelID).not.toBe("");
         expect(cases.device.manufacturerName).not.toBe("");
-        expect(cases.set?.length ?? 0, "no set cases").toBeGreaterThan(0);
         expect(cases.report?.length ?? 0, "no report cases").toBeGreaterThan(0);
+        for (const c of cases.set ?? []) expect(c.dp.length, `set ${JSON.stringify(c.send)} names no datapoint`).toBeGreaterThan(0);
+        for (const c of cases.report ?? []) expect(Object.keys(c.state).length, `report ${JSON.stringify(c.dp)} names no state`).toBeGreaterThan(0);
+    });
+
+    it("has a case for every datapoint, each way", () => {
+        expect(named.length, "the converter names no datapoint (meta.tuyaDatapoints)").toBeGreaterThan(0);
+        const reported = new Set((cases.report ?? []).map((c) => c.dp[0]));
+        const set = new Set((cases.set ?? []).flatMap((c) => c.dp.map((d) => d[0])));
+        const readOnly = new Set(cases.readOnly ?? []);
+        expect(named.filter((dp) => !reported.has(dp)), "datapoints with no report case").toEqual([]);
+        expect(named.filter((dp) => !set.has(dp) && !readOnly.has(dp)), "datapoints with no set case (and not in readOnly)").toEqual([]);
     });
 
     it("is the definition Zigbee2MQTT picks for the device", () => {
@@ -143,6 +160,8 @@ describe.each(names)("%s", (name) => {
         await mockMQTTEvents.message(`zigbee2mqtt/${NAME}/set`, Buffer.from(JSON.stringify(c)));
         await settle(100);
         expect(sent).toEqual([]);
+        // Refused, not ignored: Zigbee2MQTT says so in its log.
+        expect(errors().length).toBeGreaterThan(0);
     });
 
     it.each((cases.report ?? []).map((c) => [JSON.stringify(c.dp), c] as const))("report %s is published", async (_title, c) => {
