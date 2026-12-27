@@ -115,7 +115,9 @@ jobs:
           if [ -f break-review.md ] && [ ! -L break-review.md ] && [ "$(wc -c < break-review.md)" -lt 60000 ]; then
             REVIEW="$(cat break-review.md)"
           fi
-          if [ "$RESULT" = success ] && [[ "$(printf '%s' "$REVIEW" | sed -e 's/^[[:space:]*#]*//' | grep -m 1 . || true)" == Score:* ]]; then
+          # Its first line with text, without Markdown marks before it.
+          FIRST="$(awk 'NF { sub(/^[[:space:]*#]*/, ""); print; exit }' <<<"$REVIEW")"
+          if [ "$RESULT" = success ] && [[ "$FIRST" == Score:* ]]; then
             BODY="$(printf '%s\n\n%s' "$HEAD" "$REVIEW")"
           else
             BODY="$(printf '%s\n\nNo usable answer this time (%s). See %s' "$HEAD" "$RESULT" "$RUN_URL")"
