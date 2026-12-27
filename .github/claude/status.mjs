@@ -24,10 +24,12 @@ export const STAGES = ['Waiting', 'Building', 'Built', 'In review', 'Needs fixes
  * Where a task stands. `pr` is the task's pull request (the open one, else the
  * merged one, else the last), `check` and `guard` are 'passed' | 'failed' |
  * 'running' | null on its last commit. `score` is claude-review's and
- * `breakScore` is break-review's: ready takes 9 from both.
+ * `breakScore` is break-review's: ready takes 9 from both. `breakRan` says
+ * break-review ran on the last commit: an integration branch that doesn't have
+ * the workflow yet is ready on claude-review's score alone.
  * @param {{issueOpen: boolean, running: boolean, finishedRuns: number,
  *   pr: {open: boolean, merged: boolean} | null,
- *   score: number | null, breakScore: number | null, check: string | null, guard: string | null}} t
+ *   score: number | null, breakScore: number | null, breakRan: boolean, check: string | null, guard: string | null}} t
  */
 export function stageOf(t) {
   if (t.running) return 'Building';
@@ -37,7 +39,7 @@ export function stageOf(t) {
     if (t.check === null || t.check === 'running' || t.guard === 'running') return 'In review';
     // One low score is enough to know, even if the other never came.
     if ([t.score, t.breakScore].some((s) => s !== null && s < 9)) return 'Needs fixes';
-    return t.score === null || t.breakScore === null ? 'In review' : 'Ready to merge';
+    return t.score === null || (t.breakRan && t.breakScore === null) ? 'In review' : 'Ready to merge';
   }
   if (t.pr?.merged) return 'Merged';
   if (!t.issueOpen) return 'Closed';
@@ -106,7 +108,7 @@ function main() {
   if (process.argv[2]) {
     try {
       for (const row of JSON.parse(readFileSync(process.argv[2], 'utf8')).rows) {
-        if (row.pull_request && ['Merged', 'Closed'].includes(row.stage) && row.score !== null) settled.set(row.pull_request, [row.review_score ?? row.score, row.break_score ?? null]);
+        if (row.pull_request && ['Merged', 'Closed'].includes(row.stage) && row.score !== null) settled.set(row.pull_request, ['review_score' in row ? row.review_score : row.score, row.break_score ?? null]);
       }
     } catch { /* no file of the run before, or not ours: ask for everything */ }
   }
@@ -127,8 +129,9 @@ function main() {
     const all = api(`repos/${repo}/commits/${sha}/check-runs?per_page=100`).flatMap((r) => r.check_runs || []);
     // A reviewer still at work on this commit: the score on the page is the
     // one before the last push, so the checks count as running.
-    const scoring = worst(all, (n) => n === 'review' || n === 'break') === 'running';
-    return { check: scoring ? 'running' : worst(all, (n) => ci.includes(n)), guard: worst(all, (n) => n === 'guard') };
+    const reviewers = (n) => ['review', 'break', 'break-post'].includes(n);
+    const scoring = worst(all, reviewers) === 'running';
+    return { breakRan: all.some((c) => c.name === 'break' && c.conclusion !== 'skipped'), check: scoring ? 'running' : worst(all, (n) => ci.includes(n)), guard: worst(all, (n) => n === 'guard') };
   };
 
   const rows = issues.map((issue) => {
@@ -140,10 +143,10 @@ function main() {
     const running = itsRuns.find((r) => r.status !== 'completed');
     const done = itsRuns.filter((r) => r.status === 'completed');
     const [score, breakScore] = pr ? scoresOf(pr) : [null, null];
-    const { check, guard } = pr && pr.state === 'open' ? checksOf(pr.head.sha) : { check: null, guard: null };
+    const { check, guard, breakRan } = pr && pr.state === 'open' ? checksOf(pr.head.sha) : { check: null, guard: null, breakRan: false };
     const stage = stageOf({
       issueOpen: issue.state === 'open', running: !!running, finishedRuns: done.length,
-      pr: pr ? { open: pr.state === 'open', merged: !!pr.merged_at } : null, score, breakScore, check, guard,
+      pr: pr ? { open: pr.state === 'open', merged: !!pr.merged_at } : null, score, breakScore: breakRan ? breakScore : null, breakRan, check, guard,
     });
     const labels = issue.labels.map((l) => l.name).filter((n) => n !== 'claude');
     return {

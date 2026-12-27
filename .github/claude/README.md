@@ -82,6 +82,8 @@ Ready to merge, Merged. An orange edge marks the stages that wait for you.
   and `check` and `factory-guard` green. The score on the page is
   the lower of the two. A pull request whose `break-review` gave no usable
   answer stays "In review": run `break-review` again from the Actions tab.
+  On an integration branch that doesn't have `break-review` yet (merge
+  `main` into it to get it), `claude-review`'s score alone decides.
 
 ## Every mistake becomes a check
 
@@ -122,9 +124,10 @@ branch (`feat/…`) when `main` is merged into it, and so does the new
 - Other people's comments on your issues and pull requests are left out of
   Claude's context. Commands Claude runs can still see the API key, so keep
   billing limits on it.
-- `break-review` is capped at 20 min and 50 turns. Its tools read and write
-  one file; a step with no model posts that file as the review, and only when
-  it starts with a score. It uses the same Claude token as the other two, so
+- `break-review` is capped at 20 min and 50 turns. The job that runs the
+  model has a token that only reads; it hands its answer over as a file, and a
+  second job with no model and none of the pull request's files posts it, only
+  when it starts with a score. It uses the same Claude token as the other two, so
   the secret `GEMINI_API_KEY` of the old `neon-review` can be deleted.
 - Rules both runs follow: [rules.md](rules.md).
 

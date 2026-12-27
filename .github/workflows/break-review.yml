@@ -8,9 +8,10 @@ name: break-review
 # `gh pr comment --edit-last` edits issue comments only, so neither replaces
 # the other. (It took the place of neon-review, which needed a paid key.)
 #
-# The breaker only reads: its tools can't comment, edit, commit or push. It
-# writes its answer to a file, and a step after it, which runs no model, posts
-# that file only when it starts with "Score:".
+# The breaker's job has a token that only reads, so whatever a pull request
+# talks it into, it can't comment, commit or push. It writes its answer to a
+# file, and a second job, which runs no model and never has the pull request's
+# files, posts that file only when it starts with a score.
 
 on:
   pull_request:
@@ -27,13 +28,18 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
       issues: read
+    outputs:
+      result: ${{ steps.claude.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: false
+
+      # The pull request could carry a file of this name with a score in it.
+      - run: rm -rf break-review.md
 
       # A run that fails or runs out of time still gets its "no usable answer"
       # posted below, so an old score never stays on a newer commit.
@@ -98,32 +104,57 @@ jobs:
             --permission-mode default
             --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(git show:*),Read,Glob,Grep,Write"
 
-      # No model here. Updates the last Break review on this pull request, or
-      # posts the first one.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: break-review
+          path: break-review.md
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # No model here, and nothing of the pull request on disk: the answer comes
+  # over as a file. Updates the last Break review on this pull request, or
+  # posts the first one.
+  break-post:
+    needs: break
+    if: ${{ !cancelled() && needs.break.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: break-review
+          path: answer
+
       - name: Post the review
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
-          RESULT: ${{ steps.claude.outcome }}
+          RESULT: ${{ needs.break.outputs.result || needs.break.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           HEAD='**Break review**'
+          FILE=answer/break-review.md
           REVIEW=""
-          # A plain file of a sane size only: the pull request could carry a link of that name.
-          if [ -f break-review.md ] && [ ! -L break-review.md ] && [ "$(wc -c < break-review.md)" -lt 60000 ]; then
-            REVIEW="$(cat break-review.md)"
+          # A plain file of a sane size only (GitHub takes 65,536 characters).
+          if [ -f "$FILE" ] && [ ! -L "$FILE" ] && [ "$(wc -c < "$FILE")" -lt 60000 ]; then
+            REVIEW="$(cat "$FILE")"
           fi
-          # Its first line with text, without Markdown marks before it.
+          # Its first line with text, without Markdown marks before it. It has
+          # to be a score the dashboard can read too.
           FIRST="$(awk 'NF { sub(/^[[:space:]*#]*/, ""); print; exit }' <<<"$REVIEW")"
-          if [ "$RESULT" = success ] && [[ "$FIRST" == Score:* ]]; then
+          if [ "$RESULT" = success ] && [[ "$FIRST" =~ ^Score:\ *[0-9]+\ */\ *10 ]]; then
             BODY="$(printf '%s\n\n%s' "$HEAD" "$REVIEW")"
           else
             BODY="$(printf '%s\n\nNo usable answer this time (%s). See %s' "$HEAD" "$RESULT" "$RUN_URL")"
           fi
           id="$(gh api "repos/${REPO}/pulls/${PR}/reviews?per_page=100" --paginate |
-            jq -rs '[.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith("**Break review**")))] | last | .id // empty')"
+            jq -rs '[.[][] | select(.user.login == "github-actions[bot]" and ((.body // "") | startswith("**Break review**")))] | last | .id // empty')"
           if [ -n "$id" ] && jq -n --arg body "$BODY" '{body: $body}' | gh api -X PUT "repos/${REPO}/pulls/${PR}/reviews/${id}" --input - >/dev/null; then
             echo "Updated review $id"
           else

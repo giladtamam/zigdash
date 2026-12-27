@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { BREAK_HEAD, STAGES, lowest, scoreIn, stageOf, worst } from './status.mjs';
 
-const task = (over = {}) => ({ issueOpen: true, running: false, finishedRuns: 0, pr: null, score: null, breakScore: null, check: null, guard: null, ...over });
+const task = (over = {}) => ({ issueOpen: true, running: false, finishedRuns: 0, pr: null, score: null, breakScore: null, breakRan: true, check: null, guard: null, ...over });
 const open = { open: true, merged: false };
 
 test('every stage can be reached', () => {
@@ -53,6 +53,13 @@ test('ready takes 9 from both reviewers; one low score is enough for Needs fixes
   assert.equal(stageOf(task({ ...green, score: null, breakScore: 9 })), 'In review');
   assert.equal(stageOf(task({ ...green, score: 6, breakScore: null })), 'Needs fixes');
   assert.equal(stageOf(task({ ...green, score: null, breakScore: 4 })), 'Needs fixes');
+});
+
+test('a branch where break-review does not run yet is ready on the one score', () => {
+  const green = { pr: open, check: 'passed', guard: null, breakRan: false };
+  assert.equal(stageOf(task({ ...green, score: 9 })), 'Ready to merge');
+  assert.equal(stageOf(task({ ...green, score: 8 })), 'Needs fixes');
+  assert.equal(stageOf(task({ ...green })), 'In review');
 });
 
 test('a review\'s score is read from its text; one with no usable answer has none', () => {
