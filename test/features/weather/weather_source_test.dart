@@ -374,6 +374,7 @@ void main() {
     });
 
     test('the test client cannot reach MET', () async {
+      await expectLater(client.getUrl(weatherUri(51.5, -0.12)), throwsStateError);
       final a = await fetchWeather(client: client, lat: 51.5, lon: -0.12, appVersion: '3.22.2', now: now);
       expect(a, isA<WeatherRetry>());
       expect(met.requests, isEmpty);
