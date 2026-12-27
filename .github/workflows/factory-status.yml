@@ -13,7 +13,7 @@ name: factory-status
 
 on:
   workflow_run:
-    workflows: [claude, claude-review, check, factory-guard]
+    workflows: [claude, claude-review, break-review, check, factory-guard]
     types: [requested, completed]
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled]
