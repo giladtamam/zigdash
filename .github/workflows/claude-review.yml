@@ -4,6 +4,9 @@ name: claude-review
 # branch 1–10 against .github/claude/rules.md as it is on the base branch (a
 # pull request can't soften its own rules), with no access to the builder's
 # reasoning. It only comments: pushing and editing are not in its tools.
+# It waits for `check` on the same commit first and is told the result, so a
+# score is never given on tests nobody saw run (24 of the first 45 reviews said
+# they couldn't run the tests or see CI).
 # Runs again on every push, including Claude's own fix pushes. Other pull
 # requests (releases, the owner's own branches) are not reviewed here.
 
@@ -19,11 +22,12 @@ jobs:
   review:
     if: startsWith(github.head_ref, 'claude/') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 65
     permissions:
       contents: read
       pull-requests: write
       issues: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +36,31 @@ jobs:
       - run: git fetch --depth=1 origin "$BASE_REF"
         env:
           BASE_REF: ${{ github.base_ref }}
+
+      # Up to 40 minutes: `check` has a 30-minute limit of its own. A newer push
+      # cancels this job (concurrency above), so it never waits for an old commit.
+      - name: Wait for check on this commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          result="check has not finished after 40 minutes"
+          for _ in $(seq 1 80); do
+            row=$(gh run list --workflow check.yml --commit "$SHA" --limit 1 \
+              --json databaseId,status,conclusion \
+              -q '.[0] | select(.) | [.databaseId, .status, .conclusion] | @tsv' || true)
+            if [ "$(printf '%s' "$row" | cut -f2)" = completed ]; then
+              id=$(printf '%s' "$row" | cut -f1)
+              result="check run $id: $(printf '%s' "$row" | cut -f3)
+          $(gh run view "$id" --json jobs -q '.jobs[] | "- \(.name): \(.conclusion)"' | tr -cd 'A-Za-z0-9 :_.\n-' || echo "(the list of jobs could not be read)")"
+              break
+            fi
+            sleep 30
+          done
+          printf '%s\n' "$result"
+          end="END_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+          { echo "result<<$end"; printf '%s\n' "$result"; echo "$end"; } >> "$GITHUB_OUTPUT"
 
       - uses: anthropics/claude-code-action@v1
         with:
@@ -60,6 +89,24 @@ jobs:
             edge cases; tests for the change; rules followed (no secrets, no
             unrelated files, l10n, simple UI, matches surrounding code).
 
+            CI on this commit (job names and results, nothing else):
+            ${{ steps.check.outputs.result }}
+            If `check` is not "success", the score is 8 at most and the first
+            must-change item says so: for a failed job, its name and what
+            failed in it (gh run view <run id> --log-failed); if `check` was
+            cancelled or has not finished, that it has to run again, and this
+            review after it. With "success", never write that you could not
+            run the tests: CI ran them.
+
+            Proof: go through the issue's "Done when" one item at a time. For
+            each, name the test (file and test name) or the golden picture in
+            this pull request that shows it, and say whether that test would
+            fail without the change. An item that nothing shows, or that only
+            a test which passes either way shows, is a must-change item. So is
+            a test that was skipped. What only a real phone, hub or gate can
+            show is not held against the score: list it under "For the owner
+            to try".
+
             Post one comment with
             gh pr comment ${{ github.event.pull_request.number }} --edit-last --create-if-none --body "$(cat <<'REVIEW'
             <review>
@@ -70,10 +117,13 @@ jobs:
             - first line: "Score: N/10" (9 or more = ready for the owner);
             - then, below 9, a numbered list of what must change, each with
               file:line and why;
+            - then "Proof": one line for each "Done when" item, with its test
+              or picture, or "nothing shows this";
+            - then "For the owner to try", if anything needs a real device;
             - then at most 3 optional nits.
             Use inline comments only for must-change items.
           claude_args: |
             --model claude-opus-5-5
             --max-turns 50
             --permission-mode default
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(git show:*),Read,Glob,Grep"
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(gh issue view:*),Bash(git show:*),Read,Glob,Grep"

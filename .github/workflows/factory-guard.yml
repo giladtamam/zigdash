@@ -1,0 +1,45 @@
+name: factory-guard
+
+# Mistakes that came back in past claude/… pull requests, as checks: an empty
+# or cut description, files that are the owner's alone, and files outside the
+# areas the issue names. No model runs here. Rules: .github/claude/README.md.
+# The label "scope-ok", put on by the owner, allows files outside the areas.
+#
+# pull_request_target: this file and the script both come from the base
+# branch, so a pull request can't soften or remove its own guard. That is safe
+# here because the pull request's code is never checked out or run, the token
+# only reads, and no secret is used. Keep it that way.
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: factory-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    if: startsWith(github.head_ref, 'claude/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      # The base branch as it is now, never the pull request's head. Not
+      # base.sha: that one stays where it was when the pull request was opened.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          sparse-checkout: .github/claude
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Guard
+        run: node .github/claude/guard.mjs "$PR"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}

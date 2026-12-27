@@ -14,10 +14,25 @@ body:
     id: done
     attributes:
       label: Done when
-      description: How to tell it works. A list of checks.
+      description: How to tell it works. A list of checks. Claude must show a test or a picture for each one.
       placeholder: |
         - Tapping X shows Y
         - Test covers the empty case
+    validations:
+      required: true
+  - type: dropdown
+    id: areas
+    attributes:
+      label: Areas
+      description: Where Claude may change files. A pull request that leaves these fails factory-guard.
+      multiple: true
+      options:
+        - App (lib/, test/, android/, ios/)
+        - Engine (hub/, node-red/)
+        - Server (relay/)
+        - Site (landing/)
+        - Tools (tool/)
+        - Store text (store/, fastlane/)
     validations:
       required: true
   - type: textarea
