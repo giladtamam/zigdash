@@ -117,7 +117,7 @@ test('the factory\'s own files and the privacy policy are the owner\'s, whatever
 });
 
 test('a converter task adds converters and cases, never the check that runs them', () => {
-  const issue = { number: 70, body: FORM('Engine (hub/, node-red/)') };
+  const issue = { number: 69, body: FORM('Engine (hub/, node-red/)') };
   one(judge(pr({ issue, files: [{ path: 'hub/test/z2m/converters.test.ts' }] })), /the converters' check is the owner's/);
   one(judge(pr({ issue, labels: ['scope-ok'], files: [{ path: 'hub/test/z2m/converters.sh' }] })), /the converters' check is the owner's/);
   assert.deepEqual(judge(pr({ issue, files: [{ path: 'hub/converters/a_panel.mjs' }, { path: 'hub/converters/a_panel.cases.json' }] })).problems, []);
