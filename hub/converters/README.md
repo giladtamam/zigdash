@@ -16,7 +16,11 @@ console, External converters).
 1. Learn the datapoints: pair the device, press each button and read what it
    reports, or read the list from the Tuya developer platform. Write down the
    number, the type (bool, enum, value) and what it does.
-2. `<name>.mjs`: the converter. Start from the one here that is nearest.
+2. `<name>.mjs`: the converter, one object as its default export, with a
+   `fingerprint` (model ID and manufacturer name) and its datapoints in
+   `meta.tuyaDatapoints`. Start from the one here that is nearest. Other ways
+   to write one (`tuya.modernExtend.dpOnOff` and the like, or plain
+   `fromZigbee`/`toZigbee`) are not checked yet and fail.
 3. `<name>.cases.json`: the proof.
    - `device`: the model ID and manufacturer name the device reports.
    - `model`: the converter's `model`, so the test knows Zigbee2MQTT picked it.
@@ -29,7 +33,8 @@ console, External converters).
    - `readOnly`: the datapoints the device only reports (a sensor's), by
      number. They need no `set` case.
    Every datapoint the converter names needs a `report` case, and a `set` case
-   unless it is in `readOnly`.
+   unless it is in `readOnly`. The check counts datapoints, not values: write
+   a case for every value yourself (open, stop and close, not open alone).
 4. Add the row to the table above.
 
 ## The check
@@ -43,22 +48,26 @@ It runs `hub/test/z2m/converters.test.ts` inside the real Zigbee2MQTT on its
 own test mocks: the radio and the broker are fake, the controller and
 zigbee-herdsman-converters are the real ones. A converter with no cases file
 fails, and so does a datapoint with no case, a `set` case that names no
-datapoint and a `report` case that names no state. Every case starts from an
+datapoint and a `report` case that names no state. So does a converter that
+takes the same model ID from another maker, and a datapoint that is in no
+expose (the app would have no tile) or is settable there and `readOnly` in the
+cases. Every case starts from an
 empty state, so none passes on what another left. CI runs it as the job
 `converters`. The script stops if a Zigbee2MQTT tag no longer stands on the
 commit written in it.
 
 It was broken on purpose (2026-12-27): light 1 on the wrong datapoint failed
 both its commands and its report; a datapoint with its cases deleted, a
-converter that does nothing with empty cases, and a report case that could
-only pass on an earlier case's state all failed too.
+converter that does nothing with empty cases, a report case that could only
+pass on an earlier case's state, a converter for every `TS0601` and one with
+no exposes all failed too.
 
 Each converter is loaded alone. Two converters for the same device would both
 pass: keep one per device.
 
 ## What only the real device can show
 
-The mock answers nothing by itself. Whether the device needs a wake-up before
+The mock answers nothing by itself, and `configure` is never run. Whether the device needs a wake-up before
 it reports, what it does after a power cut, and which button on the wall is
 which light are checked on a hub, by the owner. Installing a converter on a hub
 is never part of a factory task.

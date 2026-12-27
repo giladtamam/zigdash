@@ -25,7 +25,7 @@ type Dp = [number, number, ...number[]];
 type Cases = {
     device: {modelID: string; manufacturerName: string};
     model: string;
-    set?: {send: Record<string, unknown>; dp: Dp[]; state?: Record<string, unknown>}[];
+    set?: {send: Record<string, unknown>; dp: Dp[]; state: Record<string, unknown>}[];
     /** Datapoints the device only reports (a sensor's): they need no set case. */
     readOnly?: number[];
     refuse?: Record<string, unknown>[];
@@ -36,6 +36,9 @@ type Cases = {
 // clone a converter could not find Zigbee2MQTT's zigbee-herdsman-converters.
 const DIR = path.join(__dirname, "converters");
 const IEEE = "0xa4c13800deadbeef";
+// Same model ID from another maker: the converter must leave it alone.
+const OTHER_IEEE = "0xa4c13800deadbee0";
+const OTHER_MAKER = "_TZE200_zigdash0";
 const NAME = "Device";
 // A report that repeats the sequence number of the one before is dropped as a
 // radio repeat, so every report here gets a new one.
@@ -64,10 +67,21 @@ describe.each(names)("%s", (name) => {
         cases.device.modelID,
         cases.device.manufacturerName,
     );
+    const other = new Device(
+        "Router",
+        OTHER_IEEE,
+        0xbe02,
+        0x1002,
+        [new Endpoint(1, [0, 4, 5, 61184], [10, 25], OTHER_IEEE)],
+        InterviewState.Successful,
+        "Mains (single phase)",
+        cases.device.modelID,
+        OTHER_MAKER,
+    );
     const coordinator = devices.coordinator;
     let controller: Controller | undefined;
     const sent: Dp[] = [];
-    let named: number[] = [];
+    let named: [number, string | null][] = [];
 
     async function settle(ms = 0): Promise<void> {
         for (let i = 0; i < 4; i++) await flushPromises();
@@ -89,8 +103,8 @@ describe.each(names)("%s", (name) => {
     beforeEach(async () => {
         vi.useFakeTimers();
         mockSleep.mock();
-        Object.assign(devices, {zigdashConverter: device});
-        returnDevices.splice(0, returnDevices.length, coordinator.ieeeAddr, IEEE);
+        Object.assign(devices, {zigdashConverter: device, zigdashOther: other});
+        returnDevices.splice(0, returnDevices.length, coordinator.ieeeAddr, IEEE, OTHER_IEEE);
         device.mockClear();
         device.getEndpoint(1)!.command.mockImplementation(async (cluster: string, _command: string, payload: {dpValues?: {dp: number; datatype: number; data: Buffer | {data: number[]}}[]}) => {
             if (cluster !== "manuSpecificTuya") return;
@@ -102,7 +116,7 @@ describe.each(names)("%s", (name) => {
         settings.reRead();
         zhc.removeExternalDefinitions("zigdash");
         const mod = await import(`./converters/${name}.mjs`);
-        named = ((mod.default.meta?.tuyaDatapoints ?? []) as [number, ...unknown[]][]).map((d) => d[0]);
+        named = ((mod.default.meta?.tuyaDatapoints ?? []) as [number, string | null, ...unknown[]][]).map((d) => [d[0], d[1]]);
         zhc.addExternalDefinition({...mod.default, externalConverterName: "zigdash"});
         controller = new Controller(vi.fn(), vi.fn());
         await controller.start();
@@ -121,6 +135,7 @@ describe.each(names)("%s", (name) => {
         controller = undefined;
         zhc.removeExternalDefinitions("zigdash");
         delete (devices as Record<string, unknown>).zigdashConverter;
+        delete (devices as Record<string, unknown>).zigdashOther;
         mockSleep.restore();
         returnDevices.splice(0);
         vi.useRealTimers();
@@ -131,7 +146,10 @@ describe.each(names)("%s", (name) => {
         expect(cases.device.modelID).not.toBe("");
         expect(cases.device.manufacturerName).not.toBe("");
         expect(cases.report?.length ?? 0, "no report cases").toBeGreaterThan(0);
-        for (const c of cases.set ?? []) expect(c.dp.length, `set ${JSON.stringify(c.send)} names no datapoint`).toBeGreaterThan(0);
+        for (const c of cases.set ?? []) {
+            expect(c.dp.length, `set ${JSON.stringify(c.send)} names no datapoint`).toBeGreaterThan(0);
+            expect(Object.keys(c.state ?? {}).length, `set ${JSON.stringify(c.send)} names no state`).toBeGreaterThan(0);
+        }
         for (const c of cases.report ?? []) expect(Object.keys(c.state).length, `report ${JSON.stringify(c.dp)} names no state`).toBeGreaterThan(0);
     });
 
@@ -140,12 +158,39 @@ describe.each(names)("%s", (name) => {
         const reported = new Set((cases.report ?? []).map((c) => c.dp[0]));
         const set = new Set((cases.set ?? []).flatMap((c) => c.dp.map((d) => d[0])));
         const readOnly = new Set(cases.readOnly ?? []);
-        expect(named.filter((dp) => !reported.has(dp)), "datapoints with no report case").toEqual([]);
-        expect(named.filter((dp) => !set.has(dp) && !readOnly.has(dp)), "datapoints with no set case (and not in readOnly)").toEqual([]);
+        const dps = named.map((d) => d[0]);
+        expect(dps.filter((dp) => !reported.has(dp)), "datapoints with no report case").toEqual([]);
+        expect(dps.filter((dp) => !set.has(dp) && !readOnly.has(dp)), "datapoints with no set case (and not in readOnly)").toEqual([]);
+    });
+
+    it("shows every datapoint to apps, and only the settable ones as settable", () => {
+        // What Zigbee2MQTT tells apps about the device (bridge/devices): with
+        // nothing there, ZigDash has no tile to draw.
+        type Expose = {property?: string; access?: number; features?: Expose[]};
+        const access = new Map<string, number>();
+        const walk = (list: Expose[]): void => {
+            for (const x of list) {
+                if (x.features) walk(x.features);
+                else if (x.property) access.set(x.property, x.access ?? 0);
+            }
+        };
+        walk(controller!.zigbee.resolveEntity(IEEE)!.exposes() as Expose[]);
+        const readOnly = new Set(cases.readOnly ?? []);
+        const SET = 2;
+        for (const [dp, key] of named) {
+            if (!key) continue;
+            expect(access.has(key), `datapoint ${dp} (${key}) is in no expose`).toBe(true);
+            const settable = ((access.get(key) ?? 0) & SET) !== 0;
+            expect(settable, `datapoint ${dp} (${key}): settable in the expose must match readOnly in the cases`).toBe(!readOnly.has(dp));
+        }
     });
 
     it("is the definition Zigbee2MQTT picks for the device", () => {
         expect(controller!.zigbee.resolveEntity(IEEE)?.definition?.model).toBe(cases.model);
+    });
+
+    it("leaves the same model ID from another maker alone", () => {
+        expect(controller!.zigbee.resolveEntity(OTHER_IEEE)?.definition?.model).not.toBe(cases.model);
     });
 
     it.each((cases.set ?? []).map((c) => [JSON.stringify(c.send), c] as const))("set %s reaches the device", async (_title, c) => {
@@ -153,7 +198,7 @@ describe.each(names)("%s", (name) => {
         await settle(100);
         expect(errors()).toEqual([]);
         expect(sent).toEqual(c.dp);
-        if (c.state) expect(published()).toMatchObject(c.state);
+        expect(published()).toMatchObject(c.state);
     });
 
     it.each((cases.refuse ?? []).map((c) => [JSON.stringify(c), c] as const))("set %s sends nothing", async (_title, c) => {

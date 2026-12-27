@@ -37,6 +37,7 @@ const FREE = ['CONTEXT.md', 'docs/', 'README.md', '.gitignore'];
 // Never from a claude/… branch, whatever the issue says.
 const OWNER_ONLY = [
   { test: (p) => p.startsWith('.github/'), why: 'the factory\'s own files and workflows are the owner\'s' },
+  { test: (p) => p.startsWith('hub/test/z2m/converters.'), why: 'the converters\' check is the owner\'s: a converter task adds cases, it doesn\'t change what is checked' },
   { test: (p) => /(^|\/)(privacy|terms)\.md$/i.test(p) || /^landing\/.*(privacy|terms)/.test(p), why: 'the privacy policy and the terms are the owner\'s' },
 ];
 
