@@ -75,6 +75,7 @@ class WeatherCache {
       final fetched = DateTime.tryParse('${j['fetched']}');
       final lat = j['lat'], lon = j['lon'];
       if (forecast == null || fetched == null || lat is! num || lon is! num) return null;
+      if (!lat.isFinite || !lon.isFinite) return null;
       final lm = j['lastModified'];
       return WeatherCache(
         lat: lat.toDouble(),
@@ -103,7 +104,8 @@ class WeatherStore {
     final raw = _prefs.getString(weatherTownKey(connectionId));
     if (raw == null) return null;
     try {
-      return Town.fromJson(jsonDecode(raw));
+      final town = Town.fromJson(jsonDecode(raw));
+      return town != null && town.lat.isFinite && town.lon.isFinite ? town : null;
     } catch (_) {
       return null;
     }
@@ -124,15 +126,17 @@ class WeatherStore {
   Future<void> setCache(String connectionId, WeatherCache cache) =>
       _prefs.setString(weatherCacheKey(connectionId), cache.encode());
 
-  DateTime? holdUntil() {
+  /// The stored hold, or null when there is none or it is more than 24
+  /// hours after [now] (stored while the phone's clock was wrong).
+  DateTime? holdUntil(DateTime now) {
     final raw = _prefs.getString(weatherHoldKey);
-    return raw == null ? null : DateTime.tryParse(raw)?.toUtc();
+    return weatherHoldAt(raw == null ? null : DateTime.tryParse(raw)?.toUtc(), now);
   }
 
   /// Holds every fetch on this phone until [until], or the later hold
   /// already stored.
-  Future<void> hold(DateTime until) async {
-    final known = holdUntil();
+  Future<void> hold(DateTime until, {required DateTime now}) async {
+    final known = holdUntil(now);
     if (known != null && !until.isAfter(known)) return;
     await _prefs.setString(weatherHoldKey, until.toUtc().toIso8601String());
   }
@@ -146,21 +150,30 @@ Future<void> forgetHomeWeather(SharedPreferences prefs, String connectionId) asy
   }
 }
 
+/// [hold] unless it lies further after [now] than any hold MET gives (24
+/// hours): the phone's clock was wrong when it was stored.
+DateTime? weatherHoldAt(DateTime? hold, DateTime now) =>
+    hold == null || hold.isAfter(now.add(weatherHoldBlocked)) ? null : hold;
+
 /// Whether a fetch may start at [now]: never before [holdUntil] (429/403)
 /// or [retryNotBefore] (the 30 minutes after a timeout or a 5xx, kept by the
 /// caller in memory: it holds across a resume, not an app restart); then
 /// at once with no [cache], else only when it is past its `Expires` AND
-/// [weatherFloor] has passed since it was fetched.
+/// [weatherFloor] has passed since it was fetched. A hold more than 24
+/// hours ahead, or a fetch after [now], is the phone's clock having been
+/// wrong, and counts as none.
 bool weatherMayFetch({
   required DateTime now,
   WeatherCache? cache,
   DateTime? holdUntil,
   DateTime? retryNotBefore,
 }) {
-  if (holdUntil != null && now.isBefore(holdUntil)) return false;
+  final hold = weatherHoldAt(holdUntil, now);
+  if (hold != null && now.isBefore(hold)) return false;
   if (retryNotBefore != null && now.isBefore(retryNotBefore)) return false;
   if (cache == null) return true;
   final expires = cache.expires;
   if (expires != null && now.isBefore(expires)) return false;
+  if (cache.fetchedAt.isAfter(now)) return true;
   return now.difference(cache.fetchedAt) >= weatherFloor;
 }

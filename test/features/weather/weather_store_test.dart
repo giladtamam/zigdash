@@ -15,6 +15,7 @@ const _london = Town(name: 'London, GB', lat: 51.5, lon: -0.12);
 const _haifa = Town(name: 'Haifa, IL', lat: 32.79, lon: 34.99);
 
 DateTime _t(String iso) => DateTime.parse(iso);
+final _now = _t('2026-12-27T17:30:00Z');
 
 WeatherCache _cacheOf(Town town, {required String fetched, String? expires}) => WeatherCache(
       lat: town.lat,
@@ -72,22 +73,39 @@ void main() {
 
   test('a hold outlasts a town change and a new store object', () async {
     await store.setTown('c1', _london);
-    await store.hold(_t('2026-12-27T20:30:00Z'));
+    await store.hold(_t('2026-12-27T20:30:00Z'), now: _now);
     await store.setTown('c1', _haifa);
     final again = WeatherStore(prefs);
-    expect(again.holdUntil(), _t('2026-12-27T20:30:00Z'));
-    expect(
-        weatherMayFetch(now: _t('2026-12-27T18:00:00Z'), cache: again.cache('c1'), holdUntil: again.holdUntil()),
-        isFalse);
-    expect(
-        weatherMayFetch(now: _t('2026-12-27T20:30:00Z'), cache: again.cache('c1'), holdUntil: again.holdUntil()),
-        isTrue);
+    expect(again.holdUntil(_now), _t('2026-12-27T20:30:00Z'));
+    final at18 = _t('2026-12-27T18:00:00Z'), at2030 = _t('2026-12-27T20:30:00Z');
+    expect(weatherMayFetch(now: at18, cache: again.cache('c1'), holdUntil: again.holdUntil(at18)), isFalse);
+    expect(weatherMayFetch(now: at2030, cache: again.cache('c1'), holdUntil: again.holdUntil(at2030)), isTrue);
   });
 
   test('a shorter hold does not shorten a longer one', () async {
-    await store.hold(_t('2026-12-28T17:30:00Z'));
-    await store.hold(_t('2026-12-27T20:30:00Z'));
-    expect(store.holdUntil(), _t('2026-12-28T17:30:00Z'));
+    await store.hold(_t('2026-12-28T17:30:00Z'), now: _now);
+    await store.hold(_t('2026-12-27T20:30:00Z'), now: _now);
+    expect(store.holdUntil(_now), _t('2026-12-28T17:30:00Z'));
+  });
+
+  test('a hold more than 24 hours ahead (a wrong clock) is none, and a new hold replaces it', () async {
+    await prefs.setString('weather.hold_until', '2027-12-27T17:30:00.000Z');
+    expect(store.holdUntil(_now), isNull);
+    expect(weatherMayFetch(now: _now, holdUntil: _t('2027-12-27T17:30:00Z')), isTrue);
+    // Exactly 24 hours, a 403's hold, still holds.
+    expect(weatherMayFetch(now: _now, holdUntil: _now.add(weatherHoldBlocked)), isFalse);
+    await store.hold(_t('2026-12-27T20:30:00Z'), now: _now);
+    expect(store.holdUntil(_now), _t('2026-12-27T20:30:00Z'));
+  });
+
+  test('a non-finite stored coordinate reads as no town and no cache', () async {
+    await prefs.setString('weather.town.c1', '{"name":"X","lat":1e999,"lon":0.0}');
+    expect(store.town('c1'), isNull);
+    await store.setTown('c1', _london);
+    await prefs.setString('weather.cache.c1',
+        _cacheOf(_london, fetched: '2026-12-27T17:30:00Z').encode().replaceFirst('"lat":51.5', '"lat":-1e999'));
+    expect(WeatherCache.decode(prefs.getString('weather.cache.c1')), isNull);
+    expect(store.cache('c1'), isNull);
   });
 
   test('removing a Home removes its three keys and keeps the phone\'s hold and other Homes', () async {
@@ -96,7 +114,7 @@ void main() {
       await store.setTown(id, _london);
       await store.setCache(id, _cacheOf(_london, fetched: '2026-12-27T17:30:00Z'));
     }
-    await store.hold(_t('2026-12-27T20:30:00Z'));
+    await store.hold(_t('2026-12-27T20:30:00Z'), now: _now);
     await forgetHomeWeather(prefs, 'c1');
     expect(prefs.getKeys().where((k) => k.endsWith('.c1')), isEmpty);
     expect(prefs.getKeys(), containsAll(['weather.on.c2', 'weather.town.c2', 'weather.cache.c2', 'weather.hold_until']));
@@ -109,7 +127,7 @@ void main() {
     await prefs.setString('weather.cache.c1', '{"lat":51.5,"lon":-0.12}');
     expect(store.cache('c1'), isNull);
     await prefs.setString('weather.hold_until', 'soon');
-    expect(store.holdUntil(), isNull);
+    expect(store.holdUntil(_now), isNull);
   });
 
   group('may a fetch start', () {
@@ -139,6 +157,13 @@ void main() {
 
     test('never during a hold, even with no cache', () {
       expect(weatherMayFetch(now: _t('2026-12-27T18:00:00Z'), holdUntil: _t('2026-12-28T17:30:00Z')), isFalse);
+    });
+
+    test('a fetch after now (a wrong clock) does not hold the next one back', () {
+      final ahead = _cacheOf(_london, fetched: '2027-06-01T12:00:00Z', expires: '2026-12-27T17:58:00Z');
+      expect(weatherMayFetch(now: _t('2026-12-27T18:00:00Z'), cache: ahead), isTrue);
+      // Expires still counts.
+      expect(weatherMayFetch(now: _t('2026-12-27T17:40:00Z'), cache: ahead), isFalse);
     });
 
     test('not within 30 minutes of a timeout or a 5xx', () {
