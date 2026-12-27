@@ -102,8 +102,8 @@ the description. `factory-guard` fails an empty or cut one.
 ## Review score
 
 Two reviewers score the pull request 1–10: `claude-review` (a comment from
-github-actions) and `neon-review` (a pull request review headed "Neon review",
-Gemini 4 Neon). 9 or more from both means it is ready for the owner. Below 9,
+github-actions) and `break-review` (a pull request review headed "Break
+review"). 9 or more from both means it is ready for the owner. Below 9,
 each lists what must change; the owner asks for fixes with
 `@claude fix the review`, which means the latest of BOTH reviews (`gh pr view
 <n> --comments` lists the comment and the review).
@@ -113,6 +113,13 @@ you followed and why. The fix push is scored again by both.
 `claude-review` waits for `check` and is told its result: not green means 8 at
 most. It also goes through "Done when" item by item, and an item with no proof
 is a must-change item.
+
+`break-review` never reads the rules and gives no opinion on style: it only
+tries to break the change (odd inputs, twice at once, restart, offline, someone
+without the right, tests that pass either way) and lists each break with the
+steps. A break it lists is fixed together with a test that fails without the
+fix. If you are sure a listed break can't happen, don't change the code for it:
+say why in the pull request, with the line that prevents it.
 
 ## When a mistake comes back
 

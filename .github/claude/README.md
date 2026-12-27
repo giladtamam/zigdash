@@ -48,7 +48,9 @@ App Store access, analytics keys, founder codes or relay logins.
      If `check` failed on a test known to fail now and then, run `check`
      again and then `claude-review` again (Actions tab): the score doesn't
      follow by itself;
-   - `neon-review` (Gemini 4 Neon, score 1–10, a pull request review).
+   - `break-review` (score 1–10, a pull request review headed "Break
+     review"). A second Claude that never saw the builder's reasoning and has
+     one job: find an input, state or order of events that breaks the change.
 4. Below 9 from either reviewer: comment `@claude fix the review` on the pull
    request (Claude reads both). 9 or more from both, `check` and
    `factory-guard` green: read the diff and merge it yourself.
@@ -56,6 +58,32 @@ App Store access, analytics keys, founder codes or relay logins.
    why they are needed: add the label `scope-ok` if you agree (it counts only
    when you put it on). The description itself (empty, cut title, no
    `Closes #N`) is fixed by editing it; the guard runs again on every edit.
+
+## The dashboard
+
+https://zigdash-factory.pages.dev shows every task and where it stands:
+Waiting, Building, Built (open its pull request), In review, Needs fixes,
+Ready to merge, Merged. An orange edge marks the stages that wait for you.
+
+- The workflow `factory-status` runs on every factory event (a build, review
+  or check starting or ending on a `claude/…` branch, an issue changed, a push
+  to `main`) and once an hour. A merge into an integration branch, or a pull
+  request closed without one, shows at the next of these, an hour at most.
+  It runs `status.mjs` and puts `tasks.json` on the branch `factory-status`,
+  as that branch's only commit. No model, no secret.
+- The page is one static file, `dashboard/index.html`, on the Cloudflare Pages
+  project `zigdash-factory`. It reads `tasks.json` from GitHub every minute.
+  GitHub keeps the file for five minutes, so that is how late it can be.
+- The page is public, as the repository is. It shows nothing the issues and
+  pull requests don't.
+- A change to the page is deployed by hand:
+  `wrangler pages deploy <folder with index.html> --project-name zigdash-factory --branch main`.
+- "Ready to merge" takes 9 from both `claude-review` and `break-review`,
+  and `check` and `factory-guard` green. The score on the page is
+  the lower of the two. A pull request whose `break-review` gave no usable
+  answer stays "In review": run `break-review` again from the Actions tab.
+  On an integration branch that doesn't have `break-review` yet (merge
+  `main` into it to get it), `claude-review`'s score alone decides.
 
 ## Every mistake becomes a check
 
@@ -76,10 +104,13 @@ The guard is `guard.mjs` here, with a test for each case (`guard.test.mjs`,
 run by `check`). To add one: write the failing case from the real pull request
 first, then the rule, and make its message say what to do instead.
 
-`factory-guard` runs from the base branch (`pull_request_target`), so it starts
-working on an integration branch (`feat/…`) when `main` is merged into it, and
-a pull request can't change it. The new `claude-review` reaches those branches
-the same way. The builder's part (`claude.yml`) works everywhere at once.
+`factory-guard` reads its script from the base branch, so a pull request can't
+soften the rules. The workflow file itself comes with the pull request, as for
+every `pull_request` workflow (GitHub blocks `pull_request_target` on public
+repositories by default); the Claude app may not push workflow files, and the
+guard fails anything under `.github/`. It starts working on an integration
+branch (`feat/…`) when `main` is merged into it, and so does the new
+`claude-review`. The builder's part (`claude.yml`) works everywhere at once.
 
 ## Safety
 
@@ -93,11 +124,11 @@ the same way. The builder's part (`claude.yml`) works everywhere at once.
 - Other people's comments on your issues and pull requests are left out of
   Claude's context. Commands Claude runs can still see the API key, so keep
   billing limits on it.
-- `neon-review` gets no GitHub token, read-only tools (a pinned CLI with a
-  system settings file) and the pull request in a folder of its own; a separate
-  job posts its answer. It needs the secret `GEMINI_API_KEY` (Google AI Studio)
-  and does nothing without it. As with the Anthropic key, a pull request branch
-  could change the workflow itself, so keep a spending cap on the Gemini key.
+- `break-review` is capped at 20 min and 50 turns. The job that runs the
+  model has a token that only reads; it hands its answer over as a file, and a
+  second job with no model and none of the pull request's files posts it, only
+  when it starts with a score. It uses the same Claude token as the other two, so
+  the secret `GEMINI_API_KEY` of the old `neon-review` can be deleted.
 - Rules both runs follow: [rules.md](rules.md).
 
 ## Not for the factory
