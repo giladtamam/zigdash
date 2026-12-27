@@ -176,18 +176,29 @@
     td.append(el('span', `pill ${tone(t.stage)}`.trim(), t.stage));
     return td;
   }
+  // Cells that tell a time passed: [node, text()] pairs, so the clock can
+  // move them on without drawing the tables again.
+  let clocks = [];
   function nowCell(t) {
     const td = el('td');
     const run = safe(t.run_url);
+    let node = td;
+    let text = () => (t.updated ? `changed ${ago(t.updated)}` : '—');
     if (t.stage === 'Building' && t.run_started) {
-      const text = `building for ${Math.max(0, Math.round((Date.now() - new Date(t.run_started)) / 60000))} min`;
+      text = () => `building for ${Math.max(0, Math.round((Date.now() - new Date(t.run_started)) / 60000))} min`;
       if (run) {
-        const a = el('a', '', text);
-        a.href = run; a.target = '_blank'; a.rel = 'noopener';
-        td.append(a);
-      } else td.textContent = text;
-    } else td.textContent = t.updated ? `changed ${ago(t.updated)}` : '—';
+        node = el('a');
+        node.href = run; node.target = '_blank'; node.rel = 'noopener';
+        td.append(node);
+      }
+    }
+    node.textContent = text();
+    clocks.push([node, text]);
     return td;
+  }
+  function tick() {
+    for (const [node, text] of clocks) node.textContent = text();
+    drawFresh();
   }
 
   function drawAll() {
@@ -226,6 +237,7 @@
       return card;
     }));
 
+    clocks = [];
     $('work-empty').hidden = inWork.length > 0;
     $('work-wrap').hidden = inWork.length === 0;
     $('work').replaceChildren(...inWork.map((t) => {
@@ -283,7 +295,7 @@
       readAt = ((data.meta || []).find((m) => m.label === 'Read at') || {}).value || null;
       $('error').hidden = true;
       // Unchanged tasks are not drawn again: a redraw takes the keyboard's place and a selection with it.
-      if (text === drawn) return drawFresh();
+      if (text === drawn) return tick();
       rows = data.rows.filter((t) => t && typeof t === 'object');
       drawn = text;
       draw();
@@ -297,7 +309,7 @@
   $('search').addEventListener('input', drawAll);
   load();
   setInterval(load, 60000);
-  setInterval(drawFresh, 30000);
+  setInterval(tick, 30000);
 </script>
 </body>
 </html>

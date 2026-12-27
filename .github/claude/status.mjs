@@ -113,7 +113,8 @@ function main() {
   const rows = issues.map((issue) => {
     const mine = pulls.filter((p) => p.head.ref.startsWith(`claude/issue-${issue.number}-`)).sort((a, b) => a.number - b.number);
     const pr = mine.filter((p) => p.state === 'open').pop() || mine.filter((p) => p.merged_at).pop() || mine[mine.length - 1] || null;
-    const itsRuns = ours(issue) || mine.length
+    // Only the owner can put a label on, so a labelled issue of a stranger's counts too.
+    const itsRuns = ours(issue) || mine.length || issue.labels.some((l) => l.name === 'claude')
       ? runs.filter((r) => r.displayTitle === issue.title || mine.some((p) => r.displayTitle === p.title)) : [];
     const running = itsRuns.find((r) => r.status !== 'completed');
     const done = itsRuns.filter((r) => r.status === 'completed');
