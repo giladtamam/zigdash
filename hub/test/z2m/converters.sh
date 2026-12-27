@@ -29,11 +29,11 @@ export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 for tag in "${tags[@]}"; do
   dir="$cache/z2m-$tag"
+  want="$(commit_of "$tag")"
   if [ ! -d "$dir/.git" ]; then
     mkdir -p "$cache"
     git clone --quiet --depth 1 --branch "$tag" https://github.com/Koenkk/zigbee2mqtt.git "$dir"
   fi
-  want="$(commit_of "$tag")"
   have="$(git -C "$dir" rev-parse HEAD)"
   if [ "$have" != "$want" ]; then
     echo "converters.sh: Zigbee2MQTT $tag is at $have, expected $want" >&2

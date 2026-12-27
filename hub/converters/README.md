@@ -18,9 +18,11 @@ console, External converters).
    number, the type (bool, enum, value) and what it does.
 2. `<name>.mjs`: the converter, one object as its default export, with a
    `fingerprint` (model ID and manufacturer name) and its datapoints in
-   `meta.tuyaDatapoints`. Start from the one here that is nearest. Other ways
-   to write one (`tuya.modernExtend.dpOnOff` and the like, or plain
-   `fromZigbee`/`toZigbee`) are not checked yet and fail.
+   `meta.tuyaDatapoints`, each with a key. Start from the one here that is
+   nearest. Anything it shows to apps that doesn't come from
+   `meta.tuyaDatapoints` (`tuya.modernExtend.dpOnOff` and the like, plain
+   `fromZigbee`/`toZigbee`, a datapoint with no key) can't be checked yet and
+   fails.
 3. `<name>.cases.json`: the proof.
    - `device`: the model ID and manufacturer name the device reports.
    - `model`: the converter's `model`, so the test knows Zigbee2MQTT picked it.
@@ -49,9 +51,10 @@ own test mocks: the radio and the broker are fake, the controller and
 zigbee-herdsman-converters are the real ones. A converter with no cases file
 fails, and so does a datapoint with no case, a `set` case that names no
 datapoint and a `report` case that names no state. So does a converter that
-takes the same model ID from another maker, and a datapoint that is in no
-expose (the app would have no tile) or is settable there and `readOnly` in the
-cases. Every case starts from an
+takes the same model ID from another maker, a datapoint that is in no expose
+(the app would have no tile) or is settable there and `readOnly` in the cases,
+a case about something the converter doesn't expose, and any other file in
+this folder. Every case starts from an
 empty state, so none passes on what another left. CI runs it as the job
 `converters`. The script stops if a Zigbee2MQTT tag no longer stands on the
 commit written in it.
@@ -59,8 +62,9 @@ commit written in it.
 It was broken on purpose (2026-12-27): light 1 on the wrong datapoint failed
 both its commands and its report; a datapoint with its cases deleted, a
 converter that does nothing with empty cases, a report case that could only
-pass on an earlier case's state, a converter for every `TS0601` and one with
-no exposes all failed too.
+pass on an earlier case's state, a converter for every `TS0601`, one with no
+exposes, a light moved to a `dpOnOff` extend with its cases deleted, a
+datapoint with no key, and a stray file all failed too.
 
 Each converter is loaded alone. Two converters for the same device would both
 pass: keep one per device.

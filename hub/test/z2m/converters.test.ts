@@ -53,6 +53,12 @@ it("there is a converter to check", () => {
     expect(names.length).toBeGreaterThan(0);
 });
 
+it("the folder holds converters, their cases and the README, nothing else", () => {
+    const allowed = new Set(["README.md", ...names.flatMap((n) => [`${n}.mjs`, `${n}.cases.json`])]);
+    const all = fs.readdirSync(DIR, {recursive: true}).map(String);
+    expect(all.filter((f) => !allowed.has(f))).toEqual([]);
+});
+
 describe.each(names)("%s", (name) => {
     const casesFile = path.join(DIR, `${name}.cases.json`);
     const cases: Cases = fs.existsSync(casesFile) ? JSON.parse(fs.readFileSync(casesFile, "utf8")) : {device: {modelID: "", manufacturerName: ""}, model: ""};
@@ -175,13 +181,27 @@ describe.each(names)("%s", (name) => {
             }
         };
         walk(controller!.zigbee.resolveEntity(IEEE)!.exposes() as Expose[]);
+        access.delete("linkquality"); // Zigbee2MQTT's own
+        expect(access.size, "the converter exposes nothing").toBeGreaterThan(0);
         const readOnly = new Set(cases.readOnly ?? []);
         const SET = 2;
+        const settable = (key: string): boolean => ((access.get(key) ?? 0) & SET) !== 0;
+        const keys = new Set<string>();
         for (const [dp, key] of named) {
-            if (!key) continue;
-            expect(access.has(key), `datapoint ${dp} (${key}) is in no expose`).toBe(true);
-            const settable = ((access.get(key) ?? 0) & SET) !== 0;
-            expect(settable, `datapoint ${dp} (${key}): settable in the expose must match readOnly in the cases`).toBe(!readOnly.has(dp));
+            // A datapoint with no key (an action, a raw value) can't be followed from here to an expose.
+            expect(key, `datapoint ${dp} has no key: not checked yet, see the README`).toBeTruthy();
+            keys.add(key as string);
+            expect(access.has(key as string), `datapoint ${dp} (${key}) is in no expose`).toBe(true);
+            expect(settable(key as string), `datapoint ${dp} (${key}): settable in the expose must match readOnly in the cases`).toBe(!readOnly.has(dp));
+        }
+        // Nothing shown to apps that came another way (a modernExtend with its own datapoint): no case would cover it.
+        expect([...access.keys()].filter((k) => !keys.has(k)), "exposed, but not from meta.tuyaDatapoints").toEqual([]);
+        for (const c of cases.set ?? []) {
+            for (const k of Object.keys(c.send)) expect(settable(k), `set case sends ${k}, which apps can't set`).toBe(true);
+            for (const k of Object.keys(c.state)) expect(access.has(k), `set case expects ${k}, which is not exposed`).toBe(true);
+        }
+        for (const c of cases.report ?? []) {
+            for (const k of Object.keys(c.state)) expect(access.has(k), `report case expects ${k}, which is not exposed`).toBe(true);
         }
     });
 
