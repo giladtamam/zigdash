@@ -136,10 +136,6 @@ Future<void> _answer(HttpRequest r, int code, {String body = '', Map<String, Str
 }
 
 void main() {
-  // flutter_test answers every HttpClient request with 400; these talk to a
-  // local stand-in only.
-  setUpAll(() => HttpOverrides.global = null);
-
   group('parse', () {
     test('keeps 36 hourly entries with time, temperature, humidity and the next hour\'s symbol', () {
       final f = parseCompact(_compact, _utc);
@@ -264,9 +260,22 @@ void main() {
     late _FakeMet met;
     late HttpClient client;
     final now = _t('2026-12-27T17:30:00Z');
+    // flutter_test answers every HttpClient request with 400; this group
+    // lifts that for a real client that connects to 127.0.0.1 only, so a
+    // forgotten `uri:` fails instead of asking MET.
+    HttpOverrides? flutterTests;
+    setUpAll(() {
+      flutterTests = HttpOverrides.current;
+      HttpOverrides.global = null;
+    });
+    tearDownAll(() => HttpOverrides.global = flutterTests);
     setUp(() async {
       met = await _FakeMet.start();
-      client = HttpClient();
+      client = HttpClient()
+        ..connectionFactory = (uri, proxyHost, proxyPort) {
+          if (uri.host != '127.0.0.1') throw StateError('tests talk to the local stand-in only, not ${uri.host}');
+          return Socket.startConnect(uri.host, uri.port);
+        };
     });
     tearDown(() async {
       client.close(force: true);
@@ -355,6 +364,12 @@ void main() {
       final a = await fetch();
       expect(a, isA<WeatherRetry>().having((h) => h.notBefore, 'notBefore', now.add(const Duration(minutes: 30))));
       expect(met.requests, hasLength(1));
+    });
+
+    test('the test client cannot reach MET', () async {
+      final a = await fetchWeather(client: client, lat: 51.5, lon: -0.12, appVersion: '3.22.2', now: now);
+      expect(a, isA<WeatherRetry>());
+      expect(met.requests, isEmpty);
     });
 
     test('a timeout: retry not before 30 minutes', () async {
