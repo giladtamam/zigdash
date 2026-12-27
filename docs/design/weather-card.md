@@ -239,3 +239,6 @@ icon font (`tool/fonts`), `store/PRIVACY.md`, the stores' forms,
 `ios/Runner/PrivacyInfo.xcprivacy`, the version and the release. Until the font has the
 seven new icons, the card uses the three that are bundled (`wb_sunny`, `cloud`,
 `nightlight`) through one mapping function, so the font change touches one place.
+
+Tasks: 1, the source and the store (`weather_source.dart`, `weather_store.dart`); 2, the
+provider, the settings row and the picker (#157); 3, the card on the dashboard.
