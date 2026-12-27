@@ -44,15 +44,18 @@ App Store access, analytics keys, founder codes or relay logins.
    - `check` (analyze, tests, goldens, Engine and server tests);
    - `factory-guard` (no model: description, owner-only files, areas);
    - `claude-review` (score 1–10, a comment). It waits for `check`, so the
-     score comes after the tests, up to half an hour after the push;
+     score comes after the tests, which can be 40 minutes after the push.
+     If `check` failed on a test known to fail now and then, run `check`
+     again and then `claude-review` again (Actions tab): the score doesn't
+     follow by itself;
    - `neon-review` (Gemini 4 Neon, score 1–10, a pull request review).
 4. Below 9 from either reviewer: comment `@claude fix the review` on the pull
    request (Claude reads both). 9 or more from both, `check` and
    `factory-guard` green: read the diff and merge it yourself.
 5. `factory-guard` red for files outside the areas, and the description says
-   why they are needed: add the label `scope-ok` if you agree. The description
-   itself (empty, cut title, no `Closes #N`) is fixed by editing it; the guard
-   runs again on every edit.
+   why they are needed: add the label `scope-ok` if you agree (it counts only
+   when you put it on). The description itself (empty, cut title, no
+   `Closes #N`) is fixed by editing it; the guard runs again on every edit.
 
 ## Every mistake becomes a check
 
@@ -65,14 +68,18 @@ as it can go.
 | Reviewer scored without seeing the tests run (24 of the first 45 reviews) | `claude-review` waits for `check` and is told the result; not green is 8 at most |
 | "Done when" items no test showed, or a test that passes either way (#65 and 15 more) | Builder's **Proof** part; the reviewer goes item by item, no proof is a must-change item |
 | Server code changed by an app task, screens nobody named (#43 #63 #70 #75 #127) | **Areas** on the issue, `factory-guard` |
-| Empty description, title cut in the middle (#25 #27 #32 #48 #51 #55) | `factory-guard` |
+| Empty description, title cut in the middle (#25 #27 #32 #48 #51 #55): a raw bracket ended the "Create PR" link | The builder writes brackets as `%28 %29` in that link; `factory-guard` catches what still gets through |
 | Key files, `applicationIdSuffix`, the version line, `.github/`, the privacy policy (never happened; were lines in `rules.md`) | `factory-guard` |
 | A wrong guess about the goal, found only at review | **In my words** before any code; `@claude plan this` |
 
 The guard is `guard.mjs` here, with a test for each case (`guard.test.mjs`,
 run by `check`). To add one: write the failing case from the real pull request
-first, then the rule, and make its message say what to do instead. A workflow
-change reaches an integration branch (`feat/…`) when `main` is merged into it.
+first, then the rule, and make its message say what to do instead.
+
+`factory-guard` runs from the base branch (`pull_request_target`), so it starts
+working on an integration branch (`feat/…`) when `main` is merged into it, and
+a pull request can't change it. The new `claude-review` reaches those branches
+the same way. The builder's part (`claude.yml`) works everywhere at once.
 
 ## Safety
 

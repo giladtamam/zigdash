@@ -1,7 +1,7 @@
 // The factory's guard: mistakes that came back in past claude/… pull requests,
 // turned into checks. Run by .github/workflows/factory-guard.yml, always from
-// the base branch, so a pull request can't soften it. Each message says what
-// to do instead. The list of rules and where each came from:
+// the base branch (the workflow is `pull_request_target`), so a pull request
+// can't soften it. Each message says what to do instead. The list of rules and where each came from:
 // .github/claude/README.md, "Every mistake becomes a check".
 //
 //   node .github/claude/guard.mjs <pull request number>
@@ -32,40 +32,44 @@ const AREA_WORDS = {
   store: /\b(store|listing)\b/i,
 };
 
-// Any task may touch these: the domain words and the design notes.
-const FREE = ['CONTEXT.md', 'docs/'];
+// Any task may touch these: the domain words, the design notes, the front page.
+const FREE = ['CONTEXT.md', 'docs/', 'README.md', '.gitignore'];
 
 // Never from a claude/… branch, whatever the issue says.
 const OWNER_ONLY = [
   { test: (p) => p.startsWith('.github/'), why: 'the factory\'s own files and workflows are the owner\'s' },
-  { test: (p) => p === 'store/PRIVACY.md' || p === 'store/TERMS.md' || /^landing\/.*(privacy|terms)/.test(p), why: 'the privacy policy and the terms are the owner\'s' },
+  { test: (p) => /(^|\/)(privacy|terms)\.md$/i.test(p) || /^landing\/.*(privacy|terms)/.test(p), why: 'the privacy policy and the terms are the owner\'s' },
 ];
 
 const SECRET_FILE = /(^|\/)(key\.properties|\.analytics_key[^/]*|\.telegram_bot|\.env(\.[^/]*)?|[^/]*founder-codes[^/]*|[^/]*\.(jks|keystore|p8|p12|pem|mobileprovision))$/;
+
+// Certificates made for the tests live in the repo (test/fixtures/tls,
+// relay/verifier/test/apple), and so do example files.
+const NOT_SECRET = /(^|\/)test\/|\.(example|sample)$/;
 
 const under = (path, prefixes) => prefixes.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
 
 /** The areas an issue names: the form's "### Areas" section, or a line "Areas: app, server". */
 export function areasOf(issueBody) {
   const body = issueBody || '';
-  const section = body.match(/^#{2,3}\s*Areas?\s*\n+([\s\S]*?)(?=\n#{2,3}\s|$)/m);
+  const section = body.match(/^#{2,3}\s*Areas?\s*\n+([\s\S]*?)(?=\n#{2,3}\s|(?![\s\S]))/m);
   const line = body.match(/^\s*\**Areas?\**\s*:\s*(.+)$/im);
   const text = section ? section[1] : line ? line[1] : null;
   if (text === null) return null;
   return Object.keys(AREAS).filter((a) => AREA_WORDS[a].test(text));
 }
 
-function balanced(text) {
-  const pairs = { ')': '(', ']': '[' };
-  const open = [];
-  for (const ch of text) {
-    if (ch === '(' || ch === '[') open.push(ch);
-    else if (pairs[ch] && open.pop() !== pairs[ch]) return false;
-  }
-  return open.length === 0 && (text.match(/`/g) || []).length % 2 === 0;
+// A bracket that opens and never closes. That is how a cut title looks: the
+// builder's "Create PR" link is Markdown, a raw ")" in it ends the link, so
+// the title stops just before it and the description after it is lost.
+function cut(title) {
+  const count = (ch) => title.split(ch).length - 1;
+  return count('(') > count(')') || count('[') > count(']') || /(…|\.\.\.)$/.test(title);
 }
 
 /**
+ * `labels` are the ones the owner put on (main() drops a label anyone else
+ * added); a renamed file comes twice, under its old path with status "moved".
  * @param {{title: string, body: string, branch: string, labels: string[],
  *   files: {path: string, status?: string, patch?: string}[],
  *   issue?: {number: number, body: string} | null}} pr
@@ -79,13 +83,13 @@ export function judge(pr) {
   // 1. The pull request's own text. Empty in #25 #27 #32 #48, the title cut
   //    in #25 #27 #32 #48 #51 #55; the reviewers had to guess what it was for.
   const title = (pr.title || '').trim();
-  if (!balanced(title) || /(…|\.\.\.)$/.test(title)) {
-    problems.push(`The title is cut off: "${title}". Write a whole title of at most 70 characters, with every bracket closed.`);
+  if (cut(title)) {
+    problems.push(`The title is cut off: "${title}". A bracket in the "Create PR" link ended the link there. Edit the pull request: put the whole title back, and the description if it was lost with it.`);
   }
   const body = (pr.body || '').replace(/<!--[\s\S]*?-->/g, '').trim();
   if (body.length < 80) {
     problems.push('The pull request has no description. Say what changed and why, what was tested, and what is left open.');
-  } else if (issueNumber && !new RegExp(`#${issueNumber}\\b`).test(body)) {
+  } else if (issueNumber && !new RegExp(`(#|issues/)${issueNumber}\\b`).test(body)) {
     problems.push(`The description doesn't name its issue. Add a line "Closes #${issueNumber}" (or "Part of #${issueNumber}" when more parts follow).`);
   }
 
@@ -93,7 +97,7 @@ export function judge(pr) {
   for (const f of pr.files) {
     const hit = OWNER_ONLY.find((o) => o.test(f.path));
     if (hit) problems.push(`${f.path}: ${hit.why}. Take the file out of this pull request and say in a comment what you needed there.`);
-    if (SECRET_FILE.test(f.path) && f.status !== 'removed') {
+    if (SECRET_FILE.test(f.path) && !NOT_SECRET.test(f.path) && f.status !== 'removed' && f.status !== 'moved') {
       problems.push(`${f.path} looks like a key or a secret. Take it out of the branch's history, not only out of the last commit, and tell the owner: a pushed secret must be replaced.`);
     }
     const added = (f.patch || '').split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++'));
@@ -111,7 +115,7 @@ export function judge(pr) {
   if (!pr.issue) {
     notes.push('No issue behind this branch (its name is not claude/issue-N-…), so the areas were not checked.');
   } else if (areas === null || areas.length === 0) {
-    notes.push(`Issue #${issueNumber} names no areas, so they were not checked. New tasks get them from the Build task form; an older issue can add a line "Areas: app, server".`);
+    notes.push(`Issue #${issueNumber} names no areas, so they were not checked. New tasks get them from the Build task form; an older issue can add a line "Areas: app, server" (app, engine, server, site, tools, store).`);
   } else if (pr.labels.includes('scope-ok')) {
     notes.push('Label scope-ok: the owner allowed files outside the issue\'s areas.');
   } else {
@@ -127,8 +131,16 @@ export function judge(pr) {
   return { problems, notes };
 }
 
+// GitHub's API times out now and then: three tries before the guard goes red.
 function gh(args) {
-  return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      if (attempt === 3) throw e;
+      execFileSync('sleep', [String(attempt * 5)]);
+    }
+  }
 }
 
 function main() {
@@ -140,7 +152,16 @@ function main() {
   }
   const pull = JSON.parse(gh(['api', `repos/${repo}/pulls/${number}`]));
   const files = JSON.parse(gh(['api', '--paginate', '--slurp', `repos/${repo}/pulls/${number}/files?per_page=100`]))
-    .flat().map((f) => ({ path: f.filename, status: f.status, patch: f.patch }));
+    .flat().flatMap((f) => [
+      { path: f.filename, status: f.status, patch: f.patch },
+      ...(f.previous_filename ? [{ path: f.previous_filename, status: 'moved' }] : []),
+    ]);
+  // scope-ok counts only from the owner: the builder's token can label too.
+  const owner = repo.split('/')[0];
+  const events = JSON.parse(gh(['api', '--paginate', '--slurp', `repos/${repo}/issues/${number}/events?per_page=100`])).flat();
+  const lastScopeOk = events.filter((e) => e.event === 'labeled' && e.label?.name === 'scope-ok').pop();
+  const labels = pull.labels.map((l) => l.name)
+    .filter((name) => name !== 'scope-ok' || lastScopeOk?.actor?.login === owner);
   const branch = pull.head.ref;
   const m = branch.match(/^claude\/issue-(\d+)-/);
   let issue = null;
@@ -149,7 +170,7 @@ function main() {
     issue = { number: Number(m[1]), body: got.body || '' };
   }
   const { problems, notes } = judge({
-    title: pull.title, body: pull.body || '', branch, labels: pull.labels.map((l) => l.name), files, issue,
+    title: pull.title, body: pull.body || '', branch, labels, files, issue,
   });
   for (const n of notes) console.log(`note: ${n}`);
   for (const p of problems) console.log(`::error::${p.replace(/\n/g, ' ')}`);

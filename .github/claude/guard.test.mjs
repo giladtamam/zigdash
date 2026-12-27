@@ -45,8 +45,8 @@ test('the owner can allow it with the label scope-ok', () => {
   assert.equal(r.notes.length, 1);
 });
 
-test('the glossary and design notes are free for every task', () => {
-  assert.deepEqual(judge(pr({ files: [{ path: 'CONTEXT.md' }, { path: 'docs/adr/0031-people.md' }, { path: 'lib/main.dart' }] })).problems, []);
+test('the glossary, the design notes and the front page are free for every task', () => {
+  assert.deepEqual(judge(pr({ files: [{ path: 'CONTEXT.md' }, { path: 'docs/adr/0031-people.md' }, { path: 'README.md' }, { path: '.gitignore' }, { path: 'lib/main.dart' }] })).problems, []);
 });
 
 test('a site task may change the site builder but no other tool', () => {
@@ -65,6 +65,20 @@ test('a hand-written issue can name its areas in one line', () => {
   assert.deepEqual(areasOf('Read first: monitor.sh\n\nAreas: server\n'), ['server']);
   assert.deepEqual(areasOf('**Areas:** app, Engine and the verifier'), ['app', 'engine', 'server']);
   assert.equal(areasOf('The app shows a row.'), null);
+  assert.deepEqual(areasOf('## Areas\n- app\n- server\n'), ['app', 'server']);
+  assert.deepEqual(areasOf('### Areas\r\n\r\nApp (lib/, test/, android/, ios/), Engine (hub/, node-red/)\r\n\r\n### Where\r\n\r\nrelay'), ['app', 'engine']);
+});
+
+test('the form\'s own option labels each mean one area', () => {
+  const labels = { 'App (lib/, test/, android/, ios/)': 'app', 'Engine (hub/, node-red/)': 'engine', 'Server (relay/)': 'server',
+    'Site (landing/)': 'site', 'Tools (tool/)': 'tools', 'Store text (store/, fastlane/)': 'store' };
+  for (const [label, area] of Object.entries(labels)) assert.deepEqual(areasOf(FORM(label)), [area], label);
+});
+
+test('a rename is judged at both ends', () => {
+  const issue = { number: 69, body: FORM('App') };
+  one(judge(pr({ issue, files: [{ path: 'docs/old-privacy.md', status: 'renamed' }, { path: 'store/PRIVACY.md', status: 'moved' }] })), /store\/PRIVACY\.md: the privacy policy/);
+  one(judge(pr({ issue, files: [{ path: 'lib/x.mjs', status: 'renamed' }, { path: 'relay/x.mjs', status: 'moved' }] })), /Outside the areas.*relay\/x\.mjs/);
 });
 
 test('a branch with no issue is checked for everything but areas', () => {
@@ -81,6 +95,7 @@ test('#48: an empty description', () => {
 test('a description that never names its issue', () => {
   one(judge(pr({ body: BODY.replace('Closes #69.', 'Done.') })), /Closes #69/);
   one(judge(pr({ body: BODY.replace('#69', '#690') })), /Closes #69/);
+  assert.deepEqual(judge(pr({ body: BODY.replace('#69', 'https://github.com/o/r/issues/69') })).problems, []);
 });
 
 test('#32 and #51: a title cut in the middle', () => {
@@ -88,6 +103,7 @@ test('#32 and #51: a title cut in the middle', () => {
   one(judge(pr({ title: 'Verifier: invites, members and phone approvals (people P7' })), /title is cut off/);
   one(judge(pr({ title: 'Engine: zigdash/gate/<key>/state for Shelly gates…' })), /title is cut off/);
   assert.deepEqual(judge(pr({ title: 'Engine: `zigdash/gate/<key>/state` for Shelly gates (#13)' })).problems, []);
+  assert.deepEqual(judge(pr({ title: 'Setup: step 1) asks for the hub, in `code' })).problems, []);
 });
 
 test('the factory\'s own files and the privacy policy are the owner\'s, whatever the issue says', () => {
@@ -95,6 +111,7 @@ test('the factory\'s own files and the privacy policy are the owner\'s, whatever
   one(judge(pr({ issue, files: [{ path: '.github/workflows/check.yml' }] })), /\.github\/workflows\/check\.yml: the factory's own files/);
   one(judge(pr({ issue, labels: ['scope-ok'], files: [{ path: '.github/claude/rules.md' }] })), /the factory's own files/);
   one(judge(pr({ issue, files: [{ path: 'store/PRIVACY.md' }] })), /privacy policy/);
+  one(judge(pr({ issue, files: [{ path: 'docs/privacy.md' }] })), /privacy policy/);
   one(judge(pr({ issue, files: [{ path: 'landing/de/privacy/index.html' }] })), /privacy policy/);
   assert.deepEqual(judge(pr({ issue, files: [{ path: 'store/listing.md' }] })).problems, []);
 });
@@ -105,6 +122,8 @@ test('a key file is refused; removing one is fine', () => {
   }
   assert.deepEqual(judge(pr({ issue: null, files: [{ path: 'relay/.env', status: 'removed' }] })).problems, []);
   assert.deepEqual(judge(pr({ issue: null, files: [{ path: 'lib/core/key_properties.dart' }, { path: 'relay/verifier/environment.mjs' }] })).problems, []);
+  // Certificates made for the tests, and example files, are in the repo on purpose.
+  assert.deepEqual(judge(pr({ issue: null, files: [{ path: 'test/fixtures/tls/test_only_key.pem' }, { path: 'relay/verifier/test/apple/root.pem' }, { path: 'relay/.env.example' }] })).problems, []);
 });
 
 test('the version line and applicationIdSuffix', () => {

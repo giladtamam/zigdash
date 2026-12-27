@@ -53,13 +53,14 @@ jobs:
             if [ "$(printf '%s' "$row" | cut -f2)" = completed ]; then
               id=$(printf '%s' "$row" | cut -f1)
               result="check run $id: $(printf '%s' "$row" | cut -f3)
-          $(gh run view "$id" --json jobs -q '.jobs[] | "- \(.name): \(.conclusion)"')"
+          $(gh run view "$id" --json jobs -q '.jobs[] | "- \(.name): \(.conclusion)"' | tr -cd 'A-Za-z0-9 :_.\n-' || echo "(the list of jobs could not be read)")"
               break
             fi
             sleep 30
           done
           printf '%s\n' "$result"
-          { echo "result<<CHECK_RESULT_END"; printf '%s\n' "$result"; echo "CHECK_RESULT_END"; } >> "$GITHUB_OUTPUT"
+          end="END_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+          { echo "result<<$end"; printf '%s\n' "$result"; echo "$end"; } >> "$GITHUB_OUTPUT"
 
       - uses: anthropics/claude-code-action@v1
         with:
@@ -91,9 +92,11 @@ jobs:
             CI on this commit (job names and results, nothing else):
             ${{ steps.check.outputs.result }}
             If `check` is not "success", the score is 8 at most and the first
-            must-change item names the failed job and what failed in it
-            (gh run view <run id> --log-failed). Never write that you could not
-            run the tests: CI ran them, and the result is above.
+            must-change item says so: for a failed job, its name and what
+            failed in it (gh run view <run id> --log-failed); if `check` was
+            cancelled or has not finished, that it has to run again, and this
+            review after it. With "success", never write that you could not
+            run the tests: CI ran them.
 
             Proof: go through the issue's "Done when" one item at a time. For
             each, name the test (file and test name) or the golden picture in

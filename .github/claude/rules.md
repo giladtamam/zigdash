@@ -14,6 +14,8 @@ message, not a whole run.
 - If the issue has no "Done when" you can test, post that part and stop.
 - If the comment that started you asks only for a plan (`@claude plan this`),
   post that part and stop.
+- On a pull request (`@claude fix the review`) skip this part: go to the
+  review items.
 
 ## Scope
 
@@ -39,7 +41,9 @@ message, not a whole run.
 - Files unrelated to the issue. Stage paths one by one, never `git add -A`.
 - Anything under `.github/`, the privacy policy or the terms.
 
-`factory-guard` checks these on every pull request, and the version line too.
+`factory-guard` checks what a file name or a changed line can show: key files,
+`applicationIdSuffix`, `.github/`, the policy, the version line. A secret
+inside an ordinary file it can't see: that stays with you.
 
 ## Code
 
@@ -82,13 +86,17 @@ What counts, by area:
 - **Engine (`hub/`):** a test in `hub/test/` against the fake devices there,
   through the MQTT messages a real hub would get.
 - **Server (`relay/`):** a test in `relay/verifier/test` through the HTTP or
-  MQTT entry, with Mosquitto running; `relay/deploy/test` for the watch.
+  MQTT entry; `relay/deploy/test` for the watch. They need Mosquitto, which
+  this run doesn't have: write them, say in Proof that only `check` runs
+  them, and the reviewer reads its result.
 - **Site (`landing/`):** `tool/site_tests`, and the page built by
   `tool/build_site.py`.
 
-The description of the pull request says what changed and why, names the issue
-(`Closes #N`, or `Part of #N` when more parts follow), and has a whole title of
-at most 70 characters. `factory-guard` fails an empty or cut one.
+The description of the pull request says what changed and why and names the
+issue (`Closes #N`, or `Part of #N` when more parts follow). In the link you
+post for creating it, write every bracket as `%28` and `%29`, in the title and
+in the text: a raw bracket ends the link, which cuts the title there and loses
+the description. `factory-guard` fails an empty or cut one.
 
 ## Review score
 

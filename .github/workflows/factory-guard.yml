@@ -2,13 +2,16 @@ name: factory-guard
 
 # Mistakes that came back in past claude/… pull requests, as checks: an empty
 # or cut description, files that are the owner's alone, and files outside the
-# areas the issue names. No model runs here. The script is read from the base
-# branch and the pull request's code is never checked out, so a pull request
-# can't soften its own guard. Rules: .github/claude/README.md.
-# The label "scope-ok" (owner) allows files outside the issue's areas.
+# areas the issue names. No model runs here. Rules: .github/claude/README.md.
+# The label "scope-ok", put on by the owner, allows files outside the areas.
+#
+# pull_request_target: this file and the script both come from the base
+# branch, so a pull request can't soften or remove its own guard. That is safe
+# here because the pull request's code is never checked out or run, the token
+# only reads, and no secret is used. Keep it that way.
 
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
@@ -25,10 +28,12 @@ jobs:
       pull-requests: read
       issues: read
     steps:
+      # The base branch, never the pull request's head.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.base_ref }}
+          ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: .github/claude
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
