@@ -65,6 +65,8 @@ inside an ordinary file it can't see: that stays with you.
   `lib/l10n/app_localizations*.dart` files.
 - Hub Engine changes (`hub/src/*`, `node-red/*`): `node hub/build.mjs`, then
   `node --test hub/test/*.test.js`.
+- Converters (`hub/converters/*`): `hub/test/z2m/converters.sh`. The first run
+  clones Zigbee2MQTT and takes a few minutes.
 
 ## Proof
 
@@ -85,6 +87,11 @@ What counts, by area:
   (`test/goldens/`, rendered here on Linux).
 - **Engine (`hub/`):** a test in `hub/test/` against the fake devices there,
   through the MQTT messages a real hub would get.
+- **Converter (`hub/converters/`):** its `.cases.json`, with a case for every
+  datapoint each way it is used, run by `hub/test/z2m/converters.sh` in the
+  real Zigbee2MQTT. Never a stand-in for Zigbee2MQTT written for the test. The
+  datapoints come from the issue: if one is missing there, stop and ask, don't
+  guess. See `hub/converters/README.md`.
 - **Server (`relay/`):** a test in `relay/verifier/test` through the HTTP or
   MQTT entry; `relay/deploy/test` for the watch. They need Mosquitto, which
   this run doesn't have: write them, say in Proof that only `check` runs

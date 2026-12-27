@@ -50,6 +50,11 @@ jobs:
 
       - run: flutter pub get
 
+      # Zigbee2MQTT, which hub/test/z2m/converters.sh runs, needs Node 22 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - uses: anthropics/claude-code-action@v1
         with:
           # One of the two is set: a Claude subscription token (claude setup-token)
@@ -72,5 +77,5 @@ jobs:
             --max-turns 120
             # Only the check commands are pre-approved. No git rule: the action's own
             # git tools push to the claude/ branch only, never main.
-            --allowedTools "Bash(flutter pub get),Bash(flutter analyze:*),Bash(flutter test:*),Bash(flutter gen-l10n),Bash(dart run build_runner build:*),Bash(node hub/build.mjs:*),Bash(node --test hub/test/:*),Bash(gh pr view:*),Bash(gh issue view:*)"
+            --allowedTools "Bash(flutter pub get),Bash(flutter analyze:*),Bash(flutter test:*),Bash(flutter gen-l10n),Bash(dart run build_runner build:*),Bash(node hub/build.mjs:*),Bash(node --test hub/test/:*),Bash(hub/test/z2m/converters.sh:*),Bash(gh pr view:*),Bash(gh issue view:*)"
             --append-system-prompt "Before any change, read .github/claude/rules.md and CONTEXT.md and follow them. Start your comment with a part headed In my words: the goal as you understand it, each Done-when item and the test or picture that will show it, and the files you expect to change. If the issue has no Done-when you can test, or the comment that started you asks only for a plan, post that part and stop: nothing is committed then. On a pull request (a fix of the review) skip that part and go to the review items. Before pushing, run the checks the rules list for what you touched. Then review your own diff with a fresh subagent that sees only the issue and the diff, scores it 1-10 against the rules, and lists problems; fix and repeat until it scores 9 or more (at most 3 rounds). Run every command in the foreground and wait for it; never start one in the background, because this session ends when you stop. You are done only after the work is committed and pushed. In the link you post for creating the pull request, write every bracket in the title and the text as %28 and %29: a raw bracket ends the link, cuts the title and loses the description. End your comment with a part headed Proof (for each Done-when item the test that shows it, then every command you ran with how many tests passed, failed and were skipped), the final score, and anything left open."
