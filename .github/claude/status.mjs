@@ -23,19 +23,21 @@ export const STAGES = ['Waiting', 'Building', 'Built', 'In review', 'Needs fixes
 /**
  * Where a task stands. `pr` is the task's pull request (the open one, else the
  * merged one, else the last), `check` and `guard` are 'passed' | 'failed' |
- * 'running' | null on its last commit. The score is claude-review's alone:
- * neon-review's is not read.
+ * 'running' | null on its last commit. `score` is claude-review's and
+ * `breakScore` is break-review's: ready takes 9 from both.
  * @param {{issueOpen: boolean, running: boolean, finishedRuns: number,
  *   pr: {open: boolean, merged: boolean} | null,
- *   score: number | null, check: string | null, guard: string | null}} t
+ *   score: number | null, breakScore: number | null, check: string | null, guard: string | null}} t
  */
 export function stageOf(t) {
   if (t.running) return 'Building';
   if (t.pr?.open) {
     if (t.check === 'failed' || t.guard === 'failed') return 'Needs fixes';
     // No CI at all (it never started, say on a conflict) is not a pass.
-    if (t.score === null || t.check === null || t.check === 'running' || t.guard === 'running') return 'In review';
-    return t.score >= 9 ? 'Ready to merge' : 'Needs fixes';
+    if (t.check === null || t.check === 'running' || t.guard === 'running') return 'In review';
+    // One low score is enough to know, even if the other never came.
+    if ([t.score, t.breakScore].some((s) => s !== null && s < 9)) return 'Needs fixes';
+    return t.score === null || t.breakScore === null ? 'In review' : 'Ready to merge';
   }
   if (t.pr?.merged) return 'Merged';
   if (!t.issueOpen) return 'Closed';
@@ -49,6 +51,20 @@ export function worst(checkRuns, names) {
   if (mine.some((c) => ['failure', 'timed_out', 'cancelled'].includes(c.conclusion))) return 'failed';
   if (mine.some((c) => c.status !== 'completed')) return 'running';
   return 'passed';
+}
+
+export const BREAK_HEAD = '**Break review**';
+
+/** The score a review gives, or null: "No usable answer" has none. */
+export function scoreIn(body) {
+  const m = /Score:\s*(\d+)\s*\/\s*10/.exec(body || '');
+  return m ? Number(m[1]) : null;
+}
+
+/** The lower of the scores that are in, or null when none is. */
+export function lowest(...scores) {
+  const there = scores.filter((s) => s !== null && s !== undefined);
+  return there.length ? Math.min(...there) : null;
 }
 
 function gh(args) {
@@ -90,23 +106,28 @@ function main() {
   if (process.argv[2]) {
     try {
       for (const row of JSON.parse(readFileSync(process.argv[2], 'utf8')).rows) {
-        if (row.pull_request && ['Merged', 'Closed'].includes(row.stage) && row.score !== null) settled.set(row.pull_request, row.score);
+        if (row.pull_request && ['Merged', 'Closed'].includes(row.stage) && row.score !== null) settled.set(row.pull_request, [row.review_score ?? row.score, row.break_score ?? null]);
       }
     } catch { /* no file of the run before, or not ours: ask for everything */ }
   }
 
-  const scoreOf = (pr) => {
+  // [claude-review's score, break-review's score]. The first is its last
+  // comment, the second its one pull request review, which it updates in place.
+  const scoresOf = (pr) => {
     if (pr.state !== 'open' && settled.has(pr.number)) return settled.get(pr.number);
+    const bot = (x) => x.user?.login === 'github-actions[bot]';
     const last = api(`repos/${repo}/issues/${pr.number}/comments?per_page=100`)
-      .filter((c) => c.user.login === 'github-actions[bot]' && /Score:\s*\d+\s*\/\s*10/.test(c.body)).pop();
-    return last ? Number(last.body.match(/Score:\s*(\d+)\s*\/\s*10/)[1]) : null;
+      .filter((c) => bot(c) && scoreIn(c.body) !== null).pop();
+    const broke = api(`repos/${repo}/pulls/${pr.number}/reviews?per_page=100`)
+      .filter((r) => bot(r) && (r.body || '').startsWith(BREAK_HEAD)).pop();
+    return [last ? scoreIn(last.body) : null, broke ? scoreIn(broke.body) : null];
   };
   const ci = ['analyze-and-test', 'engine', 'workers', 'verifier', 'shelly'];
   const checksOf = (sha) => {
     const all = api(`repos/${repo}/commits/${sha}/check-runs?per_page=100`).flatMap((r) => r.check_runs || []);
     // A reviewer still at work on this commit: the score on the page is the
     // one before the last push, so the checks count as running.
-    const scoring = worst(all, (n) => n === 'review') === 'running';
+    const scoring = worst(all, (n) => n === 'review' || n === 'break') === 'running';
     return { check: scoring ? 'running' : worst(all, (n) => ci.includes(n)), guard: worst(all, (n) => n === 'guard') };
   };
 
@@ -118,11 +139,11 @@ function main() {
       ? runs.filter((r) => r.displayTitle === issue.title || mine.some((p) => r.displayTitle === p.title)) : [];
     const running = itsRuns.find((r) => r.status !== 'completed');
     const done = itsRuns.filter((r) => r.status === 'completed');
-    const score = pr ? scoreOf(pr) : null;
+    const [score, breakScore] = pr ? scoresOf(pr) : [null, null];
     const { check, guard } = pr && pr.state === 'open' ? checksOf(pr.head.sha) : { check: null, guard: null };
     const stage = stageOf({
       issueOpen: issue.state === 'open', running: !!running, finishedRuns: done.length,
-      pr: pr ? { open: pr.state === 'open', merged: !!pr.merged_at } : null, score, check, guard,
+      pr: pr ? { open: pr.state === 'open', merged: !!pr.merged_at } : null, score, breakScore, check, guard,
     });
     const labels = issue.labels.map((l) => l.name).filter((n) => n !== 'claude');
     return {
@@ -133,7 +154,10 @@ function main() {
       labels: labels.join(', '),
       pull_request: pr ? pr.number : null,
       pull_requests: mine.length,
-      score,
+      // The lower of the two is the one that decides, so it is the one shown.
+      score: lowest(score, breakScore),
+      review_score: score,
+      break_score: breakScore,
       check,
       guard,
       runs: itsRuns.length,

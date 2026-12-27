@@ -48,7 +48,9 @@ App Store access, analytics keys, founder codes or relay logins.
      If `check` failed on a test known to fail now and then, run `check`
      again and then `claude-review` again (Actions tab): the score doesn't
      follow by itself;
-   - `neon-review` (Gemini 4 Neon, score 1–10, a pull request review).
+   - `break-review` (score 1–10, a pull request review headed "Break
+     review"). A second Claude that never saw the builder's reasoning and has
+     one job: find an input, state or order of events that breaks the change.
 4. Below 9 from either reviewer: comment `@claude fix the review` on the pull
    request (Claude reads both). 9 or more from both, `check` and
    `factory-guard` green: read the diff and merge it yourself.
@@ -76,8 +78,10 @@ Ready to merge, Merged. An orange edge marks the stages that wait for you.
   pull requests don't.
 - A change to the page is deployed by hand:
   `wrangler pages deploy <folder with index.html> --project-name zigdash-factory --branch main`.
-- "Ready to merge" goes by `claude-review`'s score, `check` and
-  `factory-guard`. It doesn't read `neon-review`.
+- "Ready to merge" takes 9 from both `claude-review` and `break-review`,
+  and `check` and `factory-guard` green. The score on the page is
+  the lower of the two. A pull request whose `break-review` gave no usable
+  answer stays "In review": run `break-review` again from the Actions tab.
 
 ## Every mistake becomes a check
 
@@ -118,11 +122,10 @@ branch (`feat/…`) when `main` is merged into it, and so does the new
 - Other people's comments on your issues and pull requests are left out of
   Claude's context. Commands Claude runs can still see the API key, so keep
   billing limits on it.
-- `neon-review` gets no GitHub token, read-only tools (a pinned CLI with a
-  system settings file) and the pull request in a folder of its own; a separate
-  job posts its answer. It needs the secret `GEMINI_API_KEY` (Google AI Studio)
-  and does nothing without it. As with the Anthropic key, a pull request branch
-  could change the workflow itself, so keep a spending cap on the Gemini key.
+- `break-review` is capped at 20 min and 50 turns. Its tools read and write
+  one file; a step with no model posts that file as the review, and only when
+  it starts with a score. It uses the same Claude token as the other two, so
+  the secret `GEMINI_API_KEY` of the old `neon-review` can be deleted.
 - Rules both runs follow: [rules.md](rules.md).
 
 ## Not for the factory

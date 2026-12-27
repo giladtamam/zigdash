@@ -4,9 +4,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { STAGES, stageOf, worst } from './status.mjs';
+import { BREAK_HEAD, STAGES, lowest, scoreIn, stageOf, worst } from './status.mjs';
 
-const task = (over = {}) => ({ issueOpen: true, running: false, finishedRuns: 0, pr: null, score: null, check: null, guard: null, ...over });
+const task = (over = {}) => ({ issueOpen: true, running: false, finishedRuns: 0, pr: null, score: null, breakScore: null, check: null, guard: null, ...over });
 const open = { open: true, merged: false };
 
 test('every stage can be reached', () => {
@@ -16,7 +16,7 @@ test('every stage can be reached', () => {
     stageOf(task({ finishedRuns: 1 })),
     stageOf(task({ finishedRuns: 1, pr: open, check: 'running' })),
     stageOf(task({ finishedRuns: 1, pr: open, score: 7, check: 'passed' })),
-    stageOf(task({ finishedRuns: 1, pr: open, score: 9, check: 'passed', guard: 'passed' })),
+    stageOf(task({ finishedRuns: 1, pr: open, score: 9, breakScore: 9, check: 'passed', guard: 'passed' })),
     stageOf(task({ issueOpen: false, finishedRuns: 2, pr: { open: false, merged: true }, score: 9 })),
     stageOf(task({ issueOpen: false })),
   ];
@@ -42,8 +42,27 @@ test('a red check or guard needs fixes whatever the score, even before the score
 });
 
 test('9 is ready, 8 is not; a branch with no guard yet (older integration branches) can still be ready', () => {
-  assert.equal(stageOf(task({ pr: open, score: 9, check: 'passed', guard: null })), 'Ready to merge');
-  assert.equal(stageOf(task({ pr: open, score: 8, check: 'passed', guard: 'passed' })), 'Needs fixes');
+  assert.equal(stageOf(task({ pr: open, score: 9, breakScore: 10, check: 'passed', guard: null })), 'Ready to merge');
+  assert.equal(stageOf(task({ pr: open, score: 8, breakScore: 9, check: 'passed', guard: 'passed' })), 'Needs fixes');
+});
+
+test('ready takes 9 from both reviewers; one low score is enough for Needs fixes', () => {
+  const green = { pr: open, check: 'passed', guard: 'passed' };
+  assert.equal(stageOf(task({ ...green, score: 10, breakScore: 7 })), 'Needs fixes');
+  assert.equal(stageOf(task({ ...green, score: 9, breakScore: null })), 'In review');
+  assert.equal(stageOf(task({ ...green, score: null, breakScore: 9 })), 'In review');
+  assert.equal(stageOf(task({ ...green, score: 6, breakScore: null })), 'Needs fixes');
+  assert.equal(stageOf(task({ ...green, score: null, breakScore: 4 })), 'Needs fixes');
+});
+
+test('a review\'s score is read from its text; one with no usable answer has none', () => {
+  assert.equal(scoreIn(`${BREAK_HEAD}\n\nScore: 7/10\n\n1. …`), 7);
+  assert.equal(scoreIn('Score: 10 / 10'), 10);
+  assert.equal(scoreIn(`${BREAK_HEAD}\n\nNo usable answer this time (failure). See https://…`), null);
+  assert.equal(scoreIn(null), null);
+  assert.equal(lowest(10, 7), 7);
+  assert.equal(lowest(9, null), 9);
+  assert.equal(lowest(null, null), null);
 });
 
 test('a merged pull request is Merged even while the issue stays open (integration branches don\'t close issues)', () => {
