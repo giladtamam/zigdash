@@ -7,6 +7,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// How many hourly entries are kept: a day and a half.
 const weatherHoursKept = 36;
@@ -335,6 +336,9 @@ Future<WeatherAnswer> fetchWeather({
 }) async {
   final retry = WeatherRetry(now.add(weatherRetryAfter));
   HttpClientRequest? request;
+  // Once the headers arrived, abort() no longer closes the socket: cancelling
+  // the body does.
+  StreamSubscription<List<int>>? body;
   var timedOut = false;
   try {
     return await () async {
@@ -352,17 +356,23 @@ Future<WeatherAnswer> fetchWeather({
       // If-Modified-Since goes out as stored, not reformatted.
       weatherHeaders(appVersion, lastModified).forEach(req.headers.set);
       final res = await req.close();
+      final bytes = BytesBuilder(copy: false);
+      final read = Completer<void>();
+      body = res.listen(bytes.add, onDone: read.complete, onError: read.completeError, cancelOnError: true);
+      if (timedOut) {
+        await body?.cancel();
+        return retry;
+      }
+      await read.future;
       final code = res.statusCode;
       if (code == HttpStatus.ok || code == HttpStatus.nonAuthoritativeInformation) {
-        final body = await res.transform(utf8.decoder).join();
         return WeatherData(
-          parseCompact(body, offset),
+          parseCompact(utf8.decode(bytes.takeBytes()), offset),
           lastModified: res.headers.value(HttpHeaders.lastModifiedHeader),
           expires: _httpDate(res.headers.value(HttpHeaders.expiresHeader)),
           deprecated: code == HttpStatus.nonAuthoritativeInformation,
         );
       }
-      await res.drain<void>();
       return switch (code) {
         HttpStatus.notModified =>
           WeatherNotModified(expires: _httpDate(res.headers.value(HttpHeaders.expiresHeader))),
@@ -375,6 +385,7 @@ Future<WeatherAnswer> fetchWeather({
   } on TimeoutException {
     timedOut = true;
     request?.abort();
+    await body?.cancel();
     return retry;
   } catch (_) {
     return retry;

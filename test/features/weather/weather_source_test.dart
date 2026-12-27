@@ -364,6 +364,33 @@ void main() {
       expect(a, isA<WeatherRetry>().having((h) => h.notBefore, 'notBefore', now.add(const Duration(minutes: 30))));
     });
 
+    test('a timeout while the body is read closes the connection', () async {
+      // A raw socket, so the stand-in sees when the phone hangs up.
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final hungUp = Completer<void>();
+      server.listen((s) {
+        s.listen((_) {
+          s.write('HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 100000\r\n\r\n{"type"');
+        }, onDone: () {
+          if (!hungUp.isCompleted) hungUp.complete();
+          s.destroy();
+        }, onError: (_) {});
+      });
+      addTearDown(server.close);
+      final a = await fetchWeather(
+        client: client,
+        lat: 51.5,
+        lon: -0.12,
+        appVersion: '3.22.2',
+        now: now,
+        offset: _utc,
+        timeout: const Duration(milliseconds: 300),
+        uri: weatherUri(51.5, -0.12, host: '127.0.0.1', port: server.port, scheme: 'http'),
+      );
+      expect(a, isA<WeatherRetry>());
+      await expectLater(hungUp.future.timeout(const Duration(seconds: 3)), completes);
+    });
+
     test('a timeout while connecting (10 s by default) sends nothing once connected', () {
       fakeAsync((async) {
         final slow = _SlowClient(const Duration(seconds: 15));
