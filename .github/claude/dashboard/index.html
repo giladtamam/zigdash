@@ -158,6 +158,7 @@
 
   let rows = [];
   let readAt = null;
+  let drawn = null;
 
   function taskCell(t) {
     const td = el('td', 'task');
@@ -273,14 +274,18 @@
 
   async function load() {
     try {
-      // GitHub keeps the file for five minutes; the minute in the address asks past any copy in between.
-      const res = await fetch(`${SOURCE}?t=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store' });
+      // GitHub serves the file from a copy it keeps for five minutes, whatever the address says.
+      const res = await fetch(SOURCE, { cache: 'no-store' });
       if (!res.ok) throw new Error(res.status === 404 ? 'the tasks file is not on GitHub yet (branch factory-status)' : `GitHub answered ${res.status}`);
       const data = await res.json();
       if (!Array.isArray(data.rows)) throw new Error('the tasks file has no rows');
-      rows = data.rows;
+      const text = JSON.stringify(data.rows);
       readAt = ((data.meta || []).find((m) => m.label === 'Read at') || {}).value || null;
       $('error').hidden = true;
+      // Unchanged tasks are not drawn again: a redraw takes the keyboard's place and a selection with it.
+      if (text === drawn) return drawFresh();
+      rows = data.rows.filter((t) => t && typeof t === 'object');
+      drawn = text;
       draw();
     } catch (e) {
       $('error').hidden = false;
@@ -292,7 +297,7 @@
   $('search').addEventListener('input', drawAll);
   load();
   setInterval(load, 60000);
-  setInterval(() => { if (rows.length) draw(); }, 30000);
+  setInterval(drawFresh, 30000);
 </script>
 </body>
 </html>

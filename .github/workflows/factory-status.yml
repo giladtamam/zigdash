@@ -6,10 +6,10 @@ name: factory-status
 # (.github/claude/dashboard/, on Cloudflare Pages) reads the file from there.
 # No model and no secret. How to use: .github/claude/README.md.
 #
-# pull_request_target and workflow_run both run this file from main. It is
-# safe with a token that can write because no pull request's code is ever
-# checked out or run here: only main's own script, which only reads the API.
-# Keep it that way.
+# Every trigger here runs this file from main. It is safe with a token that
+# can write because no pull request's code is ever checked out or run here:
+# only main's own script, which only reads the API. Keep it that way.
+# (No pull_request_target: GitHub blocks it on public repositories by default.)
 
 on:
   workflow_run:
@@ -17,24 +17,23 @@ on:
     types: [requested, completed]
   issues:
     types: [opened, edited, closed, reopened, labeled, unlabeled]
-  pull_request_target:
-    types: [opened, closed, reopened]
+  push:
+    branches: [main]
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
 
-# One at a time; a newer event waits for the one that is running.
-concurrency:
-  group: factory-status
-  cancel-in-progress: false
-
 jobs:
   publish:
-    # Other branches' CI and other people's pull requests change nothing here.
+    # Other branches' CI, forks and skipped runs change nothing here.
     if: |
-      (github.event_name != 'workflow_run' && github.event_name != 'pull_request_target') ||
-      (github.event_name == 'pull_request_target' && startsWith(github.head_ref, 'claude/')) ||
-      (github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'claude' || startsWith(github.event.workflow_run.head_branch, 'claude/')) && github.event.workflow_run.conclusion != 'skipped')
+      github.event_name != 'workflow_run' ||
+      ((github.event.workflow_run.name == 'claude' || (startsWith(github.event.workflow_run.head_branch, 'claude/') && github.event.workflow_run.head_repository.full_name == github.repository)) && github.event.workflow_run.conclusion != 'skipped')
+    # One at a time; a newer one waits for the one that is running. On the job,
+    # not the workflow: a run that the `if` drops must not push a waiting one out.
+    concurrency:
+      group: factory-status
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

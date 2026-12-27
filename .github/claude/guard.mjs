@@ -1,7 +1,6 @@
 // The factory's guard: mistakes that came back in past claude/… pull requests,
 // turned into checks. Run by .github/workflows/factory-guard.yml, always from
-// the base branch (the workflow is `pull_request_target`), so a pull request
-// can't soften it. Each message says what to do instead. The list of rules and where each came from:
+// the base branch, so a pull request can't soften it. Each message says what to do instead. The list of rules and where each came from:
 // .github/claude/README.md, "Every mistake becomes a check".
 //
 //   node .github/claude/guard.mjs <pull request number>

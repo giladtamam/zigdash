@@ -68,7 +68,9 @@ function main() {
   const minutes = (from, to) => Math.round((new Date(to) - new Date(from)) / 60000);
 
   const everything = api(`repos/${repo}/issues?state=all&per_page=100`);
-  const pulls = api(`repos/${repo}/pulls?state=all&per_page=100`).filter((p) => p.head.ref.startsWith('claude/'));
+  // A fork can name its branch claude/issue-N-… too: only this repository's count.
+  const pulls = api(`repos/${repo}/pulls?state=all&per_page=100`)
+    .filter((p) => p.head.ref.startsWith('claude/') && p.head.repo?.full_name === repo);
   // Every comment on an issue starts claude.yml; a run that had no "@claude"
   // from the owner is skipped in seconds and is no work.
   const runs = JSON.parse(gh(['run', 'list', '--workflow', 'claude.yml', '--limit', '1000',
@@ -77,8 +79,11 @@ function main() {
 
   const worked = new Set(runs.map((r) => r.displayTitle));
   const built = new Set(pulls.map((p) => Number((p.head.ref.match(/^claude\/issue-(\d+)-/) || [])[1])));
+  // A run is known by its issue's title, and anyone can open an issue with a
+  // copied title: a title alone counts only on an issue of the owner's.
+  const ours = (i) => ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(i.author_association);
   const issues = everything.filter((i) => !i.pull_request
-    && (i.labels.some((l) => l.name === 'claude') || built.has(i.number) || worked.has(i.title)));
+    && (i.labels.some((l) => l.name === 'claude') || built.has(i.number) || (worked.has(i.title) && ours(i))));
 
   // Rows of the run before whose pull request can't get a new score.
   const settled = new Map();
@@ -108,7 +113,8 @@ function main() {
   const rows = issues.map((issue) => {
     const mine = pulls.filter((p) => p.head.ref.startsWith(`claude/issue-${issue.number}-`)).sort((a, b) => a.number - b.number);
     const pr = mine.filter((p) => p.state === 'open').pop() || mine.filter((p) => p.merged_at).pop() || mine[mine.length - 1] || null;
-    const itsRuns = runs.filter((r) => r.displayTitle === issue.title || mine.some((p) => r.displayTitle === p.title));
+    const itsRuns = ours(issue) || mine.length
+      ? runs.filter((r) => r.displayTitle === issue.title || mine.some((p) => r.displayTitle === p.title)) : [];
     const running = itsRuns.find((r) => r.status !== 'completed');
     const done = itsRuns.filter((r) => r.status === 'completed');
     const score = pr ? scoreOf(pr) : null;

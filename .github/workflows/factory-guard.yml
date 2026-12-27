@@ -5,13 +5,16 @@ name: factory-guard
 # areas the issue names. No model runs here. Rules: .github/claude/README.md.
 # The label "scope-ok", put on by the owner, allows files outside the areas.
 #
-# pull_request_target: this file and the script both come from the base
-# branch, so a pull request can't soften or remove its own guard. That is safe
-# here because the pull request's code is never checked out or run, the token
-# only reads, and no secret is used. Keep it that way.
+# The script comes from the base branch and the pull request's code is never
+# checked out, so a pull request can't soften the script. This file itself
+# comes from the pull request (`pull_request`): GitHub blocks
+# `pull_request_target` on public repositories unless an Actions policy allows
+# it, and with it this workflow failed to start on every pull request. What
+# keeps a claude/… branch from changing this file is that the Claude app may
+# not push workflow files, and the guard fails anything under .github/.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 concurrency:

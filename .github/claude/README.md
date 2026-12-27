@@ -63,8 +63,10 @@ https://zigdash-factory.pages.dev shows every task and where it stands:
 Waiting, Building, Built (open its pull request), In review, Needs fixes,
 Ready to merge, Merged. An orange edge marks the stages that wait for you.
 
-- The workflow `factory-status` runs on every factory event (a run starting or
-  ending, a pull request opened or closed, an issue changed) and once an hour.
+- The workflow `factory-status` runs on every factory event (a build, review
+  or check starting or ending on a `claude/…` branch, an issue changed, a push
+  to `main`) and once an hour. A merge into an integration branch, or a pull
+  request closed without one, shows at the next of these, an hour at most.
   It runs `status.mjs` and puts `tasks.json` on the branch `factory-status`,
   as that branch's only commit. No model, no secret.
 - The page is one static file, `dashboard/index.html`, on the Cloudflare Pages
@@ -96,10 +98,13 @@ The guard is `guard.mjs` here, with a test for each case (`guard.test.mjs`,
 run by `check`). To add one: write the failing case from the real pull request
 first, then the rule, and make its message say what to do instead.
 
-`factory-guard` runs from the base branch (`pull_request_target`), so it starts
-working on an integration branch (`feat/…`) when `main` is merged into it, and
-a pull request can't change it. The new `claude-review` reaches those branches
-the same way. The builder's part (`claude.yml`) works everywhere at once.
+`factory-guard` reads its script from the base branch, so a pull request can't
+soften the rules. The workflow file itself comes with the pull request, as for
+every `pull_request` workflow (GitHub blocks `pull_request_target` on public
+repositories by default); the Claude app may not push workflow files, and the
+guard fails anything under `.github/`. It starts working on an integration
+branch (`feat/…`) when `main` is merged into it, and so does the new
+`claude-review`. The builder's part (`claude.yml`) works everywhere at once.
 
 ## Safety
 
