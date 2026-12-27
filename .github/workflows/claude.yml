@@ -61,7 +61,9 @@ jobs:
           # after their gate: "shelly" after the Shelly bench test, "wifi-gate"
           # (a gate with no hub) after its desk trial, "people" after the legal
           # items and a real-gate test (docs/design/ziggate-features.md).
-          base_branch: ${{ contains(github.event.issue.labels.*.name, 'shelly') && 'feat/shelly' || contains(github.event.issue.labels.*.name, 'wifi-gate') && 'feat/wifi-gate' || contains(github.event.issue.labels.*.name, 'people') && 'feat/people' || '' }}
+          # "weather" (the optional weather card, docs/design/weather-card.md on
+          # that branch) after the policy text, the stores' forms and the icon font.
+          base_branch: ${{ contains(github.event.issue.labels.*.name, 'shelly') && 'feat/shelly' || contains(github.event.issue.labels.*.name, 'wifi-gate') && 'feat/wifi-gate' || contains(github.event.issue.labels.*.name, 'people') && 'feat/people' || contains(github.event.issue.labels.*.name, 'weather') && 'feat/weather' || '' }}
           # Other people's comments on the owner's issues stay out of Claude's context.
           include_comments_by_actor: "${{ github.repository_owner }},claude[bot],github-actions[bot]"
           additional_permissions: "actions: read"
