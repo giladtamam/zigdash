@@ -2419,5 +2419,20 @@
   "weatherTitle": "מזג אוויר",
   "weatherSource": "MET Norway",
   "weatherSourceTown": "{town} · MET Norway",
-  "weatherTownWhy": "נשלח ל-MET Norway כדי לקבל את מזג האוויר."
+  "weatherTownWhy": "נשלח ל-MET Norway כדי לקבל את מזג האוויר.",
+  "weatherClear": "בהיר",
+  "weatherPartlyCloudy": "מעונן חלקית",
+  "weatherCloudy": "מעונן",
+  "weatherFog": "ערפל",
+  "weatherRain": "גשם",
+  "weatherSnow": "שלג",
+  "weatherSleet": "שלג מעורב בגשם",
+  "weatherThunder": "סופת רעמים",
+  "weatherHumidity": "לחות {value}",
+  "weatherTomorrow": "מחר {value}",
+  "weatherA11yTown": "מזג האוויר ב{town}",
+  "weatherA11y": "מזג האוויר ב{town}: {details}",
+  "weatherA11yDegrees": "{n, plural, =1{1 מעלה} other{{n} מעלות}}",
+  "weatherA11yHumidity": "לחות {n} אחוז",
+  "weatherA11yTomorrow": "מחר {n}"
 }

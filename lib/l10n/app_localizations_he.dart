@@ -7883,4 +7883,69 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get weatherTownWhy => 'נשלח ל-MET Norway כדי לקבל את מזג האוויר.';
+
+  @override
+  String get weatherClear => 'בהיר';
+
+  @override
+  String get weatherPartlyCloudy => 'מעונן חלקית';
+
+  @override
+  String get weatherCloudy => 'מעונן';
+
+  @override
+  String get weatherFog => 'ערפל';
+
+  @override
+  String get weatherRain => 'גשם';
+
+  @override
+  String get weatherSnow => 'שלג';
+
+  @override
+  String get weatherSleet => 'שלג מעורב בגשם';
+
+  @override
+  String get weatherThunder => 'סופת רעמים';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'לחות $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'מחר $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'מזג האוויר ב$town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'מזג האוויר ב$town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n מעלות',
+      one: '1 מעלה',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    return 'לחות $n אחוז';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'מחר $n';
+  }
 }

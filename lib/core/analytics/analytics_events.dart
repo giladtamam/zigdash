@@ -2072,3 +2072,19 @@ class WeatherSource extends AnalyticsEvent {
   @override
   Map<String, String> get props => {'issue': issue.name};
 }
+
+/// The weather card was drawn (weather-card.md, "Measuring"): at most once
+/// per process per local day, also on its 30-minute tick, so a wall tablet
+/// left on for weeks counts once a day. Only the form; no town, coordinates
+/// or temperatures.
+class WeatherShown extends AnalyticsEvent {
+  const WeatherShown(this.form);
+
+  final FormFactor form;
+
+  @override
+  String get name => 'weather_shown';
+
+  @override
+  Map<String, String> get props => {'form': form.name};
+}

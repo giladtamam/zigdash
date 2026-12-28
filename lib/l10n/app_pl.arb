@@ -2350,5 +2350,20 @@
   "weatherTitle": "Pogoda",
   "weatherSource": "MET Norway",
   "weatherSourceTown": "{town} · MET Norway",
-  "weatherTownWhy": "Wysyłane do MET Norway, aby pobrać pogodę."
+  "weatherTownWhy": "Wysyłane do MET Norway, aby pobrać pogodę.",
+  "weatherClear": "Bezchmurnie",
+  "weatherPartlyCloudy": "Częściowe zachmurzenie",
+  "weatherCloudy": "Pochmurno",
+  "weatherFog": "Mgła",
+  "weatherRain": "Deszcz",
+  "weatherSnow": "Śnieg",
+  "weatherSleet": "Deszcz ze śniegiem",
+  "weatherThunder": "Burza",
+  "weatherHumidity": "Wilgotność {value}",
+  "weatherTomorrow": "Jutro {value}",
+  "weatherA11yTown": "Pogoda w miejscowości {town}",
+  "weatherA11y": "Pogoda w miejscowości {town}: {details}",
+  "weatherA11yDegrees": "{n, plural, one{{n} stopień} few{{n} stopnie} many{{n} stopni} other{{n} stopnia}}",
+  "weatherA11yHumidity": "wilgotność {n, plural, one{{n} procent} few{{n} procent} many{{n} procent} other{{n} procent}}",
+  "weatherA11yTomorrow": "jutro {n}"
 }

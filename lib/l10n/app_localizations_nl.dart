@@ -8022,4 +8022,69 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get weatherTownWhy =>
       'Wordt naar MET Norway gestuurd om het weer op te halen.';
+
+  @override
+  String get weatherClear => 'Helder';
+
+  @override
+  String get weatherPartlyCloudy => 'Half bewolkt';
+
+  @override
+  String get weatherCloudy => 'Bewolkt';
+
+  @override
+  String get weatherFog => 'Mist';
+
+  @override
+  String get weatherRain => 'Regen';
+
+  @override
+  String get weatherSnow => 'Sneeuw';
+
+  @override
+  String get weatherSleet => 'Natte sneeuw';
+
+  @override
+  String get weatherThunder => 'Onweer';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Luchtvochtigheid $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'Morgen $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Weer in $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Weer in $town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n graden',
+      one: '1 graad',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    return 'luchtvochtigheid $n procent';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'morgen $n';
+  }
 }

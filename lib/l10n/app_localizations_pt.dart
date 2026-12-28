@@ -8021,4 +8021,70 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get weatherTownWhy => 'Enviada ao MET Norway para obter o tempo.';
+
+  @override
+  String get weatherClear => 'Céu limpo';
+
+  @override
+  String get weatherPartlyCloudy => 'Parcialmente nublado';
+
+  @override
+  String get weatherCloudy => 'Nublado';
+
+  @override
+  String get weatherFog => 'Nevoeiro';
+
+  @override
+  String get weatherRain => 'Chuva';
+
+  @override
+  String get weatherSnow => 'Neve';
+
+  @override
+  String get weatherSleet => 'Granizo miúdo';
+
+  @override
+  String get weatherThunder => 'Trovoada';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Humidade $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'Amanhã $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Tempo em $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Tempo em $town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n graus',
+      one: '1 grau',
+      zero: '0 graus',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    return 'humidade $n por cento';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'amanhã $n';
+  }
 }
