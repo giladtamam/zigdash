@@ -725,7 +725,8 @@ inside the app. ZigDash never reads your phone's location for it.
 
 While the card is on, the app asks the weather service of the **Norwegian
 Meteorological Institute** (MET Norway, Oslo; api.met.no) for the forecast,
-directly from your phone, at most once every three hours. The request carries:
+directly from your phone: normally no more than once every three hours for a
+town, and once more right after you change the town. The request carries:
 
 - the coordinates of the centre of the town you picked, rounded to two
   decimals (about a kilometre),
