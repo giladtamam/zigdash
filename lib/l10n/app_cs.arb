@@ -2266,5 +2266,9 @@
   "remoteOffHubLater": "Hub přestane sám",
   "historyLoadFailed": "Historii se nepodařilo načíst",
   "historyHubNotReached": "Hub je nedostupný. Zkuste to znovu.",
-  "historyAway": "Historie se zobrazuje, když jste doma"
+  "historyAway": "Historie se zobrazuje, když jste doma",
+  "weatherTitle": "Počasí",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "Odesílá se do MET Norway, aby se zjistilo počasí."
 }

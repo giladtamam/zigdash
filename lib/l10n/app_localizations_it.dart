@@ -8004,4 +8004,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get historyAway => 'La cronologia si vede quando sei a casa';
+
+  @override
+  String get weatherTitle => 'Meteo';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy => 'Inviata a MET Norway per ottenere il meteo.';
 }

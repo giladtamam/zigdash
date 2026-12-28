@@ -8028,4 +8028,19 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get historyAway => 'Der Verlauf erscheint, wenn du zu Hause bist';
+
+  @override
+  String get weatherTitle => 'Wetter';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy =>
+      'Wird an MET Norway gesendet, um das Wetter abzurufen.';
 }

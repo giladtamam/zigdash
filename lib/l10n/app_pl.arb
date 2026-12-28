@@ -2344,5 +2344,9 @@
   "remoteOffHubLater": "Hub sam przestanie",
   "historyLoadFailed": "Nie udało się wczytać historii",
   "historyHubNotReached": "Nie udało się połączyć z hubem. Spróbuj ponownie.",
-  "historyAway": "Historia jest widoczna, gdy jesteś w domu"
+  "historyAway": "Historia jest widoczna, gdy jesteś w domu",
+  "weatherTitle": "Pogoda",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "Wysyłane do MET Norway, aby pobrać pogodę."
 }

@@ -7958,4 +7958,18 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get historyAway => 'Historikken vises når du er hjemme';
+
+  @override
+  String get weatherTitle => 'Vær';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy => 'Sendes til MET Norway for å hente været.';
 }

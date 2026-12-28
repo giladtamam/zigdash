@@ -2349,5 +2349,9 @@
   "remoteOffHubLater": "Hubben slutar av sig själv",
   "historyLoadFailed": "Kunde inte läsa in historiken",
   "historyHubNotReached": "Kunde inte nå hubben. Försök igen.",
-  "historyAway": "Historiken visas när du är hemma"
+  "historyAway": "Historiken visas när du är hemma",
+  "weatherTitle": "Väder",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "Skickas till MET Norway för att hämta vädret."
 }

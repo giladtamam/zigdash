@@ -59,8 +59,9 @@ home.
   the town once one is chosen for weather: "Haifa · MET Norway".
 - Turning the switch on ALWAYS opens the town picker the first time. When this phone has
   the home's automations town, the picker opens with that town's name typed in the search
-  field (`pickTown(..., initialQuery:)`, the stored name cut at its last ", "), so it is the
-  first result; the user still taps it. Picking a town turns the card on; backing out leaves
+  field (`pickTown(..., initial:)`, a `Town`: its name cut at its last ", " is typed in,
+  and that exact town, by name, country and coordinates, is pinned first); the user
+  still taps it. Picking a town turns the card on; backing out leaves
   it off. So a town once chosen "for sunrise and sunset" is never sent anywhere
   without the user seeing and confirming it for weather.
 - Later: the switch turns the card on and off; tapping the row (on or off) opens the picker
@@ -169,7 +170,7 @@ calls.
   `tool/fonts/build_fonts.py` downloads the font from an unpinned branch
   (`build_fonts.py:36-37`), so a rebuild can change existing glyphs: pin it to a commit in
   this change, and plan one full Linux golden re-render.
-- `town_picker.dart`: `pickTown(..., helper:, initialQuery:)`.
+- `town_picker.dart`: `pickTown(..., helper:, initial:)`, `initial` a `Town` pinned first.
 - `home_settings_screen.dart`: the row, the flow above, key removal.
 - `dashboards_screen.dart`: `WeatherCard(connectionId)` first in the column, with the hide
   rules.
@@ -239,3 +240,6 @@ icon font (`tool/fonts`), `store/PRIVACY.md`, the stores' forms,
 `ios/Runner/PrivacyInfo.xcprivacy`, the version and the release. Until the font has the
 seven new icons, the card uses the three that are bundled (`wb_sunny`, `cloud`,
 `nightlight`) through one mapping function, so the font change touches one place.
+
+Tasks: 1, the source and the store (`weather_source.dart`, `weather_store.dart`); 2, the
+provider, the settings row and the picker (#157); 3, the card on the dashboard.

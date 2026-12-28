@@ -2266,5 +2266,9 @@
   "remoteOffHubLater": "L'hub si fermerà da solo",
   "historyLoadFailed": "Impossibile caricare la cronologia",
   "historyHubNotReached": "Impossibile raggiungere l'hub. Riprova.",
-  "historyAway": "La cronologia si vede quando sei a casa"
+  "historyAway": "La cronologia si vede quando sei a casa",
+  "weatherTitle": "Meteo",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "Inviata a MET Norway per ottenere il meteo."
 }

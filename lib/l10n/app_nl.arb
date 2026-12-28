@@ -2349,5 +2349,9 @@
   "remoteOffHubLater": "De hub stopt vanzelf",
   "historyLoadFailed": "Geschiedenis kon niet worden geladen",
   "historyHubNotReached": "Hub niet bereikt. Probeer het opnieuw.",
-  "historyAway": "Geschiedenis is te zien als je thuis bent"
+  "historyAway": "Geschiedenis is te zien als je thuis bent",
+  "weatherTitle": "Weer",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "Wordt naar MET Norway gestuurd om het weer op te halen."
 }
