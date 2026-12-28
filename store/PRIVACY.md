@@ -290,8 +290,8 @@ never from anything you typed or anything your broker sent.
 | `gate_app_press` | From 3.14: a gate with no sensor that opens, stops and closes on the same button was pressed from inside the app, and the hub took the press | whether "Press with one tap" was on or off for that gate on this phone. Never the gate, its name, the phone's name or the Home |
 | `gate_one_tap_changed` | From 3.14: "Press with one tap" was turned on or off on a gate's page | on or off. Never the gate, its name, the phone's name or the Home |
 | `switch_names_saved` | From 3.23: names for a device's switches (the lights of a wall panel) were saved or cleared from the device's page, and Zigbee2MQTT took the change | nothing more. Never a name, how many were named, the device or the Home |
-| `weather_shown` | From 3.23: the weather card was drawn on a dashboard, at most once a day | whether it was a phone or a tablet layout. Never the town, the coordinates or the weather |
-| `weather_source` | From 3.23: MET Norway answered that its service is changing or refused the request, at most once a day | which of the two. Nothing about the town or the request |
+| `weather_shown` | From 3.23: the weather card was drawn on a dashboard, at most once a day for each time the app is started | whether it was a phone or a tablet layout. Never the town, the coordinates or the weather |
+| `weather_source` | From 3.23: MET Norway answered that its service is changing or refused the request, at most once a day for each time the app is started | which of the two. Nothing about the town or the request |
 | `review_prompt` | From 2.6.5: the app asked Google Play (or, on iPhone and iPad, the App Store) to show its "rate this app" dialog, at most once in 90 days and only from the second day of use. From 3.6.1 at one of three moments: a device you control answered, a home with sensors only after four days of use, or closing History after a week or month chart | whether the dialog was requested, or could not be because the review flow is not available on the device, and which of the three moments it was. Nothing about whether you rated, or what |
 
 **Never sent:** broker addresses, ports, usernames or passwords; the address you type into setup; MQTT topics or
@@ -732,6 +732,8 @@ town, and once more right after you change the town. The request carries:
   decimals (about a kilometre),
 - the app's name and version and the support address (support@zigdash.app),
   which MET Norway asks every app to send,
+- the time stamp MET Norway gave with the previous forecast, so it can answer
+  "nothing new",
 - and, as with any internet request, your connection's IP address.
 
 Nothing else is sent: no Home, device, broker or account. The developer does
@@ -741,7 +743,8 @@ the IP address; see its
 [terms of service](https://api.met.no/doc/TermsOfService).
 
 The town you picked and the last forecast are kept on your device, per Home,
-and are removed when you delete the Home. To stop, switch the weather card off
+and are removed when you delete the Home; like the app's other settings they
+can be part of your phone's own Android backup. To stop, switch the weather card off
 in the Home's settings: the app then asks MET Norway nothing.
 
 Weather data from MET Norway, under the Norwegian Licence for Open Government
