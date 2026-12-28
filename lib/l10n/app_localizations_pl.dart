@@ -8022,4 +8022,79 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get weatherTownWhy => 'Wysyłane do MET Norway, aby pobrać pogodę.';
+
+  @override
+  String get weatherClear => 'Bezchmurnie';
+
+  @override
+  String get weatherPartlyCloudy => 'Częściowe zachmurzenie';
+
+  @override
+  String get weatherCloudy => 'Pochmurno';
+
+  @override
+  String get weatherFog => 'Mgła';
+
+  @override
+  String get weatherRain => 'Deszcz';
+
+  @override
+  String get weatherSnow => 'Śnieg';
+
+  @override
+  String get weatherSleet => 'Deszcz ze śniegiem';
+
+  @override
+  String get weatherThunder => 'Burza';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Wilgotność $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'Jutro $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Pogoda w miejscowości $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Pogoda w miejscowości $town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n stopnia',
+      many: '$n stopni',
+      few: '$n stopnie',
+      one: '$n stopień',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n procent',
+      many: '$n procent',
+      few: '$n procent',
+      one: '$n procent',
+    );
+    return 'wilgotność $_temp0';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'jutro $n';
+  }
 }
