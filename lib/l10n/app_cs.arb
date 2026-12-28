@@ -2270,5 +2270,20 @@
   "weatherTitle": "Počasí",
   "weatherSource": "MET Norway",
   "weatherSourceTown": "{town} · MET Norway",
-  "weatherTownWhy": "Odesílá se do MET Norway, aby se zjistilo počasí."
+  "weatherTownWhy": "Odesílá se do MET Norway, aby se zjistilo počasí.",
+  "weatherClear": "Jasno",
+  "weatherPartlyCloudy": "Polojasno",
+  "weatherCloudy": "Oblačno",
+  "weatherFog": "Mlha",
+  "weatherRain": "Déšť",
+  "weatherSnow": "Sníh",
+  "weatherSleet": "Déšť se sněhem",
+  "weatherThunder": "Bouřka",
+  "weatherHumidity": "Vlhkost {value}",
+  "weatherTomorrow": "Zítra {value}",
+  "weatherA11yTown": "Počasí v místě {town}",
+  "weatherA11y": "Počasí v místě {town}: {details}",
+  "weatherA11yDegrees": "{n, plural, one{{n} stupeň} few{{n} stupně} many{{n} stupně} other{{n} stupňů}}",
+  "weatherA11yHumidity": "vlhkost {n} procent",
+  "weatherA11yTomorrow": "zítra {n}"
 }

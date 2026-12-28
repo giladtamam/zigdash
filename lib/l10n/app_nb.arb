@@ -2353,5 +2353,20 @@
   "weatherTitle": "Vær",
   "weatherSource": "MET Norway",
   "weatherSourceTown": "{town} · MET Norway",
-  "weatherTownWhy": "Sendes til MET Norway for å hente været."
+  "weatherTownWhy": "Sendes til MET Norway for å hente været.",
+  "weatherClear": "Klart",
+  "weatherPartlyCloudy": "Delvis skyet",
+  "weatherCloudy": "Skyet",
+  "weatherFog": "Tåke",
+  "weatherRain": "Regn",
+  "weatherSnow": "Snø",
+  "weatherSleet": "Sludd",
+  "weatherThunder": "Torden",
+  "weatherHumidity": "Luftfuktighet {value}",
+  "weatherTomorrow": "I morgen {value}",
+  "weatherA11yTown": "Været i {town}",
+  "weatherA11y": "Været i {town}: {details}",
+  "weatherA11yDegrees": "{n, plural, =1{1 grad} other{{n} grader}}",
+  "weatherA11yHumidity": "luftfuktighet {n} prosent",
+  "weatherA11yTomorrow": "i morgen {n}"
 }

@@ -13731,6 +13731,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent to MET Norway to get the weather.'**
   String get weatherTownWhy;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get weatherClear;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly cloudy'**
+  String get weatherPartlyCloudy;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudy'**
+  String get weatherCloudy;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog'**
+  String get weatherFog;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get weatherRain;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow'**
+  String get weatherSnow;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleet'**
+  String get weatherSleet;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Thunder'**
+  String get weatherThunder;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). A chip: the humidity now, value already formatted as a percent ("63%").
+  ///
+  /// In en, this message translates to:
+  /// **'Humidity {value}'**
+  String weatherHumidity(String value);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). A chip: tomorrow's highest temperature, value already formatted ("19°").
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow {value}'**
+  String weatherTomorrow(String value);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader, when there is no value to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather in {town}'**
+  String weatherA11yTown(String town);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: the whole card in one sentence; details are the parts below, joined by ", ".
+  ///
+  /// In en, this message translates to:
+  /// **'Weather in {town}: {details}'**
+  String weatherA11y(String town, String details);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: the temperature now.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 degree} other{{n} degrees}}'**
+  String weatherA11yDegrees(int n);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: the humidity now.
+  ///
+  /// In en, this message translates to:
+  /// **'humidity {n} percent'**
+  String weatherA11yHumidity(int n);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: tomorrow's highest temperature.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow {n}'**
+  String weatherA11yTomorrow(int n);
 }
 
 class _AppLocalizationsDelegate

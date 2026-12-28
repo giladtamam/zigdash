@@ -7988,4 +7988,71 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get weatherTownWhy =>
       'Odesílá se do MET Norway, aby se zjistilo počasí.';
+
+  @override
+  String get weatherClear => 'Jasno';
+
+  @override
+  String get weatherPartlyCloudy => 'Polojasno';
+
+  @override
+  String get weatherCloudy => 'Oblačno';
+
+  @override
+  String get weatherFog => 'Mlha';
+
+  @override
+  String get weatherRain => 'Déšť';
+
+  @override
+  String get weatherSnow => 'Sníh';
+
+  @override
+  String get weatherSleet => 'Déšť se sněhem';
+
+  @override
+  String get weatherThunder => 'Bouřka';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Vlhkost $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'Zítra $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Počasí v místě $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Počasí v místě $town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n stupňů',
+      many: '$n stupně',
+      few: '$n stupně',
+      one: '$n stupeň',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    return 'vlhkost $n procent';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'zítra $n';
+  }
 }
