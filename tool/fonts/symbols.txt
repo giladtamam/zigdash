@@ -115,3 +115,10 @@ bolt
 share
 add_home
 swap_vert
+partly_cloudy_day
+partly_cloudy_night
+foggy
+rainy
+weather_snowy
+weather_mix
+thunderstorm
