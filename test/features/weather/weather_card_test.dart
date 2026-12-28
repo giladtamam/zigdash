@@ -138,6 +138,7 @@ void main() {
     Locale locale = const Locale('en'),
     Locale platform = const Locale('en', 'GB'),
     bool settle = true,
+    Widget? child,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -145,7 +146,7 @@ void main() {
     tester.platformDispatcher.localeTestValue = platform;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await tester.pumpWidget(app(locale: locale));
+    await tester.pumpWidget(app(locale: locale, child: child));
     if (settle) await tester.pump();
   }
 
@@ -293,6 +294,18 @@ void main() {
       expect(temperature(tester), '—');
       expect(find.textContaining('Humidity'), findsNothing);
       expect(line(tester), 'Haifa');
+    });
+
+    testWidgets('the view with no temperature draws no chips and no word, whatever else it gets', (tester) async {
+      await pump(
+        tester,
+        child: const WeatherCardView(town: 'Haifa, IL', look: WeatherLook(WeatherKind.rain), humidity: 63, tomorrow: 19),
+      );
+      expect(temperature(tester), '—');
+      expect(line(tester), 'Haifa');
+      expect(find.textContaining('Humidity'), findsNothing);
+      expect(find.textContaining('Tomorrow'), findsNothing);
+      expect(icon(tester), Symbols.cloud);
     });
 
     testWidgets('tomorrow missing while now has a value: only that chip goes', (tester) async {
