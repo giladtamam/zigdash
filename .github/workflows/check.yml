@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - name: Read pinned Flutter version
@@ -72,7 +72,7 @@ jobs:
       - run: flutter pub get
       - name: Tests (golden images included)
         run: |
-          find test -name '*_test.dart' | sort | awk 'NR % 6 == ${{ matrix.shard }}' > "$RUNNER_TEMP/shard"
+          find test -name '*_test.dart' | sort | awk 'NR % 10 == ${{ matrix.shard }}' > "$RUNNER_TEMP/shard"
           echo "$(wc -l < "$RUNNER_TEMP/shard") of $(find test -name '*_test.dart' | wc -l) test files"
           xargs flutter test < "$RUNNER_TEMP/shard"
       - name: Upload golden failures
@@ -105,8 +105,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Gradle's downloads and build cache, saved by runs on main only.
+      # Gradle's downloads and build cache (--build-cache below).
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       # The runner image lacks the NDK the app pins; Gradle downloads it
       # for a minute and a half unless it is kept.
       - name: Read pinned NDK version
@@ -120,7 +122,7 @@ jobs:
       - name: Android unit tests (JVM)
         run: |
           flutter build apk --debug --flavor play --config-only
-          cd android && ./gradlew testPlayDebugUnitTest testFossDebugUnitTest \
+          cd android && ./gradlew --build-cache testPlayDebugUnitTest testFossDebugUnitTest \
             -x compileFlutterBuildPlayDebug -x compileFlutterBuildFossDebug
 
   engine:
