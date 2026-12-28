@@ -124,14 +124,15 @@ function main() {
       .filter((r) => bot(r) && (r.body || '').startsWith(BREAK_HEAD)).pop();
     return [last ? scoreIn(last.body) : null, broke ? scoreIn(broke.body) : null];
   };
-  const ci = ['analyze-and-test', 'engine', 'workers', 'verifier', 'shelly'];
+  // check.yml's jobs; the Flutter tests are a matrix, named "test (0)" and on.
+  const ci = (n) => ['codegen', 'analyze', 'android', 'engine', 'converters', 'workers', 'verifier', 'shelly'].includes(n) || /^test \(\d+\)$/.test(n);
   const checksOf = (sha) => {
     const all = api(`repos/${repo}/commits/${sha}/check-runs?per_page=100`).flatMap((r) => r.check_runs || []);
     // A reviewer still at work on this commit: the score on the page is the
     // one before the last push, so the checks count as running.
     const reviewers = (n) => ['review', 'break', 'break-post'].includes(n);
     const scoring = worst(all, reviewers) === 'running';
-    return { breakRan: all.some((c) => c.name === 'break' && c.conclusion !== 'skipped'), check: scoring ? 'running' : worst(all, (n) => ci.includes(n)), guard: worst(all, (n) => n === 'guard') };
+    return { breakRan: all.some((c) => c.name === 'break' && c.conclusion !== 'skipped'), check: scoring ? 'running' : worst(all, ci), guard: worst(all, (n) => n === 'guard') };
   };
 
   const rows = issues.map((issue) => {

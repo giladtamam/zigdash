@@ -10,55 +10,101 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  analyze-and-test:
+  # The Flutter work runs as jobs side by side: one job doing all of it in a
+  # row took 15 to 19 minutes. Each starts from the cached SDK and packages.
+  codegen:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
       - name: Read pinned Flutter version
         id: flutter
         run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
-
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ steps.flutter.outputs.version }}
           channel: stable
           cache: true
-
       - run: flutter pub get
-
       - name: Generated code is up to date
         run: |
           dart run build_runner build --delete-conflicting-outputs
           git diff --exit-code -- '*.g.dart' '*.freezed.dart'
 
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Flutter version
+        id: flutter
+        run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
       - run: flutter analyze
 
-      - name: Tests (golden images included)
-        run: flutter test
-
-      # Pro billing's state machine (PurchaseFlow) and the native side's other
-      # pure code, both flavours (pro-billing-fixes.md §8). The Gradle
-      # wrapper isn't committed: a debug build generates it and Flutter's
-      # Gradle setup first.
-      - uses: actions/setup-java@v4
+  # The generated files are committed (codegen above proves them), so the
+  # tests need no build_runner. Every test file lands in exactly one shard.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Flutter version
+        id: flutter
+        run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
         with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Android unit tests (JVM)
-        run: |
-          flutter build apk --debug --flavor play
-          cd android && ./gradlew testPlayDebugUnitTest testFossDebugUnitTest
-
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Tests (golden images included)
+        run: flutter test --total-shards 6 --shard-index ${{ matrix.shard }}
       - name: Upload golden failures
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: golden-failures
+          name: golden-failures-${{ matrix.shard }}
           path: test/**/failures/
           if-no-files-found: ignore
+
+  # Pro billing's state machine (PurchaseFlow) and the native side's other
+  # pure code, both flavours (pro-billing-fixes.md §8). The Gradle wrapper
+  # isn't committed: --config-only writes it and local.properties without
+  # building an APK, which took five minutes and the tests never used.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Flutter version
+        id: flutter
+        run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Gradle's downloads and build cache, saved by runs on main only.
+      - uses: gradle/actions/setup-gradle@v4
+      - run: flutter pub get
+      - name: Android unit tests (JVM)
+        run: |
+          flutter build apk --debug --flavor play --config-only
+          cd android && ./gradlew testPlayDebugUnitTest testFossDebugUnitTest
 
   engine:
     runs-on: ubuntu-latest
