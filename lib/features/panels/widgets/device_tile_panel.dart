@@ -662,7 +662,7 @@ class _SwitchChips extends StatelessWidget {
                     child: named
                         ? Text(
                             label,
-                            style: style,
+                            style: _fitWord(context, label, style, column),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
@@ -675,6 +675,35 @@ class _SwitchChips extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [style], made smaller when [label]'s longest word is a little wider than
+/// [width]: "Bathroom" then stays one word under its chip instead of
+/// breaking as "Bathroo / m". Down to 80% only; a longer word still breaks.
+TextStyle? _fitWord(
+  BuildContext context,
+  String label,
+  TextStyle? style,
+  double width,
+) {
+  final size = style?.fontSize;
+  if (style == null || size == null) return style;
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final word in label.split(RegExp(r'\s+'))) {
+    final painter = TextPainter(
+      text: TextSpan(text: word, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    if (painter.width > widest) widest = painter.width;
+    painter.dispose();
+  }
+  if (widest <= width) return style;
+  final factor = width / widest;
+  // A hair under the exact fit, so rounding never tips it over the edge.
+  return factor < 0.8 ? style : style.copyWith(fontSize: size * factor * 0.98);
 }
 
 /// A slider that shows the reported value, follows the finger while
