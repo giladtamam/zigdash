@@ -75,6 +75,25 @@ jobs:
       - name: Factory guard tests (.github/claude/)
         run: node --test .github/claude/*.test.mjs
 
+  # Converters for devices Zigbee2MQTT doesn't know (hub/converters/), inside
+  # the real Zigbee2MQTT 2.13.0 and 2.14.4 on its own test mocks. A hand-made
+  # stand-in for Zigbee2MQTT once passed a converter that did nothing.
+  converters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Zigbee2MQTT clones, kept between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/zigdash
+          key: z2m-clones-${{ hashFiles('hub/test/z2m/converters.sh') }}
+      - name: Converter tests (hub/converters/)
+        run: hub/test/z2m/converters.sh
+
   # The assistant Worker (limiter, request path) and the support Worker,
   # plain Node with fakes (help-chat-fixes.md K8).
   workers:

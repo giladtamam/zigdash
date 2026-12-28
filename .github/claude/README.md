@@ -131,6 +131,14 @@ branch (`feat/…`) when `main` is merged into it, and so does the new
   the secret `GEMINI_API_KEY` of the old `neon-review` can be deleted.
 - Rules both runs follow: [rules.md](rules.md).
 
+## Converters for unsupported devices
+
+A Tuya device Zigbee2MQTT doesn't know can be a task: give the model ID, the
+manufacturer name and every datapoint (number, type, what it does) in the
+issue, area Engine. The builder writes the converter and its cases in
+`hub/converters/`, and the job `converters` runs them in the real Zigbee2MQTT.
+Saving it on a hub stays with you. See `hub/converters/README.md`.
+
 ## Not for the factory
 
 Releases, version bumps, store uploads, the privacy policy, the relay server,

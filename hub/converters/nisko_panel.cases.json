@@ -1,0 +1,24 @@
+{
+  "device": { "modelID": "TS0601", "manufacturerName": "_TZE200_mwtzi5dh" },
+  "model": "NISKO-4L-SHUTTER",
+  "set": [
+    { "send": { "state_l1": "ON" }, "dp": [[107, 1, 1]], "state": { "state_l1": "ON" } },
+    { "send": { "state_l1": "OFF" }, "dp": [[107, 1, 0]], "state": { "state_l1": "OFF" } },
+    { "send": { "state_l2": "ON" }, "dp": [[101, 1, 1]], "state": { "state_l2": "ON" } },
+    { "send": { "state_l3": "ON" }, "dp": [[108, 1, 1]], "state": { "state_l3": "ON" } },
+    { "send": { "state_l4": "ON" }, "dp": [[103, 1, 1]], "state": { "state_l4": "ON" } },
+    { "send": { "state": "OPEN" }, "dp": [[1, 4, 0]], "state": { "state": "OPEN" } },
+    { "send": { "state": "STOP" }, "dp": [[1, 4, 1]], "state": { "state": "STOP" } },
+    { "send": { "state": "CLOSE" }, "dp": [[1, 4, 2]], "state": { "state": "CLOSE" } }
+  ],
+  "refuse": [{ "state_l1": "TOGGLE" }],
+  "report": [
+    { "dp": [107, 1, 1], "state": { "state_l1": "ON" } },
+    { "dp": [101, 1, 0], "state": { "state_l2": "OFF" } },
+    { "dp": [108, 1, 1], "state": { "state_l3": "ON" } },
+    { "dp": [103, 1, 1], "state": { "state_l4": "ON" } },
+    { "dp": [1, 4, 0], "state": { "state": "OPEN" } },
+    { "dp": [1, 4, 1], "state": { "state": "STOP" } },
+    { "dp": [1, 4, 2], "state": { "state": "CLOSE" } }
+  ]
+}
