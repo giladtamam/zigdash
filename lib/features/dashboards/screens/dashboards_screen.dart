@@ -47,6 +47,7 @@ import '../widgets/poll_card.dart';
 import '../../../remote/remote_door.dart';
 import '../widgets/connection_status_banner.dart';
 import '../widgets/top_bar_menu.dart';
+import '../../weather/weather_card.dart';
 
 /// Per-connection dashboards screen. Shows a TabBar of all dashboards
 /// under [connectionId] and renders the selected dashboard's [PanelGrid].
@@ -306,6 +307,11 @@ class _DashboardsTabbed extends ConsumerWidget {
                       ),
                 body: Column(
                   children: [
+                    // Pinned above the tabs (weather-card.md, "Where it
+                    // shows"); in kiosk too, never while editing or in the
+                    // demo home.
+                    if (editing == null && !demo)
+                      WeatherCard(connectionId: connectionId),
                     ReviewPromptTrigger(connectionId: connectionId),
                     HistorySync(connectionId: connectionId),
                     RememberHome(connectionId: connectionId),
