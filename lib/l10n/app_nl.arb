@@ -1146,6 +1146,8 @@
   "deviceRenamed": "Hernoemd naar {name}",
   "deviceRenameFailed": "Hernoemen mislukt: {reason}",
   "deviceRenameNoAnswer": "Zigbee2MQTT gaf geen antwoord",
+  "deviceNamesTitle": "Namen",
+  "deviceNamesFailed": "De namen konden niet worden opgeslagen. Probeer het opnieuw.",
   "shortcutOpenAppFirst": "Open ZigDash en zet eerst een apparaat op een dashboard.",
   "pollTitle": "Wat moet ZigDash hierna doen?",
   "pollBody": "Kies alles wat je zou gebruiken. Je antwoorden worden met je anonieme gebruiksgegevens verstuurd.",

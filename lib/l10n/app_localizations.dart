@@ -6486,6 +6486,18 @@ abstract class AppLocalizations {
   /// **'Zigbee2MQTT didn\'t answer'**
   String get deviceRenameNoAnswer;
 
+  /// No description provided for @deviceNamesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Names'**
+  String get deviceNamesTitle;
+
+  /// No description provided for @deviceNamesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the names. Try again.'**
+  String get deviceNamesFailed;
+
   /// Home-screen widget picker, when no device is on a dashboard yet.
   ///
   /// In en, this message translates to:

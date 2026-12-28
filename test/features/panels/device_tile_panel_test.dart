@@ -17,6 +17,7 @@ import 'package:zigdash/data/database/database.dart';
 import 'package:zigdash/data/database/tables/connections.dart';
 import 'package:zigdash/data/database/tables/panels.dart';
 import 'package:zigdash/features/devices/device_profile.dart';
+import 'package:zigdash/features/devices/devices_providers.dart';
 import 'package:zigdash/features/panels/models/panel_config.dart';
 import 'package:zigdash/features/panels/providers/panel_value_provider.dart';
 import 'package:zigdash/features/panels/widgets/panel_tile.dart';
@@ -110,6 +111,8 @@ Widget _wrap(Panel panel,
       overrides: [
         // No gates in these Homes; the cached list is read from prefs.
         sharedPreferencesProvider.overrideWithValue(_gatePrefs),
+        // No database here: no base topic, so no names for its switches.
+        homeBaseTopicProvider.overrideWith((ref, _) => null),
         // No gates in these Homes.
         homeGateGuardProvider.overrideWith(
           (ref, _) async => HomeGateGuard.fixed(HomeGates()),

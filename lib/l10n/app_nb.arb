@@ -1146,6 +1146,8 @@
   "deviceRenamed": "Nytt navn: {name}",
   "deviceRenameFailed": "Kunne ikke endre navn: {reason}",
   "deviceRenameNoAnswer": "Zigbee2MQTT svarte ikke",
+  "deviceNamesTitle": "Navn",
+  "deviceNamesFailed": "Kunne ikke lagre navnene. Prøv igjen.",
   "shortcutOpenAppFirst": "Åpne ZigDash og legg først en enhet på et dashbord.",
   "pollTitle": "Hva bør ZigDash gjøre videre?",
   "pollBody": "Velg alt du ville brukt. Svarene sendes med de anonyme bruksdataene dine.",

@@ -1223,6 +1223,8 @@
   "deviceRenameFailed": "Couldn't rename: {reason}",
   "@deviceRenameFailed": {"placeholders": {"reason": {}}},
   "deviceRenameNoAnswer": "Zigbee2MQTT didn't answer",
+  "deviceNamesTitle": "Names",
+  "deviceNamesFailed": "Couldn't save the names. Try again.",
   "shortcutOpenAppFirst": "Open ZigDash and put a device on a dashboard first.",
   "@shortcutOpenAppFirst": {"description": "Home-screen widget picker, when no device is on a dashboard yet."},
   "pollTitle": "What should ZigDash do next?",

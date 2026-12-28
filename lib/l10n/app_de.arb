@@ -1146,6 +1146,8 @@
   "deviceRenamed": "Umbenannt in {name}",
   "deviceRenameFailed": "Umbenennen fehlgeschlagen: {reason}",
   "deviceRenameNoAnswer": "Zigbee2MQTT hat nicht geantwortet",
+  "deviceNamesTitle": "Namen",
+  "deviceNamesFailed": "Die Namen konnten nicht gespeichert werden. Versuche es noch einmal.",
   "shortcutOpenAppFirst": "Öffne ZigDash und lege zuerst ein Gerät auf ein Dashboard.",
   "pollTitle": "Was soll ZigDash als Nächstes können?",
   "pollBody": "Wähle alles, was du nutzen würdest. Die Antworten werden mit deinen anonymen Nutzungsdaten gesendet.",

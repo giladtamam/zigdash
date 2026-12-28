@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../devices/switch_names.dart';
 import '../../../remote/remote_setup.dart';
 import '../../../remote/z2m_seen.dart';
 
@@ -293,6 +294,9 @@ class HomeSettingsScreen extends ConsumerWidget {
     await ref.read(haZ2mSeenProvider.notifier).remove(home.id);
     // Its last-known values go with it.
     await ref.read(lastKnownStoreProvider).keepOnly(remaining.toSet());
+    // The names it kept for its switches. No live copy can write them back:
+    // a deleted home has no broker connection to hear names from.
+    await forgetSwitchNames(ref.read(sharedPreferencesProvider), home.id);
     // Its gates on this phone (the phone's own id and name stay). Their
     // followers are closed first, so none writes them back; a write
     // already on its way is caught by a second pass once the screens are

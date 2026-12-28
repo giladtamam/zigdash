@@ -3671,6 +3671,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceRenameNoAnswer => 'Zigbee2MQTT didn\'t answer';
 
   @override
+  String get deviceNamesTitle => 'Names';
+
+  @override
+  String get deviceNamesFailed => 'Couldn\'t save the names. Try again.';
+
+  @override
   String get shortcutOpenAppFirst =>
       'Open ZigDash and put a device on a dashboard first.';
 

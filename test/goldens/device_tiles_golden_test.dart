@@ -357,6 +357,8 @@ List<Override> _overrides() => [
     (ref, _) async => HomeGateGuard.fixed(HomeGates()),
   ),
   sharedPreferencesProvider.overrideWithValue(_prefs),
+  // No database behind these tiles: the two-switch plug has no names.
+  homeBaseTopicProvider.overrideWith((ref, _) => null),
   sectionsForDashboardProvider.overrideWith(
     (ref, _) => Stream.value(_sections),
   ),
