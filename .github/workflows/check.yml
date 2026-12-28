@@ -48,7 +48,10 @@ jobs:
       - run: flutter analyze
 
   # The generated files are committed (codegen above proves them), so the
-  # tests need no build_runner. Every test file lands in exactly one shard.
+  # tests need no build_runner. Whole files are dealt out, one shard each:
+  # flutter test's own --total-shards deals out single tests, so every shard
+  # still compiled most files, and tests that lean on an earlier test of
+  # their file failed.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -68,7 +71,10 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Tests (golden images included)
-        run: flutter test --total-shards 6 --shard-index ${{ matrix.shard }}
+        run: |
+          find test -name '*_test.dart' | sort | awk 'NR % 6 == ${{ matrix.shard }}' > "$RUNNER_TEMP/shard"
+          echo "$(wc -l < "$RUNNER_TEMP/shard") of $(find test -name '*_test.dart' | wc -l) test files"
+          xargs flutter test < "$RUNNER_TEMP/shard"
       - name: Upload golden failures
         if: failure()
         uses: actions/upload-artifact@v4
@@ -81,6 +87,7 @@ jobs:
   # pure code, both flavours (pro-billing-fixes.md §8). The Gradle wrapper
   # isn't committed: --config-only writes it and local.properties without
   # building an APK, which took five minutes and the tests never used.
+  # Nor do they use the Dart side, so its compile is left out (-x).
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -100,11 +107,21 @@ jobs:
           java-version: 17
       # Gradle's downloads and build cache, saved by runs on main only.
       - uses: gradle/actions/setup-gradle@v4
+      # The runner image lacks the NDK the app pins; Gradle downloads it
+      # for a minute and a half unless it is kept.
+      - name: Read pinned NDK version
+        id: ndk
+        run: echo "version=$(sed -n 's/.*ndkVersion = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk.outputs.version }}
+          key: ndk-${{ steps.ndk.outputs.version }}
       - run: flutter pub get
       - name: Android unit tests (JVM)
         run: |
           flutter build apk --debug --flavor play --config-only
-          cd android && ./gradlew testPlayDebugUnitTest testFossDebugUnitTest
+          cd android && ./gradlew testPlayDebugUnitTest testFossDebugUnitTest \
+            -x compileFlutterBuildPlayDebug -x compileFlutterBuildFossDebug
 
   engine:
     runs-on: ubuntu-latest
