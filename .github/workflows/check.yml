@@ -105,10 +105,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Gradle's downloads and build cache (--build-cache below).
+      # Gradle's downloads and build cache (--build-cache below), saved by
+      # runs on main only. Kotlin tests whose inputs did not change come from
+      # that cache and are not run again.
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-read-only: false
       # The runner image lacks the NDK the app pins; Gradle downloads it
       # for a minute and a half unless it is kept.
       - name: Read pinned NDK version
