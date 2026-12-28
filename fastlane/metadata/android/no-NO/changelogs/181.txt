@@ -1,0 +1,2 @@
+Nytt: et valgfritt værkort på dashbordet. Slå det på i innstillingene for et hjem og velg et sted; det er av som standard. Værdata fra MET Norway.
+Nytt: gi hvert lys på et veggpanel et navn. Åpne enhetens side, trykk på blyanten og gi hver bryter sitt eget navn; navnene vises på kortet.

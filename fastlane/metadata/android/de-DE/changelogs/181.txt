@@ -1,0 +1,2 @@
+Neu: eine optionale Wetterkarte auf dem Dashboard. In den Einstellungen eines Zuhauses einschalten und einen Ort wählen; standardmäßig ist sie aus. Wetterdaten von MET Norway.
+Neu: Jedes Licht eines Wandschalters benennen. Geräteseite öffnen, auf den Stift tippen und jedem Schalter einen eigenen Namen geben; die Namen stehen auf der Karte.

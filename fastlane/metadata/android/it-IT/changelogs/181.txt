@@ -1,0 +1,2 @@
+Novità: una scheda meteo facoltativa sulla dashboard. Attivala nelle impostazioni di una casa e scegli una città; è disattivata per impostazione predefinita. Dati meteo di MET Norway.
+Novità: dai un nome a ogni luce di un pannello a parete. Apri la pagina del dispositivo, tocca la matita e assegna un nome a ogni interruttore; i nomi compaiono sulla scheda.

@@ -1,0 +1,2 @@
+Nytt: ett valfritt väderkort på instrumentpanelen. Slå på det i ett hems inställningar och välj en ort; det är av som standard. Väderdata från MET Norway.
+Nytt: namnge varje lampa på en väggpanel. Öppna enhetens sida, tryck på pennan och ge varje brytare ett eget namn; namnen visas på kortet.

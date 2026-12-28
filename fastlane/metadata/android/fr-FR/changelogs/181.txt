@@ -1,0 +1,2 @@
+Nouveau : une carte météo facultative sur le tableau de bord. Activez-la dans les réglages d'une maison et choisissez une ville ; elle est désactivée par défaut. Données météo de MET Norway.
+Nouveau : nommez chaque lumière d'un panneau mural. Ouvrez la page de l'appareil, touchez le crayon et donnez un nom à chaque interrupteur ; les noms s'affichent sur la carte.

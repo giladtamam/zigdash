@@ -1,0 +1,2 @@
+New: an optional weather card on your dashboard. Switch it on in a Home's settings and pick a town; it is off by default. Weather data from MET Norway.
+New: name each light of a wall panel. Open the device's page, tap the pencil and give every switch its own name; the names show on the card.
