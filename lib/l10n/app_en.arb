@@ -3015,5 +3015,13 @@
   "historyHubNotReached": "Couldn't reach the hub. Try again.",
   "@historyHubNotReached": {"description": "History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4)."},
   "historyAway": "History shows when you're at home",
-  "@historyAway": {"description": "History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4)."}
+  "@historyAway": {"description": "History on a home connected through Zigbee2MQTT's page (docs/design/plus-all-z2m.md, stage 4)."},
+  "weatherTitle": "Weather",
+  "@weatherTitle": {"description": "The weather card (docs/design/weather-card.md, \"Switching it on\")."},
+  "weatherSource": "MET Norway",
+  "@weatherSource": {"description": "The weather card (docs/design/weather-card.md, \"Switching it on\"). The weather row's subtitle: the provider, a name, not translated."},
+  "weatherSourceTown": "{town} · MET Norway",
+  "@weatherSourceTown": {"description": "The weather card (docs/design/weather-card.md, \"Switching it on\"). The weather row's subtitle once a town is chosen; town without its country.", "placeholders": {"town": {"type": "String"}}},
+  "weatherTownWhy": "Sent to MET Norway to get the weather.",
+  "@weatherTownWhy": {"description": "The weather card (docs/design/weather-card.md, \"Switching it on\")."}
 }

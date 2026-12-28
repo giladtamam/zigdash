@@ -2351,5 +2351,9 @@
   "remoteOffHubLater": "Huben stopper av seg selv",
   "historyLoadFailed": "Kunne ikke laste historikken",
   "historyHubNotReached": "Nådde ikke huben. Prøv igjen.",
-  "historyAway": "Historikken vises når du er hjemme"
+  "historyAway": "Historikken vises når du er hjemme",
+  "weatherTitle": "Vær",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "Sendes til MET Norway for å hente været."
 }

@@ -25,17 +25,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SRC = os.path.join(ROOT, 'build', 'fonts-src')
 OUT = os.path.join(ROOT, 'assets', 'fonts')
 RAW = 'https://raw.githubusercontent.com/'
+# The sources are pinned to commits, so a rebuild changes only what
+# symbols.txt or this script changes. Move a pin on purpose, then compare the
+# glyphs and re-render the goldens.
+FONTS_AT = 'd50d12f162efc7bde4ce60f64b03949c56c9f317'
+SYMBOLS_AT = '10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7'
 SOURCES = {
-    'SpaceGrotesk.ttf': 'google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf',
-    'SpaceGrotesk-OFL.txt': 'google/fonts/main/ofl/spacegrotesk/OFL.txt',
-    'IBMPlexSans.ttf': 'google/fonts/main/ofl/ibmplexsans/IBMPlexSans%5Bwdth,wght%5D.ttf',
-    'IBMPlexSans-OFL.txt': 'google/fonts/main/ofl/ibmplexsans/OFL.txt',
-    'IBMPlexSansHebrew-Regular.ttf': 'google/fonts/main/ofl/ibmplexsanshebrew/IBMPlexSansHebrew-Regular.ttf',
-    'IBMPlexSansHebrew-SemiBold.ttf': 'google/fonts/main/ofl/ibmplexsanshebrew/IBMPlexSansHebrew-SemiBold.ttf',
-    'IBMPlexSansHebrew-OFL.txt': 'google/fonts/main/ofl/ibmplexsanshebrew/OFL.txt',
-    'MaterialSymbolsRounded.ttf': 'google/material-design-icons/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf',
-    'MaterialSymbolsRounded.codepoints': 'google/material-design-icons/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.codepoints',
-    'MaterialSymbols-LICENSE.txt': 'google/material-design-icons/master/LICENSE',
+    'SpaceGrotesk.ttf': 'google/fonts/' + FONTS_AT + '/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf',
+    'SpaceGrotesk-OFL.txt': 'google/fonts/' + FONTS_AT + '/ofl/spacegrotesk/OFL.txt',
+    'IBMPlexSans.ttf': 'google/fonts/' + FONTS_AT + '/ofl/ibmplexsans/IBMPlexSans%5Bwdth,wght%5D.ttf',
+    'IBMPlexSans-OFL.txt': 'google/fonts/' + FONTS_AT + '/ofl/ibmplexsans/OFL.txt',
+    'IBMPlexSansHebrew-Regular.ttf': 'google/fonts/' + FONTS_AT + '/ofl/ibmplexsanshebrew/IBMPlexSansHebrew-Regular.ttf',
+    'IBMPlexSansHebrew-SemiBold.ttf': 'google/fonts/' + FONTS_AT + '/ofl/ibmplexsanshebrew/IBMPlexSansHebrew-SemiBold.ttf',
+    'IBMPlexSansHebrew-OFL.txt': 'google/fonts/' + FONTS_AT + '/ofl/ibmplexsanshebrew/OFL.txt',
+    'MaterialSymbolsRounded.ttf': 'google/material-design-icons/' + SYMBOLS_AT + '/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf',
+    'MaterialSymbolsRounded.codepoints': 'google/material-design-icons/' + SYMBOLS_AT + '/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.codepoints',
+    'MaterialSymbols-LICENSE.txt': 'google/material-design-icons/' + SYMBOLS_AT + '/LICENSE',
 }
 
 # Latin, Latin-1 Supplement, Latin Extended-A, General Punctuation, the

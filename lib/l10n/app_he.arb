@@ -2415,5 +2415,9 @@
   "remoteOffHubLater": "הרכזת תפסיק בעצמה",
   "historyLoadFailed": "לא הצלחנו לטעון את ההיסטוריה",
   "historyHubNotReached": "לא הצלחנו להגיע לרכזת. נסו שוב.",
-  "historyAway": "ההיסטוריה מוצגת כשאתם בבית"
+  "historyAway": "ההיסטוריה מוצגת כשאתם בבית",
+  "weatherTitle": "מזג אוויר",
+  "weatherSource": "MET Norway",
+  "weatherSourceTown": "{town} · MET Norway",
+  "weatherTownWhy": "נשלח ל-MET Norway כדי לקבל את מזג האוויר."
 }

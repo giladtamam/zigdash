@@ -120,4 +120,11 @@ abstract final class Symbols {
   static const share = IconData(0xe80d, fontFamily: 'MaterialSymbolsRounded');
   static const addHome = IconData(0xf8eb, fontFamily: 'MaterialSymbolsRounded');
   static const swapVert = IconData(0xe8d5, fontFamily: 'MaterialSymbolsRounded');
+  static const partlyCloudyDay = IconData(0xf172, fontFamily: 'MaterialSymbolsRounded');
+  static const partlyCloudyNight = IconData(0xf174, fontFamily: 'MaterialSymbolsRounded');
+  static const foggy = IconData(0xe818, fontFamily: 'MaterialSymbolsRounded');
+  static const rainy = IconData(0xf176, fontFamily: 'MaterialSymbolsRounded');
+  static const weatherSnowy = IconData(0xe2cd, fontFamily: 'MaterialSymbolsRounded');
+  static const weatherMix = IconData(0xf60b, fontFamily: 'MaterialSymbolsRounded');
+  static const thunderstorm = IconData(0xebdb, fontFamily: 'MaterialSymbolsRounded');
 }

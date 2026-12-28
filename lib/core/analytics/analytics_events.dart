@@ -686,6 +686,10 @@ enum Feature {
   /// The Automations tab was opened (automation-reliability.md 1.7), the
   /// Demo home's too.
   automations,
+
+  /// The weather card was switched on in Home settings (weather-card.md).
+  /// Never the town.
+  weatherCard,
 }
 
 /// The first use of a feature in a session; for a device page, the first
@@ -2048,4 +2052,23 @@ class NetworkMapEvent extends AnalyticsEvent {
     if (why != null) 'why': why!,
     if (result != null) 'result': result!,
   };
+}
+
+/// What MET Norway said that the owner must see before cards go blank
+/// (weather-card.md, "Measuring"): a 203 (this API version is deprecated) or
+/// a 403 (blocked).
+enum WeatherSourceIssue { deprecated, blocked }
+
+/// Sent at most once per process per local day for each issue. No town,
+/// coordinates or temperatures.
+class WeatherSource extends AnalyticsEvent {
+  const WeatherSource(this.issue);
+
+  final WeatherSourceIssue issue;
+
+  @override
+  String get name => 'weather_source';
+
+  @override
+  Map<String, String> get props => {'issue': issue.name};
 }

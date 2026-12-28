@@ -7980,4 +7980,19 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get historyAway => 'Historie se zobrazuje, když jste doma';
+
+  @override
+  String get weatherTitle => 'Počasí';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy =>
+      'Odesílá se do MET Norway, aby se zjistilo počasí.';
 }

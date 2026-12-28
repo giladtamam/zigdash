@@ -13719,6 +13719,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History shows when you\'re at home'**
   String get historyAway;
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on").
+  ///
+  /// In en, this message translates to:
+  /// **'Weather'**
+  String get weatherTitle;
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on"). The weather row's subtitle: the provider, a name, not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'MET Norway'**
+  String get weatherSource;
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on"). The weather row's subtitle once a town is chosen; town without its country.
+  ///
+  /// In en, this message translates to:
+  /// **'{town} · MET Norway'**
+  String weatherSourceTown(String town);
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on").
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to MET Norway to get the weather.'**
+  String get weatherTownWhy;
 }
 
 class _AppLocalizationsDelegate

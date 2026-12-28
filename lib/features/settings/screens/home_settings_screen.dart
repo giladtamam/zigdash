@@ -34,6 +34,10 @@ import '../../gates/gate_store.dart' show forgetHomeGates;
 import '../../gates/gates_providers.dart'
     show gatePressClientProvider, homeGateGuardProvider;
 import '../providers/settings_controller.dart' show sharedPreferencesProvider;
+import '../../onboarding/demo_service.dart' show isDemoConnection;
+import '../../weather/weather_provider.dart' show weatherSettingsProvider;
+import '../../weather/weather_settings_row.dart';
+import '../../weather/weather_store.dart' show forgetHomeWeather;
 
 /// One home's page in Settings (devices-tablet-1.13.md §6): its name, its
 /// connection, its Zigbee2MQTT base topic, switching to it, and deleting it.
@@ -113,6 +117,10 @@ class HomeSettingsScreen extends ConsumerWidget {
                 ),
               // 3.7.0: ZigDash Chat, Play build with Pro only.
               ChatSettingsRow(connectionId: home.id),
+              // The weather card's switch and town, on this phone only
+              // (docs/design/weather-card.md). Not for the demo home.
+              if (!isDemoConnection(home.host))
+                WeatherSettingsRow(connectionId: home.id),
               ListTile(
                 leading: const Icon(Icons.bolt_outlined),
                 title: Text(l10n.automationsTitle),
@@ -313,6 +321,18 @@ class HomeSettingsScreen extends ConsumerWidget {
 
     await forgetGates();
     unawaited(Future<void>.delayed(const Duration(seconds: 1), forgetGates));
+    // Its weather switch, town and forecast on this phone. A town picked
+    // while the home was being removed is caught by a second pass, as
+    // with the gates.
+    Future<void> forgetWeather() async {
+      try {
+        await forgetHomeWeather(prefs, home.id);
+      } catch (_) {}
+    }
+
+    await forgetWeather();
+    ref.invalidate(weatherSettingsProvider(home.id));
+    unawaited(Future<void>.delayed(const Duration(seconds: 1), forgetWeather));
     // And its hub backups (3.3): they hold its network key.
     try {
       await (await ref.read(hubBackupStoreProvider.future)).deleteHome(home.id);

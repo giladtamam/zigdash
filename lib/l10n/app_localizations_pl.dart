@@ -8015,4 +8015,18 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get historyAway => 'Historia jest widoczna, gdy jesteś w domu';
+
+  @override
+  String get weatherTitle => 'Pogoda';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy => 'Wysyłane do MET Norway, aby pobrać pogodę.';
 }
