@@ -490,8 +490,16 @@ void main() {
     await tester.tap(find.text('Delete home'));
     await settle(3);
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
-    await settle(40);
+    for (var i = 0; i < 40 && find.byType(HomeSettingsScreen).evaluate().isNotEmpty; i++) {
+      await settle(1);
+    }
     expect(find.byType(HomeSettingsScreen), findsNothing);
+    // A town picked while the home was being removed lands now.
+    await tester.runAsync(() async {
+      await _prefs.setBool('weather.on.$id', true);
+      await _prefs.setString('weather.town.$id', '{"name":"Haifa, IL","lat":32.81,"lon":35.0}');
+    });
+    await settle(40);
     expect(_prefs.getKeys().where((k) => k.startsWith('weather.') && k.endsWith('.$id')), isEmpty);
     expect(_prefs.getKeys().where((k) => k.endsWith('.other')), hasLength(3));
     expect(_prefs.containsKey('weather.hold_until'), isTrue, reason: "the hold is the phone's");

@@ -317,11 +317,18 @@ class HomeSettingsScreen extends ConsumerWidget {
 
     await forgetGates();
     unawaited(Future<void>.delayed(const Duration(seconds: 1), forgetGates));
-    // Its weather switch, town and forecast on this phone.
-    try {
-      await forgetHomeWeather(prefs, home.id);
-    } catch (_) {}
+    // Its weather switch, town and forecast on this phone. A town picked
+    // while the home was being removed is caught by a second pass, as
+    // with the gates.
+    Future<void> forgetWeather() async {
+      try {
+        await forgetHomeWeather(prefs, home.id);
+      } catch (_) {}
+    }
+
+    await forgetWeather();
     ref.invalidate(weatherSettingsProvider(home.id));
+    unawaited(Future<void>.delayed(const Duration(seconds: 1), forgetWeather));
     // And its hub backups (3.3): they hold its network key.
     try {
       await (await ref.read(hubBackupStoreProvider.future)).deleteHome(home.id);
