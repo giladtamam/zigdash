@@ -200,16 +200,16 @@ class WeatherCardView extends StatelessWidget {
             child: MediaQuery.withClampedTextScaling(
               maxScaleFactor: weatherCardMaxScale,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(
                   children: [
                     Icon(
                       weatherIcon(value == null ? null : look),
                       key: const Key('weather-icon'),
-                      size: const [36.0, 40.0, 44.0][windowClass.index] * scale,
+                      size: const [32.0, 40.0, 44.0][windowClass.index] * scale,
                       color: theme.colorScheme.onSurface,
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -251,8 +251,8 @@ class _TopRow extends StatelessWidget {
   final TextStyle? style;
   final List<String> chips;
 
-  static const _chipPad = 10.0;
-  static const _gap = 8.0;
+  static const _chipPad = 6.0;
+  static const _gap = 6.0;
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +276,7 @@ class _TopRow extends StatelessWidget {
       var room = box.maxWidth - width(temperature, style);
       final shown = <String>[];
       for (final c in chips) {
-        final w = _gap + width(c, chipStyle) + 2 * _chipPad + 1;
+        final w = _gap + width(c, chipStyle) + 2 * _chipPad + 0.5;
         if (w > room) break;
         room -= w;
         shown.add(c);
