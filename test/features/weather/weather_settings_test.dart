@@ -311,7 +311,7 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('Home settings closing while the picker is open: the pick is dropped, nothing breaks', (tester) async {
+  testWidgets('Home settings closing while the picker is open: the pick is saved, nothing breaks', (tester) async {
     final shown = ValueNotifier(true);
     await _open(tester, shown: shown);
     await tester.tap(_switch);
@@ -324,8 +324,45 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Haifa'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(_prefs.getKeys().where((k) => k.startsWith('weather.')), isEmpty);
-    expect(_weatherEvents(), isEmpty);
+    expect(Town.fromJson(jsonDecode(_prefs.getString('weather.town.c1')!))!.name, 'Haifa, IL');
+    expect(_prefs.getBool('weather.on.c1'), isTrue);
+    expect(_weatherEvents(), ['weather_card']);
+    await _close(tester);
+  });
+
+  testWidgets('a small phone whose keyboard pushes the row out of the list: the pick is saved, the card on',
+      (tester) async {
+    await _open(tester, card: true);
+    // 412 x 915, text 1.3 times, the row at the bottom edge.
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(_row, 100);
+    await Scrollable.ensureVisible(tester.element(_row), alignment: 1);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_row).bottom, moreOrLessEquals(tester.getRect(find.byType(ListView)).bottom, epsilon: 1));
+    await tester.tap(_switch);
+    await tester.pumpAndSettle();
+    // The picker's keyboard opens: the list shrinks and lets go of the row.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(_row, findsNothing, reason: 'the row is out of the list while the picker is open');
+    await tester.enterText(_search, 'Haifa');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Haifa'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(Town.fromJson(jsonDecode(_prefs.getString('weather.town.c1')!))!.name, 'Haifa, IL');
+    expect(_prefs.getBool('weather.on.c1'), isTrue);
+    expect(find.text('card true'), findsOneWidget);
+    expect(_weatherEvents(), ['weather_card']);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(_row, 100);
+    expect(_on(tester), isTrue);
     await _close(tester);
   });
 

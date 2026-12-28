@@ -65,6 +65,18 @@ class _Met {
   }
 }
 
+/// A store whose cache write fails, as a full disk would.
+class _BrokenStore extends WeatherStore {
+  _BrokenStore(super.prefs);
+  var writes = 0;
+
+  @override
+  Future<void> setCache(String connectionId, WeatherCache cache) async {
+    writes++;
+    throw const FileSystemException('disk full');
+  }
+}
+
 const _order = [AppLifecycleState.resumed, AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
 
 /// Walks the app's lifecycle to [to] one step at a time, as a phone does.
@@ -109,9 +121,10 @@ void main() {
         expires: _start.add(expiresIn ?? -ago + const Duration(minutes: 20)),
       );
 
-  ProviderContainer container(FakeAsync async, {_Random? random, Duration zone = Duration.zero}) {
+  ProviderContainer container(FakeAsync async, {_Random? random, Duration zone = Duration.zero, WeatherStore? weatherStore}) {
     final c = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
+      if (weatherStore != null) weatherStoreProvider.overrideWithValue(weatherStore),
       weatherFetchProvider.overrideWithValue(met.call),
       weatherClockProvider.overrideWithValue(() => _start.add(async.elapsed)),
       weatherRandomProvider.overrideWithValue(random ?? _Random(0)),
@@ -324,6 +337,94 @@ void main() {
       expect(again.read().forecast!.hours, hasLength(36), reason: 'the answer is in the store: the new card shows it');
       expect(met.asked, hasLength(1));
       again.close();
+      async.elapse(Duration.zero);
+    });
+  });
+
+  test("a town change while a card that came back waits on the fetch: the new town is asked, the old answer shows nothing",
+      () async {
+    await on(_london);
+    fakeAsync((async) {
+      // Made in the fake zone, so their answers come with async.elapse.
+      final london = Completer<WeatherAnswer>();
+      final haifa = Completer<WeatherAnswer>();
+      met.answers
+        ..add((_) => london.future)
+        ..add((_) => haifa.future);
+      final c = container(async);
+      final first = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      first.close();
+      async.elapse(Duration.zero);
+      final again = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      expect(met.asked, hasLength(1), reason: 'the second card waits on London');
+      c.read(weatherSettingsProvider('c1').notifier).setTown(_haifa);
+      async.elapse(Duration.zero);
+      expect(met.asked, [(51.5, -0.12, null), (32.79, 34.99, null)], reason: 'Haifa gets its own fetch');
+      london.complete(WeatherData(_forecast, lastModified: 'London', expires: _start));
+      async.elapse(Duration.zero);
+      expect(again.read().town!.name, 'Haifa, IL');
+      expect(again.read().forecast, isNull, reason: "London's answer shows nothing under Haifa");
+      expect(prefs.getString(weatherCacheKey('c1')), isNull, reason: "London's answer is not kept");
+      haifa.complete(WeatherData(_forecast, lastModified: 'Haifa', expires: _start));
+      async.elapse(Duration.zero);
+      expect(again.read().cache!.isFor(_haifa), isTrue);
+      expect(again.read().cache!.lastModified, 'Haifa');
+      expect(met.asked, hasLength(2));
+      again.close();
+      async.elapse(Duration.zero);
+    });
+  });
+
+  test('London, Haifa, London again while London is in flight: London is asked once, its answer shown', () async {
+    await on(_london);
+    fakeAsync((async) {
+      // Made in the fake zone, so its answer comes with async.elapse.
+      final london = Completer<WeatherAnswer>();
+      met.answers.add((_) => london.future);
+      final c = container(async);
+      final sub = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      final settings = c.read(weatherSettingsProvider('c1').notifier);
+      settings.setTown(_haifa);
+      async.elapse(Duration.zero);
+      settings.setTown(_london);
+      async.elapse(Duration.zero);
+      expect(met.asked, [(51.5, -0.12, null), (32.79, 34.99, null)], reason: 'London once, while its fetch runs');
+      expect(sub.read().forecast, isNull, reason: "Haifa's answer is not London's");
+      london.complete(WeatherData(_forecast, lastModified: 'London', expires: _start));
+      async.elapse(Duration.zero);
+      expect(sub.read().town!.name, 'London, GB');
+      expect(sub.read().cache!.isFor(_london), isTrue);
+      expect(sub.read().cache!.lastModified, 'London');
+      expect(sub.read().forecast!.hours, hasLength(36));
+      expect(met.asked, hasLength(2));
+      sub.close();
+      async.elapse(Duration.zero);
+    });
+  });
+
+  test('a store write that fails: asked once, no error, not again before 30 minutes', () async {
+    await on(_london);
+    final broken = _BrokenStore(prefs);
+    fakeAsync((async) {
+      final c = container(async, weatherStore: broken);
+      final sub = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      expect(met.asked, hasLength(1));
+      expect(broken.writes, 1);
+      async.elapse(const Duration(minutes: 1));
+      _life(AppLifecycleState.paused);
+      _life(AppLifecycleState.resumed);
+      async.elapse(Duration.zero);
+      expect(met.asked, hasLength(1), reason: 'the next resume waits 30 minutes, as after a timeout');
+      async.elapse(const Duration(minutes: 30));
+      _life(AppLifecycleState.paused);
+      _life(AppLifecycleState.resumed);
+      async.elapse(Duration.zero);
+      expect(met.asked, hasLength(2));
+      sub.close();
       async.elapse(Duration.zero);
     });
   });

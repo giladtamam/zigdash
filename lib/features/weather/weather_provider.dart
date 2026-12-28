@@ -226,7 +226,7 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
     if (!weatherMayFetch(now: now, cache: cache, holdUntil: store.holdUntil(now), retryNotBefore: run.retry[key])) {
       return;
     }
-    Future<void> ask() async {
+    Future<void> receive() async {
       final answer = await fetch(lat: town.lat, lon: town.lon, now: now, lastModified: cache?.lastModified);
       // The town may have changed meanwhile: an answer for the old one is
       // not kept as the new one's.
@@ -253,6 +253,16 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
           if (answer.blocked) _report(run, analytics, offset, WeatherSourceIssue.blocked, now);
         case WeatherRetry():
           run.retry[key] = answer.notBefore;
+      }
+    }
+
+    Future<void> ask() async {
+      try {
+        await receive();
+      } catch (_) {
+        // Its own code failed (a store write): not before 30 minutes, as
+        // after a timeout.
+        run.retry[key] = now.add(weatherRetryAfter);
       }
     }
 
