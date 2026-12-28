@@ -193,7 +193,9 @@ class WeatherCardView extends StatelessWidget {
       fontSize: const [28.0, 32.0, 36.0][windowClass.index],
       color: theme.colorScheme.onSurface,
     );
-    final margin = SignalSpacing.margin[windowClass.index];
+    // The tile grid's own side padding (8) and a tile Card's margin (4), so
+    // the card's edges line up with the tiles under it in every window.
+    const margin = 12.0;
 
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(margin, 8, margin, 0),
