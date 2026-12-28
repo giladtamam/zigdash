@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { BREAK_HEAD, STAGES, lowest, scoreIn, stageOf, worst } from './status.mjs';
+import { BREAK_HEAD, STAGES, isCheckJob, lowest, scoreIn, stageOf, worst } from './status.mjs';
 
 const task = (over = {}) => ({ issueOpen: true, running: false, finishedRuns: 0, pr: null, score: null, breakScore: null, breakRan: true, check: null, guard: null, ...over });
 const open = { open: true, merged: false };
@@ -94,4 +94,14 @@ test('the worst check run decides', () => {
   assert.equal(worst(runs, (n) => n === 'engine'), 'passed');
   assert.equal(worst(runs, (n) => n === 'nothing'), null);
   assert.equal(worst([...runs, { name: 'engine', status: 'completed', conclusion: 'failure' }], ci), 'failed');
+});
+
+test("check's jobs: the test matrix and the job before the split count, reviewers don't", () => {
+  for (const n of ['codegen', 'analyze', 'android', 'test (0)', 'test (7)', 'engine', 'converters', 'verifier', 'analyze-and-test']) assert.ok(isCheckJob(n), n);
+  for (const n of ['guard', 'review', 'break', 'test', 'test (x)', 'status']) assert.ok(!isCheckJob(n), n);
+  const runs = [
+    { name: 'test (3)', status: 'completed', conclusion: 'failure' },
+    { name: 'engine', status: 'completed', conclusion: 'success' },
+  ];
+  assert.equal(worst(runs, isCheckJob), 'failed');
 });
