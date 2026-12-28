@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // node --test .github/claude/status.test.mjs
 // One case for each stage a task can be in, and the edges between them.
 
@@ -104,4 +105,12 @@ test("check's jobs: the test matrix and the job before the split count, reviewer
     { name: 'engine', status: 'completed', conclusion: 'success' },
   ];
   assert.equal(worst(runs, isCheckJob), 'failed');
+});
+
+test('every job of check.yml counts as a check job', () => {
+  const yml = readFileSync(new URL('../workflows/check.yml', import.meta.url), 'utf8');
+  const ids = [...yml.slice(yml.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
+  assert.ok(ids.length >= 9, ids.join(' '));
+  // A matrix job is named "id (value)".
+  for (const id of ids) assert.ok(isCheckJob(id) || isCheckJob(`${id} (0)`), id);
 });

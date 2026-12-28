@@ -52,7 +52,7 @@ export function stageOf(t) {
  * before the split.
  */
 export function isCheckJob(name) {
-  return ['codegen', 'analyze', 'android', 'engine', 'converters', 'workers', 'verifier', 'shelly', 'analyze-and-test'].includes(name) || /^test \(\d+\)$/.test(name);
+  return ['codegen', 'analyze', 'android', 'apk', 'engine', 'converters', 'workers', 'verifier', 'shelly', 'analyze-and-test'].includes(name) || /^test \(\d+\)$/.test(name);
 }
 
 /** The worst result among the check runs that `names` picks. */
