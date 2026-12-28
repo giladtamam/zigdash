@@ -161,7 +161,11 @@ class WeatherCardView extends StatelessWidget {
 
     final name = townShortName(town);
     // A value that isn't a number (a broken cache) is no value.
-    double? finite(double? v) => v != null && v.isFinite ? v : null;
+    // Nor is one no weather has: converted to °F it would not round.
+    double? finite(double? v) => v != null && v.isFinite && v.abs() < 1000 ? v : null;
+    // The word form follows the number without its sign ("-1 градус", as
+    // "1 градус"): the plural rules only know numbers from zero up.
+    String spoken(int n) => '${n < 0 ? '-' : ''}${l10n.weatherA11yDegrees(n.abs())}';
     final value = finite(temperature);
     final humidity = finite(this.humidity);
     final tomorrow = finite(this.tomorrow);
@@ -177,7 +181,7 @@ class WeatherCardView extends StatelessWidget {
 
     final details = <String>[
       ?word,
-      if (value != null) l10n.weatherA11yDegrees(degrees(value)),
+      if (value != null) spoken(degrees(value)),
       if (value != null && humidity != null) l10n.weatherA11yHumidity(humidity.round()),
       if (value != null && tomorrow != null) l10n.weatherA11yTomorrow(degrees(tomorrow)),
     ];

@@ -26,12 +26,12 @@ const _haifa = Town(name: 'Haifa, IL', lat: 32.79, lon: 34.99);
 /// 06:30 UTC; the zone is UTC, so "tomorrow" is 2026-12-29.
 final _start = DateTime.utc(2026, 12, 28, 6, 30);
 
-WeatherForecast _forecast({String symbol = 'cloudy', double? humidity = 63, double? tomorrow = 19.2}) => WeatherForecast(
+WeatherForecast _forecast({String symbol = 'cloudy', double? humidity = 63, double? tomorrow = 19.2, double temperature = 17.2}) => WeatherForecast(
       hours: [
         for (var h = 0; h < 36; h++)
           WeatherHour(
             time: DateTime.utc(2026, 12, 28, 6).add(Duration(hours: h)),
-            temperature: h == 0 ? 17.2 : 15,
+            temperature: h == 0 ? temperature : 15,
             humidity: humidity,
             symbol: symbol,
           ),
@@ -241,6 +241,29 @@ void main() {
       expect(find.bySemanticsLabel('17°'), findsNothing);
       expect(find.bySemanticsLabel('Humidity 63%'), findsNothing);
       semantics.dispose();
+    });
+
+    testWidgets('below zero the screen reader keeps the word form of the number', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await on(forecast: _forecast(temperature: -1.2));
+      await pump(tester, locale: const Locale('ru'));
+      expect(find.bySemanticsLabel(RegExp(r'-1 градус,')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('below zero, a number that takes the "many" form', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await on(forecast: _forecast(temperature: -8.0));
+      await pump(tester, locale: const Locale('ru'));
+      expect(find.bySemanticsLabel(RegExp(r'-8 градусов,')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a temperature no weather has is no value', (tester) async {
+      await on(forecast: _forecast(temperature: 1e308));
+      await pump(tester, platform: const Locale('en', 'US'));
+      expect(tester.takeException(), isNull);
+      expect(temperature(tester), '—');
     });
 
     testWidgets('the icon follows the look now, night forms included', (tester) async {
