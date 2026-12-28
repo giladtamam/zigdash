@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zigdash/core/analytics/analytics.dart';
 import 'package:zigdash/core/theme/app_theme.dart';
 import 'package:zigdash/core/theme/symbols.g.dart';
+import 'package:zigdash/core/utils/window_class.dart';
 import 'package:zigdash/engine/automations_repo.dart' show Town;
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/weather/weather_card.dart';
@@ -222,7 +223,7 @@ void main() {
       }
     });
 
-    testWidgets('°C on a US-English app language with a non-US platform', (tester) async {
+    testWidgets('°C on an English app language with a German platform', (tester) async {
       await on();
       await pump(tester, locale: const Locale('en'), platform: const Locale('de', 'DE'));
       expect(temperature(tester), '17°');
@@ -306,6 +307,20 @@ void main() {
       expect(find.textContaining('Humidity'), findsNothing);
       expect(find.textContaining('Tomorrow'), findsNothing);
       expect(icon(tester), Symbols.cloud);
+    });
+
+    testWidgets('a temperature that is not a number is no value, not a crash', (tester) async {
+      await pump(
+        tester,
+        child: const WeatherCardView(town: 'Haifa, IL', temperature: double.infinity, humidity: double.nan, tomorrow: 19),
+      );
+      expect(tester.takeException(), isNull);
+      expect(temperature(tester), '—');
+      await pump(tester, child: const WeatherCardView(town: 'Haifa, IL', temperature: 17, humidity: double.nan, tomorrow: double.infinity));
+      expect(tester.takeException(), isNull);
+      expect(temperature(tester), '17°');
+      expect(find.textContaining('Humidity'), findsNothing);
+      expect(find.textContaining('Tomorrow'), findsNothing);
     });
 
     testWidgets('tomorrow missing while now has a value: only that chip goes', (tester) async {
@@ -562,6 +577,16 @@ void main() {
       await away(tester);
     });
 
+    testWidgets('not sent while another route covers the card; sent when it is uncovered', (tester) async {
+      await on();
+      await pump(tester, child: const TickerMode(enabled: false, child: WeatherCard(connectionId: 'c1')));
+      expect(card(), findsOneWidget);
+      expect(sink.shown(), isEmpty);
+      await tester.pumpWidget(app(child: const TickerMode(enabled: true, child: WeatherCard(connectionId: 'c1'))));
+      await tester.pump();
+      expect(sink.shown(), hasLength(1));
+    });
+
     testWidgets('not sent when the card is hidden', (tester) async {
       await on();
       await pump(tester, size: const Size(915, 400));
@@ -615,9 +640,5 @@ void main() {
 
 /// The card's height at scale 1 for a window [width] wide.
 abstract final class WeatherCardHeight {
-  static double at(double width) => width < 600
-      ? weatherCardHeights[0]
-      : width < 840
-          ? weatherCardHeights[1]
-          : weatherCardHeights[2];
+  static double at(double width) => weatherCardHeights[WindowClass.forWidth(width).index];
 }

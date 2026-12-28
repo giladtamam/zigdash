@@ -307,7 +307,7 @@ class _DashboardsTabbed extends ConsumerWidget {
                       ),
                 body: Column(
                   children: [
-                    // Pinned above the tabs (weather-card.md, "Where it
+                    // Pinned above the tab content (weather-card.md, "Where it
                     // shows"); in kiosk too, never while editing or in the
                     // demo home.
                     if (editing == null && !demo)

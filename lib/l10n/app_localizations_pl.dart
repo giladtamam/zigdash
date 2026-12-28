@@ -8082,7 +8082,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String weatherA11yHumidity(int n) {
-    return 'wilgotność $n procent';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n procent',
+      many: '$n procent',
+      few: '$n procent',
+      one: '$n procent',
+    );
+    return 'wilgotność $_temp0';
   }
 
   @override

@@ -2362,6 +2362,6 @@
   "weatherA11yTown": "Погода в городе {town}",
   "weatherA11y": "Погода в городе {town}: {details}",
   "weatherA11yDegrees": "{n, plural, one{{n} градус} few{{n} градуса} many{{n} градусов} other{{n} градуса}}",
-  "weatherA11yHumidity": "влажность {n} процентов",
+  "weatherA11yHumidity": "влажность {n, plural, one{{n} процент} few{{n} процента} many{{n} процентов} other{{n} процента}}",
   "weatherA11yTomorrow": "завтра {n}"
 }

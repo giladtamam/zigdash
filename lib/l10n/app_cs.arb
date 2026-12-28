@@ -2284,6 +2284,6 @@
   "weatherA11yTown": "Počasí v místě {town}",
   "weatherA11y": "Počasí v místě {town}: {details}",
   "weatherA11yDegrees": "{n, plural, one{{n} stupeň} few{{n} stupně} many{{n} stupně} other{{n} stupňů}}",
-  "weatherA11yHumidity": "vlhkost {n} procent",
+  "weatherA11yHumidity": "vlhkost {n, plural, one{{n} procento} few{{n} procenta} many{{n} procenta} other{{n} procent}}",
   "weatherA11yTomorrow": "zítra {n}"
 }

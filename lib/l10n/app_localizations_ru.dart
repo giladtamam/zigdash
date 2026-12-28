@@ -8063,7 +8063,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String weatherA11yHumidity(int n) {
-    return 'влажность $n процентов';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n процента',
+      many: '$n процентов',
+      few: '$n процента',
+      one: '$n процент',
+    );
+    return 'влажность $_temp0';
   }
 
   @override

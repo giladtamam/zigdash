@@ -108,6 +108,9 @@ class _LiveWeatherCard extends ConsumerWidget {
 
   /// `weather_shown`, once per process per local day.
   void _countShown(BuildContext context, WidgetRef ref, DateTime at, UtcOffset offset) {
+    // Under another route the tick still rebuilds the card: that is not
+    // shown. Uncovered, it rebuilds and counts then.
+    if (!TickerMode.valuesOf(context).enabled) return;
     final day = weatherLocalDate(at, offset);
     if (!ref.read(_shownDaysProvider).add(day)) return;
     final analytics = ref.read(analyticsProvider);
@@ -157,25 +160,31 @@ class WeatherCardView extends StatelessWidget {
     String temp(double c) => '${numbers.format(degrees(c))}°';
 
     final name = townShortName(town);
-    final value = temperature;
+    // A value that isn't a number (a broken cache) is no value.
+    double? finite(double? v) => v != null && v.isFinite ? v : null;
+    final value = finite(temperature);
+    final humidity = finite(this.humidity);
+    final tomorrow = finite(this.tomorrow);
     final word = value == null || look == null ? null : weatherWord(l10n, look!.kind);
     final isolated = '\u2068$name\u2069';
     final line = word == null ? isolated : '$word · $isolated';
 
     final chips = <String>[
       if (value != null && humidity != null)
-        l10n.weatherHumidity(NumberFormat.percentPattern(locale).format(humidity! / 100)),
-      if (value != null && tomorrow != null) l10n.weatherTomorrow(temp(tomorrow!)),
+        l10n.weatherHumidity(NumberFormat.percentPattern(locale).format(humidity / 100)),
+      if (value != null && tomorrow != null) l10n.weatherTomorrow(temp(tomorrow)),
     ];
 
     final details = <String>[
       ?word,
       if (value != null) l10n.weatherA11yDegrees(degrees(value)),
-      if (value != null && humidity != null) l10n.weatherA11yHumidity(humidity!.round()),
-      if (value != null && tomorrow != null) l10n.weatherA11yTomorrow(degrees(tomorrow!)),
+      if (value != null && humidity != null) l10n.weatherA11yHumidity(humidity.round()),
+      if (value != null && tomorrow != null) l10n.weatherA11yTomorrow(degrees(tomorrow)),
     ];
     final label = value == null ? l10n.weatherA11yTown(isolated) : l10n.weatherA11y(isolated, details.join(', '));
 
+    // headlineMedium, as the reading tile's value: the larger `reading` size
+    // and the line under it don't fit in 88 dp.
     final tempStyle = theme.textTheme.headlineMedium?.copyWith(
       fontSize: const [28.0, 32.0, 36.0][windowClass.index],
       color: theme.colorScheme.onSurface,
@@ -219,7 +228,7 @@ class WeatherCardView extends StatelessWidget {
                             temperature: value == null ? '—' : temp(value),
                             style: tempStyle,
                             // From text scale 1.6 on there is no room for chips.
-                            chips: textScale >= weatherCardMaxScale ? const [] : chips,
+                            chips: textScale >= weatherCardMaxScale - 1e-6 ? const [] : chips,
                           ),
                           Text(
                             line,
@@ -243,7 +252,7 @@ class WeatherCardView extends StatelessWidget {
 }
 
 /// The temperature, then the chips at the line's end, as many as fit in
-/// order: "Tomorrow" goes first, then "Humidity".
+/// order: "Tomorrow" is dropped first, then "Humidity".
 class _TopRow extends StatelessWidget {
   const _TopRow({required this.temperature, required this.style, required this.chips});
 
