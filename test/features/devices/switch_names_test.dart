@@ -699,6 +699,38 @@ void main() {
       expect(_chipRows(tester), 3);
     });
 
+    testWidgets('a word a little too wide is made smaller, not broken in two',
+        (tester) async {
+      _phone(tester);
+      final prefs = await _prefs({
+        _key: jsonEncode({
+          _ieee: {
+            'state_l1': 'Hall',
+            'state_l2': 'Porch',
+            'state_l3': 'Dining table',
+            'state_l4': 'Wohnzimmerbeleuchtung',
+          },
+        }),
+      });
+      await tester.pumpWidget(_tile(_panel(_fourGang), prefs));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      double font(String t) => tester.widget<Text>(find.text(t)).style!.fontSize!;
+      double height(String t) => tester.getSize(find.text(t)).height;
+      // The test font is 12 px a letter and the column 54: five letters are
+      // a little too wide. One word, one line, in a smaller size (never
+      // under 80%).
+      expect(font('Porch'), lessThan(font('Hall')));
+      expect(font('Porch'), greaterThanOrEqualTo(font('Hall') * 0.78));
+      expect(height('Porch'), lessThanOrEqualTo(height('Hall')));
+      // Two words that each fit keep the size and take two lines.
+      expect(font('Dining table'), font('Hall'));
+      expect(height('Dining table'), greaterThan(height('Hall')));
+      // Far too long: left as it was.
+      expect(font('Wohnzimmerbeleuchtung'), font('Hall'));
+      expect(_chipRows(tester), 3);
+    });
+
     testWidgets('two switches: beside the icon with no names, a named row '
         'with one', (tester) async {
       _phone(tester);
