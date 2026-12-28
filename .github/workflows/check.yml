@@ -10,55 +10,178 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  analyze-and-test:
+  # The Flutter work runs as jobs side by side: one job doing all of it in a
+  # row took 15 to 19 minutes. Each starts from the cached SDK and packages.
+  codegen:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
       - name: Read pinned Flutter version
         id: flutter
         run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
-
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ steps.flutter.outputs.version }}
           channel: stable
           cache: true
-
       - run: flutter pub get
-
       - name: Generated code is up to date
         run: |
           dart run build_runner build --delete-conflicting-outputs
           git diff --exit-code -- '*.g.dart' '*.freezed.dart'
 
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Flutter version
+        id: flutter
+        run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
       - run: flutter analyze
 
-      - name: Tests (golden images included)
-        run: flutter test
-
-      # Pro billing's state machine (PurchaseFlow) and the native side's other
-      # pure code, both flavours (pro-billing-fixes.md §8). The Gradle
-      # wrapper isn't committed: a debug build generates it and Flutter's
-      # Gradle setup first.
-      - uses: actions/setup-java@v4
+  # The generated files are committed (codegen above proves them), so the
+  # tests need no build_runner. Whole files are dealt out, one shard each:
+  # flutter test's own --total-shards deals out single tests, so every shard
+  # still compiled most files, and tests that lean on an earlier test of
+  # their file failed.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Flutter version
+        id: flutter
+        run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
         with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Android unit tests (JVM)
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Tests (golden images included)
         run: |
-          flutter build apk --debug --flavor play
-          cd android && ./gradlew testPlayDebugUnitTest testFossDebugUnitTest
-
+          # The count comes from the matrix itself, so a shard taken off the
+          # list can't leave its files unrun.
+          find test -name '*_test.dart' | LC_ALL=C sort \
+            | awk -v n=${{ strategy.job-total }} -v i=${{ strategy.job-index }} 'NR % n == i' > "$RUNNER_TEMP/shard"
+          echo "$(wc -l < "$RUNNER_TEMP/shard") of $(find test -name '*_test.dart' | wc -l) test files"
+          test -s "$RUNNER_TEMP/shard"
+          tr '\n' '\0' < "$RUNNER_TEMP/shard" | xargs -0 flutter test
       - name: Upload golden failures
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: golden-failures
+          name: golden-failures-${{ matrix.shard }}
           path: test/**/failures/
           if-no-files-found: ignore
+
+  # Pro billing's state machine (PurchaseFlow) and the native side's other
+  # pure code, both flavours (pro-billing-fixes.md §8). The Gradle wrapper
+  # isn't committed: --config-only writes it and local.properties without
+  # building an APK, which took five minutes and the tests never used.
+  # Nor do they use the Dart side, so its compile is left out (-x).
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Flutter version
+        id: flutter
+        run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Gradle's downloads and build cache (--build-cache below), saved by
+      # runs on main only. Kotlin tests whose inputs did not change come from
+      # that cache and are not run again.
+      - uses: gradle/actions/setup-gradle@v4
+      # The runner image lacks the NDK the app pins; Gradle downloads it
+      # for a minute and a half unless it is kept.
+      - name: Read pinned NDK version
+        id: ndk
+        run: echo "version=$(sed -n 's/.*ndkVersion = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk.outputs.version }}
+          key: ndk-${{ steps.ndk.outputs.version }}
+      - run: flutter pub get
+      - name: Android unit tests (JVM)
+        run: |
+          flutter build apk --debug --flavor play --config-only
+          cd android && ./gradlew --build-cache testPlayDebugUnitTest testFossDebugUnitTest \
+            -x compileFlutterBuildPlayDebug -x compileFlutterBuildFossDebug
+
+  # The whole app, assembled: dexing, duplicate classes, native libraries and
+  # packaging, which the android job above no longer reaches. Five minutes
+  # cold, so only where it can break: on main, and on pull requests that
+  # touch the Android side or the packages.
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Does this change need the build?
+        id: need
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # A list that can't be read builds, never skips.
+          files=$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only) || files=android/
+          if printf '%s\n' "$files" | grep -qE '^(android/|pubspec\.(yaml|lock)$|\.fvmrc$|\.github/workflows/check\.yml$)'; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.need.outputs.build == 'true'
+      - name: Read pinned Flutter version
+        if: steps.need.outputs.build == 'true'
+        id: flutter
+        run: echo "version=$(sed -n 's/.*"flutter"[^"]*"\([^"]*\)".*/\1/p' .fvmrc)" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        if: steps.need.outputs.build == 'true'
+        with:
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        if: steps.need.outputs.build == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.need.outputs.build == 'true'
+      - name: Read pinned NDK version
+        if: steps.need.outputs.build == 'true'
+        id: ndk
+        run: echo "version=$(sed -n 's/.*ndkVersion = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.need.outputs.build == 'true'
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ steps.ndk.outputs.version }}
+          key: ndk-${{ steps.ndk.outputs.version }}
+      - name: Debug APK (play)
+        if: steps.need.outputs.build == 'true'
+        run: flutter pub get && flutter build apk --debug --flavor play
 
   engine:
     runs-on: ubuntu-latest

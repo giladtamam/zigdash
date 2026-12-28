@@ -46,6 +46,15 @@ export function stageOf(t) {
   return t.finishedRuns > 0 ? 'Built' : 'Waiting';
 }
 
+/**
+ * check.yml's jobs. The Flutter tests are a matrix, named "test (0)" and on;
+ * analyze-and-test is the one job they were before, still on commits pushed
+ * before the split.
+ */
+export function isCheckJob(name) {
+  return ['codegen', 'analyze', 'android', 'apk', 'engine', 'converters', 'workers', 'verifier', 'shelly', 'analyze-and-test'].includes(name) || /^test \(\d+\)$/.test(name);
+}
+
 /** The worst result among the check runs that `names` picks. */
 export function worst(checkRuns, names) {
   const mine = checkRuns.filter((c) => names(c.name));
@@ -124,14 +133,13 @@ function main() {
       .filter((r) => bot(r) && (r.body || '').startsWith(BREAK_HEAD)).pop();
     return [last ? scoreIn(last.body) : null, broke ? scoreIn(broke.body) : null];
   };
-  const ci = ['analyze-and-test', 'engine', 'workers', 'verifier', 'shelly'];
   const checksOf = (sha) => {
     const all = api(`repos/${repo}/commits/${sha}/check-runs?per_page=100`).flatMap((r) => r.check_runs || []);
     // A reviewer still at work on this commit: the score on the page is the
     // one before the last push, so the checks count as running.
     const reviewers = (n) => ['review', 'break', 'break-post'].includes(n);
     const scoring = worst(all, reviewers) === 'running';
-    return { breakRan: all.some((c) => c.name === 'break' && c.conclusion !== 'skipped'), check: scoring ? 'running' : worst(all, (n) => ci.includes(n)), guard: worst(all, (n) => n === 'guard') };
+    return { breakRan: all.some((c) => c.name === 'break' && c.conclusion !== 'skipped'), check: scoring ? 'running' : worst(all, isCheckJob), guard: worst(all, (n) => n === 'guard') };
   };
 
   const rows = issues.map((issue) => {

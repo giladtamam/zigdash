@@ -37,7 +37,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
 
-      # Up to 40 minutes: `check` has a 30-minute limit of its own. A newer push
+      # Up to 40 minutes: `check`'s longest job has a 20-minute limit of its own. A newer push
       # cancels this job (concurrency above), so it never waits for an old commit.
       - name: Wait for check on this commit
         id: check
@@ -53,7 +53,7 @@ jobs:
             if [ "$(printf '%s' "$row" | cut -f2)" = completed ]; then
               id=$(printf '%s' "$row" | cut -f1)
               result="check run $id: $(printf '%s' "$row" | cut -f3)
-          $(gh run view "$id" --json jobs -q '.jobs[] | "- \(.name): \(.conclusion)"' | tr -cd 'A-Za-z0-9 :_.\n-' || echo "(the list of jobs could not be read)")"
+          $(gh run view "$id" --json jobs -q '.jobs[] | "- \(.name): \(.conclusion)"' | tr -cd 'A-Za-z0-9 :_.()\n-' || echo "(the list of jobs could not be read)")"
               break
             fi
             sleep 30
