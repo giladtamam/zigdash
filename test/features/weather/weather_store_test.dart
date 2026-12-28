@@ -171,5 +171,16 @@ void main() {
       expect(weatherMayFetch(now: _t('2026-12-27T17:59:59Z'), retryNotBefore: retry), isFalse);
       expect(weatherMayFetch(now: _t('2026-12-27T18:00:00Z'), retryNotBefore: retry), isTrue);
     });
+
+    test('a retry set by a clock that ran ahead does not hold the next fetch back', () {
+      // Set while the phone thought it was a day later; the clock was then put right.
+      final retry = _t('2026-12-28T18:30:00Z');
+      expect(weatherMayFetch(now: _t('2026-12-27T18:00:00Z'), retryNotBefore: retry), isTrue);
+      // Exactly the wait ahead is a real retry.
+      expect(
+        weatherMayFetch(now: _t('2026-12-27T18:00:00Z'), retryNotBefore: _t('2026-12-27T18:30:00Z')),
+        isFalse,
+      );
+    });
   });
 }

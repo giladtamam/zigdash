@@ -160,8 +160,8 @@ DateTime? weatherHoldAt(DateTime? hold, DateTime now) =>
 /// caller in memory: it holds across a resume, not an app restart); then
 /// at once with no [cache], else only when it is past its `Expires` AND
 /// [weatherFloor] has passed since it was fetched. A hold more than 24
-/// hours ahead, or a fetch after [now], is the phone's clock having been
-/// wrong, and counts as none.
+/// hours ahead, a retry more than [weatherRetryAfter] ahead, or a fetch
+/// after [now], is the phone's clock having been wrong, and counts as none.
 bool weatherMayFetch({
   required DateTime now,
   WeatherCache? cache,
@@ -170,7 +170,12 @@ bool weatherMayFetch({
 }) {
   final hold = weatherHoldAt(holdUntil, now);
   if (hold != null && now.isBefore(hold)) return false;
-  if (retryNotBefore != null && now.isBefore(retryNotBefore)) return false;
+  // A retry further ahead than the wait itself was set by a wrong clock.
+  if (retryNotBefore != null &&
+      now.isBefore(retryNotBefore) &&
+      !retryNotBefore.isAfter(now.add(weatherRetryAfter))) {
+    return false;
+  }
   if (cache == null) return true;
   final expires = cache.expires;
   if (expires != null && now.isBefore(expires)) return false;
