@@ -1,5 +1,6 @@
 // The weather provider's fetch rules (docs/design/weather-card.md, "Data",
 // "Tests: Fetch rules"). A fake fetcher stands in for MET: no test calls it.
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -51,11 +52,11 @@ class _Random implements Random {
   double nextDouble() => 0;
 }
 
-/// Stands in for MET: records each ask, answers from [answers] or with a
-/// fresh forecast.
+/// Stands in for MET: records each ask, answers from [answers] (a
+/// Completer's future holds the answer back) or with a fresh forecast.
 class _Met {
   final asked = <(double, double, String?)>[];
-  final answers = <WeatherAnswer Function(DateTime now)>[];
+  final answers = <FutureOr<WeatherAnswer> Function(DateTime now)>[];
 
   Future<WeatherAnswer> call({required double lat, required double lon, required DateTime now, String? lastModified}) async {
     asked.add((lat, lon, lastModified));
@@ -251,21 +252,78 @@ void main() {
     });
   });
 
-  test("an answer for the town left behind is not kept as the new town's", () async {
+  test("an answer for the town left behind, arriving after the new town's, is not kept as the new town's", () async {
     await on(_london);
     fakeAsync((async) {
+      // Made in the fake zone, so its answer comes with async.elapse.
+      final london = Completer<WeatherAnswer>();
+      met.answers.add((_) => london.future);
       final c = container(async);
-      // The first answer arrives after the town changed.
-      met.answers.add((now) {
-        c.read(weatherSettingsProvider('c1').notifier).setTown(_haifa);
-        return WeatherData(_forecast, expires: now);
-      });
       final sub = c.listen(weatherProvider('c1'), (_, _) {});
       async.elapse(Duration.zero);
-      expect(met.asked.first, (51.5, -0.12, null));
-      final kept = WeatherCache.decode(prefs.getString(weatherCacheKey('c1')));
-      expect(kept == null || kept.isFor(_haifa), isTrue);
+      expect(met.asked, [(51.5, -0.12, null)]);
+      c.read(weatherSettingsProvider('c1').notifier).setTown(_haifa);
+      async.elapse(Duration.zero);
+      expect(met.asked.last, (32.79, 34.99, null), reason: "Haifa's own fetch, answered first");
+      expect(WeatherCache.decode(prefs.getString(weatherCacheKey('c1')))!.isFor(_haifa), isTrue);
+      london.complete(WeatherData(_forecast, lastModified: 'London', expires: _start));
+      async.elapse(Duration.zero);
+      final kept = WeatherCache.decode(prefs.getString(weatherCacheKey('c1')))!;
+      expect(kept.isFor(_haifa), isTrue, reason: "London's late answer must not replace Haifa's");
+      expect(kept.lastModified, 'Sun, 27 Dec 2026 17:24:03 GMT');
+      expect(sub.read().town!.name, 'Haifa, IL');
+      expect(sub.read().cache!.isFor(_haifa), isTrue);
+      expect(met.asked, hasLength(2));
       sub.close();
+      async.elapse(Duration.zero);
+    });
+  });
+
+  test("a 304 for the town left behind, arriving after the new town's answer, is not kept", () async {
+    await on(_london);
+    await store.setCache('c1', cacheOf(_london, ago: const Duration(hours: 4)));
+    fakeAsync((async) {
+      // Made in the fake zone, so its answer comes with async.elapse.
+      final london = Completer<WeatherAnswer>();
+      met.answers.add((_) => london.future);
+      final c = container(async);
+      final sub = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      expect(met.asked, [(51.5, -0.12, 'Sun, 27 Dec 2026 14:00:00 GMT')]);
+      c.read(weatherSettingsProvider('c1').notifier).setTown(_haifa);
+      async.elapse(Duration.zero);
+      expect(met.asked.last, (32.79, 34.99, null));
+      london.complete(WeatherNotModified(expires: _start.add(const Duration(minutes: 15))));
+      async.elapse(Duration.zero);
+      final kept = WeatherCache.decode(prefs.getString(weatherCacheKey('c1')))!;
+      expect(kept.isFor(_haifa), isTrue, reason: "London's late 304 must not bring London's data back");
+      expect(sub.read().cache!.isFor(_haifa), isTrue);
+      sub.close();
+      async.elapse(Duration.zero);
+    });
+  });
+
+  test('a card that comes back while a fetch runs shows its answer; MET is asked once', () async {
+    await on(_london);
+    fakeAsync((async) {
+      // Made in the fake zone, so its answer comes with async.elapse.
+      final answer = Completer<WeatherAnswer>();
+      met.answers.add((_) => answer.future);
+      final c = container(async);
+      final first = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      expect(met.asked, hasLength(1));
+      first.close();
+      async.elapse(Duration.zero);
+      expect(debugWeatherObservers, 0, reason: 'the first card is gone');
+      final again = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(Duration.zero);
+      expect(again.read().forecast, isNull);
+      answer.complete(WeatherData(_forecast, lastModified: 'Sun, 27 Dec 2026 17:24:03 GMT', expires: _start));
+      async.elapse(Duration.zero);
+      expect(again.read().forecast!.hours, hasLength(36), reason: 'the answer is in the store: the new card shows it');
+      expect(met.asked, hasLength(1));
+      again.close();
       async.elapse(Duration.zero);
     });
   });
@@ -340,6 +398,22 @@ void main() {
       _life(AppLifecycleState.resumed);
       async.elapse(Duration.zero);
       expect(met.asked, isEmpty, reason: 'no one listens: no resume, no tick');
+    });
+  });
+
+  test("the tick's random wait goes with the last listener: nothing is asked after", () async {
+    await on(_london);
+    await store.setCache('c1', cacheOf(_london, ago: const Duration(hours: 2, minutes: 50)));
+    fakeAsync((async) {
+      final c = container(async, random: _Random(300));
+      final sub = c.listen(weatherProvider('c1'), (_, _) {});
+      async.elapse(const Duration(minutes: 30));
+      expect(met.asked, isEmpty, reason: 'the tick waits 5 minutes');
+      sub.close();
+      async.elapse(Duration.zero);
+      expect(async.pendingTimers, isEmpty, reason: 'the random wait was cancelled');
+      async.elapse(const Duration(minutes: 10));
+      expect(met.asked, isEmpty);
     });
   });
 

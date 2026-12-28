@@ -1,6 +1,7 @@
 // Home settings' Weather row (docs/design/weather-card.md, "Switching it
 // on", "Details that win"), driven by taps. A fake stands in for MET: no
 // test calls it.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -26,6 +27,7 @@ import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/settings/screens/home_settings_screen.dart';
 import 'package:zigdash/features/weather/weather_provider.dart';
 import 'package:zigdash/features/weather/weather_source.dart';
+import 'package:zigdash/features/weather/weather_store.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
 import 'package:zigdash/mqtt/mqtt_manager.dart';
 import 'package:zigdash/remote/founder.dart';
@@ -92,14 +94,35 @@ class _Met {
   }
 }
 
+/// A store whose switch write waits for [gate], so Home settings can close
+/// in between.
+class _SlowStore extends WeatherStore {
+  _SlowStore(super.prefs);
+  final gate = Completer<void>();
+
+  @override
+  Future<void> setOn(String connectionId, bool on) async {
+    await gate.future;
+    await super.setOn(connectionId, on);
+  }
+}
+
 late SharedPreferences _prefs;
 late _Sink _sink;
 late _Met _met;
 late _Repo _repo;
 
 /// Opens Home settings for [home]; [card] mounts a listener of the weather
-/// provider, as the card on the dashboard would be.
-Future<void> _open(WidgetTester tester, {Map<String, Object> prefs = const {}, Connection? home, bool card = false}) async {
+/// provider, as the card on the dashboard would be. Home settings closes
+/// when [shown] turns false; [slow] gives the store a gated switch write.
+Future<void> _open(
+  WidgetTester tester, {
+  Map<String, Object> prefs = const {},
+  Connection? home,
+  bool card = false,
+  ValueNotifier<bool>? shown,
+  void Function(_SlowStore store)? slow,
+}) async {
   tester.view.physicalSize = const Size(1080, 6000);
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
@@ -122,13 +145,24 @@ Future<void> _open(WidgetTester tester, {Map<String, Object> prefs = const {}, C
       analyticsProvider.overrideWithValue(Analytics(_sink, enabled: true)),
       automationsRepoProvider.overrideWithValue(_repo),
       weatherFetchProvider.overrideWithValue(_met.call),
+      if (slow != null)
+        weatherStoreProvider.overrideWith((ref) {
+          final store = _SlowStore(ref.watch(sharedPreferencesProvider));
+          slow(store);
+          return store;
+        }),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Column(children: [
         if (card) Consumer(builder: (_, ref, _) => Text('card ${ref.watch(weatherProvider(h.id)).on}')),
-        Expanded(child: HomeSettingsScreen(connectionId: h.id)),
+        Expanded(
+          child: ValueListenableBuilder(
+            valueListenable: shown ?? ValueNotifier(true),
+            builder: (_, show, _) => show ? HomeSettingsScreen(connectionId: h.id) : const SizedBox(),
+          ),
+        ),
       ]),
     ),
   ));
@@ -274,6 +308,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(_on(tester), isTrue);
     expect(_weatherEvents(), ['weather_card'], reason: 'once in a session');
+    await _close(tester);
+  });
+
+  testWidgets('Home settings closing while the picker is open: the pick is dropped, nothing breaks', (tester) async {
+    final shown = ValueNotifier(true);
+    await _open(tester, shown: shown);
+    await tester.tap(_switch);
+    await tester.pumpAndSettle();
+    await tester.enterText(_search, 'Haifa');
+    await tester.pumpAndSettle();
+    shown.value = false;
+    await tester.pump();
+    expect(_row, findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, 'Haifa'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_prefs.getKeys().where((k) => k.startsWith('weather.')), isEmpty);
+    expect(_weatherEvents(), isEmpty);
+    await _close(tester);
+  });
+
+  testWidgets('Home settings closing while the switch is saved: the card is on and counted once', (tester) async {
+    final shown = ValueNotifier(true);
+    late _SlowStore store;
+    await _open(
+      tester,
+      prefs: {'weather.town.c1': '{"name":"Haifa, IL","lat":32.81,"lon":35.0}'},
+      shown: shown,
+      slow: (s) => store = s,
+    );
+    await tester.tap(_switch);
+    await tester.pump();
+    shown.value = false;
+    await tester.pump();
+    expect(_row, findsNothing);
+    store.gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_prefs.getBool('weather.on.c1'), isTrue);
+    expect(_weatherEvents(), ['weather_card']);
     await _close(tester);
   });
 

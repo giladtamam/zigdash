@@ -124,7 +124,9 @@ class WeatherView {
 /// flight, the 30 minutes after a failed one, and the source events sent
 /// today.
 class _WeatherRun {
-  final busy = <String>{};
+  /// A fetch in flight per Home and town, so a card that comes back while it
+  /// runs waits for its answer instead of asking again.
+  final busy = <String, Future<void>>{};
   final retry = <String, DateTime>{};
   final reported = <String>{};
 }
@@ -210,13 +212,21 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
     final fetch = ref.read(weatherFetchProvider);
     final now = clock();
     final key = '$id ${weatherCoord(town.lat)},${weatherCoord(town.lon)}';
-    if (run.busy.contains(key)) return;
+    final pending = run.busy[key];
+    if (pending != null) {
+      // The answer lands in the store; this card may be a newer one than the
+      // card that asked, so it reads the store once the answer is in.
+      try {
+        await pending;
+      } catch (_) {}
+      if (_alive) state = _view();
+      return;
+    }
     final cache = store.cache(id);
     if (!weatherMayFetch(now: now, cache: cache, holdUntil: store.holdUntil(now), retryNotBefore: run.retry[key])) {
       return;
     }
-    run.busy.add(key);
-    try {
+    Future<void> ask() async {
       final answer = await fetch(lat: town.lat, lon: town.lon, now: now, lastModified: cache?.lastModified);
       // The town may have changed meanwhile: an answer for the old one is
       // not kept as the new one's.
@@ -244,6 +254,12 @@ class WeatherNotifier extends AutoDisposeFamilyNotifier<WeatherView, String> {
         case WeatherRetry():
           run.retry[key] = answer.notBefore;
       }
+    }
+
+    final job = ask();
+    run.busy[key] = job;
+    try {
+      await job;
     } finally {
       run.busy.remove(key);
     }

@@ -43,8 +43,9 @@ class WeatherSettingsRow extends ConsumerWidget {
     if (ref.read(weatherSettingsProvider(connectionId)).town == null) {
       return _pick(context, ref, turnOn: true);
     }
+    final analytics = ref.read(analyticsProvider);
     await settings.setOn(true);
-    ref.read(analyticsProvider).track(const FeatureUsed(Feature.weatherCard));
+    analytics.track(const FeatureUsed(Feature.weatherCard));
   }
 
   /// The picker; [turnOn] when the switch opened it. Backing out changes
@@ -55,8 +56,10 @@ class WeatherSettingsRow extends ConsumerWidget {
     // sunset is typed in, never taken without a tap.
     final Town? initial = current == null ? ref.read(automationsRepoProvider).town(connectionId) : null;
     final picked = await pickTown(context, helper: context.l10n.weatherTownWhy, initial: initial);
-    if (picked == null) return;
+    // Home settings may have closed while the picker was open.
+    if (picked == null || !context.mounted) return;
+    final analytics = ref.read(analyticsProvider);
     await ref.read(weatherSettingsProvider(connectionId).notifier).setTown(picked, turnOn: turnOn);
-    if (turnOn) ref.read(analyticsProvider).track(const FeatureUsed(Feature.weatherCard));
+    if (turnOn) analytics.track(const FeatureUsed(Feature.weatherCard));
   }
 }
