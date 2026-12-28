@@ -64,6 +64,10 @@ void main() {
       if (kept.isNotEmpty) 'people_homes': jsonEncode([for (final h in kept) h.toJson()]),
     });
     prefs = await SharedPreferences.getInstance();
+    // Signed out, and never the real plugin: the sign-in screen reads the
+    // session when it opens, and on a slow runner that read landed inside the
+    // test and threw MissingPluginException.
+    FlutterSecureStorage.setMockInitialValues({});
   }
 
   setUp(() => db = AppDatabase.test(NativeDatabase.memory()));
