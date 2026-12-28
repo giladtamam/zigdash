@@ -251,6 +251,15 @@ void main() {
       semantics.dispose();
     });
 
+    test('every language says the number in every form, so a minus sign has something to stand before', () {
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = lookupAppLocalizations(locale);
+        for (final n in [0, 1, 2, 5, 11, 21]) {
+          expect(l10n.weatherA11yDegrees(n), contains('$n'), reason: '$locale $n');
+        }
+      }
+    });
+
     testWidgets('below zero, a number that takes the "many" form', (tester) async {
       final semantics = tester.ensureSemantics();
       await on(forecast: _forecast(temperature: -8.0));

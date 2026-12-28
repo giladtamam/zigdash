@@ -7928,7 +7928,7 @@ class AppLocalizationsHe extends AppLocalizations {
       n,
       locale: localeName,
       other: '$n מעלות',
-      one: 'מעלה אחת',
+      one: '1 מעלה',
     );
     return '$_temp0';
   }

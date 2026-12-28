@@ -8066,6 +8066,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$n graus',
       one: '1 grau',
+      zero: '0 graus',
     );
     return '$_temp0';
   }

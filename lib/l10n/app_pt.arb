@@ -2327,7 +2327,7 @@
   "weatherTomorrow": "Amanhã {value}",
   "weatherA11yTown": "Tempo em {town}",
   "weatherA11y": "Tempo em {town}: {details}",
-  "weatherA11yDegrees": "{n, plural, =1{1 grau} other{{n} graus}}",
+  "weatherA11yDegrees": "{n, plural, =0{0 graus} =1{1 grau} other{{n} graus}}",
   "weatherA11yHumidity": "humidade {n} por cento",
   "weatherA11yTomorrow": "amanhã {n}"
 }
