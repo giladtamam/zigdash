@@ -229,6 +229,22 @@ void main() {
       expect(temperature(tester), '17°');
     });
 
+    testWidgets('the unit picked on the phone wins over its region, both ways, in every value', (tester) async {
+      await on();
+      await store.setFahrenheit(false);
+      await pump(tester, platform: const Locale('en', 'US'));
+      expect(temperature(tester), '17°');
+      expect(find.text('Tomorrow 19°'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('17 degrees.*tomorrow 19')), findsOneWidget);
+      // A new start of the app.
+      await tester.pumpWidget(const SizedBox());
+      await store.setFahrenheit(true);
+      await pump(tester, platform: const Locale('he', 'IL'));
+      expect(temperature(tester), '63°');
+      expect(find.text('Tomorrow 67°'), findsOneWidget);
+      expect(met.asked, 0, reason: 'the unit is no reason to ask MET');
+    });
+
     testWidgets('one merged screen-reader label', (tester) async {
       final semantics = tester.ensureSemantics();
       await on();

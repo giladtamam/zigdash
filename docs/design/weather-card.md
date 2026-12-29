@@ -26,7 +26,8 @@ cannot be moved, resized or put in a section.
 
 Details:
 - °C; °F when the PLATFORM locale's country is US, BS, BZ, KY, PW or LR (not the app
-  language, which may have no country). No setting. Percent through the locale's number
+  language, which may have no country), until the user picks °C or °F in Home settings.
+  Percent through the locale's number
   format. Mirrors in right-to-left languages.
 - The town is shown without its country: the name is cut at its LAST ", " ("Haifa, IL" →
   "Haifa"; "Misato, Saitama, JP" → "Misato, Saitama"), one line with an ellipsis,
@@ -66,6 +67,9 @@ home.
   without the user seeing and confirming it for weather.
 - Later: the switch turns the card on and off; tapping the row (on or off) opens the picker
   to change the town and changes nothing else (it does not turn the card on).
+- While the card is on, a line "Temperature" under the row with two buttons, °C and °F.
+  Until one is tapped it shows what the phone's region gives (many people outside the US
+  keep their phone in US English). One choice per phone, for every home's card.
 - The demo home (`isDemoConnection(home.host)`; the settings screen has no demo check today)
   has no Weather row.
 - The picker is the existing one (`town_picker.dart`, 34,179 bundled towns, no network), but
@@ -75,7 +79,7 @@ home.
 - The device's location is never read; no location permission is added.
 - Stored on the phone only, three keys per home: `weather.on.<connectionId>`,
   `weather.town.<connectionId>` (name, lat, lon) and `weather.cache.<connectionId>`; plus
-  one per phone, `weather.hold_until` (see Data). It never calls `setTown` and never publishes to the broker
+  two per phone, `weather.hold_until` (see Data) and `weather.fahrenheit`. It never calls `setTown` and never publishes to the broker
   (`setTown` writes the home's sunrise/sunset place for every phone,
   `automations_repo.dart:140-155`). Per home, per phone: a wall tablet is switched on at the
   tablet.

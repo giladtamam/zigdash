@@ -1,6 +1,6 @@
 /// The weather card's keys on the phone (docs/design/weather-card.md,
 /// "Switching it on", "Data"): three per Home, never written to the hub,
-/// and one hold per phone. Plus the rule for when a fetch may start.
+/// and one hold and one unit per phone. Plus the rule for when a fetch may start.
 library;
 
 import 'dart:convert';
@@ -17,6 +17,10 @@ String weatherCacheKey(String connectionId) => 'weather.cache.$connectionId';
 /// One per phone: after a 429 or 403 no Home fetches until then, whatever
 /// the trigger (a town change, a restart).
 const weatherHoldKey = 'weather.hold_until';
+
+/// One per phone, for every Home's card: true for °F, false for °C. Not
+/// there until the user picks one: then the phone's region decides.
+const weatherFahrenheitKey = 'weather.fahrenheit';
 
 /// No two fetches of a town closer than this, a 304 counting as a fetch
 /// (MET's `Expires` is only 10–30 minutes ahead).
@@ -126,6 +130,10 @@ class WeatherStore {
   Future<void> setCache(String connectionId, WeatherCache cache) =>
       _prefs.setString(weatherCacheKey(connectionId), cache.encode());
 
+  /// The unit picked on this phone; null until one is.
+  bool? get fahrenheit => _prefs.getBool(weatherFahrenheitKey);
+  Future<void> setFahrenheit(bool on) => _prefs.setBool(weatherFahrenheitKey, on);
+
   /// The stored hold, or null when there is none or it is more than 24
   /// hours after [now] (stored while the phone's clock was wrong).
   DateTime? holdUntil(DateTime now) {
@@ -142,8 +150,8 @@ class WeatherStore {
   }
 }
 
-/// Removes a deleted Home's three weather keys. The hold is the phone's and
-/// stays.
+/// Removes a deleted Home's three weather keys. The hold and the unit are
+/// the phone's and stay.
 Future<void> forgetHomeWeather(SharedPreferences prefs, String connectionId) async {
   for (final k in [weatherOnKey(connectionId), weatherTownKey(connectionId), weatherCacheKey(connectionId)]) {
     if (prefs.containsKey(k)) await prefs.remove(k);

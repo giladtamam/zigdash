@@ -108,6 +108,28 @@ class WeatherSettingsNotifier extends FamilyNotifier<WeatherSettings, String> {
 final weatherSettingsProvider =
     NotifierProvider.family<WeatherSettingsNotifier, WeatherSettings, String>(WeatherSettingsNotifier.new);
 
+/// Platform countries that read °F (the platform locale's, not the app
+/// language's, which may have no country).
+const weatherFahrenheitCountries = {'US', 'BS', 'BZ', 'KY', 'PW', 'LR'};
+
+/// Whether this phone reads °F, by its platform locale's country.
+bool weatherRegionFahrenheit() =>
+    weatherFahrenheitCountries.contains(WidgetsBinding.instance.platformDispatcher.locale.countryCode?.toUpperCase());
+
+/// The unit picked on this phone, for every Home's card: true for °F, false
+/// for °C, null until one is picked ([weatherRegionFahrenheit] decides).
+class WeatherFahrenheitNotifier extends Notifier<bool?> {
+  @override
+  bool? build() => ref.watch(weatherStoreProvider).fahrenheit;
+
+  Future<void> pick(bool fahrenheit) async {
+    state = fahrenheit;
+    await ref.read(weatherStoreProvider).setFahrenheit(fahrenheit);
+  }
+}
+
+final weatherFahrenheitProvider = NotifierProvider<WeatherFahrenheitNotifier, bool?>(WeatherFahrenheitNotifier.new);
+
 /// What the card draws from: the switch, the town, the kept forecast (null
 /// when none for this town) and the time "now" is chosen at.
 class WeatherView {
