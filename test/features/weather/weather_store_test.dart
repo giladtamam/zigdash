@@ -115,7 +115,9 @@ void main() {
       await store.setCache(id, _cacheOf(_london, fetched: '2026-12-27T17:30:00Z'));
     }
     await store.hold(_t('2026-12-27T20:30:00Z'), now: _now);
+    await store.setFahrenheit(false);
     await forgetHomeWeather(prefs, 'c1');
+    expect(store.fahrenheit, isFalse, reason: 'the unit is the phone\'s');
     expect(prefs.getKeys().where((k) => k.endsWith('.c1')), isEmpty);
     expect(prefs.getKeys(), containsAll(['weather.on.c2', 'weather.town.c2', 'weather.cache.c2', 'weather.hold_until']));
   });

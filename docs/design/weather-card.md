@@ -26,7 +26,8 @@ cannot be moved, resized or put in a section.
 
 Details:
 - °C; °F when the PLATFORM locale's country is US, BS, BZ, KY, PW or LR (not the app
-  language, which may have no country). No setting. Percent through the locale's number
+  language, which may have no country), until the user picks °C or °F in Home settings.
+  Percent through the locale's number
   format. Mirrors in right-to-left languages.
 - The town is shown without its country: the name is cut at its LAST ", " ("Haifa, IL" →
   "Haifa"; "Misato, Saitama, JP" → "Misato, Saitama"), one line with an ellipsis,
@@ -66,6 +67,9 @@ home.
   without the user seeing and confirming it for weather.
 - Later: the switch turns the card on and off; tapping the row (on or off) opens the picker
   to change the town and changes nothing else (it does not turn the card on).
+- While the card is on, a line "Temperature" under the row with two buttons, °C and °F.
+  Until one is tapped it shows what the phone's region gives (many people outside the US
+  keep their phone in US English). One choice per phone, for every home's card.
 - The demo home (`isDemoConnection(home.host)`; the settings screen has no demo check today)
   has no Weather row.
 - The picker is the existing one (`town_picker.dart`, 34,179 bundled towns, no network), but
@@ -75,7 +79,7 @@ home.
 - The device's location is never read; no location permission is added.
 - Stored on the phone only, three keys per home: `weather.on.<connectionId>`,
   `weather.town.<connectionId>` (name, lat, lon) and `weather.cache.<connectionId>`; plus
-  one per phone, `weather.hold_until` (see Data). It never calls `setTown` and never publishes to the broker
+  two per phone, `weather.hold_until` (see Data) and `weather.fahrenheit`. It never calls `setTown` and never publishes to the broker
   (`setTown` writes the home's sunrise/sunset place for every phone,
   `automations_repo.dart:140-155`). Per home, per phone: a wall tablet is switched on at the
   tablet.
@@ -197,13 +201,14 @@ calls.
 - Settings: first switch-on opens the picker with the automations town as the query and
   sends nothing before a pick;
   backing out stays off; row tap changes the town with the switch on or off and does not turn it on; the helper line
-  is the weather one; nothing is published to the broker (a second phone turning it on
+  is the weather one; °C or °F starts from the phone's region, a tap changes the card at once and is kept, per phone; nothing is published to the broker (a second phone turning it on
   leaves the home's place alone); not offered for the demo home; keys removed with the home.
 - Card: first frame has the card at full height; same height with values and with "—";
   hidden in Edit mode, on the empty screen, in the demo, at 480 dp high and under; shown in kiosk; chips drop at 320 dp and at scale 1.6; German, Russian and Hebrew at scale
   2.0 without overflow; the merged screen-reader label; °F by platform country; a town name
   with commas.
-- Goldens (Linux): the card in 4 states, light and dark, LTR and Hebrew; the full re-render
+- Goldens (Linux): the card in 4 states, light and dark, LTR and Hebrew; the settings row with °C and °F, also on a
+  small phone at scale 2.0; the full re-render
   after the font rebuild.
 - Before release: a wall tablet left a day (requests counted: at most 8), a phone opened
   and closed, airplane mode past two hours.

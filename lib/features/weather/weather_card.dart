@@ -30,10 +30,6 @@ const weatherCardMaxScale = 1.6;
 /// A window this high or lower (a phone in landscape) has no card.
 const weatherCardMinWindowHeight = 480.0;
 
-/// Platform countries that read °F (the platform locale's, not the app
-/// language's, which may have no country).
-const weatherFahrenheitCountries = {'US', 'BS', 'BZ', 'KY', 'PW', 'LR'};
-
 /// The one place a weather look becomes an icon, so the font changes in one
 /// place. No look (no value) and an unknown code get [Symbols.cloud].
 IconData weatherIcon(WeatherLook? look) => switch (look?.kind) {
@@ -59,10 +55,6 @@ String? weatherWord(AppLocalizations l10n, WeatherKind kind) => switch (kind) {
       WeatherKind.thunder => l10n.weatherThunder,
       WeatherKind.unknown => null,
     };
-
-/// Whether this phone reads °F, by its platform locale's country.
-bool weatherFahrenheit() =>
-    weatherFahrenheitCountries.contains(WidgetsBinding.instance.platformDispatcher.locale.countryCode?.toUpperCase());
 
 /// The days `weather_shown` was sent for in this process.
 final _shownDaysProvider = Provider<Set<String>>((ref) => <String>{});
@@ -96,6 +88,7 @@ class _LiveWeatherCard extends ConsumerWidget {
     final view = ref.watch(weatherProvider(connectionId));
     final offset = ref.watch(weatherOffsetProvider);
     final now = weatherNow(view.forecast, view.at);
+    final fahrenheit = ref.watch(weatherFahrenheitProvider) ?? weatherRegionFahrenheit();
     _countShown(context, ref, view.at, offset);
     return WeatherCardView(
       town: view.town?.name ?? '',
@@ -103,6 +96,7 @@ class _LiveWeatherCard extends ConsumerWidget {
       temperature: now?.temperature,
       humidity: now?.humidity,
       tomorrow: now == null ? null : weatherTomorrowHigh(view.forecast, view.at, offset),
+      fahrenheit: fahrenheit,
     );
   }
 
@@ -119,7 +113,7 @@ class _LiveWeatherCard extends ConsumerWidget {
   }
 }
 
-/// What the card draws, from values in °C. Null [temperature]: no value,
+/// What the card draws, from values in °C, in °F when [fahrenheit]. Null [temperature]: no value,
 /// "—" with no chips. A null [humidity] or [tomorrow] leaves its chip out.
 class WeatherCardView extends StatelessWidget {
   const WeatherCardView({
@@ -129,6 +123,7 @@ class WeatherCardView extends StatelessWidget {
     this.temperature,
     this.humidity,
     this.tomorrow,
+    this.fahrenheit = false,
   });
 
   /// The stored name, with its country: cut here.
@@ -137,6 +132,7 @@ class WeatherCardView extends StatelessWidget {
   final double? temperature;
   final double? humidity;
   final double? tomorrow;
+  final bool fahrenheit;
 
   /// The card's height in this window at this text scale.
   static double heightOf(BuildContext context) {
@@ -153,7 +149,6 @@ class WeatherCardView extends StatelessWidget {
     final windowClass = WindowClass.of(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final scale = textScale.clamp(1.0, weatherCardMaxScale);
-    final fahrenheit = weatherFahrenheit();
 
     int degrees(double c) => (fahrenheit ? c * 9 / 5 + 32 : c).round();
     final numbers = NumberFormat.decimalPattern(locale);

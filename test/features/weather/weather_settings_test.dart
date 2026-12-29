@@ -172,6 +172,8 @@ Future<void> _open(
 final _row = find.byKey(const Key('home-weather'));
 final _switch = find.byKey(const Key('home-weather-switch'));
 final _search = find.byKey(const Key('town-search'));
+final _unit = find.byKey(const Key('home-weather-unit'));
+bool _fahrenheit(WidgetTester tester) => tester.widget<SegmentedButton<bool>>(_unit).selected.single;
 
 bool _on(WidgetTester tester) => tester.widget<Switch>(_switch).value;
 String _subtitle(WidgetTester tester) =>
@@ -308,6 +310,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(_on(tester), isTrue);
     expect(_weatherEvents(), ['weather_card'], reason: 'once in a session');
+    await _close(tester);
+  });
+
+  testWidgets('°C or °F: under the row only while the card is on, from the phone\'s region until one is picked',
+      (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await _open(tester, prefs: {'weather.town.c1': '{"name":"Haifa, IL","lat":32.81,"lon":35.0}'}, card: true);
+    expect(_unit, findsNothing, reason: 'the card is off');
+    final before = tester.element(_switch);
+    await tester.tap(_switch);
+    await tester.pumpAndSettle();
+    expect(tester.element(_switch), same(before), reason: 'the same switch: it slides, and keeps the focus');
+    expect(_unit, findsOneWidget);
+    // The test font is far wider than a phone's: room for the word and the
+    // buttons on one line, as on a phone.
+    tester.view.physicalSize = const Size(1500, 6000);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_unit).right, tester.getRect(_switch).right, reason: 'in line with the switch');
+    tester.view.physicalSize = const Size(1080, 6000);
+    await tester.pumpAndSettle();
+    expect(find.text('Temperature'), findsOneWidget);
+    expect(_fahrenheit(tester), isTrue, reason: 'a phone in US English');
+    expect(_prefs.containsKey('weather.fahrenheit'), isFalse, reason: 'nothing picked yet');
+    final asked = _met.asked.length;
+    await tester.tap(find.text('°C'));
+    await tester.pumpAndSettle();
+    expect(_fahrenheit(tester), isFalse);
+    expect(_prefs.getBool('weather.fahrenheit'), isFalse);
+    expect(_search, findsNothing, reason: 'the unit never opens the town picker');
+    expect(_met.asked.length, asked, reason: 'nothing is asked of MET');
+    // The switch off and on keeps it.
+    await tester.tap(_switch);
+    await tester.pumpAndSettle();
+    expect(_unit, findsNothing);
+    await tester.tap(_switch);
+    await tester.pumpAndSettle();
+    expect(_fahrenheit(tester), isFalse);
+    expect(_repo.setTowns + _repo.metas, 0);
+    await _close(tester);
+    // A new start of the app keeps it too; another Home has the same unit.
+    await _open(tester, home: _home(id: 'c2'), prefs: {
+      'weather.fahrenheit': false,
+      'weather.on.c2': true,
+      'weather.town.c2': '{"name":"Misato, JP","lat":35.83,"lon":139.87}',
+    });
+    expect(_fahrenheit(tester), isFalse);
+    await _close(tester);
+  });
+
+  testWidgets('°C or °F on a small phone with large text, in Hebrew: all of it on screen, "°C" not turned around',
+      (tester) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('he', 'IL')];
+    tester.platformDispatcher.localeTestValue = const Locale('he', 'IL');
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await _open(tester, prefs: {'weather.on.c1': true, 'weather.town.c1': '{"name":"Haifa, IL","lat":32.81,"lon":35.0}'});
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(_unit, 100);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_fahrenheit(tester), isFalse, reason: 'a phone in Israel');
+    for (final f in [_unit, find.text('טמפרטורה')]) {
+      final r = tester.getRect(f);
+      expect(r.left, greaterThanOrEqualTo(0));
+      expect(r.right, lessThanOrEqualTo(320));
+    }
+    expect(tester.widget<Text>(find.text('°C')).textDirection, TextDirection.ltr);
+    await tester.tap(find.text('°F'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_prefs.getBool('weather.fahrenheit'), isTrue);
     await _close(tester);
   });
 

@@ -17,6 +17,7 @@ import 'package:zigdash/engine/automations_repo.dart' show Town;
 import 'package:zigdash/features/settings/providers/settings_controller.dart';
 import 'package:zigdash/features/weather/weather_card.dart';
 import 'package:zigdash/features/weather/weather_provider.dart';
+import 'package:zigdash/features/weather/weather_settings_row.dart';
 import 'package:zigdash/features/weather/weather_source.dart';
 import 'package:zigdash/features/weather/weather_store.dart';
 import 'package:zigdash/l10n/app_localizations.dart';
@@ -227,6 +228,39 @@ void main() {
       await on();
       await pump(tester, locale: const Locale('en'), platform: const Locale('de', 'DE'));
       expect(temperature(tester), '17°');
+    });
+
+    testWidgets('the unit picked on the phone wins over its region, both ways, in every value', (tester) async {
+      await on();
+      await store.setFahrenheit(false);
+      await pump(tester, platform: const Locale('en', 'US'));
+      expect(temperature(tester), '17°');
+      expect(find.text('Tomorrow 19°'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('17 degrees.*tomorrow 19')), findsOneWidget);
+      // A new start of the app.
+      await tester.pumpWidget(const SizedBox());
+      await store.setFahrenheit(true);
+      await pump(tester, platform: const Locale('he', 'IL'));
+      expect(temperature(tester), '63°');
+      expect(find.text('Tomorrow 67°'), findsOneWidget);
+      expect(met.asked, 0, reason: 'the unit is no reason to ask MET');
+    });
+
+    testWidgets('a tap on °C or °F in Home settings changes the card on screen at once', (tester) async {
+      await on();
+      await pump(
+        tester,
+        platform: const Locale('en', 'US'),
+        child: const Column(children: [WeatherCard(connectionId: 'c1'), WeatherSettingsRow(connectionId: 'c1')]),
+      );
+      expect(temperature(tester), '63°');
+      await tester.tap(find.text('°C'));
+      await tester.pumpAndSettle();
+      expect(temperature(tester), '17°');
+      expect(find.text('Tomorrow 19°'), findsOneWidget);
+      await tester.tap(find.text('°F'));
+      await tester.pumpAndSettle();
+      expect(temperature(tester), '63°');
     });
 
     testWidgets('one merged screen-reader label', (tester) async {
