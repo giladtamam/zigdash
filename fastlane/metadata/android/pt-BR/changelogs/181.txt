@@ -1,0 +1,2 @@
+Novo: um cartão de clima opcional no painel. Ative-o nas configurações de uma casa e escolha uma cidade; ele vem desativado. Dados meteorológicos da MET Norway.
+Novo: dê um nome a cada luz de um painel de parede. Abra a página do dispositivo, toque no lápis e dê a cada interruptor o seu próprio nome; os nomes aparecem no cartão.

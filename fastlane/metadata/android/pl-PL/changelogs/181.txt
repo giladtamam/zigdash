@@ -1,0 +1,2 @@
+Nowość: opcjonalna karta pogody na pulpicie. Włącz ją w ustawieniach domu i wybierz miejscowość; domyślnie jest wyłączona. Dane pogodowe z MET Norway.
+Nowość: nazwij każde światło panelu ściennego. Otwórz stronę urządzenia, dotknij ołówka i nadaj każdemu przełącznikowi własną nazwę; nazwy widać na karcie.

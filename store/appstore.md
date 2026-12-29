@@ -65,7 +65,7 @@ PR #114. No data type is used for tracking.
 
 | Data type | What it is | Purpose |
 |---|---|---|
-| Location › Coarse Location | Usage data: the server keeps the country and, where known, the region of the IP address, never the address | Analytics |
+| Location › Coarse Location | Usage data: the server keeps the country and, where known, the region of the IP address, never the address. From 3.23, the optional weather card (off by default) sends the picked town's coordinates, rounded to about a kilometre, to MET Norway | Analytics, App Functionality |
 | Usage Data › Product Interaction | Usage data events (PRIVACY.md, Anonymous usage data). On by default, off in Settings | Analytics |
 | Diagnostics › Other Diagnostic Data | The setup error kind and scan counts inside those events | Analytics |
 

@@ -3701,6 +3701,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get deviceRenameNoAnswer => 'Zigbee2MQTT n\'a pas répondu';
 
   @override
+  String get deviceNamesTitle => 'Noms';
+
+  @override
+  String get deviceNamesFailed =>
+      'Impossible d\'enregistrer les noms. Réessayez.';
+
+  @override
   String get shortcutOpenAppFirst =>
       'Ouvrez ZigDash et placez d\'abord un appareil sur un tableau de bord.';
 
@@ -8035,4 +8042,84 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get historyAway =>
       'L\'historique s\'affiche quand vous êtes à la maison';
+
+  @override
+  String get weatherTitle => 'Météo';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy => 'Envoyée à MET Norway pour obtenir la météo.';
+
+  @override
+  String get weatherClear => 'Dégagé';
+
+  @override
+  String get weatherPartlyCloudy => 'Partiellement nuageux';
+
+  @override
+  String get weatherCloudy => 'Nuageux';
+
+  @override
+  String get weatherFog => 'Brouillard';
+
+  @override
+  String get weatherRain => 'Pluie';
+
+  @override
+  String get weatherSnow => 'Neige';
+
+  @override
+  String get weatherSleet => 'Neige fondue';
+
+  @override
+  String get weatherThunder => 'Orage';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Humidité $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'Demain $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Météo à $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Météo à $town : $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n degrés',
+      one: '1 degré',
+      zero: '0 degré',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    return 'humidité $n pour cent';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'demain $n';
+  }
 }

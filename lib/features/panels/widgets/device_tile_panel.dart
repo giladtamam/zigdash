@@ -13,7 +13,10 @@ import '../../../data/database/database.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../mqtt/mqtt_status.dart';
 import '../../../mqtt/providers/mqtt_manager_provider.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/utils/window_class.dart';
 import '../../devices/device_profile.dart';
+import '../../devices/switch_names.dart';
 import '../../devices/device_state_refresher.dart';
 import '../../devices/device_state.dart';
 import '../../../core/router/routes.dart';
@@ -169,16 +172,28 @@ class DeviceTilePanel extends ConsumerWidget {
     );
 
     final switches = profile.switches;
+    final ieee = panel.deviceIeee;
+    // The user's names for its switches (light-names plan): only a device
+    // with several listens, and a name of a switch it no longer has counts
+    // for nothing.
+    final names = switches.length < 2
+        ? const <String, String>{}
+        : profile.effectiveSwitchNames(
+            watchSwitchNames(ref, connectionId, ieee),
+          );
     final showsSwitches =
         cls == DeviceClass.light ||
         cls == DeviceClass.colorLight ||
         cls == DeviceClass.switchPlug ||
         (cls == DeviceClass.generic && switches.isNotEmpty);
-    // More switches than fit beside the icon, or a shutter's lights: a row
-    // of their own, so every one is on the card.
+    // More switches than fit beside the icon, a shutter's lights, or two
+    // switches the user named: a row of their own, so every one is on the
+    // card with its name.
     final chipRow = cls == DeviceClass.cover
         ? switches.isNotEmpty
-        : showsSwitches && switches.length > 2;
+        : showsSwitches &&
+              (switches.length > 2 ||
+                  (switches.length == 2 && names.isNotEmpty));
     final anyOn = switches.any((f) => state.isOn(f) == true);
 
     final silent =
@@ -194,7 +209,6 @@ class DeviceTilePanel extends ConsumerWidget {
     final big = _bigValue(state, l10n);
     // 3.1.2: a sensor tile's graph one tap away (it was at the bottom of
     // the sheet, where few found it).
-    final ieee = panel.deviceIeee;
     final graphed = ieee == null || big == null
         ? null
         : historyShownOnDeviceTile(profile).firstOrNull;
@@ -336,6 +350,7 @@ class DeviceTilePanel extends ConsumerWidget {
               state: state,
               color: fgVariant,
               onToggle: toggle,
+              names: names,
             ),
         ],
       ),
@@ -573,19 +588,29 @@ class _CoverControls extends StatelessWidget {
   }
 }
 
-/// "2 · Turn on or off", so each of several switches reads as its own.
-String _switchTooltip(DeviceProfile profile, int i, AppLocalizations l10n) =>
-    [?profile.switchLabel(i), l10n.deviceToggle].join(' · ');
+/// "2 · Turn on or off" ("Ceiling · Turn on or off" once named), so each
+/// of several switches reads as its own.
+String _switchTooltip(
+  DeviceProfile profile,
+  int i,
+  AppLocalizations l10n, {
+  Map<String, String>? names,
+}) => [?profile.switchLabel(i, names: names), l10n.deviceToggle].join(' · ');
 
 /// A device's switches, one chip each with its number under it, wrapping on
-/// a small tile.
+/// a small tile. Once the user named any ([names]), each chip stands in a
+/// column of one fixed width with its name on up to two lines; a device
+/// with no names is laid out exactly as before.
 class _SwitchChips extends StatelessWidget {
   const _SwitchChips({
     required this.profile,
     required this.state,
     required this.color,
     required this.onToggle,
+    this.names = const {},
   });
+
+  final Map<String, String> names;
 
   final DeviceProfile profile;
   final DeviceState state;
@@ -598,16 +623,29 @@ class _SwitchChips extends StatelessWidget {
     final style = Theme.of(
       context,
     ).textTheme.labelMedium?.copyWith(color: color);
+    final named = names.isNotEmpty;
+    // A constant per window class (the grid row measures intrinsic heights,
+    // so the tile cannot ask its own width): the chip and half the gap that
+    // stood between chips. n such columns are never wider than n unnamed
+    // chips with their gaps (6n <= 12(n-1) from two chips up), so a named
+    // row wraps where the unnamed one did, never sooner.
+    final column =
+        SignalSpacing.quickAction[WindowClass.of(context).index] + 6;
+    Widget chipColumn(List<Widget> children) => named
+        ? SizedBox(
+            width: column,
+            child: Column(mainAxisSize: MainAxisSize.min, children: children),
+          )
+        : Column(mainAxisSize: MainAxisSize.min, children: children);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Wrap(
-        spacing: 12,
+        spacing: named ? 0 : 12,
         runSpacing: 8,
         children: [
           for (final (i, f) in profile.switches.indexed)
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            chipColumn(
+              [
                 QuickActionChip(
                   icon: deviceClassIcon(
                     profile.deviceClass == DeviceClass.cover
@@ -615,18 +653,57 @@ class _SwitchChips extends StatelessWidget {
                         : profile.deviceClass,
                   ),
                   on: state.isOn(f),
-                  tooltip: _switchTooltip(profile, i, l10n),
+                  tooltip: _switchTooltip(profile, i, l10n, names: names),
                   onPressed: () => onToggle(f),
                 ),
                 // The chip's tooltip already says it.
-                if (profile.switchLabel(i) case final label?)
-                  ExcludeSemantics(child: Text(label, style: style)),
+                if (profile.switchLabel(i, names: names) case final label?)
+                  ExcludeSemantics(
+                    child: named
+                        ? Text(
+                            label,
+                            style: _fitWord(context, label, style, column),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          )
+                        : Text(label, style: style),
+                  ),
               ],
             ),
         ],
       ),
     );
   }
+}
+
+/// [style], made smaller when [label]'s longest word is a little wider than
+/// [width]: "Bathroom" then stays one word under its chip instead of
+/// breaking as "Bathroo / m". Down to 80% only; a longer word still breaks.
+TextStyle? _fitWord(
+  BuildContext context,
+  String label,
+  TextStyle? style,
+  double width,
+) {
+  final size = style?.fontSize;
+  if (style == null || size == null) return style;
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final word in label.split(RegExp(r'\s+'))) {
+    final painter = TextPainter(
+      text: TextSpan(text: word, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    if (painter.width > widest) widest = painter.width;
+    painter.dispose();
+  }
+  if (widest <= width) return style;
+  final factor = width / widest;
+  // A hair under the exact fit, so rounding never tips it over the edge.
+  return factor < 0.8 ? style : style.copyWith(fontSize: size * factor * 0.98);
 }
 
 /// A slider that shows the reported value, follows the finger while

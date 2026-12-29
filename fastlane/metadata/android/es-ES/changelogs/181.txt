@@ -1,0 +1,2 @@
+Nuevo: una tarjeta del tiempo opcional en el panel. Actívala en los ajustes de una casa y elige una ciudad; viene desactivada. Datos meteorológicos de MET Norway.
+Nuevo: pon nombre a cada luz de un panel de pared. Abre la página del dispositivo, toca el lápiz y da a cada interruptor su propio nombre; los nombres aparecen en la tarjeta.

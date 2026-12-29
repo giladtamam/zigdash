@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:characters/characters.dart';
+
 /// A bridge request ready to publish over MQTT.
 class BridgeRequest {
   final String topic;
@@ -43,6 +45,67 @@ BridgeRequest renameRequest(String base, String from, String to) {
     topic: '$base/bridge/request/device/rename',
     payload: jsonEncode({'from': from, 'to': to}),
   );
+}
+
+/// The Zigbee2MQTT device option that holds a device's switch names:
+/// `{<switch property>: <name>}`. Zigbee2MQTT keeps unknown options in its
+/// configuration and hands them back in `bridge/info`, so the names live
+/// with the hub (not on a broker that may forget) and reach every phone.
+const switchNamesOption = 'zigdash_names';
+
+/// The longest name a switch may have, in characters as a person counts
+/// them: what still reads under a chip on the card.
+const switchNameMaxLength = 12;
+
+/// [name] as it is stored: trimmed, at most [switchNameMaxLength] characters
+/// (never half an emoji).
+String cutSwitchName(String name) =>
+    name.trim().characters.take(switchNameMaxLength).toString().trim();
+
+/// Asks Zigbee2MQTT to set ([changed] value) or clear (null) the names of
+/// the switches of device [ieee]. Only the keys given change; Zigbee2MQTT
+/// echoes [transaction] in its answer.
+BridgeRequest switchNamesRequest(
+  String base,
+  String ieee,
+  Map<String, String?> changed,
+  String transaction,
+) {
+  return BridgeRequest(
+    topic: '$base/bridge/request/device/options',
+    payload: jsonEncode({
+      'id': ieee,
+      'options': {switchNamesOption: changed},
+      'transaction': transaction,
+    }),
+  );
+}
+
+/// Every device's switch names (IEEE address → switch property → name) from
+/// a `bridge/info` payload; null when the payload could not be read, which
+/// is not "no names".
+Map<String, Map<String, String>>? parseSwitchNames(String bridgeInfo) {
+  try {
+    final info = jsonDecode(bridgeInfo);
+    final config = info is Map ? info['config'] : null;
+    final devices = config is Map ? config['devices'] : null;
+    if (devices is! Map) return null;
+    final all = <String, Map<String, String>>{};
+    devices.forEach((ieee, options) {
+      final names = options is Map ? options[switchNamesOption] : null;
+      if (ieee is! String || names is! Map) return;
+      final own = <String, String>{};
+      names.forEach((property, name) {
+        if (property is! String || name is! String) return;
+        final cut = cutSwitchName(name);
+        if (cut.isNotEmpty) own[property] = cut;
+      });
+      if (own.isNotEmpty) all[ieee] = own;
+    });
+    return all;
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Build a device remove request.

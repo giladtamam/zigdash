@@ -3674,6 +3674,12 @@ class AppLocalizationsNb extends AppLocalizations {
   String get deviceRenameNoAnswer => 'Zigbee2MQTT svarte ikke';
 
   @override
+  String get deviceNamesTitle => 'Navn';
+
+  @override
+  String get deviceNamesFailed => 'Kunne ikke lagre navnene. Prøv igjen.';
+
+  @override
   String get shortcutOpenAppFirst =>
       'Åpne ZigDash og legg først en enhet på et dashbord.';
 
@@ -7958,4 +7964,83 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get historyAway => 'Historikken vises når du er hjemme';
+
+  @override
+  String get weatherTitle => 'Vær';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy => 'Sendes til MET Norway for å hente været.';
+
+  @override
+  String get weatherClear => 'Klart';
+
+  @override
+  String get weatherPartlyCloudy => 'Delvis skyet';
+
+  @override
+  String get weatherCloudy => 'Skyet';
+
+  @override
+  String get weatherFog => 'Tåke';
+
+  @override
+  String get weatherRain => 'Regn';
+
+  @override
+  String get weatherSnow => 'Snø';
+
+  @override
+  String get weatherSleet => 'Sludd';
+
+  @override
+  String get weatherThunder => 'Torden';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Luftfuktighet $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'I morgen $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Været i $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Været i $town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n grader',
+      one: '1 grad',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    return 'luftfuktighet $n prosent';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'i morgen $n';
+  }
 }

@@ -141,10 +141,20 @@ class DeviceProfile {
             f,
       ];
 
-  /// The number or name of the [i]th of [switches], or null when it has
-  /// none: a device's only switch, or one without an endpoint beside others
-  /// that have theirs (a wall panel's "all switches").
-  String? switchLabel(int i) {
+  /// The name, else the number or endpoint name, of the [i]th of
+  /// [switches]; null when it has none: a device's only switch, or one
+  /// without an endpoint beside others that have theirs (a wall panel's
+  /// "all switches"), which is never named. [names] are the user's own, by
+  /// switch property.
+  String? switchLabel(int i, {Map<String, String>? names}) {
+    final label = switchNumber(i);
+    if (label == null) return null;
+    return names?[switches[i].property] ?? label;
+  }
+
+  /// The number or endpoint name of the [i]th of [switches], whatever the
+  /// user named it; null as [switchLabel].
+  String? switchNumber(int i) {
     final all = switches;
     final endpoint = all[i].endpoint ?? '';
     if (all.length < 2) return null;
@@ -153,6 +163,18 @@ class DeviceProfile {
     }
     return RegExp(r'\d+$').firstMatch(endpoint)?.group(0) ??
         endpoint[0].toUpperCase() + endpoint.substring(1);
+  }
+
+  /// The entries of [names] that name one of this device's switches now:
+  /// a name left from a switch the device no longer has counts for nothing.
+  Map<String, String> effectiveSwitchNames(Map<String, String>? names) {
+    if (names == null || names.isEmpty) return const {};
+    final all = switches;
+    return {
+      for (final (i, f) in all.indexed)
+        if (switchNumber(i) != null)
+          if (names[f.property] case final name?) f.property: name,
+    };
   }
 
   /// The light's brightness feature, if it can be set.

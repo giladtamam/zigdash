@@ -3671,6 +3671,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceRenameNoAnswer => 'Zigbee2MQTT didn\'t answer';
 
   @override
+  String get deviceNamesTitle => 'Names';
+
+  @override
+  String get deviceNamesFailed => 'Couldn\'t save the names. Try again.';
+
+  @override
   String get shortcutOpenAppFirst =>
       'Open ZigDash and put a device on a dashboard first.';
 
@@ -7949,4 +7955,83 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyAway => 'History shows when you\'re at home';
+
+  @override
+  String get weatherTitle => 'Weather';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy => 'Sent to MET Norway to get the weather.';
+
+  @override
+  String get weatherClear => 'Clear';
+
+  @override
+  String get weatherPartlyCloudy => 'Partly cloudy';
+
+  @override
+  String get weatherCloudy => 'Cloudy';
+
+  @override
+  String get weatherFog => 'Fog';
+
+  @override
+  String get weatherRain => 'Rain';
+
+  @override
+  String get weatherSnow => 'Snow';
+
+  @override
+  String get weatherSleet => 'Sleet';
+
+  @override
+  String get weatherThunder => 'Thunder';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Humidity $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'Tomorrow $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Weather in $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Weather in $town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n degrees',
+      one: '1 degree',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    return 'humidity $n percent';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'tomorrow $n';
+  }
 }

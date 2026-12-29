@@ -6486,6 +6486,18 @@ abstract class AppLocalizations {
   /// **'Zigbee2MQTT didn\'t answer'**
   String get deviceRenameNoAnswer;
 
+  /// No description provided for @deviceNamesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Names'**
+  String get deviceNamesTitle;
+
+  /// No description provided for @deviceNamesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the names. Try again.'**
+  String get deviceNamesFailed;
+
   /// Home-screen widget picker, when no device is on a dashboard yet.
   ///
   /// In en, this message translates to:
@@ -13707,6 +13719,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'History shows when you\'re at home'**
   String get historyAway;
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on").
+  ///
+  /// In en, this message translates to:
+  /// **'Weather'**
+  String get weatherTitle;
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on"). The weather row's subtitle: the provider, a name, not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'MET Norway'**
+  String get weatherSource;
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on"). The weather row's subtitle once a town is chosen; town without its country.
+  ///
+  /// In en, this message translates to:
+  /// **'{town} · MET Norway'**
+  String weatherSourceTown(String town);
+
+  /// The weather card (docs/design/weather-card.md, "Switching it on").
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to MET Norway to get the weather.'**
+  String get weatherTownWhy;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get weatherClear;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly cloudy'**
+  String get weatherPartlyCloudy;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudy'**
+  String get weatherCloudy;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog'**
+  String get weatherFog;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get weatherRain;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow'**
+  String get weatherSnow;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleet'**
+  String get weatherSleet;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). The condition word.
+  ///
+  /// In en, this message translates to:
+  /// **'Thunder'**
+  String get weatherThunder;
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). A chip: the humidity now, value already formatted as a percent ("63%").
+  ///
+  /// In en, this message translates to:
+  /// **'Humidity {value}'**
+  String weatherHumidity(String value);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). A chip: tomorrow's highest temperature, value already formatted ("19°").
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow {value}'**
+  String weatherTomorrow(String value);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader, when there is no value to show.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather in {town}'**
+  String weatherA11yTown(String town);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: the whole card in one sentence; details are the parts below, joined by ", ".
+  ///
+  /// In en, this message translates to:
+  /// **'Weather in {town}: {details}'**
+  String weatherA11y(String town, String details);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: the temperature now.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 degree} other{{n} degrees}}'**
+  String weatherA11yDegrees(int n);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: the humidity now.
+  ///
+  /// In en, this message translates to:
+  /// **'humidity {n} percent'**
+  String weatherA11yHumidity(int n);
+
+  /// The weather card (docs/design/weather-card.md, "What the user sees"). Screen reader: tomorrow's highest temperature.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow {n}'**
+  String weatherA11yTomorrow(int n);
 }
 
 class _AppLocalizationsDelegate

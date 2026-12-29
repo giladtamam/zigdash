@@ -1,0 +1,2 @@
+Novinka: volitelná karta počasí na nástěnce. Zapnete ji v nastavení domova a vyberete město; ve výchozím stavu je vypnutá. Data o počasí z MET Norway.
+Novinka: pojmenujte každé světlo nástěnného panelu. Otevřete stránku zařízení, klepněte na tužku a dejte každému vypínači vlastní název; názvy se zobrazí na kartě.

@@ -42,6 +42,10 @@ import '../device_registry.dart';
 import '../device_state.dart';
 import '../device_tiles.dart';
 import '../devices_providers.dart';
+import '../switch_names.dart';
+import '../widgets/device_names_dialog.dart';
+import '../../../mqtt/mqtt_manager.dart';
+import '../../../mqtt/providers/mqtt_manager_provider.dart';
 import '../z2m_bridge.dart';
 import '../../panels/models/panel_config.dart';
 import '../../history/history_sheet.dart';
@@ -125,57 +129,102 @@ class _DevicePageState extends ConsumerState<DevicePage> {
     });
   }
 
-  /// Renames the device in Zigbee2MQTT; tiles follow (device registry).
+  /// The pencil: the device's name (Zigbee2MQTT renames it; tiles follow
+  /// through the device registry) and, for a device with several switches,
+  /// a name for each (light-names plan). One dialog, one button, at most
+  /// one message after it.
   Future<void> _rename(
     BuildContext context,
-    String base,
-    String current,
-  ) async {
+    Z2mDevice device, {
+    required bool reachable,
+  }) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final controller = TextEditingController(text: current);
-    final to = await showDialog<String>(
+    // Taken now, like the manager below: after the answers the page may be gone.
+    final analytics = ref.read(analyticsProvider);
+    final connectionId = widget.connectionId;
+    final current = device.friendlyName;
+    // The home's own base topic, never the guessed default: names are only
+    // offered when Zigbee2MQTT can be asked now.
+    final rawBase = ref.read(homeBaseTopicProvider(connectionId));
+    final canName = rawBase != null && reachable;
+    final profile = classifyExposes(device.rawExposes);
+    final stored = canName
+        ? ref.read(
+            switchNamesProvider((connectionId: connectionId, base: rawBase)),
+          )[widget.ieee]
+        : null;
+    final switches = canName
+        ? namedSwitchesOf(profile, stored)
+        : const <NamedSwitch>[];
+    final result = await showDialog<DeviceNamesResult>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.deviceRenameTitle),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(helperText: l10n.deviceRenameHint),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(l10n.deviceRename),
-          ),
-        ],
+      builder: (_) => DeviceNamesDialog(
+        deviceName: current,
+        switches: switches,
+        staleKeys: switches.isEmpty || stored == null
+            ? const []
+            : [
+                for (final key in stored.keys)
+                  if (!switches.any((s) => s.property == key)) key,
+              ],
       ),
     );
-    controller.dispose();
-    if (to == null || to.isEmpty || to == current) return;
-    final error = await renameDevice(
-      ref,
-      widget.connectionId,
-      base,
-      from: current,
-      to: to,
-    );
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          error == null
-              ? l10n.deviceRenamed(to)
-              : l10n.deviceRenameFailed(
-                  error.isEmpty ? l10n.deviceRenameNoAnswer : error,
-                ),
+    if (result == null) return;
+    final to = result.deviceName;
+    final base = rawBase ?? 'zigbee2mqtt';
+    final rename = to.isNotEmpty && to != current;
+    if (!rename && result.changedNames.isEmpty) return;
+    // The manager is taken now: after the answers the page may be gone.
+    final MqttManager mgr;
+    try {
+      mgr = await ref.read(mqttManagerProvider(connectionId).future);
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            rename
+                ? l10n.deviceRenameFailed(l10n.deviceRenameNoAnswer)
+                : l10n.deviceNamesFailed,
+          ),
         ),
-      ),
-    );
+      );
+      return;
+    }
+    if (rename) {
+      final error = await renameDeviceOn(mgr, base, from: current, to: to);
+      if (error != null) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n.deviceRenameFailed(
+                error.isEmpty ? l10n.deviceRenameNoAnswer : error,
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    if (result.changedNames.isNotEmpty) {
+      final error = await saveSwitchNames(
+        mgr,
+        base,
+        widget.ieee,
+        result.changedNames,
+      );
+      if (error != null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.deviceNamesFailed)),
+        );
+        return;
+      }
+      analytics.track(const SwitchNamesSaved());
+    }
+    // Saved names show by themselves; only a rename says so.
+    if (rename) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.deviceRenamed(to))));
+    }
   }
 
   /// Opening the page is seeing the device: its low battery stops lighting
@@ -282,12 +331,17 @@ class _DevicePageState extends ConsumerState<DevicePage> {
               if (context.mounted) await context.push(to);
             },
           );
-    final rename = device == null
+    // Away through the relay the hub refuses every bridge request: no
+    // pencil there (it could only end in "didn't answer").
+    // Watched here, so it is warm when the pencil is tapped.
+    final reachable = ref.watch(bridgeReachableProvider(widget.connectionId));
+    final rename =
+        device == null || ref.watch(throughRelayProvider(widget.connectionId))
         ? null
         : IconButton(
             icon: const Icon(Icons.edit_outlined),
             tooltip: l10n.deviceRename,
-            onPressed: () => _rename(context, base, device.friendlyName),
+            onPressed: () => _rename(context, device, reachable: reachable),
           );
 
     if (widget.embedded) {
@@ -455,6 +509,13 @@ class _DeviceBody extends ConsumerWidget {
                 publishTopic: '$base/${device.friendlyName}/set',
                 profile: profile,
                 state: state,
+                names: profile.switches.length < 2
+                    ? null
+                    : watchSwitchNames(
+                        ref,
+                        connectionId,
+                        device.ieeeAddress,
+                      ),
                 readings: false,
               ),
             ],

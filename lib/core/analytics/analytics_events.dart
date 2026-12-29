@@ -686,6 +686,10 @@ enum Feature {
   /// The Automations tab was opened (automation-reliability.md 1.7), the
   /// Demo home's too.
   automations,
+
+  /// The weather card was switched on in Home settings (weather-card.md).
+  /// Never the town.
+  weatherCard,
 }
 
 /// The first use of a feature in a session; for a device page, the first
@@ -1040,6 +1044,19 @@ class GateOneTapChanged extends AnalyticsEvent {
 
   @override
   Map<String, String> get props => {'to': on ? 'on' : 'off'};
+}
+
+/// Zigbee2MQTT took new names for a device's switches (a wall panel's
+/// lights) from the device page. Counted only: never a name, how many,
+/// the device or the Home.
+class SwitchNamesSaved extends AnalyticsEvent {
+  const SwitchNamesSaved();
+
+  @override
+  String get name => 'switch_names_saved';
+
+  @override
+  Map<String, String> get props => const {};
 }
 
 /// A press the hub took from the app's own button on a step-by-step gate
@@ -2035,4 +2052,39 @@ class NetworkMapEvent extends AnalyticsEvent {
     if (why != null) 'why': why!,
     if (result != null) 'result': result!,
   };
+}
+
+/// What MET Norway said that the owner must see before cards go blank
+/// (weather-card.md, "Measuring"): a 203 (this API version is deprecated) or
+/// a 403 (blocked).
+enum WeatherSourceIssue { deprecated, blocked }
+
+/// Sent at most once per process per local day for each issue. No town,
+/// coordinates or temperatures.
+class WeatherSource extends AnalyticsEvent {
+  const WeatherSource(this.issue);
+
+  final WeatherSourceIssue issue;
+
+  @override
+  String get name => 'weather_source';
+
+  @override
+  Map<String, String> get props => {'issue': issue.name};
+}
+
+/// The weather card was drawn (weather-card.md, "Measuring"): at most once
+/// per process per local day, also on its 30-minute tick, so a wall tablet
+/// left on for weeks counts once a day. Only the form; no town, coordinates
+/// or temperatures.
+class WeatherShown extends AnalyticsEvent {
+  const WeatherShown(this.form);
+
+  final FormFactor form;
+
+  @override
+  String get name => 'weather_shown';
+
+  @override
+  Map<String, String> get props => {'form': form.name};
 }

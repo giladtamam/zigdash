@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../devices/switch_names.dart';
 import '../../../remote/remote_setup.dart';
 import '../../../remote/z2m_seen.dart';
 
@@ -33,6 +34,10 @@ import '../../gates/gate_store.dart' show forgetHomeGates;
 import '../../gates/gates_providers.dart'
     show gatePressClientProvider, homeGateGuardProvider;
 import '../providers/settings_controller.dart' show sharedPreferencesProvider;
+import '../../onboarding/demo_service.dart' show isDemoConnection;
+import '../../weather/weather_provider.dart' show weatherSettingsProvider;
+import '../../weather/weather_settings_row.dart';
+import '../../weather/weather_store.dart' show forgetHomeWeather;
 
 /// One home's page in Settings (devices-tablet-1.13.md §6): its name, its
 /// connection, its Zigbee2MQTT base topic, switching to it, and deleting it.
@@ -112,6 +117,10 @@ class HomeSettingsScreen extends ConsumerWidget {
                 ),
               // 3.7.0: ZigDash Chat, Play build with Pro only.
               ChatSettingsRow(connectionId: home.id),
+              // The weather card's switch and town, on this phone only
+              // (docs/design/weather-card.md). Not for the demo home.
+              if (!isDemoConnection(home.host))
+                WeatherSettingsRow(connectionId: home.id),
               ListTile(
                 leading: const Icon(Icons.bolt_outlined),
                 title: Text(l10n.automationsTitle),
@@ -293,6 +302,9 @@ class HomeSettingsScreen extends ConsumerWidget {
     await ref.read(haZ2mSeenProvider.notifier).remove(home.id);
     // Its last-known values go with it.
     await ref.read(lastKnownStoreProvider).keepOnly(remaining.toSet());
+    // The names it kept for its switches. No live copy can write them back:
+    // a deleted home has no broker connection to hear names from.
+    await forgetSwitchNames(ref.read(sharedPreferencesProvider), home.id);
     // Its gates on this phone (the phone's own id and name stay). Their
     // followers are closed first, so none writes them back; a write
     // already on its way is caught by a second pass once the screens are
@@ -309,6 +321,18 @@ class HomeSettingsScreen extends ConsumerWidget {
 
     await forgetGates();
     unawaited(Future<void>.delayed(const Duration(seconds: 1), forgetGates));
+    // Its weather switch, town and forecast on this phone. A town picked
+    // while the home was being removed is caught by a second pass, as
+    // with the gates.
+    Future<void> forgetWeather() async {
+      try {
+        await forgetHomeWeather(prefs, home.id);
+      } catch (_) {}
+    }
+
+    await forgetWeather();
+    ref.invalidate(weatherSettingsProvider(home.id));
+    unawaited(Future<void>.delayed(const Duration(seconds: 1), forgetWeather));
     // And its hub backups (3.3): they hold its network key.
     try {
       await (await ref.read(hubBackupStoreProvider.future)).deleteHome(home.id);

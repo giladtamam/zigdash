@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/l10n/l10n_ext.dart';
 import '../../../core/router/routes.dart';
 import '../../../data/database/database.dart';
+import '../../devices/switch_names.dart';
 import '../../devices/device_profile.dart';
 import '../../devices/device_state.dart';
 import '../../gates/gate_setup_entry.dart';
@@ -167,6 +168,9 @@ class DeviceSheet extends ConsumerWidget {
             publishTopic: publishTopic,
             profile: profile,
             state: state,
+            names: profile.switches.length < 2
+                ? null
+                : watchSwitchNames(ref, connectionId, ieee),
             controls: gate == null,
           ),
           // 2.7: the history of what the tile shows (kiosk guests too).
@@ -209,6 +213,7 @@ class DeviceControls extends ConsumerWidget {
     required this.publishTopic,
     required this.profile,
     required this.state,
+    this.names,
     this.readings = true,
     this.controls = true,
   });
@@ -217,6 +222,9 @@ class DeviceControls extends ConsumerWidget {
   final String publishTopic;
   final DeviceProfile profile;
   final DeviceState state;
+
+  /// The user's names for the device's switches, by property (null: none).
+  final Map<String, String>? names;
   final bool readings;
   final bool controls;
 
@@ -267,7 +275,7 @@ class DeviceControls extends ConsumerWidget {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(
-            profile.switchLabel(i) ?? l10n.deviceToggle,
+            profile.switchLabel(i, names: names) ?? l10n.deviceToggle,
           ),
           value: state.isOn(f) ?? false,
           onChanged: (_) => send(

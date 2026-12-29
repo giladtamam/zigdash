@@ -3678,6 +3678,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deviceRenameNoAnswer => 'Zigbee2MQTT не ответил';
 
   @override
+  String get deviceNamesTitle => 'Названия';
+
+  @override
+  String get deviceNamesFailed =>
+      'Не удалось сохранить названия. Попробуйте ещё раз.';
+
+  @override
   String get shortcutOpenAppFirst =>
       'Откройте ZigDash и сначала добавьте устройство на дашборд.';
 
@@ -7988,4 +7995,94 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get historyAway => 'История видна, когда вы дома';
+
+  @override
+  String get weatherTitle => 'Погода';
+
+  @override
+  String get weatherSource => 'MET Norway';
+
+  @override
+  String weatherSourceTown(String town) {
+    return '$town · MET Norway';
+  }
+
+  @override
+  String get weatherTownWhy =>
+      'Отправляется в MET Norway, чтобы узнать погоду.';
+
+  @override
+  String get weatherClear => 'Ясно';
+
+  @override
+  String get weatherPartlyCloudy => 'Переменная облачность';
+
+  @override
+  String get weatherCloudy => 'Облачно';
+
+  @override
+  String get weatherFog => 'Туман';
+
+  @override
+  String get weatherRain => 'Дождь';
+
+  @override
+  String get weatherSnow => 'Снег';
+
+  @override
+  String get weatherSleet => 'Мокрый снег';
+
+  @override
+  String get weatherThunder => 'Гроза';
+
+  @override
+  String weatherHumidity(String value) {
+    return 'Влажность $value';
+  }
+
+  @override
+  String weatherTomorrow(String value) {
+    return 'Завтра $value';
+  }
+
+  @override
+  String weatherA11yTown(String town) {
+    return 'Погода в городе $town';
+  }
+
+  @override
+  String weatherA11y(String town, String details) {
+    return 'Погода в городе $town: $details';
+  }
+
+  @override
+  String weatherA11yDegrees(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n градуса',
+      many: '$n градусов',
+      few: '$n градуса',
+      one: '$n градус',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String weatherA11yHumidity(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n процента',
+      many: '$n процентов',
+      few: '$n процента',
+      one: '$n процент',
+    );
+    return 'влажность $_temp0';
+  }
+
+  @override
+  String weatherA11yTomorrow(int n) {
+    return 'завтра $n';
+  }
 }
