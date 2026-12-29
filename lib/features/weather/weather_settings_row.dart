@@ -36,8 +36,12 @@ class WeatherSettingsRow extends ConsumerWidget {
       ),
       onTap: () => _pick(context, ref, turnOn: false),
     );
-    if (!s.on || town == null) return row;
-    return Column(mainAxisSize: MainAxisSize.min, children: [row, const _UnitRow()]);
+    // Always the column, so the switch is the same one on and off: it slides
+    // and keeps a screen reader's focus.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [row, if (s.on && town != null) const _UnitRow()],
+    );
   }
 
   Future<void> _switch(BuildContext context, WidgetRef ref, bool on) async {
@@ -82,9 +86,9 @@ class _UnitRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final fahrenheit = ref.watch(weatherFahrenheitProvider) ?? weatherRegionFahrenheit();
     return Padding(
-      // Its text starts under the row's title. A wrap: with large text on a
+      // In line with the row's title and its switch. A wrap: with large text on a
       // small phone the buttons go under the word.
-      padding: const EdgeInsetsDirectional.fromSTEB(56, 0, 16, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(56, 0, 24, 8),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(

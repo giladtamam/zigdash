@@ -319,9 +319,18 @@ void main() {
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     await _open(tester, prefs: {'weather.town.c1': '{"name":"Haifa, IL","lat":32.81,"lon":35.0}'}, card: true);
     expect(_unit, findsNothing, reason: 'the card is off');
+    final before = tester.element(_switch);
     await tester.tap(_switch);
     await tester.pumpAndSettle();
+    expect(tester.element(_switch), same(before), reason: 'the same switch: it slides, and keeps the focus');
     expect(_unit, findsOneWidget);
+    // The test font is far wider than a phone's: room for the word and the
+    // buttons on one line, as on a phone.
+    tester.view.physicalSize = const Size(1500, 6000);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_unit).right, tester.getRect(_switch).right, reason: 'in line with the switch');
+    tester.view.physicalSize = const Size(1080, 6000);
+    await tester.pumpAndSettle();
     expect(find.text('Temperature'), findsOneWidget);
     expect(_fahrenheit(tester), isTrue, reason: 'a phone in US English');
     expect(_prefs.containsKey('weather.fahrenheit'), isFalse, reason: 'nothing picked yet');

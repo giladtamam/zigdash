@@ -1,6 +1,5 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:zigdash/features/weather/weather_card.dart';
 import 'package:zigdash/features/weather/weather_source.dart';
 
@@ -9,7 +8,7 @@ import 'golden_harness.dart';
 // weather-card.md, "Tests: Goldens": the card with values, with "—", with
 // one chip (tomorrow's highest missing) and at a large text scale; light
 // and dark, left to right and Hebrew. The card as the dashboard draws it,
-// on a phone; °C (the platform locale is set to Great Britain).
+// on a phone, in °C.
 const _strip = Size(412, 120);
 
 const _variants = [
@@ -37,9 +36,6 @@ Widget _screen(WeatherCardView card) => Scaffold(
     );
 
 void main() {
-  setUp(() => TestWidgetsFlutterBinding.instance.platformDispatcher.localeTestValue = const Locale('en', 'GB'));
-  tearDown(TestWidgetsFlutterBinding.instance.platformDispatcher.clearLocaleTestValue);
-
   const values = WeatherCardView(
     town: 'Haifa, IL',
     look: WeatherLook(WeatherKind.partlyCloudy),
