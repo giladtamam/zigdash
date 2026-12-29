@@ -207,7 +207,8 @@ calls.
   hidden in Edit mode, on the empty screen, in the demo, at 480 dp high and under; shown in kiosk; chips drop at 320 dp and at scale 1.6; German, Russian and Hebrew at scale
   2.0 without overflow; the merged screen-reader label; °F by platform country; a town name
   with commas.
-- Goldens (Linux): the card in 4 states, light and dark, LTR and Hebrew; the full re-render
+- Goldens (Linux): the card in 4 states, light and dark, LTR and Hebrew; the settings row with °C and °F, also on a
+  small phone at scale 2.0; the full re-render
   after the font rebuild.
 - Before release: a wall tablet left a day (requests counted: at most 8), a phone opened
   and closed, airplane mode past two hours.
