@@ -365,12 +365,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(_fahrenheit(tester), isFalse, reason: 'a phone in Israel');
-    final r = tester.getRect(_unit);
-    expect(r.left, greaterThanOrEqualTo(0));
-    expect(r.right, lessThanOrEqualTo(320));
+    for (final f in [_unit, find.text('טמפרטורה')]) {
+      final r = tester.getRect(f);
+      expect(r.left, greaterThanOrEqualTo(0));
+      expect(r.right, lessThanOrEqualTo(320));
+    }
     expect(tester.widget<Text>(find.text('°C')).textDirection, TextDirection.ltr);
     await tester.tap(find.text('°F'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(_prefs.getBool('weather.fahrenheit'), isTrue);
     await _close(tester);
   });

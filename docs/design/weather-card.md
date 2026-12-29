@@ -201,7 +201,7 @@ calls.
 - Settings: first switch-on opens the picker with the automations town as the query and
   sends nothing before a pick;
   backing out stays off; row tap changes the town with the switch on or off and does not turn it on; the helper line
-  is the weather one; nothing is published to the broker (a second phone turning it on
+  is the weather one; °C or °F starts from the phone's region, a tap changes the card at once and is kept, per phone; nothing is published to the broker (a second phone turning it on
   leaves the home's place alone); not offered for the demo home; keys removed with the home.
 - Card: first frame has the card at full height; same height with values and with "—";
   hidden in Edit mode, on the empty screen, in the demo, at 480 dp high and under; shown in kiosk; chips drop at 320 dp and at scale 1.6; German, Russian and Hebrew at scale

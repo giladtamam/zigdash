@@ -96,7 +96,6 @@ class _UnitRow extends ConsumerWidget {
             Text(context.l10n.readingTemperature, style: Theme.of(context).textTheme.bodyLarge),
             SegmentedButton<bool>(
               key: const Key('home-weather-unit'),
-              showSelectedIcon: false,
               segments: [
                 ButtonSegment(value: false, label: _label('°C')),
                 ButtonSegment(value: true, label: _label('°F')),
